@@ -83,7 +83,7 @@ precision highp float;in vec3 vNormal;in vec4 vColor;in float vHand;uniform vec4
   if(!ready||lost||document.hidden)return;
   lastHandError=0;
   const host=stage.querySelector('[data-rp-lanes]');if(canvas.parentNode!==host)host.prepend(canvas);canvas.hidden=false;stage.classList.add('rp-3d-ready');
-  const w=Math.max(1,Math.round(layout.W)),h=Math.max(1,Math.round(layout.H)),dpr=Math.min(root.devicePixelRatio||1,1.25),pw=Math.round(w*dpr),ph=Math.round(h*dpr);
+  const w=Math.max(1,Math.round(layout.W)),h=Math.max(1,Math.round(layout.H)),dpr=Math.min(root.devicePixelRatio||1,1.6)/* V1850 C 사용자: 비치 두더지 흐림 → 선명도 1.25→1.6배(폰 FPS 보고 2배 검토) */,pw=Math.round(w*dpr),ph=Math.round(h*dpr);
   if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph}gl.viewport(0,0,pw,ph);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
   const vp=R.identity();vp[0]=2/w;vp[5]=2/h;vp[10]=-1/1000;vp[12]=-1;vp[13]=-1;gl.uniformMatrix4fv(U.VP,false,vp);
   const nodes=rig.model.json.nodes,headNode=nodes.findIndex(n=>n.name==='Head'),bodyNode=nodes.findIndex(n=>n.name==='Body'),rimWorlds=R.pose(rig,'RimIdle',Math.max(0,time),true),rimBodyInverse=R.inverse(rimWorlds[bodyNode]);

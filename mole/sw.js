@@ -196,7 +196,8 @@
 // V1847 C: neon costume black + neon piping, purple star sunglasses with hit glint, necklace behind vest, hop arm lower.
 // V1848 C: brighter loading screen, neon sunglasses pink star / green round random, glowing neon piping.
 // V1849 C: rhythm exit stops music at once, beach mole 2/3 sunglasses + red/blue hair, mole 3 black dojo.
-const CACHE = 'mole-game-v1849-C';
+// V1850 C: beach moles sharper (dpr cap 1.25 -> 1.6).
+const CACHE = 'mole-game-v1850-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
