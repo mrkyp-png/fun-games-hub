@@ -47,15 +47,15 @@
    rig = R.prepare(model); TM.addDanceVariations(rig, R);
    const J = rig.skins[0].joints.length + SKIRT_N + 1; /* V1846 C: 뼈 + 옷자락 뼈 8개 + 목걸이 뼈(몸통 그대로) */
    const vs = `#version 300 es
-precision highp float;in vec3 aPosition,aNormal;in vec4 aColor,aJoints,aWeights;uniform mat4 uModel,uVP,uBones[${J}];uniform mat3 uNormal;uniform bool uSkin;out vec3 vNormal;out vec4 vColor;
-void main(){mat4 s=mat4(1.);if(uSkin)s=aWeights.x*uBones[int(aJoints.x)]+aWeights.y*uBones[int(aJoints.y)]+aWeights.z*uBones[int(aJoints.z)]+aWeights.w*uBones[int(aJoints.w)];vec4 p=uModel*s*vec4(aPosition,1.);vNormal=normalize(uNormal*mat3(s)*aNormal);vColor=aColor;gl_Position=uVP*p;}`;
+precision highp float;in vec3 aPosition,aNormal;in vec4 aColor,aJoints,aWeights;uniform mat4 uModel,uVP,uBones[${J}];uniform mat3 uNormal;uniform bool uSkin;out vec3 vNormal,vRest;out vec4 vColor;
+void main(){mat4 s=mat4(1.);if(uSkin)s=aWeights.x*uBones[int(aJoints.x)]+aWeights.y*uBones[int(aJoints.y)]+aWeights.z*uBones[int(aJoints.z)]+aWeights.w*uBones[int(aJoints.w)];vec4 p=uModel*s*vec4(aPosition,1.);vNormal=normalize(uNormal*mat3(s)*aNormal);vColor=aColor;vRest=aPosition;gl_Position=uVP*p;}`;
    const fs = `#version 300 es
-precision highp float;in vec3 vNormal;in vec4 vColor;uniform vec4 uColor;uniform float uLight,uAlpha;uniform vec3 uTint;out vec4 frag;
+precision highp float;in vec3 vNormal,vRest;in vec4 vColor;uniform vec4 uColor;uniform float uLight,uAlpha,uGlint;uniform vec3 uTint;out vec4 frag;
 void main(){vec3 n=normalize(vNormal);float key=max(0.,dot(n,normalize(vec3(0.,.35,1.))));float rim=max(0.,dot(n,normalize(vec3(.6,.4,-.7))));
-vec3 c=uColor.rgb*vColor.rgb*(.30+key*.80)*uLight+uTint*rim*.6;c=pow(clamp(c,0.,1.),vec3(1./2.2));frag=vec4(c*uAlpha,uAlpha);}`;
+vec3 c=uColor.rgb*vColor.rgb*(.30+key*.80)*uLight+uTint*rim*.6;c=pow(clamp(c,0.,1.),vec3(1./2.2));float a=uAlpha*vColor.a;if(vColor.a<.99&&uGlint>=0.){float u=vRest.x*.7+(vRest.y-2.2),b=exp(-pow((u-mix(-.9,.9,uGlint))/.07,2.));c=mix(c,vec3(1.),b*.9);a=max(a,b*.9);}frag=vec4(c*a,a);}`; /* V1847 C 사용자: 맞혀서 춤 시작할 때 렌즈 위로 흰 빛줄기가 비스듬히 한 번 지나감(uGlint 0→1, 끄기 -1) */ /* V1847 C: 정점색 알파 = 반투명 렌즈(보라 별 선글라스) */
    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); return x; };
    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
-   for (const n of ['Model', 'VP', 'Normal', 'Skin', 'Color', 'Light', 'Alpha', 'Tint']) U[n] = gl.getUniformLocation(pr, 'u' + n); U.Bones = gl.getUniformLocation(pr, 'uBones[0]');
+   for (const n of ['Model', 'VP', 'Normal', 'Skin', 'Color', 'Light', 'Alpha', 'Tint', 'Glint']) U[n] = gl.getUniformLocation(pr, 'u' + n); U.Bones = gl.getUniformLocation(pr, 'uBones[0]');
    for (const n of ['Position', 'Normal', 'Color', 'Joints', 'Weights']) A[n] = gl.getAttribLocation(pr, 'a' + n);
    skinNode = model.json.nodes.findIndex(n => n.name === 'Mole_Clay_Skin'); bodyNode = model.json.nodes.findIndex(n => n.name === 'Body');
    { const sk = rig.skins[0], bj = sk.joints.indexOf(bodyNode); bodyInvBind = sk.inverseBind.subarray(bj * 16, bj * 16 + 16); }
@@ -184,6 +184,7 @@ vec3 c=uColor.rgb*vColor.rgb*(.30+key*.80)*uLight+uTint*rim*.6;c=pow(clamp(c,0.,
    gl.uniformMatrix4fv(U.VP, false, R.multiply(P, R.lookAt([0, 1.2, 8], [0, 1.1, 0])));
    const pose = cachedPose(clip, fr / FPS_S), inst = R.transform({ scale: [SIZE, SIZE, SIZE] });
    gl.uniform1f(U.Light, 1); gl.uniform1f(U.Alpha, 1); gl.uniform3fv(U.Tint, [0, 0, 0]); let lastNode = -1;
+   { /* 렌즈 반짝임: 춤 조각 시작 후 0.05~0.45초(클립 시간) 동안 빛줄기가 지나감 */ const tm = fr / FPS_S; let st = -1; for (const [c, s] of MOVES) if (c === clip && s <= tm + 1e-6 && s > st) st = s; const g = st < 0 ? -1 : (tm - st - .05) / .4; gl.uniform1f(U.Glint, g >= 0 && g <= 1 ? g : -1); }
    const skirtPal = skirtPalette(clip, fr / FPS_S, pose), clothPal = vestPalette(clip, fr / FPS_S, pose, skirtPal);
    for (const pt of parts) { gl.bindVertexArray(pt.vao); const key = pt.node + (pt.cloth ? 'c' : ''); if (key !== lastNode) { lastNode = key; const e = pose.get(pt.node), mm = R.multiply(inst, e.world); gl.uniformMatrix4fv(U.Model, false, mm); gl.uniformMatrix3fv(U.Normal, false, R.normals(mm)); gl.uniform1i(U.Skin, !!e.pal); if (e.pal) gl.uniformMatrix4fv(U.Bones, false, pt.node === skinNode ? (pt.cloth ? clothPal : skirtPal) : e.pal); } gl.uniform4fv(U.Color, pt.color); gl.drawElements(gl.TRIANGLES, pt.count, gl.UNSIGNED_INT, 0); }
    c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(glc, 0, 0); sprites.set(key, c); return c;

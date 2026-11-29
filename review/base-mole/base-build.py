@@ -7,6 +7,7 @@ from math import atan2, cos, hypot, pi, sin, sqrt
 from pathlib import Path
 
 import bpy
+import os
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
@@ -38,8 +39,9 @@ def material(name, hex_code, roughness=.53, metallic=0):
     return mat
 
 
-orange = material("Base · blue navy canvas", "2E4A7D")  # 기본 두더지: 청남색
-binding = material("Base · deep navy binding", "1F3358")
+orange = material("Base · black glossy", "16161D", .28)  # 사용자: 네온과 어울리게 검정 광택(추천 1) — 이전 청남색 2E4A7D
+binding = material("Base · neon cyan piping", "2FD8FF", .35)  # 형광 하늘색 테두리
+piping_pink = material("Base · neon pink piping", "FF4FB8", .35)  # 형광 분홍 테두리(카라)
 navy = material("Repair · petrol blue canvas", "274A55")
 webbing = material("Repair · lagoon webbing", "346C74")
 cream = material("Repair · name patch", "FCE3AC")
@@ -261,21 +263,63 @@ activate(collar)
 thick = collar.modifiers.new("Collar thickness", "SOLIDIFY")
 thick.thickness = .022
 bpy.ops.object.modifier_apply(modifier=thick.name)
-tube("Stand collar edge", [collar_points[2 * k + 1] for k in range(len(neck))], .016, binding)
+tube("Stand collar edge", [collar_points[2 * k + 1] for k in range(len(neck))], .016, piping_pink)
+for k in (0, len(neck) - 1):  # 카라 앞 끝단 마감(사용자 지시 — 중간 수정에서 빠졌던 것 복구)
+    tube("Stand collar end " + str(k), [collar_points[2 * k], collar_points[2 * k + 1]], .016, piping_pink)
 
 
 # 기본 두더지 액세서리 — 금(목걸이·팔찌·음표), 테 없는 동그란 선글라스(콧등에 걸침)
 gold = material("Base · gold", "F2BE4A", .28, .85)
 shade = material("Base · round sunglass lens", "1B2330", .12, .2)
+if os.environ.get("GLASS", "star") != "round":  # 사용자: 색 있는 반투명 렌즈(눈이 비쳐 보이게)
+    shade = material("Base · tinted lens", "C04BD6", .1, .1)
+    shade.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = .72
+    shade.diffuse_color = (*shade.diffuse_color[:3], .72)
+    if hasattr(shade, "surface_render_method"): shade.surface_render_method = "BLENDED"
+import os
+GLASS = os.environ.get("GLASS", "star")  # 사용자 선택: 별  # round(기존) / round2(2배) / star(별)
 for side, sx in (("L", -1), ("R", 1)):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=20, location=(.27 * sx, -.765, 2.11))
-    obj = bpy.context.object
-    obj.name = "Sunglass lens " + side
-    obj.rotation_euler = Vector((.18 * sx, -.97, -.12)).normalized().to_track_quat("-Y", "Z").to_euler()
-    obj.scale = (.165, .03, .165)
-    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    if GLASS == "round":
+        center, normal, R_out = Vector((.27 * sx, -.765, 2.11)), Vector((.18 * sx, -.97, -.12)).normalized(), .165
+    else:
+        R_out = .32 if GLASS == "round2" else .30
+        low = R_out if GLASS == "round2" else R_out * .81  # 렌즈 맨 아래까지 거리(별은 아래 두 꼭짓점)
+        center, normal = Vector((.36 * sx, -.80, 1.945 + low)), Vector((.32 * sx, -.94, -.10)).normalized()  # 사용자: 코와 겹치지 않게 — 맨 아래는 기존 렌즈 아래(1.945) 그대로, 위로 키움
+    if GLASS == "star":
+        # 별 모양 렌즈(꼭짓점 5개, 위로 한 꼭짓점), 두께 .03
+        turn_s = sx * pi * 23 / 180  # 사용자: 왼쪽 렌즈는 시계 반대, 오른쪽은 시계 방향 18+5=23도 → 별의 안쪽 홈이 코 쪽(연결테 자리)
+        pts2 = [((R_out if k % 2 == 0 else R_out * .45) * sin(pi * k / 5 + turn_s), (R_out if k % 2 == 0 else R_out * .45) * cos(pi * k / 5 + turn_s)) for k in range(10)]
+        verts = [(x, -.015, z) for x, z in pts2] + [(x, .015, z) for x, z in pts2] + [(0, -.015, 0), (0, .015, 0)]
+        faces = [(20, k, (k + 1) % 10) for k in range(10)] + [(21, 10 + (k + 1) % 10, 10 + k) for k in range(10)] + [(k, 10 + k, 10 + (k + 1) % 10, (k + 1) % 10) for k in range(10)]
+        data = bpy.data.meshes.new("Sunglass lens " + side)
+        data.from_pydata(verts, [], faces)
+        data.update()
+        obj = bpy.data.objects.new("Sunglass lens " + side, data)
+        scene.collection.objects.link(obj)
+        obj.rotation_euler = normal.to_track_quat("-Y", "Z").to_euler()
+        obj.location = center
+        activate(obj)
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    else:
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, location=center)
+        obj = bpy.context.object
+        obj.name = "Sunglass lens " + side
+        obj.rotation_euler = normal.to_track_quat("-Y", "Z").to_euler()
+        obj.scale = (R_out, .03, R_out)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
     bind(obj, "Head", shade)
-tube("Sunglass bridge", [(-.11, -.772, 2.115), (-.05, -.8, 2.13), (.05, -.8, 2.13), (.11, -.772, 2.115)], .014, gold, "Head")
+if GLASS == "round":
+    tube("Sunglass bridge", [(-.11, -.772, 2.115), (-.05, -.8, 2.13), (.05, -.8, 2.13), (.11, -.772, 2.115)], .014, gold, "Head")
+else:
+    # 연결테: 두 렌즈 안쪽(코 쪽) 끝을 이음 — 별은 안쪽 홈, 동그라미는 안쪽 가장자리
+    ends = []
+    for side in ("L", "R"):
+        lens_obj = bpy.data.objects["Sunglass lens " + side]
+        vs = [lens_obj.matrix_world @ v.co for v in lens_obj.data.vertices]
+        ends.append(min(vs, key=lambda p: abs(p.x) + (abs(p.z - 2.2) * .3 if GLASS == "round2" else 0)))
+    a_, b_ = ends
+    mid_z, mid_y = max(a_.z, b_.z) + .02, min(a_.y, b_.y) - .03
+    tube("Sunglass bridge", [tuple(a_), (a_.x * .4, mid_y, mid_z), (b_.x * .4, mid_y, mid_z), tuple(b_)], .016, gold, "Head")
 
 # 굵은 금목걸이: 목 둘레(뒤는 높게, 앞은 가슴으로 V자) — 몸통 겉면에서 조금 띄움
 chain = []
@@ -283,7 +327,7 @@ for i in range(73):
     a = 2 * pi * i / 72
     front = (1 + cos(a)) / 2
     h = 1.62 - .26 * front ** 2
-    open_front = max(0, min(1, (.5 - min(a, 2 * pi - a)) / .15))  # 앞 가슴(조끼가 열린 곳)만 띄우고, 나머지는 몸에 붙여 옷 뒤로
+    open_front = max(0, min(1, (.3 - min(a, 2 * pi - a)) / .15))  # 사용자: 목걸이는 옷 앞으로 나오면 안 됨 → 가슴 가운데만 띄우고 양옆은 조끼 안쪽 면(.055)보다 안으로  # 앞 가슴(조끼가 열린 곳)만 띄우고, 나머지는 몸에 붙여 옷 뒤로
     cl = .005 + .045 * open_front
     try:
         chain.append(radius_at(body, a, h, cl))
@@ -407,8 +451,8 @@ for side in ("L", "R"):
 
 
 # 기본 두더지: 화면 왼쪽 앞판에 세로 단추 3개, 오른쪽 앞판 같은 높이에 가로 선 단추 구멍
-button_mat = material("Base · ivory button", "F3E8CC", .4)
-hole_mat = material("Base · buttonhole stitch", "16233F", .6)
+button_mat = material("Base · neon pink button", "FF4FB8", .3)
+hole_mat = material("Base · neon cyan buttonhole", "2FD8FF", .4)
 for k, z_after in enumerate((1.00, .76, .52)):
     for angle, kind in ((2 * pi - .34, "button"), (.34, "hole")):
         x, y, z = skirt_point(angle, z_after + vest_shift)

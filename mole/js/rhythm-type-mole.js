@@ -92,7 +92,7 @@
           const hop=Math.abs(Math.sin(beat*Math.PI)),up=Math.floor(beat)%2?1:-1;
           shift('Root',0,.32*hop,0);turn('Head',0,-.12*hop);
           for(const [side,sign] of sides){const punch=sign===up?hop:0;
-            turn('UpperArm'+side,2,-sign*(.35+1.75*punch));turn('UpperArm'+side,1,sign*.25*punch);
+            turn('UpperArm'+side,2,-sign*(.35+1.5*punch));turn('UpperArm'+side,1,sign*.25*punch); /* V1847 C 사용자: 손이 얼굴까지 올라와 옷과 어색 → 조금 덜 올림(1.75 → 1.5), 네온·진입 화면 공통 */
             shift('Foot'+side,0,.10*hop,0);}
         }else if(variant===3){
           // 허리 트위스트: 몸통 좌우 비틀기 + 팔 앞뒤 펌프
