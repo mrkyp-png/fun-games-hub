@@ -91,7 +91,7 @@
     var statusFx = MG.RhythmStatusFx.create(el), buttonWaves=[];
     var beachVisual = MG.RhythmBeach.create(el), targetLanes=[], targetCue=[0,0,0,0], perfectWords=[];
     var beachMoles = MG.RhythmBeachMoles.create(stage);
-    var beachExtras = MG.RhythmBeachExtras ? MG.RhythmBeachExtras.create(el, stage, beachMoles, beachVisual) : null; // V1857 C 사용자: 비치 추가 연출·기믹
+    var beachExtras = MG.RhythmBeachExtras ? MG.RhythmBeachExtras.create(el, stage, beachMoles, beachVisual, function (lane) { if (st && !st.over) miss(lane, null); }) : null; // V1857 C 사용자: 비치 추가 연출·기믹
     var meta = null, buffer = null, ctx = null, src = null;
     var st = null, raf = 0;
     var countEl = $('[data-rp-count]'), frameHeads = [0,1,2,3].map(function(){return {h:{x:0,y:0,r:0},jumping:false};}), frameCues=[0,0,0,0];
@@ -605,7 +605,7 @@
         if (melBuf) { s2 = ctx.createBufferSource(); s2.buffer = melBuf; melGain = ctx.createGain(); melGain.gain.value = 1; s2.connect(melGain); melGain.connect(gameMusicGain); s2.start(musicAt); }
         src = { stop: function (w) { s1.stop(w); if (s2) s2.stop(w); } };
         resetBoss(); clearAGauge();
-        beachVisual.start(song&&song.bpm, song&&song.firstBeat); beachMoles.setBeat(song); if (beachExtras) beachExtras.start(st.notes, buffer && buffer.duration); // V1813 C: 두더지 박자 끄덕임
+        beachVisual.start(song&&song.bpm); beachMoles.setBeat(song); if (beachExtras) beachExtras.start(st.notes, buffer && buffer.duration, diff); // V1813 C: 두더지 박자 끄덕임
         statusJudge.textContent = 'READY'; statusSeconds = -1; updateStatusTime(0);
         hud(); // (무기 풀은 위에서 생성 — 여기서 비우지 않음)
         el.querySelector('[data-rp-result]').hidden = true;
@@ -667,6 +667,9 @@
         if (!best || d < best.d) best = { n: n, d: d };
       });
       var J = DIFFS[diff].judge;
+      // V1859 C 사용자: 비치볼 = 상대 무기 — 그 칸에 더 가까운 비치볼이 있으면 볼을 맞힘(점수 2배, 판정·콤보는 무기와 같음)
+      var bd = beachExtras ? beachExtras.ballDue(lane, apexT) : null;
+      if (bd && bd.d * 1000 <= J.goodMs && (!best || bd.d < best.d)) { var bms = bd.d * 1000, bg = bms <= J.perfectMs ? 'PERFECT' : bms <= J.greatMs ? 'GREAT' : 'GOOD'; beachExtras.ballHit(bd, t, bg); st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo); st.score += 2 * sharedRules.points(bg, st.combo); showJudge(lane, bg, bg.toLowerCase()); beachExtras.sand(lane, bg, L); hud(); sfx('hit'); comboFx(); return; }
       if (!best || best.d * 1000 > J.goodMs) {
         // 잘못된 레인/근처에 노트 없음 → MISS(명세 §22)
         if (!best) { miss(lane, null); return; }
@@ -683,7 +686,7 @@
       melody(true);
       var g = n.press.grade; st.cnt[g]++; st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo);
       MG.RhythmBeachStunts.cue(st.moles[lane],st.combo,n.hitAt,7*CONFIG.jumpFrameMs/1000);
-      st.score += sharedRules.points(g, st.combo); if (n.ball) st.score += sharedRules.points(g, st.combo); /* V1857 C 사용자: 비치볼 = 그 노트 점수 2배 */ if (beachExtras) beachExtras.hit(lane, g, n, L);
+      st.score += sharedRules.points(g, st.combo); if (beachExtras) beachExtras.hit(lane, g, n, L);
       n.vx = (Math.random() < 0.5 ? -1 : 1) * (L.laneW * (1.5 + Math.random())); n.vy = -L.H * 1.1; n.bx = n.cx; n.by = n.cy;
       n.perfectFlight = null;
       if(g==='PERFECT'){

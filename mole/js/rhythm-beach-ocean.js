@@ -5,7 +5,7 @@
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
  const FS=`#version 300 es
 precision highp float;
-uniform vec2 uSize;uniform float uTime,uPulse,uSunset;uniform vec3 uSun;out vec4 frag;
+uniform vec2 uSize;uniform float uTime,uSunset;uniform vec3 uSun;out vec4 frag;
 float seaH(vec2 p,float t){return .06*sin(.55*p.x+1.1*t)+.04*sin(.8*p.y-.9*t+1.3)+.02*sin(.37*(p.x+p.y)+1.7*t);}
 void main(){
  vec2 uv=vec2(gl_FragCoord.x/uSize.x,1.-gl_FragCoord.y/uSize.y);
@@ -22,7 +22,7 @@ void main(){
  vec3 sky=mix(vec3(.65,.83,.98),vec3(.36,.66,.94),clamp(reflect(-V,n).y,0.,1.));
  float fres=min(.38,.06+.94*pow(1.-max(0.,dot(n,V)),5.));vec3 c=mix(body,sky,fres);
  c+=vec3(1.,.97,.9)*pow(max(0.,dot(reflect(-Ls,n),V)),180.)*.32;
- float reach=.9+.9*uPulse;float foam=smoothstep(0.,reach,reach-d)*(.6+.4*sin(d*6.-t*1.8+g.x*8.))*(1.+.5*uPulse);/* V1857 C 사용자: 박자마다 물결이 해변으로 밀려옴(거품 띠가 넓어졌다 빠짐) */
+ float foam=smoothstep(0.,.9,.9-d)*(.6+.4*sin(d*6.-t*1.8+g.x*8.));
  c=mix(c,vec3(.96,.98,1.),clamp(foam,0.,1.)*.7);
  // Keep the plaza's blue/turquoise water rather than a broad sky-coloured band.
  float fog=smoothstep(26.,100.,length(eye-world))*.26;c=mix(clamp(c,0.,1.),vec3(.45,.72,.94),fog);
@@ -33,7 +33,7 @@ void main(){
  float alpha=horizonAlpha*(1.-smoothstep(.94,1.,uv.y));frag=vec4(c,alpha);
 }`;
  function create(holder){
-  let pulse=0,sunset=0,canvas=null,gl=null,program=null,vao=null,U=null,ready=false,lost=false,failed=false,lastTime=0,lastDraw=-Infinity,width=1,height=1;
+  let sunset=0,canvas=null,gl=null,program=null,vao=null,U=null,ready=false,lost=false,failed=false,lastTime=0,lastDraw=-Infinity,width=1,height=1;
   function init(){
    try{
     if(!canvas){canvas=root.document.createElement('canvas');canvas.className='rp-beach-ocean';canvas.setAttribute('aria-hidden','true');holder.appendChild(canvas);
@@ -44,7 +44,7 @@ void main(){
     try{for(const [type,source] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));}
      program=gl.createProgram();for(const s of shaders)gl.attachShader(program,s);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     }finally{for(const s of shaders)gl.deleteShader(s);}
-    vao=gl.createVertexArray();U=Object.fromEntries(['Size','Time','Sun','Pulse','Sunset'].map(n=>[n,gl.getUniformLocation(program,'u'+n)]));ready=true;failed=false;canvas.hidden=false;
+    vao=gl.createVertexArray();U=Object.fromEntries(['Size','Time','Sun','Sunset'].map(n=>[n,gl.getUniformLocation(program,'u'+n)]));ready=true;failed=false;canvas.hidden=false;
    }catch(e){failed=true;ready=false;if(canvas)canvas.hidden=true;console.warn('Beach ocean: static water fallback',e);}
   }
   function resize(w,h){width=Math.max(1,w);height=Math.max(1,h);if(!ready)return;
@@ -55,11 +55,11 @@ void main(){
    lastTime=Math.max(0,time);if(!ready&&!failed&&!lost){init();resize(width,height);}if(!ready||lost||root.document.hidden)return;
    if(!force&&lastTime>=lastDraw&&lastTime-lastDraw<1/30)return;lastDraw=lastTime;
    gl.viewport(0,0,canvas.width,canvas.height);gl.disable(gl.BLEND);gl.useProgram(program);gl.bindVertexArray(vao);
-   gl.uniform2f(U.Size,canvas.width,canvas.height);gl.uniform1f(U.Time,lastTime);gl.uniform1f(U.Pulse,pulse);gl.uniform1f(U.Sunset,sunset);
+   gl.uniform2f(U.Size,canvas.width,canvas.height);gl.uniform1f(U.Time,lastTime);gl.uniform1f(U.Sunset,sunset);
    const sun=root.MoleGame.Home3DRenderer?.sunDir(lastTime)||[.819152,.573576,0];gl.uniform3fv(U.Sun,sun);gl.drawArrays(gl.TRIANGLES,0,3);
   }
   function stop(){lastDraw=-Infinity;}
-  return {resize,render,stop,setMood(p,s){pulse=p;sunset=s;},dbg:()=>({ready,lost,failed,time:lastTime,width,height})};
+  return {resize,render,stop,setSunset(s){sunset=s;},dbg:()=>({ready,lost,failed,time:lastTime,width,height})};
  }
  root.MoleGame=root.MoleGame||{};root.MoleGame.RhythmBeachOcean={create,fragment:FS};
  if(typeof module!=='undefined'&&module.exports)module.exports=root.MoleGame.RhythmBeachOcean;

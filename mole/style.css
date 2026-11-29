@@ -10698,8 +10698,12 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 
 /* ===== V1857 C 사용자: 리듬팡 비치 추가 연출·기믹(rhythm-beach-extras.js) ===== */
 .rp-beach-fx { position:absolute; inset:0; pointer-events:none; z-index:7; overflow:visible; }
-.rp-beach-ball { position:absolute; left:0; top:0; height:auto; filter:drop-shadow(0 3px 3px rgba(0,0,0,.25)); will-change:transform; }
-.rp-beach-ball[hidden], .rp-wave-progress[hidden] { display:none !important; }
+.rp-beach-ball { position:absolute; left:0; top:0; display:block; will-change:transform,opacity; }
+.rp-beach-ball img { display:block; width:100%; height:100%; filter:drop-shadow(0 3px 3px rgba(0,0,0,.25)); }
+/* V1859 C 사용자: 못 맞힌 비치볼 = 바다에 반쯤 잠김(아래 절반 가림 + 물결 띠) */
+.rp-beach-ball.is-sunk { clip-path:inset(0 0 48% 0); }
+.rp-beach-ball.is-sunk::after { content:''; position:absolute; left:0; right:0; top:44%; height:10%; border-radius:50%; background:rgba(255,255,255,.75); box-shadow:0 0 6px rgba(255,255,255,.8); }
+.rp-beach-ball[hidden] { display:none !important; }
 .rp-sand-grain { position:absolute; width:5px; height:5px; margin:-2.5px; border-radius:50%; opacity:0; }
 .rp-sand-grain.is-on { animation:rp-sand .55s cubic-bezier(.2,.7,.4,1) both; }
 @keyframes rp-sand { 0% { opacity:1; transform:translate(0,0); } 60% { opacity:1; transform:translate(calc(var(--dx) * .8),var(--dy)); } 100% { opacity:0; transform:translate(var(--dx),calc(var(--dy) * -.2)); } }
@@ -10712,11 +10716,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 .rp-ball-bonus { position:absolute; font:900 clamp(20px,6vw,30px)/1 'Lilita One','Jua',sans-serif; color:#ffe14a; -webkit-text-stroke:2px #a63a00; paint-order:stroke fill; animation:rp-ball-bonus .95s ease-out both; }
 @keyframes rp-ball-bonus { 0% { opacity:0; transform:translate(-50%,10px) scale(.6); } 25% { opacity:1; transform:translate(-50%,-6px) scale(1.15); } 100% { opacity:0; transform:translate(-50%,-34px) scale(1); } }
 .rp-beach-fx.is-paused * { animation-play-state:paused !important; }
-/* 파도 진행 줄: 수평선 위, 곡 진행만큼 물이 차고 하얀 물마루가 오른쪽으로 */
-.rp-wave-progress { position:absolute; left:6%; right:6%; top:calc(var(--rp-horizon,37%) - 5px); height:6px; border-radius:3px; background:rgba(255,255,255,.28); z-index:5; pointer-events:none; }
-.rp-wave-fill { position:absolute; inset:0; border-radius:3px; background:linear-gradient(90deg,#3fb6f2,#8ef0ff); transform-origin:left; transform:scaleX(0); }
-.rp-wave-crest { position:absolute; top:50%; left:0; width:16px; height:12px; margin:-9px 0 0 -10px; border-radius:60% 60% 20% 60%; background:#fff; box-shadow:0 0 6px rgba(255,255,255,.9); }
-#rhythm-screen.is-type-b .rp-wave-progress, #rhythm-screen.is-type-b .rp-beach-fx { display:none; }
+#rhythm-screen.is-type-b .rp-beach-fx { display:none; }
 /* 콤보 노을 하늘 */
 .rp-a-sky::after { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(#ff8a5c,#ffb877 65%,#ffd9a0); opacity:calc(var(--rp-sunset,0) * .75); }
 /* 판정 글자: 물방울·모래 알갱이가 튐 */

@@ -1,58 +1,89 @@
-/* V1857 C 사용자: 리듬팡 비치 추가 연출·기믹 — 착지 모래 튀김, 콤보 노을, 갈매기 그림자(옅게 1초), 비치볼 보너스(그 노트 점수 2배),
-   센 바람 구간(노트가 가장 몰린 8초, 4번 모자 날아갔다 돌아옴), 파도 진행 줄. 박자 물결·노을 바다는 rhythm-beach(-ocean).js, 놓친 뒤 반응은 rhythm-beach-moles.js */
+/* V1857 C 사용자: 리듬팡 비치 추가 연출·기믹 — 착지 모래 튀김, 콤보 노을, 갈매기 그림자(옅게 1초), 센 바람 구간(노트가 가장 몰린 8초, 4번 모자 날아갔다 돌아옴).
+   콤보 노을 바다는 rhythm-beach(-ocean).js, 놓친 뒤 반응은 rhythm-beach-moles.js
+   V1859 C 사용자: 비치볼 = 상대 무기 — 하드 모드에서만, 화면 아래 가장자리 아무 곳에서 날아와 아무 과녁으로(박자와 상관없는 무작위 시각).
+   맞히면 그 무기 점수 2배, 못 맞히면 MISS + 바다에 떨어져 반쯤 잠긴 채 5초(시야 방해) 뒤 사라짐. 파도 진행 줄·박자 물결 삭제 */
 (function (root) {
  'use strict';
- const BALL_SRC = 'assets/rhythm/beach-ball-v1857.png', WIND_LEN = 8, RAMP = 1;
- function create(screen, stage, moles, visual) {
+ const BALL_SRC = 'assets/rhythm/beach-ball-v1857.png', WIND_LEN = 8, RAMP = 1, FLY = 1.4, SINK = .8, FLOAT = 5, FADE = .5;
+ function create(screen, stage, moles, visual, onBallMiss) {
   const reduced = root.matchMedia('(prefers-reduced-motion: reduce)');
   const layer = document.createElement('div'); layer.className = 'rp-beach-fx'; layer.setAttribute('aria-hidden', 'true'); stage.appendChild(layer);
-  const ball = document.createElement('img'); ball.className = 'rp-beach-ball'; ball.src = BALL_SRC; ball.alt = ''; ball.hidden = true; layer.appendChild(ball);
   const shadow = document.createElement('i'); shadow.className = 'rp-gull-shadow'; layer.appendChild(shadow);
   const windTag = document.createElement('b'); windTag.className = 'rp-wind-tag'; windTag.textContent = 'WIND!'; layer.appendChild(windTag);
-  const progress = document.createElement('div'); progress.className = 'rp-wave-progress'; progress.setAttribute('aria-hidden', 'true'); progress.innerHTML = '<i class="rp-wave-fill"></i><i class="rp-wave-crest"></i>'; screen.appendChild(progress);
-  const fill = progress.firstChild, crest = progress.lastChild;
   const grains = Array.from({ length: 48 }, () => { const g = document.createElement('i'); g.className = 'rp-sand-grain'; layer.appendChild(g); return g; });
-  let grainAt = 0, running = false, duration = 0, windStart = -1, windOn = false, sunset = 0, nextGull = 0, notes = [], lastL = null;
-  function start(list, songDuration) {
-   stop(); running = true; notes = list || []; duration = songDuration || 0; sunset = 0; nextGull = 6 + Math.random() * 6; progress.hidden = false;
+  // 공 하나 = 잠김용 틀(아래 절반 가림) + 공 그림
+  const ballEls = Array.from({ length: 4 }, () => { const w = document.createElement('span'); w.className = 'rp-beach-ball'; w.hidden = true; const img = document.createElement('img'); img.src = BALL_SRC; img.alt = ''; w.appendChild(img); layer.appendChild(w); return w; });
+  let grainAt = 0, running = false, duration = 0, windStart = -1, windOn = false, sunset = 0, nextGull = 0, lastL = null, balls = [];
+  function start(list, songDuration, diff) {
+   stop(); running = true; duration = songDuration || 0; sunset = 0; nextGull = 6 + Math.random() * 6;
+   const notes = list || [];
    // 센 바람: 노트가 가장 많이 몰린 8초(곡 처음·끝 4초 제외)
    const times = notes.map(n => n.targetTime).filter(Number.isFinite).sort((a, b) => a - b); let best = -1, bestCount = 0;
    for (let a = 0, b = 0; a < times.length; a++) { while (b < times.length && times[b] < times[a] + WIND_LEN) b++; if (times[a] > 4 && times[a] + WIND_LEN < duration - 4 && b - a > bestCount) { bestCount = b - a; best = times[a]; } }
    windStart = best;
-   // 비치볼: 8초 이후 노트 중 약 30개마다 1개(곡당 2~6개), 센 바람 구간은 제외
-   const pool = notes.filter(n => n.targetTime > 8 && !(windStart >= 0 && n.targetTime >= windStart && n.targetTime < windStart + WIND_LEN));
-   const count = Math.max(2, Math.min(6, Math.round(pool.length / 30)));
-   for (let k = 0; k < count && pool.length; k++) { const n = pool[Math.floor((k + .5) / count * pool.length)]; if (n) n.ball = true; }
+   // 비치볼 일정(하드 모드만): 8초부터 끝 3초 전까지 7~11초마다 아무 시각(박자와 상관없음). 같은 칸 무기와 0.45초, 다른 무기와 0.18초 이상 떨어진 시각·칸
+   balls = [];
+   if (diff === 'HARD') for (let t0 = 8; t0 < duration - 3; t0 += 7 + Math.random() * 4) {
+    for (let tries = 0; tries < 12; tries++) { const at = t0 + Math.random() * 3, lane = Math.floor(Math.random() * 4);
+     if (notes.some(n => Math.abs(n.targetTime - at) < (n.targetLane === lane ? .45 : .18))) continue; balls.push({ lane, at, x0: .1 + Math.random() * .8, state: 'fly', el: null }); break; }
+   }
   }
   function stop() {
-   running = false; windOn = false; ball.hidden = true; shadow.classList.remove('is-on'); windTag.classList.remove('is-on'); progress.hidden = true;
+   running = false; windOn = false; balls = []; ballEls.forEach(e => { e.hidden = true; e.classList.remove('is-sunk'); }); shadow.classList.remove('is-on'); windTag.classList.remove('is-on');
    if (moles && moles.setWind) moles.setWind(0); if (visual && visual.setSunset) visual.setSunset(0);
   }
   function pause(on) { layer.classList.toggle('is-paused', !!on); }
   function holeTop(L, lane) { const r = L && L.holeRects && L.holeRects[lane]; return r ? { x: r.x + r.w / 2, y: r.y, w: r.w } : null; }
-  function frame(t, st, L, heads) {
+  // 누른 칸에 판정할 비치볼이 있으면 그 시간 차이(초)
+  function ballDue(lane, apexT) { let best = null; for (const b of balls) if (b.state === 'fly' && b.lane === lane) { const d = Math.abs(apexT - b.at); if (!best || d < best.d) best = { ball: b, d }; } return best; }
+  function ballHit(due, t, grade) {
+   const b = due.ball; b.state = 'hit'; b.hitAt = Math.max(t, b.at); /* 누른 순간이 아니라 과녁 도착(최고점) 때 튕겨 나감 */
+   const L = lastL; if (L && L.laneX) { const tag = document.createElement('b'); tag.className = 'rp-ball-bonus'; tag.textContent = '×2'; tag.style.left = L.laneX[b.lane] + 'px'; tag.style.top = (L.targetY - L.weaponR * 2.2) + 'px'; layer.appendChild(tag); setTimeout(() => tag.remove(), 950); }
+  }
+  function place(b, x, y, size, rot, opacity) {
+   if (!b.el) { b.el = ballEls.find(e => e.hidden && !balls.some(o => o !== b && o.el === e)); if (!b.el) return; }
+   const e = b.el; e.hidden = false; e.style.width = size.toFixed(1) + 'px'; e.style.height = size.toFixed(1) + 'px';
+   e.style.transform = 'translate(' + (x - size / 2).toFixed(1) + 'px,' + (y - size / 2).toFixed(1) + 'px)'; e.firstChild.style.transform = 'rotate(' + rot.toFixed(0) + 'deg)'; e.style.opacity = opacity.toFixed(3);
+  }
+  function release(b) { if (b.el) { b.el.hidden = true; b.el.classList.remove('is-sunk'); b.el = null; } b.state = 'gone'; }
+  function frame(t, st, L) {
    if (!running || !st) return; lastL = L;
    // 콤보 노을: 콤보 80에서 가장 진하게, 끊기면 천천히 돌아옴
    const target = Math.min(1, (st.combo || 0) / 80); sunset += (target - sunset) * (target > sunset ? .02 : .01);
    if (visual && visual.setSunset) visual.setSunset(sunset); screen.style.setProperty('--rp-sunset', sunset.toFixed(3));
-   // 파도 진행 줄
-   const p = duration > 0 ? Math.max(0, Math.min(1, t / duration)) : 0; fill.style.transform = 'scaleX(' + p.toFixed(4) + ')'; crest.style.left = (p * 100).toFixed(2) + '%';
    // 센 바람
    const w = windStart >= 0 ? t - windStart : -1, k = w < 0 || w > WIND_LEN ? 0 : Math.min(1, w / RAMP, (WIND_LEN - w) / RAMP);
    if (k > 0 && !windOn) { windOn = true; if (!reduced.matches) windTag.classList.add('is-on'); }
    if (k <= 0 && windOn) { windOn = false; windTag.classList.remove('is-on'); }
    if (moles && moles.setWind) moles.setWind(reduced.matches ? 0 : k, windStart);
-   // 비치볼: 가장 먼저 올 볼 노트의 두더지 머리 위에서 통통
-   let next = null; for (const n of st.notes) if (n.ball && n.state !== 'hit' && n.state !== 'miss' && n.targetTime > t - .05 && n.targetTime - t < 6 && (!next || n.targetTime < next.targetTime)) next = n;
-   const h = next && heads && heads[next.targetLane] && (heads[next.targetLane].h || heads[next.targetLane]);
-   if (h) { const size = h.r * 1.9, bounce = Math.abs(Math.sin(t * 5.5)) * h.r * .9; ball.style.width = size + 'px'; ball.style.transform = 'translate(' + (h.x - size / 2).toFixed(1) + 'px,' + (h.y - h.r * 1.05 - size - bounce).toFixed(1) + 'px) rotate(' + (t * 140 % 360).toFixed(0) + 'deg)'; ball.hidden = false; }
-   else ball.hidden = true;
+   // 비치볼
+   if (L && L.laneX) {
+    const size = L.weaponR * 1.9, H = L.H || stage.clientHeight, W = L.W || stage.clientWidth, sea = Number.isFinite(L.horizonY) ? L.horizonY : H * .37, judgeLate = .16;
+    for (const b of balls) {
+     if (b.state === 'gone') continue;
+     const cx = L.laneX[b.lane], cy = L.targetY;
+     if (b.state === 'fly') {
+      if (t < b.at - FLY) continue;
+      if (t > b.at + judgeLate) { b.state = 'sea'; b.missAt = t; b.sx = cx + (Math.random() - .5) * W * .35; b.sy = sea + (cy - sea) * (.25 + Math.random() * .25); if (onBallMiss) onBallMiss(b.lane); continue; }
+      const p = Math.min(1.08, (t - (b.at - FLY)) / FLY), x = b.x0 * W + (cx - b.x0 * W) * (1 - Math.pow(1 - Math.min(1, p), 2)), y = H + size + (cy - H - size) * (1 - Math.pow(1 - p, 2));
+      place(b, x, y, size, t * 260, 1);
+     } else if (b.state === 'hit') {
+      const u = t - b.hitAt; if (u < 0) { const p = (t - (b.at - FLY)) / FLY, x = b.x0 * W + (cx - b.x0 * W) * (1 - Math.pow(1 - Math.min(1, p), 2)), y = H + size + (cy - H - size) * (1 - Math.pow(1 - p, 2)); place(b, x, y, size, t * 260, 1); continue; } if (u > .6) { release(b); continue; }
+      place(b, cx + u * W * .35, cy - u * H * .55 + u * u * H * .4, size * (1 - u * .4), t * 520, 1 - u / .6);
+     } else if (b.state === 'sea') {
+      const u = t - b.missAt;
+      if (u < SINK) { const q = u / SINK; place(b, cx + (b.sx - cx) * q, cy + (b.sy - cy) * q - Math.sin(Math.PI * q) * H * .12, size * (1 - .35 * q), t * 260, 1); if (b.el) b.el.classList.remove('is-sunk'); }
+      else if (u < SINK + FLOAT + FADE) { const bob = Math.sin(u * 3) * size * .04, o = u < SINK + FLOAT ? 1 : 1 - (u - SINK - FLOAT) / FADE; place(b, b.sx, b.sy + bob, size * .65, Math.sin(u * 1.5) * 12, o); if (b.el) b.el.classList.add('is-sunk'); }
+      else release(b);
+     }
+    }
+   }
    // 갈매기 그림자: 6~12초마다 버튼 하나 위를 왼쪽 → 오른쪽으로 1초(옅게)
    if (t >= nextGull && t < duration - 3 && !reduced.matches) {
     nextGull = t + 6 + Math.random() * 6;
     const buttons = screen.querySelectorAll('.rp-btn'), sr = stage.getBoundingClientRect();
-    if (buttons.length) { const b = buttons[Math.floor(Math.random() * buttons.length)].getBoundingClientRect(), x = b.left - sr.left, y = b.top - sr.top;
-     shadow.style.setProperty('--x0', (x - b.width * .9).toFixed(0) + 'px'); shadow.style.setProperty('--x1', (x + b.width * 1.1).toFixed(0) + 'px'); shadow.style.top = (y + b.height * .3).toFixed(0) + 'px'; shadow.style.width = (b.width * .8).toFixed(0) + 'px';
+    if (buttons.length) { const bb = buttons[Math.floor(Math.random() * buttons.length)].getBoundingClientRect(), x = bb.left - sr.left, y = bb.top - sr.top;
+     shadow.style.setProperty('--x0', (x - bb.width * .9).toFixed(0) + 'px'); shadow.style.setProperty('--x1', (x + bb.width * 1.1).toFixed(0) + 'px'); shadow.style.top = (y + bb.height * .3).toFixed(0) + 'px'; shadow.style.width = (bb.width * .8).toFixed(0) + 'px';
      shadow.classList.remove('is-on'); void shadow.offsetWidth; shadow.classList.add('is-on'); }
    }
   }
@@ -66,11 +97,8 @@
     g.style.background = ['#f4d28f', '#e8bd6c', '#fbe3b0', '#d9a75a'][i % 4]; g.classList.remove('is-on'); void g.offsetWidth; g.classList.add('is-on');
    }
   }
-  function hit(lane, grade, n, L) {
-   sand(lane, grade, L);
-   if (n && n.ball) { const h = holeTop(L || lastL, lane); if (h) { const tag = document.createElement('b'); tag.className = 'rp-ball-bonus'; tag.textContent = '×2'; tag.style.left = h.x + 'px'; tag.style.top = (h.y - h.w * .9) + 'px'; layer.appendChild(tag); setTimeout(() => tag.remove(), 950); } }
-  }
-  return { start, stop, pause, frame, hit };
+  function hit(lane, grade, n, L) { sand(lane, grade, L); }
+  return { start, stop, pause, frame, hit, sand, ballDue, ballHit, dbg: () => ({ balls: balls.map(b => ({ lane: b.lane, at: +b.at.toFixed(2), state: b.state })), windStart }) };
  }
  root.MoleGame = root.MoleGame || {}; root.MoleGame.RhythmBeachExtras = { create };
 })(window);
