@@ -204,7 +204,8 @@
 // V1855 C: new perm hair (beach #3 wind+jump, rhythm entry friend, whack moles), pink result popup boxes.
 // V1856 C: beach wind left-to-right for all hair, perm flutter (no wriggle), straw hat brim sways.
 // V1857 C: beach extras (sand, wave beat, sunset, gull shadow, beach ball x2, strong wind, splash words, wave progress), stronger hair wind, perm head-bone fix, neon exit silence fix.
-const CACHE = 'mole-game-v1857-C';
+// V1858 C: clear the saved (already fixed) bGame.silence error line once.
+const CACHE = 'mole-game-v1858-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.

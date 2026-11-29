@@ -205,6 +205,14 @@
         localStorage.setItem('mole.diag.clearCombo1100After1448G', '1');
       }
     } catch (e) { /* Storage may be unavailable. */ }
+    // V1858 C 사용자: '에러 메세지 떠 있는데' — bGame.silence 오류(V1849~V1856, 리듬팡 팝업에서 나갈 때)는 V1857 C 에서 고침 → 남은 기록 1회 지움
+    try {
+      if (!localStorage.getItem('mole.diag.bGameSilence1858C')) {
+        diag = diag.filter((line) => !/bGame.silence is not a function/.test(line));
+        localStorage.setItem('mole.diag', JSON.stringify(diag));
+        localStorage.setItem('mole.diag.bGameSilence1858C', '1');
+      }
+    } catch (e) { /* Storage may be unavailable. */ }
     // V1399 C 사용자: '에러 메세지 확인 후 조치하고 메세지 지워' — ResizeObserver 오류(무기화면 크기 맞춤)는 V1398 C 에서 고침 → 남은 기록 1회 전부 지움.
     // V1511: fitLefts now ignores incomplete/detached preview pages. Archive only this resolved error once.
     try {
