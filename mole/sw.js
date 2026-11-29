@@ -194,7 +194,8 @@
 // V1845 C: straight brows a little lower.
 // V1846 C: neon dancer wears base costume (navy skirt vest, sunglasses, gold), skirt sway, vest lifts with arms.
 // V1847 C: neon costume black + neon piping, purple star sunglasses with hit glint, necklace behind vest, hop arm lower.
-const CACHE = 'mole-game-v1847-C';
+// V1848 C: brighter loading screen, neon sunglasses pink star / green round random, glowing neon piping.
+const CACHE = 'mole-game-v1848-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.

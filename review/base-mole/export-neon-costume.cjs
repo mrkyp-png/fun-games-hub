@@ -8,7 +8,9 @@ const load = file => { const b = fs.readFileSync(file); return R.parseGLB(b.buff
 const src = load(process.argv[2]), s = src.json, srcRig = R.prepare(src);
 const base = load(path.resolve(__dirname, '../../mole/assets/characters-v1692/mole-clay-v47-smile.glb'));
 const names = base.json.skins[0].joints.map(n => base.json.nodes[n].name);
-const P = [], N = [], C = [], J = [], W = [], H = [], I = [];
+// V1848 C 사용자: 선글라스 2벌(노랑 별·초록 동그라미)을 게임에서 무작위로 → 옷 / 별 / 동그라미를 각각 다른 부품(primitive)으로, extras.glass 로 구분
+const buckets = { '': mk(), star: mk(), round: mk() };
+function mk() { return { P: [], N: [], C: [], J: [], W: [], H: [], I: [] }; }
 // 옷자락 흔들림용(V1846 C 사용자): 허리 높이·밑단 높이(모델 좌표 y=위, z=앞), 8방향
 const SKIRT_WAIST = 1.0, SECTORS = 8;
 let SKIRT_HEM = Infinity;
@@ -20,6 +22,7 @@ for (const node of s.nodes) {
   for (const prim of s.meshes[node.mesh].primitives) {
     const sj = R.accessor(src, prim.attributes.JOINTS_0), jointName = s.nodes[skin.joints[sj[0]]].name, neck = /^(Gold necklace|Note bail|Gold note)/.test(node.name), joint = neck ? names.length + SECTORS : names.indexOf(jointName); // 목걸이·음표 = 몸통 그대로 따르는 별도 뼈(조끼가 팔 따라 올라가도 목걸이는 제자리)
     if (joint < 0) throw Error('joint ' + node.name);
+    const tag = /^Sunglass star/.test(node.name) ? 'star' : /^Sunglass round/.test(node.name) ? 'round' : '', { P, N, C, J, W, H, I } = buckets[tag];
     const pos = R.accessor(src, prim.attributes.POSITION), nor = R.accessor(src, prim.attributes.NORMAL), col = s.materials[prim.material].pbrMetallicRoughness.baseColorFactor, off = P.length / 3;
     for (let i = 0; i < pos.length / 3; i++) {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
@@ -34,7 +37,7 @@ for (const node of s.nodes) {
     for (const k of R.accessor(src, prim.indices)) I.push(k + off);
   }
 }
-const json = { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: 'Costume_Skinned', mesh: 0 }], meshes: [{ primitives: [{ attributes: {}, indices: 0 }] }], accessors: [], bufferViews: [], buffers: [] };
+const json = { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: [0] }], nodes: [{ name: 'Costume_Skinned', mesh: 0 }], meshes: [{ primitives: [] }], accessors: [], bufferViews: [], buffers: [] };
 const chunks = []; let offset = 0;
 function add(arr, type, comp, target, minmax) {
   const data = comp === 5125 ? new Uint32Array(arr) : comp === 5123 ? new Uint16Array(arr) : new Float32Array(arr), bytes = Buffer.from(data.buffer), pad = (4 - offset % 4) % 4;
@@ -44,9 +47,13 @@ function add(arr, type, comp, target, minmax) {
   if (minmax) { acc.min = [0, 1, 2].map(k => Math.min(...arr.filter((_, i) => i % 3 === k))); acc.max = [0, 1, 2].map(k => Math.max(...arr.filter((_, i) => i % 3 === k))); }
   return json.accessors.push(acc) - 1;
 }
-const prim = json.meshes[0].primitives[0];
-prim.indices = add(I, 'SCALAR', 5125, 34963);
-prim.attributes = { POSITION: add(P, 'VEC3', 5126, 34962, true), NORMAL: add(N, 'VEC3', 5126, 34962), COLOR_0: add(C, 'VEC4', 5126, 34962), JOINTS_0: add(J, 'VEC4', 5123, 34962), WEIGHTS_0: add(W, 'VEC4', 5126, 34962), _HAND: add(H, 'SCALAR', 5126, 34962) };
+let total = 0;
+for (const [tag, { P, N, C, J, W, H, I }] of Object.entries(buckets)) {
+  if (!I.length) continue; total += P.length / 3;
+  const prim = { indices: add(I, 'SCALAR', 5125, 34963), attributes: { POSITION: add(P, 'VEC3', 5126, 34962, true), NORMAL: add(N, 'VEC3', 5126, 34962), COLOR_0: add(C, 'VEC4', 5126, 34962), JOINTS_0: add(J, 'VEC4', 5123, 34962), WEIGHTS_0: add(W, 'VEC4', 5126, 34962), _HAND: add(H, 'SCALAR', 5126, 34962) } };
+  if (tag) prim.extras = { glass: tag };
+  json.meshes[0].primitives.push(prim);
+}
 json.buffers.push({ byteLength: offset });
 const desc = Buffer.from(JSON.stringify(json)), jp = Buffer.alloc((desc.length + 3) & ~3, 0x20); desc.copy(jp);
 const bin = Buffer.concat(chunks), bp = Buffer.alloc((bin.length + 3) & ~3); bin.copy(bp);
@@ -54,4 +61,4 @@ const head = Buffer.alloc(12); head.write('glTF'); head.writeUInt32LE(2, 4); hea
 const jh = Buffer.alloc(8); jh.writeUInt32LE(jp.length); jh.write('JSON', 4); const bh = Buffer.alloc(8); bh.writeUInt32LE(bp.length); bh.write('BIN\0', 4);
 const out = path.resolve(__dirname, '../../mole/assets/home3d/mole-costume-base-vest.glb');
 fs.writeFileSync(out, Buffer.concat([head, jh, jp, bh, bp]));
-console.log('saved', out, 'vertices', P.length / 3);
+console.log('saved', out, 'vertices', total, 'parts', json.meshes[0].primitives.length);

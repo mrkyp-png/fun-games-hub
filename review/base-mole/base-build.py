@@ -268,58 +268,59 @@ for k in (0, len(neck) - 1):  # 카라 앞 끝단 마감(사용자 지시 — �
     tube("Stand collar end " + str(k), [collar_points[2 * k], collar_points[2 * k + 1]], .016, piping_pink)
 
 
-# 기본 두더지 액세서리 — 금(목걸이·팔찌·음표), 테 없는 동그란 선글라스(콧등에 걸침)
-gold = material("Base · gold", "F2BE4A", .28, .85)
-shade = material("Base · round sunglass lens", "1B2330", .12, .2)
-if os.environ.get("GLASS", "star") != "round":  # 사용자: 색 있는 반투명 렌즈(눈이 비쳐 보이게)
-    shade = material("Base · tinted lens", "C04BD6", .1, .1)
-    shade.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = .72
-    shade.diffuse_color = (*shade.diffuse_color[:3], .72)
-    if hasattr(shade, "surface_render_method"): shade.surface_render_method = "BLENDED"
+# 기본 두더지 액세서리 — 금(목걸이·음표·반지), 테 없는 반투명 선글라스(콧등에 걸침)
 import os
-GLASS = os.environ.get("GLASS", "star")  # 사용자 선택: 별  # round(기존) / round2(2배) / star(별)
-for side, sx in (("L", -1), ("R", 1)):
-    if GLASS == "round":
-        center, normal, R_out = Vector((.27 * sx, -.765, 2.11)), Vector((.18 * sx, -.97, -.12)).normalized(), .165
-    else:
-        R_out = .32 if GLASS == "round2" else .30
-        low = R_out if GLASS == "round2" else R_out * .81  # 렌즈 맨 아래까지 거리(별은 아래 두 꼭짓점)
-        center, normal = Vector((.36 * sx, -.80, 1.945 + low)), Vector((.32 * sx, -.94, -.10)).normalized()  # 사용자: 코와 겹치지 않게 — 맨 아래는 기존 렌즈 아래(1.945) 그대로, 위로 키움
-    if GLASS == "star":
-        # 별 모양 렌즈(꼭짓점 5개, 위로 한 꼭짓점), 두께 .03
-        turn_s = sx * pi * 23 / 180  # 사용자: 왼쪽 렌즈는 시계 반대, 오른쪽은 시계 방향 18+5=23도 → 별의 안쪽 홈이 코 쪽(연결테 자리)
-        pts2 = [((R_out if k % 2 == 0 else R_out * .45) * sin(pi * k / 5 + turn_s), (R_out if k % 2 == 0 else R_out * .45) * cos(pi * k / 5 + turn_s)) for k in range(10)]
-        verts = [(x, -.015, z) for x, z in pts2] + [(x, .015, z) for x, z in pts2] + [(0, -.015, 0), (0, .015, 0)]
-        faces = [(20, k, (k + 1) % 10) for k in range(10)] + [(21, 10 + (k + 1) % 10, 10 + k) for k in range(10)] + [(k, 10 + k, 10 + (k + 1) % 10, (k + 1) % 10) for k in range(10)]
-        data = bpy.data.meshes.new("Sunglass lens " + side)
-        data.from_pydata(verts, [], faces)
-        data.update()
-        obj = bpy.data.objects.new("Sunglass lens " + side, data)
-        scene.collection.objects.link(obj)
-        obj.rotation_euler = normal.to_track_quat("-Y", "Z").to_euler()
-        obj.location = center
-        activate(obj)
-        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    else:
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, location=center)
-        obj = bpy.context.object
-        obj.name = "Sunglass lens " + side
-        obj.rotation_euler = normal.to_track_quat("-Y", "Z").to_euler()
-        obj.scale = (R_out, .03, R_out)
-        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-    bind(obj, "Head", shade)
-if GLASS == "round":
-    tube("Sunglass bridge", [(-.11, -.772, 2.115), (-.05, -.8, 2.13), (.05, -.8, 2.13), (.11, -.772, 2.115)], .014, gold, "Head")
-else:
+gold = material("Base · gold", "F2BE4A", .28, .85)
+GLASS = os.environ.get("GLASS", "both")  # 사용자: 별(노랑, 1.2배)·큰 동그라미(초록) 두 가지 — both = 둘 다 만들어 게임에서 무작위로 씀
+
+
+def tinted(name, hex_code):
+    m = material(name, hex_code, .1, .1)
+    m.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = .72  # 투명도 지금 그대로(사용자)
+    m.diffuse_color = (*m.diffuse_color[:3], .72)
+    if hasattr(m, "surface_render_method"): m.surface_render_method = "BLENDED"
+    return m
+
+
+for kind in (("star", "round2") if GLASS == "both" else (GLASS,)):
+    shade = tinted("Base · star lens", os.environ.get("STAR_COLOR", "FF3DB8")) if kind == "star" else tinted("Base · round lens green", "3DDC84")  # 사용자: 별 = 추천대로 형광 분홍
+    tag = "star" if kind == "star" else "round"
+    R_out = .32 if kind == "star" else .28  # 사용자: 위쪽이 머리카락과 겹침 → 조금 줄임(별 .36→.32, 동그라미 .32→.28), 아래 끝은 그대로
+    low = R_out * .81 if kind == "star" else R_out  # 렌즈 맨 아래까지 거리(별은 아래 두 꼭짓점)
+    for side, sx in (("L", -1), ("R", 1)):
+        center, normal = Vector((.36 * sx, -.80, 1.945 + low)), Vector((.32 * sx, -.94, -.10)).normalized()  # 코와 겹치지 않게 아래 끝 1.945 고정, 위로 키움
+        name = f"Sunglass {tag} lens {side}"
+        if kind == "star":
+            turn_s = sx * pi * 23 / 180  # 왼쪽 시계 반대·오른쪽 시계 방향 23도 → 안쪽 홈이 코 쪽
+            pts2 = [((R_out if k % 2 == 0 else R_out * .45) * sin(pi * k / 5 + turn_s), (R_out if k % 2 == 0 else R_out * .45) * cos(pi * k / 5 + turn_s)) for k in range(10)]
+            verts = [(x, -.015, z) for x, z in pts2] + [(x, .015, z) for x, z in pts2] + [(0, -.015, 0), (0, .015, 0)]
+            faces = [(20, k, (k + 1) % 10) for k in range(10)] + [(21, 10 + (k + 1) % 10, 10 + k) for k in range(10)] + [(k, 10 + k, 10 + (k + 1) % 10, (k + 1) % 10) for k in range(10)]
+            data = bpy.data.meshes.new(name)
+            data.from_pydata(verts, [], faces)
+            data.update()
+            obj = bpy.data.objects.new(name, data)
+            scene.collection.objects.link(obj)
+            obj.rotation_euler = normal.to_track_quat("-Y", "Z").to_euler()
+            obj.location = center
+            activate(obj)
+            bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        else:
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, location=center)
+            obj = bpy.context.object
+            obj.name = name
+            obj.rotation_euler = normal.to_track_quat("-Y", "Z").to_euler()
+            obj.scale = (R_out, .03, R_out)
+            bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        bind(obj, "Head", shade)
     # 연결테: 두 렌즈 안쪽(코 쪽) 끝을 이음 — 별은 안쪽 홈, 동그라미는 안쪽 가장자리
     ends = []
     for side in ("L", "R"):
-        lens_obj = bpy.data.objects["Sunglass lens " + side]
+        lens_obj = bpy.data.objects[f"Sunglass {tag} lens {side}"]
         vs = [lens_obj.matrix_world @ v.co for v in lens_obj.data.vertices]
-        ends.append(min(vs, key=lambda p: abs(p.x) + (abs(p.z - 2.2) * .3 if GLASS == "round2" else 0)))
+        ends.append(min(vs, key=lambda p: abs(p.x) + (abs(p.z - 2.2) * .3 if kind != "star" else 0)))
     a_, b_ = ends
     mid_z, mid_y = max(a_.z, b_.z) + .02, min(a_.y, b_.y) - .03
-    tube("Sunglass bridge", [tuple(a_), (a_.x * .4, mid_y, mid_z), (b_.x * .4, mid_y, mid_z), tuple(b_)], .016, gold, "Head")
+    tube(f"Sunglass {tag} bridge", [tuple(a_), (a_.x * .4, mid_y, mid_z), (b_.x * .4, mid_y, mid_z), tuple(b_)], .016, gold, "Head")
 
 # 굵은 금목걸이: 목 둘레(뒤는 높게, 앞은 가슴으로 V자) — 몸통 겉면에서 조금 띄움
 chain = []

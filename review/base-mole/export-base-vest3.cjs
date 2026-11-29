@@ -19,7 +19,7 @@ const load = p => { const b = read(p); return R.parseGLB(b.buffer.slice(b.byteOf
   // 부품을 (붙은 뼈, 재질)별로 모음 — 조끼·카라·단추(몸통), 선글라스(머리), 금목걸이·음표(몸통), 금팔찌(팔뚝)
   const groups = new Map();
   for (const node of s.nodes) {
-    if (node.mesh === undefined || !/^(Short open work vest|Bound |Vest button|Buttonhole|Stand collar|Sunglass|Gold )/.test(node.name) || node.name === 'Gold bracelet') continue; // 사용자: 팔찌 삭제
+    if (node.mesh === undefined || !/^(Short open work vest|Bound |Vest button|Buttonhole|Stand collar|Sunglass|Gold )/.test(node.name) || node.name === 'Gold bracelet' || /^Sunglass round/.test(node.name)) continue; // 사용자: 팔찌 삭제 / 바탕화면 기본 두더지는 별 선글라스만
     const skin = srcRig.skins[node.skin];
     for (const prim of s.meshes[node.mesh].primitives) {
       const J = R.accessor(src, prim.attributes.JOINTS_0), joint = J[0], jname = s.nodes[skin.joints[joint]].name, key = jname + '|' + prim.material;
@@ -34,7 +34,7 @@ const load = p => { const b = read(p); return R.parseGLB(b.buffer.slice(b.byteOf
   for (const gr of groups.values()) {
     const joint = g.nodes.findIndex(n => n.name === gr.jname); if (joint < 0) throw Error('joint ' + gr.jname);
     const pbr = gr.material.pbrMetallicRoughness;
-    const mat = g.materials.push({ name: 'Costume · ' + gr.material.name, pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: pbr.metallicFactor ?? 0, roughnessFactor: pbr.roughnessFactor ?? .55 } }) - 1;
+    const mat = g.materials.push({ name: 'Costume · ' + gr.material.name, pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, pbr.baseColorFactor?.[3] ?? 1], metallicFactor: pbr.metallicFactor ?? 0, roughnessFactor: pbr.roughnessFactor ?? .55 }, ...(gr.material.alphaMode ? { alphaMode: gr.material.alphaMode } : {}) }) - 1; // 반투명 렌즈 유지
     const mesh = g.meshes.push({ name: 'Costume ' + gr.material.name, primitives: [{ attributes: { POSITION: put(gr.P, 'VEC3', 5126, 34962, true), NORMAL: put(gr.N, 'VEC3', 5126, 34962), COLOR_0: put(gr.C, 'VEC4', 5126, 34962) }, indices: put(gr.I, 'SCALAR', 5125, 34963), material: mat }] }) - 1;
     const child = g.nodes.push({ name: 'Costume_' + gr.jname + '_' + gr.material.name, mesh }) - 1;
     (g.nodes[joint].children = g.nodes[joint].children || []).push(child);
