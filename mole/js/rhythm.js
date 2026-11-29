@@ -91,6 +91,7 @@
     var statusFx = MG.RhythmStatusFx.create(el), buttonWaves=[];
     var beachVisual = MG.RhythmBeach.create(el), targetLanes=[], targetCue=[0,0,0,0], perfectWords=[];
     var beachMoles = MG.RhythmBeachMoles.create(stage);
+    var beachExtras = MG.RhythmBeachExtras ? MG.RhythmBeachExtras.create(el, stage, beachMoles, beachVisual) : null; // V1857 C 사용자: 비치 추가 연출·기믹
     var meta = null, buffer = null, ctx = null, src = null;
     var st = null, raf = 0;
     var countEl = $('[data-rp-count]'), frameHeads = [0,1,2,3].map(function(){return {h:{x:0,y:0,r:0},jumping:false};}), frameCues=[0,0,0,0];
@@ -208,7 +209,7 @@
       statusFx.stop(); clearButtonWaves();
       setEntryBgm(true);
       cancelEntry();
-      beachVisual.stop(); beachMoles.stop();
+      beachVisual.stop(); beachMoles.stop(); if (beachExtras) beachExtras.stop();
       updateModeSign();
       updateACombo(0,true);
       lyricTicker.clear();
@@ -604,7 +605,7 @@
         if (melBuf) { s2 = ctx.createBufferSource(); s2.buffer = melBuf; melGain = ctx.createGain(); melGain.gain.value = 1; s2.connect(melGain); melGain.connect(gameMusicGain); s2.start(musicAt); }
         src = { stop: function (w) { s1.stop(w); if (s2) s2.stop(w); } };
         resetBoss(); clearAGauge();
-        beachVisual.start(song&&song.bpm); beachMoles.setBeat(song); // V1813 C: 두더지 박자 끄덕임
+        beachVisual.start(song&&song.bpm, song&&song.firstBeat); beachMoles.setBeat(song); if (beachExtras) beachExtras.start(st.notes, buffer && buffer.duration); // V1813 C: 두더지 박자 끄덕임
         statusJudge.textContent = 'READY'; statusSeconds = -1; updateStatusTime(0);
         hud(); // (무기 풀은 위에서 생성 — 여기서 비우지 않음)
         el.querySelector('[data-rp-result]').hidden = true;
@@ -682,7 +683,7 @@
       melody(true);
       var g = n.press.grade; st.cnt[g]++; st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo);
       MG.RhythmBeachStunts.cue(st.moles[lane],st.combo,n.hitAt,7*CONFIG.jumpFrameMs/1000);
-      st.score += sharedRules.points(g, st.combo);
+      st.score += sharedRules.points(g, st.combo); if (n.ball) st.score += sharedRules.points(g, st.combo); /* V1857 C 사용자: 비치볼 = 그 노트 점수 2배 */ if (beachExtras) beachExtras.hit(lane, g, n, L);
       n.vx = (Math.random() < 0.5 ? -1 : 1) * (L.laneW * (1.5 + Math.random())); n.vy = -L.H * 1.1; n.bx = n.cx; n.by = n.cy;
       n.perfectFlight = null;
       if(g==='PERFECT'){
@@ -784,7 +785,7 @@
         dizzyEls[i].classList.toggle('is-on', t - m.hurtAt < 1.0);
         headAt(i,f,heads[i].h);heads[i].jumping=f>0&&f<6;
       }
-      beachMoles.render(t,L,heads,st.moles,7*CONFIG.jumpFrameMs/1000);
+      beachMoles.render(t,L,heads,st.moles,7*CONFIG.jumpFrameMs/1000); if (beachExtras) beachExtras.frame(t, st, L, heads);
       // V1813 C 사용자: AI 스킬 10초 = 무기가 올 때 맞춰 자동 점프
       if (st.aiUntil && t < st.aiUntil) { var aiLeft=Math.ceil(st.aiUntil - t); if (aiTimer.dataset.v !== String(aiLeft)) { aiTimer.dataset.v = String(aiLeft); aiTimer.textContent = String(aiLeft); } aiTimer.hidden = false; } else if (!aiTimer.hidden) { aiTimer.hidden = true; aiTimer.dataset.v = ''; }
       if (st.aiUntil && t < st.aiUntil) { var lead=(CONFIG.apexFrame + 0.5) * CONFIG.jumpFrameMs / 1000; st.notes.forEach(function (n) { if (n.state === 'live' && !n.aiPressed && t >= n.targetTime - lead - 0.008) { n.aiPressed = true; press(n.targetLane); } }); } else if (st.aiUntil) { st.aiUntil = 0; syncSkills(); }
@@ -858,7 +859,7 @@
 
     function gameOver(clear) {
       statusFx.stop(); clearButtonWaves();
-      beachVisual.pause(true); beachMoles.stop();
+      beachVisual.pause(true); beachMoles.stop(); if (beachExtras) beachExtras.stop();
       lyricTicker.clear();
       if (st.ended) return; st.ended = true; st.over = true; el.querySelectorAll('.rp-btn').forEach(function (b) { b.classList.remove('is-cue'); }); // 결과창 뒤 버튼 반짝임 정지
       try { src.stop(ctx.currentTime + (clear ? 0.8 : 0.05)); } catch (e) { /* 무시 */ }
@@ -897,7 +898,7 @@
     function pause(on) {
       var qc = $('[data-rp-quit-cost]'); if (qc && on) qc.textContent = '-' + quitCost();
       statusFx.pause(on);buttonWaves.forEach(function(a){if(a){if(on)a.pause();else a.play();}});
-      if(!activeB)beachVisual.pause(on);
+      if(!activeB){beachVisual.pause(on);if(beachExtras)beachExtras.pause(on);}
       lyricTicker.pause(on);
       comboAnimations.forEach(function(a){if(on)a.pause();else a.play();});
       if (activeB) {
@@ -939,11 +940,11 @@
       closing = true;
       entryGeneration++; resultSerial++; clearTimeout(entryLoadingTimer); cancelAnimationFrame(raf);
       // V1849 C 사용자: 휴대폰에서 나간 뒤 노래가 늦게 꺼짐 → 소리는 누르는 즉시 멈춤(화면 정리는 그대로 전환 끝난 뒤)
-      setEntryBgm(false); if (bGame) bGame.silence(); try { src && src.stop(); } catch (e) { /* optional audio */ }
+      setEntryBgm(false); if (bGame && bGame.silence) bGame.silence(); try { src && src.stop(); } catch (e) { /* optional audio */ }
       var cleaned = false;
       function cleanup() {
         if (cleaned) return; cleaned = true;
-        statusFx.stop(); clearButtonWaves(); setEntryBgm(false); cancelEntry(); beachVisual.stop(); beachMoles.stop();
+        statusFx.stop(); clearButtonWaves(); setEntryBgm(false); cancelEntry(); beachVisual.stop(); beachMoles.stop(); if (beachExtras) beachExtras.stop();
         updateACombo(0,true); lyricTicker.clear(); clearAGauge(); resultSerial++;
         if (bGame) bGame.stop(); activeB = false; cancelAnimationFrame(raf);
         try { src && src.stop(); } catch (e) { /* optional audio */ }
@@ -998,7 +999,7 @@
       paintTickets();
       setEntryBgm(true);
       cancelEntry();
-      beachVisual.stop(); beachMoles.stop();
+      beachVisual.stop(); beachMoles.stop(); if (beachExtras) beachExtras.stop();
       updateACombo(0,true);
       lyricTicker.clear();
       resultSerial++;

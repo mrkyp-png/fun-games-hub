@@ -98,10 +98,13 @@ function browShape(runtime,worlds,kind){
 // V1843 C 사용자: 세이프찬스 조끼도 주황 조끼와 똑같이 — 머리 위쪽 점(고글, 높이 1.95 위·머리 뼈 위주)은 머리 뼈, 나머지는 몸통 뼈에 딱 붙임(팔·머리 무게가 섞여 늘어나던 것 제거)
 // V1855 C 사용자: 파마머리 = 새 두더지(review/beach-hair 블렌더) — 옛 곱슬(털모자 같음) 부품은 curly-old 로 바꿔 안 그리고, 새 파마를 몸 스킨(머리 뼈)으로 붙인 모델을 돌려줌
 function permHair(model,perm){
- if(!perm)return model;const g=JSON.parse(JSON.stringify(model.json)),s=perm.json,bo=model.bin.length,bin=new Uint8Array(bo+perm.bin.length);bin.set(model.bin);bin.set(perm.bin,bo);
+ if(!perm)return model;const g=JSON.parse(JSON.stringify(model.json)),s=perm.json,bo=model.bin.length;let bin=new Uint8Array(bo+perm.bin.length);bin.set(model.bin);bin.set(perm.bin,bo);
  const vo=g.bufferViews.length,ao=g.accessors.length,mo=g.meshes.length,skin=g.nodes.findIndex(n=>n.name==='Mole_Clay_Skin');if(skin<0)return model;
  g.bufferViews.push(...s.bufferViews.map(v=>({...v,buffer:0,byteOffset:(v.byteOffset||0)+bo})));g.accessors.push(...s.accessors.map(a=>({...a,bufferView:a.bufferView+vo})));
  const mat=(g.materials=g.materials||[]).push({name:'Perm hair',pbrMetallicRoughness:{baseColorFactor:[1,1,1,1]}})-1;g.meshes.push(...s.meshes.map(m=>({...m,primitives:m.primitives.map(p=>({...p,material:mat,attributes:Object.fromEntries(Object.entries(p.attributes).map(([k,v])=>[k,v+ao])),...(p.indices===undefined?{}:{indices:p.indices+ao})}))})));
+ // V1857 C: 행동 두더지(음료·방귀·도둑)는 뼈 순서가 달라 5번 = 오른손 → 파마가 손을 따라감. 대상 모델의 실제 머리 뼈 번호로 다시 씀
+ const hj=g.skins[g.nodes[skin].skin].joints.findIndex(n=>g.nodes[n].name==='Head');
+ if(hj>=0)for(const m of g.meshes.slice(mo))for(const p of m.primitives){const cnt=g.accessors[p.attributes.JOINTS_0].count,data=new Uint16Array(cnt*4);for(let i=0;i<cnt;i++)data[i*4]=hj;const off=(bin.length+3)&~3,next=new Uint8Array(off+data.byteLength);next.set(bin);next.set(new Uint8Array(data.buffer),off);bin=next;const v=g.bufferViews.push({buffer:0,byteOffset:off,byteLength:data.byteLength})-1;p.attributes.JOINTS_0=g.accessors.push({bufferView:v,componentType:5123,count:cnt,type:'VEC4'})-1;}
  for(const n of g.nodes)if(n.extras?.appearanceStyle==='curly')n.extras={...n.extras,appearanceStyle:'curly-old'};
  const idx=g.nodes.push({name:'Perm_Hair',mesh:mo,skin:g.nodes[skin].skin,extras:{appearanceStyle:'curly'}})-1,parent=g.nodes.findIndex(n=>(n.children||[]).includes(skin));
  if(parent>=0)g.nodes[parent].children.push(idx);else for(const sc of g.scenes||[])if(sc.nodes.includes(skin))sc.nodes.push(idx);
