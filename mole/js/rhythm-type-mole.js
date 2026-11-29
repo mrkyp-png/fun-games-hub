@@ -182,7 +182,7 @@
   }
   // V1819 C 사용자: 브금 첫 바퀴 끝 무렵 좌우에서 가시머리(타임 키퍼)·파마머리(세이프 찬스)가 걸어와 모히칸 뒤 좌우에 서고, 두 번째 바퀴부터 같이 춤
   const AP=root.MoleGame.MoleAppearances,FRIENDS=[{style:'spiky',costume:'hold-time',side:-1,hair:[.80,.02,.02,1]},{style:'curly',costume:'safe-chance',side:1,hair:[.02,.12,.85,1]}]; // 사용자: 머리색 가시=빨강, 파마=파랑 원색(이 화면만)
-  function loadFriends(){return Promise.all([fetch(modelURL).then(r=>{if(!r.ok)throw Error('friends '+r.status);return r.arrayBuffer();}).then(R.parseGLB).then(m=>AP.prepare(m,FRIENDS.map(f=>f.style))),...FRIENDS.map(f=>AP.wornCostume(f.costume))]).catch(error=>{console.warn('Rhythm stage friends unavailable',error);return null;});}
+  function loadFriends(){return Promise.all([fetch(modelURL).then(r=>{if(!r.ok)throw Error('friends '+r.status);return r.arrayBuffer();}).then(R.parseGLB).then(m=>Promise.all([AP.prepare(m,FRIENDS.map(f=>f.style)),AP.wornCostume('perm-hair-v1855').catch(()=>null)])).then(([m,perm])=>AP.permHair(m,perm)) /* V1855 C 사용자: 파마 친구 = 새 파마머리 */,...FRIENDS.map(f=>AP.wornCostume(f.costume))]).catch(error=>{console.warn('Rhythm stage friends unavailable',error);return null;});}
   function prepare(){return Promise.all([loadModel(),AP.arcadeRepair(),loadFriends()]);}
   function makeRenderer(model,costume,friends){
     const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true});
@@ -261,7 +261,7 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
       // 사용자: 세이프 찬스 조끼가 팔 올릴 때 늘어남 → 옷(소매 없음)은 팔 뼈 대신 몸통 뼈를 따라감
       const jn=skin2>=0?model2.json.skins[model2.json.nodes[skin2].skin].joints.map(n=>model2.json.nodes[n].name):[],bodyJ=jn.indexOf('Body'),clothMap=bodyJ<0?null:jn.map((name,i)=>/^(UpperArm|Forearm|Hand|Finger|Thumb|Armpit)/.test(name)?bodyJ:i);
       FRIENDS.forEach((f,k)=>{const list=friendParts[f.style]=[];
-        model2.json.nodes.forEach((node,index)=>{if(node.mesh===undefined)return;const hair=AP.hairStyle(node);if(node.name!=='Mole_Clay_Skin'&&hair!==f.style)return;for(const primitive of model2.json.meshes[node.mesh].primitives){addPart(model2,primitive,index,f.style,list);if(hair===f.style&&f.hair)list[list.length-1].color=f.hair;}});
+        model2.json.nodes.forEach((node,index)=>{if(node.mesh===undefined)return;const hair=AP.hairStyle(node);if(node.name!=='Mole_Clay_Skin'&&hair!==f.style)return;for(const primitive of model2.json.meshes[node.mesh].primitives){addPart(model2,primitive,index,f.style,list);if(hair===f.style&&f.hair&&node.name!=='Perm_Hair')list[list.length-1].color=f.hair;}});
         worn[k]=AP.rigidWorn(model2,worn[k]); /* V1844 C 사용자: 타임키퍼 목걸이 줄도 조끼와 같은 기준(몸통 고정 + 팔 따라 위로) */
         if(worn[k]&&skin2>=0)for(const {primitive} of R.instances(worn[k])){addPart(worn[k],primitive,skin2,null,list,clothMap,f.style==='curly'?jn.indexOf('Head'):-1);list[list.length-1].vest=true;}});/* V1842 C: 세이프찬스 조끼만 팔 따라 올림(홀드타임 망토 제외) */
     }

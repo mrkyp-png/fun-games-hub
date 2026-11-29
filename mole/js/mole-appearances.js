@@ -96,6 +96,17 @@ function browShape(runtime,worlds,kind){
  return worlds;
 }
 // V1843 C 사용자: 세이프찬스 조끼도 주황 조끼와 똑같이 — 머리 위쪽 점(고글, 높이 1.95 위·머리 뼈 위주)은 머리 뼈, 나머지는 몸통 뼈에 딱 붙임(팔·머리 무게가 섞여 늘어나던 것 제거)
+// V1855 C 사용자: 파마머리 = 새 두더지(review/beach-hair 블렌더) — 옛 곱슬(털모자 같음) 부품은 curly-old 로 바꿔 안 그리고, 새 파마를 몸 스킨(머리 뼈)으로 붙인 모델을 돌려줌
+function permHair(model,perm){
+ if(!perm)return model;const g=JSON.parse(JSON.stringify(model.json)),s=perm.json,bo=model.bin.length,bin=new Uint8Array(bo+perm.bin.length);bin.set(model.bin);bin.set(perm.bin,bo);
+ const vo=g.bufferViews.length,ao=g.accessors.length,mo=g.meshes.length,skin=g.nodes.findIndex(n=>n.name==='Mole_Clay_Skin');if(skin<0)return model;
+ g.bufferViews.push(...s.bufferViews.map(v=>({...v,buffer:0,byteOffset:(v.byteOffset||0)+bo})));g.accessors.push(...s.accessors.map(a=>({...a,bufferView:a.bufferView+vo})));
+ const mat=(g.materials=g.materials||[]).push({name:'Perm hair',pbrMetallicRoughness:{baseColorFactor:[1,1,1,1]}})-1;g.meshes.push(...s.meshes.map(m=>({...m,primitives:m.primitives.map(p=>({...p,material:mat,attributes:Object.fromEntries(Object.entries(p.attributes).map(([k,v])=>[k,v+ao])),...(p.indices===undefined?{}:{indices:p.indices+ao})}))})));
+ for(const n of g.nodes)if(n.extras?.appearanceStyle==='curly')n.extras={...n.extras,appearanceStyle:'curly-old'};
+ const idx=g.nodes.push({name:'Perm_Hair',mesh:mo,skin:g.nodes[skin].skin,extras:{appearanceStyle:'curly'}})-1,parent=g.nodes.findIndex(n=>(n.children||[]).includes(skin));
+ if(parent>=0)g.nodes[parent].children.push(idx);else for(const sc of g.scenes||[])if(sc.nodes.includes(skin))sc.nodes.push(idx);
+ g.buffers=[{byteLength:bin.length}];return {json:g,bin};
+}
 function rigidWorn(model,worn){
  if(!worn)return worn;const names=model.json.skins[0].joints.map(n=>model.json.nodes[n].name),body=names.indexOf('Body'),head=names.indexOf('Head');if(body<0||head<0)return worn;
  const g=JSON.parse(JSON.stringify(worn.json));let bin=worn.bin;
@@ -110,5 +121,5 @@ function rigidWorn(model,worn){
 const faces=new WeakMap();
 function face(runtime,hurt=false){if(!faces.has(runtime)){const clip=runtime.animations.find(c=>c.name==='Smile'),smile=clip?clip.tracks.filter(t=>{const name=runtime.model.json.nodes[t.node].name;return name==='Jaw'||/^(Brow|MouthCorner|HappyEye)\.[LR]$/.test(name)||(t.path==='scale'&&/^(Eye|PainEye)\.[LR]$/.test(name))}):[];const hidden=runtime.model.json.nodes.flatMap((n,i)=>/^HappyEye\.[LR]$/.test(n.name)?[{node:i,path:'scale',times:new Float32Array([0]),values:new Float32Array([0,0,0]),width:3}]:[]);faces.set(runtime,{smile,hidden})}return faces.get(runtime)[hurt?'hidden':'smile']}
 function pose(runtime,clip,time,loop,expression,windTime,id='mohawk'){return R.pose(runtime,clip,time,loop,expression,{animation:'HairWind_'+names[id],time:windTime})}
-MG.MoleAppearances={styles,palettes,random,load,prepare,paint,materialColor,vertexColors,hairStyle,face,pose,arcadeRepair,wornCostume,costumeParts,vestLift,rigidWorn,browShape,straightBrow};
+MG.MoleAppearances={styles,palettes,random,load,prepare,paint,materialColor,vertexColors,hairStyle,face,pose,arcadeRepair,wornCostume,costumeParts,vestLift,rigidWorn,browShape,straightBrow,permHair};
 })(window);

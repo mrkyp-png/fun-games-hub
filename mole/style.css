@@ -8081,6 +8081,11 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 .rx-score { aspect-ratio: 2128 / 552; background-image: url('assets/rhythm/ui/v1372/go-score.png'); }
 .rx-best { aspect-ratio: 2172 / 324; background-image: url('assets/rhythm/ui/v1372/go-best.png'); }
 .rx-stats { aspect-ratio: 1627 / 950; background-image: url('assets/rhythm/ui/v1372/go-stats.png'); }
+/* V1855 C 사용자: 비치·네온 결과 팝업 SCORE 박스·MAX COMBO~MISS 박스 = 분홍(같은 그림 색만 파랑→분홍, 새 이름) */
+#rhythm-screen .rx-card--res .rx-score { background-image: url('assets/rhythm/ui/v1372/go-score-pink-v1855.png'); }
+#rhythm-screen .rx-card--res .rx-stats { background-image: url('assets/rhythm/ui/v1372/go-stats-pink-v1855.png'); }
+#rhythm-screen .rx-card--res .rx-best { background-image: url('assets/rhythm/ui/v1372/go-best-pink-v1855.png'); } /* 최고 기록 박스도 분홍(파란 부분만, 왕관 금색 그대로) */
+
 .rx-sub { aspect-ratio: 2170 / 332; background-image: url('assets/rhythm/ui/v1372/d-sub-blank.png'); }
 .rx-dbtn { aspect-ratio: 2170 / 520; }
 .rx-dbtn--easy { background-image: url('assets/rhythm/ui/v1372/d-easy.png'); }

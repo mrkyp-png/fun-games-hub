@@ -201,7 +201,8 @@
 // V1852 C: costume file renamed (phones kept old cached glb), lens back faces culled (even transparency).
 // V1853 C: neon sunglasses rims (star yellow, round black) like beach.
 // V1854 C: neon PERFECT pop, neon star sunglasses spin, beach #4 straw hat (jump pop + face shade).
-const CACHE = 'mole-game-v1854-C';
+// V1855 C: new perm hair (beach #3 wind+jump, rhythm entry friend, whack moles), pink result popup boxes.
+const CACHE = 'mole-game-v1855-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
