@@ -2,11 +2,16 @@
 (function(root){'use strict';
 const MG=root.MoleGame,R=root.StudioRig,AP=MG.MoleAppearances,FX=MG.RhythmBeachStunts;let modelPromise;
 function load(){if(!modelPromise)modelPromise=fetch('assets/characters-v1692/mole-clay-v47-smile.glb').then(r=>{if(!r.ok)throw Error('Beach mole model '+r.status);return r.arrayBuffer()}).then(R.parseGLB).then(m=>AP.prepare(m)).catch(e=>{modelPromise=null;throw e});return modelPromise}
+// V1849 C 사용자: 2번 가시머리 = 빨강, 3번 파마머리 = 파랑(네온 진입 화면 친구들과 같은 원색)
+const BEACH_HAIR={spiky:[.80,.02,.02,1],curly:[.02,.12,.85,1]};
+// V1849 C 사용자: 3번 도복 흰색 → 검정 도복 + 빨간 띠(글러브·소매끝 그대로)
+const DOJO_SWAP=[[[.855,.761,.558],[.028,.028,.034]],[[.687,.584,.397],[.07,.07,.08]],[[.020,.019,.026],[.80,.03,.03]],[[.242,.037,.038],[.95,.72,.2]]];
+function dojoBlack(c,w){const out=new Float32Array(c);for(let i=0;i<out.length;i+=w)for(const [from,to] of DOJO_SWAP)if(Math.abs(out[i]-from[0])<.01&&Math.abs(out[i+1]-from[1])<.01&&Math.abs(out[i+2]-from[2])<.01){out[i]=to[0];out[i+1]=to[1];out[i+2]=to[2];break;}return out;}
 function create(stage){
  let canvas,gl,rig,parts=[],program,U,A,ready=false,loading=null,lost=false,geometry=null,lastHandError=0;
  const holeBase='assets/rhythm/beach-sand-hole-v1690/';
- function prepare(){if(ready&&!lost)return Promise.resolve(true);if(!loading)loading=Promise.all([load(),fetch(holeBase+'geometry.json').then(r=>{if(!r.ok)throw Error('Hole geometry '+r.status);return r.json()}),AP.arcadeRepair(),AP.wornCostume('hold-time'),AP.wornCostume('double-hit'),AP.wornCostume('safe-chance'),fetch('assets/characters-v1727/mole-game-smile.glb').then(r=>r.ok?r.arrayBuffer():null).then(b=>b?R.parseGLB(b):null).catch(()=>null)]).then(([model,data,costume,...others])=>{const surprise=others.pop();geometry=data;return initialize(model,costume,others,surprise)}).catch(e=>{loading=null;canvas?.remove();canvas=null;throw e});return loading}
- async function initialize(model,costume,others=[],surprise=null){
+ function prepare(){if(ready&&!lost)return Promise.resolve(true);if(!loading)loading=Promise.all([load(),fetch(holeBase+'geometry.json').then(r=>{if(!r.ok)throw Error('Hole geometry '+r.status);return r.json()}),AP.arcadeRepair(),AP.wornCostume('hold-time'),AP.wornCostume('double-hit'),AP.wornCostume('safe-chance'),AP.wornCostume('base-vest'),fetch('assets/characters-v1727/mole-game-smile.glb').then(r=>r.ok?r.arrayBuffer():null).then(b=>b?R.parseGLB(b):null).catch(()=>null)]).then(([model,data,costume,...others])=>{const surprise=others.pop(),glasses=others.pop();geometry=data;return initialize(model,costume,others,surprise,glasses)}).catch(e=>{loading=null;canvas?.remove();canvas=null;throw e});return loading}
+ async function initialize(model,costume,others=[],surprise=null,glasses=null){
   if(canvas)canvas.remove();parts=[];
   canvas=document.createElement('canvas');canvas.className='rp-beach-moles-3d';canvas.setAttribute('aria-hidden','true');canvas.hidden=true;
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ready=false;stop()});canvas.addEventListener('webglcontextrestored',()=>{lost=false;loading=null;prepare().catch(console.error)});
@@ -20,7 +25,7 @@ precision highp float;in vec3 vNormal;in vec4 vColor;in float vHand;uniform vec4
   program=gl.createProgram();const shaders=[shader(gl.VERTEX_SHADER,vs),shader(gl.FRAGMENT_SHADER,fs)];for(const s of shaders)gl.attachShader(program,s);gl.linkProgram(program);for(const s of shaders)gl.deleteShader(s);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
   U=Object.fromEntries(['Model','VP','Bones','Skin','Color','HoleRect','HoleMask','HoleFront','Flash','HandsOnRim'].map(n=>[n,gl.getUniformLocation(program,'u'+(n==='Bones'?'Bones[0]':n))]));A=Object.fromEntries(['Position','Normal','Color','Joints','Weights','Hand'].map(n=>[n,gl.getAttribLocation(program,'a'+n)]));
   function attribute(name,data,width){const loc=A[name];if(loc<0)return null;const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,width,gl.FLOAT,false,0,0);return b}
-  function addPart(source,p,index,style,rigid=false,positions=null){
+  function addPart(source,p,index,style,rigid=false,positions=null,recolor=null){
    const vao=gl.createVertexArray();gl.bindVertexArray(vao);const n=source.json.accessors[p.attributes.POSITION].count;
    attribute('Position',positions||R.accessor(source,p.attributes.POSITION),3);
    attribute('Normal',R.accessor(source,p.attributes.NORMAL),3);
@@ -32,8 +37,8 @@ precision highp float;in vec3 vNormal;in vec4 vColor;in float vHand;uniform vec4
     if(source===model)for(let v=0;v<n;v++)for(let k=0;k<4;k++)if(/^(Hand|Finger[123]|Thumb)\./.test(model.json.nodes[skin.joints[joints[v*4+k]]].name))handFlags[v]+=weights[v*4+k]; // 옷은 손 예외 없음(모래 턱 뒤로 가려짐)
     attribute('Hand',handFlags,1);
    }
-   const colors=p.attributes.COLOR_0===undefined?new Float32Array(n*4).fill(1):R.accessor(source,p.attributes.COLOR_0),colorSize=p.attributes.COLOR_0===undefined?4:source.json.accessors[p.attributes.COLOR_0].type==='VEC3'?3:4;
-   const material=source.json.materials?.[p.material]||{},colorBuffer=attribute('Color',colors,colorSize),variants={};
+   let colors=p.attributes.COLOR_0===undefined?new Float32Array(n*4).fill(1):R.accessor(source,p.attributes.COLOR_0);const colorSize=p.attributes.COLOR_0===undefined?4:source.json.accessors[p.attributes.COLOR_0].type==='VEC3'?3:4;
+   if(recolor)colors=recolor(colors,colorSize);const material=source.json.materials?.[p.material]||{},colorBuffer=attribute('Color',colors,colorSize),variants={};
    if(material.name==='Head smooth tone')for(const id of AP.styles)variants[id]=attribute('Color',AP.vertexColors(source,p,id),colorSize);
    const indices=R.accessor(source,p.indices),ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(indices),gl.STATIC_DRAW);
    parts.push({vao,node:index,count:indices.length,style,material,colorBuffer,variants,colorSize,rigid});
@@ -41,7 +46,7 @@ precision highp float;in vec3 vNormal;in vec4 vColor;in float vHand;uniform vec4
   model.json.nodes.forEach((node,index)=>{
    const style=AP.hairStyle(node);
    if(node.mesh===undefined||(node.name!=='Mole_Clay_Skin'&&!style))return;
-   for(const p of model.json.meshes[node.mesh].primitives){addPart(model,p,index,style);
+   for(const p of model.json.meshes[node.mesh].primitives){addPart(model,p,index,style);if(node.name!=='Mole_Clay_Skin')parts[parts.length-1].hair=true; // 머리카락 부품(색 바꾸기용)
     // V1844 C 사용자: 1번(주황 조끼) = 곧은 일자 눈썹 — 펴진 눈썹을 따로 만들어 1번만 그것으로 그림
     if(model.json.materials?.[p.material]?.name==='Eyebrow'){parts[parts.length-1].browNormal=true;addPart(model,p,index,style,false,AP.straightBrow(model,p));parts[parts.length-1].browFlat=true;}}
   });
@@ -50,7 +55,9 @@ precision highp float;in vec3 vNormal;in vec4 vColor;in float vHand;uniform vec4
   // 옷 점마다 두더지 몸 뼈 가중치(소매=팔, 이마띠=머리) → 두더지 몸과 같은 스킨으로 그림
   // V1814 C 사용자: 점프 = 두더지팡 놀란 눈(흰자위+눈동자 'Surprise' 부품, 머리 뼈에 고정)
   if(surprise){const head=model.json.nodes.findIndex(n=>n.name==='Head');surprise.json.nodes.forEach(n=>{if(!/^Surprise /.test(n.name||'')||n.mesh===undefined)return;for(const p of surprise.json.meshes[n.mesh].primitives){addPart(surprise,p,head,null,true);const part=parts[parts.length-1];part.surprise=true;part.local=R.transform({translation:n.translation||[0,0,0],rotation:n.rotation||[0,0,0,1],scale:n.scale||[1,1,1]});}});}
-  const skinNode=model.json.nodes.findIndex(n=>n.name==='Mole_Clay_Skin');others.forEach((worn,k)=>{const vest=k!==1;if(vest)worn=AP.rigidWorn(model,worn);if(worn&&skinNode>=0)for(const {primitive} of R.instances(worn)){addPart(worn,primitive,skinNode,AP.styles[k+1]);parts[parts.length-1].vest=vest;}}); // V1844 C 사용자: 타임키퍼(목걸이)도 조끼와 같은 기준, 연타 도복(k=1)만 제외 // V1842 C: others = [홀드타임 망토, 연타 도복, 세이프찬스 조끼] — 조끼(세이프찬스)만 점프 때 올림
+  const skinNode=model.json.nodes.findIndex(n=>n.name==='Mole_Clay_Skin');others.forEach((worn,k)=>{const vest=k!==1;if(vest)worn=AP.rigidWorn(model,worn);if(worn&&skinNode>=0)for(const {primitive} of R.instances(worn)){addPart(worn,primitive,skinNode,AP.styles[k+1],false,null,k===1?dojoBlack:null);parts[parts.length-1].vest=vest;}});
+  // V1849 C 사용자: 2번 = 분홍 별, 3번 = 초록 동그라미 선글라스(네온 기본 코스튬 파일의 렌즈만, 머리 뼈 따라)
+  if(glasses&&skinNode>=0)for(const {primitive} of R.instances(glasses)){const g=primitive.extras?.glass;if(g!=='star'&&g!=='round')continue;addPart(glasses,primitive,skinNode,AP.styles[g==='star'?1:2]);} // V1844 C 사용자: 타임키퍼(목걸이)도 조끼와 같은 기준, 연타 도복(k=1)만 제외 // V1842 C: others = [홀드타임 망토, 연타 도복, 세이프찬스 조끼] — 조끼(세이프찬스)만 점프 때 올림
   for(const [slot,file] of [[0,'hole-occlusion.png'],[1,'hole-front.png']]){
    const response=await fetch(holeBase+file);if(!response.ok)throw Error('Hole layer '+response.status);
    const bitmap=await createImageBitmap(await response.blob(),{colorSpaceConversion:'none',premultiplyAlpha:slot===1?'premultiply':'none'}),texture=gl.createTexture();
@@ -122,7 +129,7 @@ precision highp float;in vec3 vNormal;in vec4 vColor;in float vHand;uniform vec4
    AP.browShape(rig,worlds,i===3?'angry':null); // V1844 C 사용자: 4번 세이프찬스 = 화난 눈썹(1번 일자 눈썹은 펴진 눈썹 부품)
    const worldsBase=worlds,vestWorlds=jumping?AP.vestLift(rig,worlds,clip).worlds:worlds; // V1842 C 사용자: 광장 조끼 기준 — 점프 때 팔꿈치 높이 따라 조끼만 위로
    for(const part of parts){if(part.style&&part.style!==id)continue;if(part.browFlat&&i!==0||part.browNormal&&i===0)continue;const worlds=part.vest?vestWorlds:worldsBase;if(part.surprise!==undefined&&part.surprise!==jumping)continue;if(jumping&&/^(Eye espresso|Clay squeezed eyes)$/.test(part.material.name||''))continue;gl.bindVertexArray(part.vao);const b=part.variants[id]||part.colorBuffer;gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.vertexAttribPointer(A.Color,part.colorSize,gl.FLOAT,false,0,0);
-    gl.uniform4fv(U.Color,AP.materialColor(part.material,id));gl.uniformMatrix4fv(U.Model,false,part.local?R.multiply(instance,R.multiply(worlds[part.node],part.local)):R.multiply(instance,worlds[part.node]));
+    gl.uniform4fv(U.Color,part.hair&&BEACH_HAIR[id]?BEACH_HAIR[id]:AP.materialColor(part.material,id));gl.uniformMatrix4fv(U.Model,false,part.local?R.multiply(instance,R.multiply(worlds[part.node],part.local)):R.multiply(instance,worlds[part.node]));
     gl.uniform1i(U.Skin,!part.rigid);if(!part.rigid)gl.uniformMatrix4fv(U.Bones,false,R.palette(rig,worlds,part.node));gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,0);
    }
   }

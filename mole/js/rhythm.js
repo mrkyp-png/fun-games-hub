@@ -938,6 +938,8 @@
       if (closing) return;
       closing = true;
       entryGeneration++; resultSerial++; clearTimeout(entryLoadingTimer); cancelAnimationFrame(raf);
+      // V1849 C 사용자: 휴대폰에서 나간 뒤 노래가 늦게 꺼짐 → 소리는 누르는 즉시 멈춤(화면 정리는 그대로 전환 끝난 뒤)
+      setEntryBgm(false); if (bGame) bGame.silence(); try { src && src.stop(); } catch (e) { /* optional audio */ }
       var cleaned = false;
       function cleanup() {
         if (cleaned) return; cleaned = true;
