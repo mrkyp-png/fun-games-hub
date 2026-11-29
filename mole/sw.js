@@ -192,7 +192,8 @@
 // V1843 C: dance vest lift by higher elbow (orange 0.7, safe chance 0.45), safe chance vest rigid like orange.
 // V1844 C: dance hop vest by higher arm, time keeper necklace like vests, straight/angry brows.
 // V1845 C: straight brows a little lower.
-const CACHE = 'mole-game-v1845-C';
+// V1846 C: neon dancer wears base costume (navy skirt vest, sunglasses, gold), skirt sway, vest lifts with arms.
+const CACHE = 'mole-game-v1846-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.

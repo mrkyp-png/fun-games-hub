@@ -3,7 +3,7 @@
 (function (root) {
  'use strict';
  const MG = root.MoleGame = root.MoleGame || {};
- const LEAD = .5, MISS_OUT = .3, SIZE = .78 * .9 /* V1827 C 사용자: 두더지 조금 작게(발 위치는 그대로) */, STYLE = 'spiky', COSTUME = 'hold-time', HAIR = [.80, .02, .02, 1];
+ const LEAD = .5, MISS_OUT = .3, SIZE = .78 * .9 /* V1827 C 사용자: 두더지 조금 작게(발 위치는 그대로) */, STYLE = 'spiky', COSTUME = 'base-vest' /* V1846 C 사용자: 기본 두더지 코스튬(청남색 치마 조끼·선글라스·금목걸이·반지) */, HAIR = [.80, .02, .02, 1];
  // 춤 조각: [클립, 시작 시각] — 0.45초 동안 2배 빠르게(0.9초 분량)
  const MOVES = [['DanceFreestyle', 1.0], ['DanceFreestyle', 6.0], ['DanceArmWave', 1.0], ['DanceHop', .5], ['DanceTwist', .5], ['DanceRobot', .5]]; // 시작 = 춤 박자 정수(클립 0.5초 = 1박)
  function create(board) {
@@ -45,7 +45,7 @@
    const buf = await (await fetch('assets/characters-v1692/mole-rhythm-dance-v2.glb')).arrayBuffer();
    const model = await AP.prepare(R.parseGLB(buf), [STYLE]), worn = await AP.wornCostume(COSTUME);
    rig = R.prepare(model); TM.addDanceVariations(rig, R);
-   const J = rig.skins[0].joints.length;
+   const J = rig.skins[0].joints.length + SKIRT_N + 1; /* V1846 C: 뼈 + 옷자락 뼈 8개 + 목걸이 뼈(몸통 그대로) */
    const vs = `#version 300 es
 precision highp float;in vec3 aPosition,aNormal;in vec4 aColor,aJoints,aWeights;uniform mat4 uModel,uVP,uBones[${J}];uniform mat3 uNormal;uniform bool uSkin;out vec3 vNormal;out vec4 vColor;
 void main(){mat4 s=mat4(1.);if(uSkin)s=aWeights.x*uBones[int(aJoints.x)]+aWeights.y*uBones[int(aJoints.y)]+aWeights.z*uBones[int(aJoints.z)]+aWeights.w*uBones[int(aJoints.w)];vec4 p=uModel*s*vec4(aPosition,1.);vNormal=normalize(uNormal*mat3(s)*aNormal);vColor=aColor;gl_Position=uVP*p;}`;
@@ -57,8 +57,9 @@ vec3 c=uColor.rgb*vColor.rgb*(.30+key*.80)*uLight+uTint*rim*.6;c=pow(clamp(c,0.,
    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
    for (const n of ['Model', 'VP', 'Normal', 'Skin', 'Color', 'Light', 'Alpha', 'Tint']) U[n] = gl.getUniformLocation(pr, 'u' + n); U.Bones = gl.getUniformLocation(pr, 'uBones[0]');
    for (const n of ['Position', 'Normal', 'Color', 'Joints', 'Weights']) A[n] = gl.getAttribLocation(pr, 'a' + n);
-   const skinNode = model.json.nodes.findIndex(n => n.name === 'Mole_Clay_Skin');
-   const jn = model.json.skins[model.json.nodes[skinNode].skin].joints.map(n => model.json.nodes[n].name), bodyJ = jn.indexOf('Body'), clothMap = jn.map((nm, i) => /^(UpperArm|Forearm|Hand|Finger|Thumb|Armpit)/.test(nm) ? bodyJ : i);
+   skinNode = model.json.nodes.findIndex(n => n.name === 'Mole_Clay_Skin'); bodyNode = model.json.nodes.findIndex(n => n.name === 'Body');
+   { const sk = rig.skins[0], bj = sk.joints.indexOf(bodyNode); bodyInvBind = sk.inverseBind.subarray(bj * 16, bj * 16 + 16); }
+   const jn = model.json.skins[model.json.nodes[skinNode].skin].joints.map(n => model.json.nodes[n].name);
    function add(source, p, node, style, map, color) {
     const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
     for (const [name, key, w] of [['Position', 'POSITION', 3], ['Normal', 'NORMAL', 3], ['Color', 'COLOR_0', 4], ['Joints', 'JOINTS_0', 4], ['Weights', 'WEIGHTS_0', 4]]) {
@@ -66,12 +67,15 @@ vec3 c=uColor.rgb*vColor.rgb*(.30+key*.80)*uLight+uTint*rim*.6;c=pow(clamp(c,0.,
      let d = name === 'Color' && style ? (AP.vertexColors(source, p, style) || R.accessor(source, a)) : R.accessor(source, a); if (name === 'Joints' && map) d = Float32Array.from(d, v => map[v] ?? v);
      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d instanceof Float32Array ? d : new Float32Array(d), gl.STATIC_DRAW); gl.enableVertexAttribArray(A[name]); gl.vertexAttribPointer(A[name], source.json.accessors[a].type === 'VEC3' ? 3 : w, gl.FLOAT, false, 0, 0);
     }
-    const idx = R.accessor(source, p.indices), ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
+    let idx = R.accessor(source, p.indices);
+    if (dropTail >= 0 && source === model) { const Jt = R.accessor(source, p.attributes.JOINTS_0), Wt = R.accessor(source, p.attributes.WEIGHTS_0), tail = v => { let b = 0; for (let k = 1; k < 4; k++) if (Wt[v * 4 + k] > Wt[v * 4 + b]) b = k; return Jt[v * 4 + b] === dropTail; }, keep = []; for (let t = 0; t < idx.length; t += 3) if (!tail(idx[t]) && !tail(idx[t + 1]) && !tail(idx[t + 2])) keep.push(idx[t], idx[t + 1], idx[t + 2]); idx = keep; } /* V1846 C: 기본 두더지처럼 꼬리 없음(긴 조끼가 덮음) */
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
     const mat = source.json.materials?.[p.material]; parts.push({ vao, node, count: idx.length, color: color || (style && mat ? AP.materialColor(mat, style) : mat?.pbrMetallicRoughness?.baseColorFactor || [1, 1, 1, 1]) });
    }
    if (A.Color >= 0) gl.vertexAttrib4f(A.Color, 1, 1, 1, 1);
-   model.json.nodes.forEach((n, i) => { if (n.mesh === undefined) return; const h = AP.hairStyle(n); if (n.name !== 'Mole_Clay_Skin' && h !== STYLE) return; for (const p of model.json.meshes[n.mesh].primitives) add(model, p, i, STYLE, null, h === STYLE ? HAIR : null); });
-   if (worn) for (const { primitive } of R.instances(worn)) add(worn, primitive, skinNode, null, clothMap);
+   const dropTail = jn.indexOf('Tail');
+   model.json.nodes.forEach((n, i) => { if (n.mesh === undefined) return; const h = AP.hairStyle(n); if (n.name !== 'Mole_Clay_Skin' && h !== STYLE) return; for (const p of model.json.meshes[n.mesh].primitives) { if (model.json.materials?.[p.material]?.name === 'Armpit cocoa fur') continue; /* V1846 C 사용자: 팔 아래 옷 밖으로 튀어나옴 = 겨드랑이 털 → 조끼 입으면 숨김 */ add(model, p, i, STYLE, null, h === STYLE ? HAIR : null); } });
+   if (worn) for (const { primitive } of R.instances(worn)) { add(worn, primitive, skinNode, null, null); parts[parts.length - 1].cloth = true; } /* V1846 C: 기본 코스튬은 부품마다 뼈 1개 고정(반지는 손가락 따라) — 팔 뼈를 몸통으로 바꾸지 않음 */
    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
    partNodes = [...new Set(parts.map(p => p.node))]; ready = true;
   }
@@ -79,7 +83,35 @@ vec3 c=uColor.rgb*vColor.rgb*(.30+key*.80)*uLight+uTint*rim*.6;c=pow(clamp(c,0.,
   let partNodes = []; const poseCache = new Map();
   function cachedPose(clip, time) {
    let f = Math.round(time * 60); if (clip === 'Idle') f %= 120; const key = clip + '|' + f; let e = poseCache.get(key); if (e) return e;
-   const ws = AP.pose(rig, clip, f / 60, true, null, f / 60, STYLE); e = new Map(); for (const node of partNodes) e.set(node, { world: ws[node], pal: R.palette(rig, ws, node) }); poseCache.set(key, e); return e;
+   const ws = AP.pose(rig, clip, f / 60, true, null, f / 60, STYLE); e = new Map(); for (const node of partNodes) e.set(node, { world: ws[node], pal: R.palette(rig, ws, node) }); e.set('body', R.multiply(ws[bodyNode], bodyInvBind)); poseCache.set(key, e); return e;
+  }
+  // V1846 C 사용자: 춤출 때 옷자락이 움직임 — 조끼 밑단 8방향 "옷자락 뼈"가 몸 움직임을 용수철처럼 한 박자 늦게 따라감(허리는 고정, 끝자락만 출렁).
+  // 계산은 휴식 자세 좌표(위 = y, 앞 = z): 0.1초 전 몸 자리를 지금 몸 기준으로 본 차이 → 그 반대쪽 옷자락이 바깥으로 들림 + 돌기(꼬기)·내려올 때 퍼짐
+  const SKIRT_N = 8, SKIRT_PIVOT = [0, 1.0, -.04], SKIRT_LAG = .1, SKIRT_MAX = .45;
+  let skinNode = -1, bodyNode = -1, bodyInvBind = null;
+  function skirtPalette(clip, time, pose) {
+   const base = pose.get(skinNode).pal, gain = root.__neonSkirtGain ?? 3 /* 사용자 비교표 '약 3' */, out = new Float32Array(base.length + (SKIRT_N + 1) * 16); out.set(base);
+   const bodyPal = base.subarray(rig.skins[0].joints.indexOf(bodyNode) * 16, rig.skins[0].joints.indexOf(bodyNode) * 16 + 16);
+   const now = pose.get('body'), prev = cachedPose(clip, time - SKIRT_LAG).get('body'), back = R.inverse(now), q = SKIRT_PIVOT;
+   const was = R.point(back, R.point(prev, q)), lag = [was[0] - q[0], was[1] - q[1], was[2] - q[2]];
+   const f0 = R.point(back, R.point(prev, [q[0], q[1], q[2] + 1])), yaw = Math.atan2(f0[0] - was[0], f0[2] - was[2]);
+   const flare = gain * .6 * Math.max(0, lag[1]), twist = Math.max(-SKIRT_MAX, Math.min(SKIRT_MAX, yaw * gain * .5));
+   const toP = R.transform({ translation: q }), fromP = R.transform({ translation: q.map(v => -v) }), turn = R.transform({ rotation: [0, Math.sin(twist / 2), 0, Math.cos(twist / 2)] });
+   for (let k = 0; k < SKIRT_N; k++) {
+    const a = k * 2 * Math.PI / SKIRT_N, nx = Math.sin(a), nz = Math.cos(a);
+    const th = Math.max(-SKIRT_MAX, Math.min(SKIRT_MAX, gain * (lag[0] * nx + lag[2] * nz) + flare) /* 몸이 있던 쪽(뒤처진 쪽) 밑단은 바깥, 반대쪽은 안쪽 */), s = Math.sin(th / 2);
+    const tilt = R.transform({ rotation: [-nz * s, 0, nx * s, Math.cos(th / 2)] }); // 축 = 바깥 방향 × 위 → 밑단이 바깥으로
+    out.set(R.multiply(bodyPal, R.multiply(toP, R.multiply(turn, R.multiply(tilt, fromP)))), (base.length / 16 + k) * 16);
+   }
+   out.set(bodyPal, (base.length / 16 + SKIRT_N) * 16); // 목걸이·음표 뼈 = 몸통 그대로(팔 따라 올리지 않음)
+   return out;
+  }
+  // V1846 C 사용자: 팔을 올리면 조끼도 같이 — 광장·진입 화면과 같은 규칙(더 높이 든 팔꿈치 기준, 통통 점프 0.6·다른 춤 0.7). 몸통·옷자락 뼈만 모양 그대로 위로(반지·손은 그대로)
+  function vestPalette(clip, time, pose, pal) {
+   const ws = AP.pose(rig, clip, Math.round(time * 60) / 60, true, null, 0, STYLE), lift = AP.vestLift(rig, ws, clip, /Jump|Hop/.test(clip) ? .6 : .7, true).lift; if (!lift) return pal;
+   const out = new Float32Array(pal), up = R.transform({ translation: [0, lift, 0] }), sk = rig.skins[0], bj = sk.joints.indexOf(bodyNode), n = sk.joints.length;
+   for (const j of [bj, ...Array.from({ length: SKIRT_N }, (_, k) => n + k)]) out.set(R.multiply(up, pal.subarray(j * 16, j * 16 + 16)), j * 16);
+   return out;
   }
   const loading = init().catch(e => { failed = true; console.warn('Neon dancers unavailable', e); });
   const GOLD = '#ffe07a'; // V1832 C 사용자: 동시 출현 색
@@ -152,9 +184,10 @@ vec3 c=uColor.rgb*vColor.rgb*(.30+key*.80)*uLight+uTint*rim*.6;c=pow(clamp(c,0.,
    gl.uniformMatrix4fv(U.VP, false, R.multiply(P, R.lookAt([0, 1.2, 8], [0, 1.1, 0])));
    const pose = cachedPose(clip, fr / FPS_S), inst = R.transform({ scale: [SIZE, SIZE, SIZE] });
    gl.uniform1f(U.Light, 1); gl.uniform1f(U.Alpha, 1); gl.uniform3fv(U.Tint, [0, 0, 0]); let lastNode = -1;
-   for (const pt of parts) { gl.bindVertexArray(pt.vao); if (pt.node !== lastNode) { lastNode = pt.node; const e = pose.get(pt.node), mm = R.multiply(inst, e.world); gl.uniformMatrix4fv(U.Model, false, mm); gl.uniformMatrix3fv(U.Normal, false, R.normals(mm)); gl.uniform1i(U.Skin, !!e.pal); if (e.pal) gl.uniformMatrix4fv(U.Bones, false, e.pal); } gl.uniform4fv(U.Color, pt.color); gl.drawElements(gl.TRIANGLES, pt.count, gl.UNSIGNED_INT, 0); }
+   const skirtPal = skirtPalette(clip, fr / FPS_S, pose), clothPal = vestPalette(clip, fr / FPS_S, pose, skirtPal);
+   for (const pt of parts) { gl.bindVertexArray(pt.vao); const key = pt.node + (pt.cloth ? 'c' : ''); if (key !== lastNode) { lastNode = key; const e = pose.get(pt.node), mm = R.multiply(inst, e.world); gl.uniformMatrix4fv(U.Model, false, mm); gl.uniformMatrix3fv(U.Normal, false, R.normals(mm)); gl.uniform1i(U.Skin, !!e.pal); if (e.pal) gl.uniformMatrix4fv(U.Bones, false, pt.node === skinNode ? (pt.cloth ? clothPal : skirtPal) : e.pal); } gl.uniform4fv(U.Color, pt.color); gl.drawElements(gl.TRIANGLES, pt.count, gl.UNSIGNED_INT, 0); }
    c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(glc, 0, 0); sprites.set(key, c); return c;
-  }  return { render, hit, miss, clear, loading, ready: () => ready };
+  }  return { render, hit, miss, clear, loading, ready: () => ready, debugSprite: (clip, time, cell) => { ensureSprites(cell); warmJobs = []; sprites.clear(); return makeSprite(clip, frameOf(clip, time)); } /* 검토용: 춤 한 장면 그림 */ };
  }
  MG.RhythmBDancers = { create };
 })(window);
