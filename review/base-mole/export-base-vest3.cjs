@@ -19,7 +19,7 @@ const load = p => { const b = read(p); return R.parseGLB(b.buffer.slice(b.byteOf
   // 부품을 (붙은 뼈, 재질)별로 모음 — 조끼·카라·단추(몸통), 선글라스(머리), 금목걸이·음표(몸통), 금팔찌(팔뚝)
   const groups = new Map();
   for (const node of s.nodes) {
-    if (node.mesh === undefined || !/^(Short open work vest|Bound |Vest button|Buttonhole|Stand collar|Sunglass|Gold )/.test(node.name) || node.name === 'Gold bracelet' || /^Sunglass round/.test(node.name)) continue; // 사용자: 팔찌 삭제 / 바탕화면 기본 두더지는 별 선글라스만
+    if (node.mesh === undefined || !/^(Short open work vest|Bound |Vest button|Buttonhole|Stand collar|Sunglass|Gold )/.test(node.name) || node.name === 'Gold bracelet' || /^Sunglass round|^Sunglass star rim/.test(node.name)) continue; // 사용자: 팔찌 삭제 / 바탕화면 기본 두더지는 별 선글라스만
     const skin = srcRig.skins[node.skin];
     for (const prim of s.meshes[node.mesh].primitives) {
       const J = R.accessor(src, prim.attributes.JOINTS_0), joint = J[0], jname = s.nodes[skin.joints[joint]].name, key = jname + '|' + prim.material;

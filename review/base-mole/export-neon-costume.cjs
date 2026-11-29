@@ -9,7 +9,7 @@ const src = load(process.argv[2]), s = src.json, srcRig = R.prepare(src);
 const base = load(path.resolve(__dirname, '../../mole/assets/characters-v1692/mole-clay-v47-smile.glb'));
 const names = base.json.skins[0].joints.map(n => base.json.nodes[n].name);
 // V1848 C 사용자: 선글라스 2벌(노랑 별·초록 동그라미)을 게임에서 무작위로 → 옷 / 별 / 동그라미를 각각 다른 부품(primitive)으로, extras.glass 로 구분
-const buckets = { '': mk(), star: mk(), round: mk() };
+const buckets = { '': mk(), star: mk(), round: mk(), starRim: mk(), roundRim: mk() }; // starRim = 비치 전용 별 노랑 테두리(네온은 glass 이름이 달라 자동으로 안 그림)
 function mk() { return { P: [], N: [], C: [], J: [], W: [], H: [], I: [] }; }
 // 옷자락 흔들림용(V1846 C 사용자): 허리 높이·밑단 높이(모델 좌표 y=위, z=앞), 8방향
 const SKIRT_WAIST = 1.0, SECTORS = 8;
@@ -22,7 +22,7 @@ for (const node of s.nodes) {
   for (const prim of s.meshes[node.mesh].primitives) {
     const sj = R.accessor(src, prim.attributes.JOINTS_0), jointName = s.nodes[skin.joints[sj[0]]].name, neck = /^(Gold necklace|Note bail|Gold note)/.test(node.name), joint = neck ? names.length + SECTORS : names.indexOf(jointName); // 목걸이·음표 = 몸통 그대로 따르는 별도 뼈(조끼가 팔 따라 올라가도 목걸이는 제자리)
     if (joint < 0) throw Error('joint ' + node.name);
-    const tag = /^Sunglass star/.test(node.name) ? 'star' : /^Sunglass round/.test(node.name) ? 'round' : '', { P, N, C, J, W, H, I } = buckets[tag];
+    const tag = /^Sunglass round rim/.test(node.name) ? 'roundRim' : /^Sunglass star rim/.test(node.name) ? 'starRim' : /^Sunglass star/.test(node.name) ? 'star' : /^Sunglass round/.test(node.name) ? 'round' : '', { P, N, C, J, W, H, I } = buckets[tag];
     const pos = R.accessor(src, prim.attributes.POSITION), nor = R.accessor(src, prim.attributes.NORMAL), col = s.materials[prim.material].pbrMetallicRoughness.baseColorFactor, off = P.length / 3;
     for (let i = 0; i < pos.length / 3; i++) {
       const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];

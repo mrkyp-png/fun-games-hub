@@ -271,6 +271,8 @@ for k in (0, len(neck) - 1):  # 카라 앞 끝단 마감(사용자 지시 — �
 # 기본 두더지 액세서리 — 금(목걸이·음표·반지), 테 없는 반투명 선글라스(콧등에 걸침)
 import os
 gold = material("Base · gold", "F2BE4A", .28, .85)
+star_rim_mat = material("Base · star rim yellow", "FFE14A", .3)
+round_rim_mat = material("Base · round rim black", "141418", .3)
 GLASS = os.environ.get("GLASS", "both")  # 사용자: 별(노랑, 1.2배)·큰 동그라미(초록) 두 가지 — both = 둘 다 만들어 게임에서 무작위로 씀
 
 
@@ -288,7 +290,8 @@ for kind in (("star", "round2") if GLASS == "both" else (GLASS,)):
     R_out = .32 if kind == "star" else .28  # 사용자: 위쪽이 머리카락과 겹침 → 조금 줄임(별 .36→.32, 동그라미 .32→.28), 아래 끝은 그대로
     low = R_out * .81 if kind == "star" else R_out  # 렌즈 맨 아래까지 거리(별은 아래 두 꼭짓점)
     for side, sx in (("L", -1), ("R", 1)):
-        center, normal = Vector((.36 * sx, -.80, 1.945 + low)), Vector((.32 * sx, -.94, -.10)).normalized()  # 코와 겹치지 않게 아래 끝 1.945 고정, 위로 키움
+        # 코와 겹치지 않게 아래 끝 1.945 고정, 위로 키움 / 사용자: 별은 좌우 간격 조금 좁게(.36 → .33)
+        center, normal = Vector(((.33 if kind == "star" else .36) * sx, -.80, 1.945 + low)), Vector((.32 * sx, -.94, -.10)).normalized()
         name = f"Sunglass {tag} lens {side}"
         if kind == "star":
             turn_s = sx * pi * 23 / 180  # 왼쪽 시계 반대·오른쪽 시계 방향 23도 → 안쪽 홈이 코 쪽
@@ -304,6 +307,9 @@ for kind in (("star", "round2") if GLASS == "both" else (GLASS,)):
             obj.location = center
             activate(obj)
             bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+            # V1851 C 사용자: 별 테두리 = 밝은 노랑(비치에서만 씀 — 'Sunglass star rim' 은 내보낼 때 별도 부품 starRim)
+            rim_pts = [tuple(obj.data.vertices[q].co) for q in range(10)]
+            tube(f"Sunglass star rim {side}", rim_pts + [rim_pts[0]], .016, star_rim_mat, "Head")
         else:
             bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, location=center)
             obj = bpy.context.object
@@ -311,6 +317,10 @@ for kind in (("star", "round2") if GLASS == "both" else (GLASS,)):
             obj.rotation_euler = normal.to_track_quat("-Y", "Z").to_euler()
             obj.scale = (R_out, .03, R_out)
             bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+            # V1851 C 사용자: 동그라미 테두리 = 검정(비치에서만 씀 — roundRim 부품)
+            q_ = normal.to_track_quat("-Y", "Z")
+            ring_pts = [tuple(center + q_ @ Vector((R_out * cos(2 * pi * k / 40), 0, R_out * sin(2 * pi * k / 40)))) for k in range(41)]
+            tube(f"Sunglass round rim {side}", ring_pts, .018, round_rim_mat, "Head")
         bind(obj, "Head", shade)
     # 연결테: 두 렌즈 안쪽(코 쪽) 끝을 이음 — 별은 안쪽 홈, 동그라미는 안쪽 가장자리
     ends = []
