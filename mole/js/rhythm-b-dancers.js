@@ -47,16 +47,17 @@
    rig = R.prepare(model); TM.addDanceVariations(rig, R);
    const J = rig.skins[0].joints.length + SKIRT_N + 1; /* V1846 C: 뼈 + 옷자락 뼈 8개 + 목걸이 뼈(몸통 그대로) */
    const vs = `#version 300 es
-precision highp float;in vec3 aPosition,aNormal;in vec4 aColor,aJoints,aWeights;uniform mat4 uModel,uVP,uBones[${J}];uniform mat3 uNormal;uniform bool uSkin;out vec3 vNormal,vRest;out vec4 vColor;
-void main(){mat4 s=mat4(1.);if(uSkin)s=aWeights.x*uBones[int(aJoints.x)]+aWeights.y*uBones[int(aJoints.y)]+aWeights.z*uBones[int(aJoints.z)]+aWeights.w*uBones[int(aJoints.w)];vec4 p=uModel*s*vec4(aPosition,1.);vNormal=normalize(uNormal*mat3(s)*aNormal);vColor=aColor;vRest=aPosition;gl_Position=uVP*p;}`;
+precision highp float;in vec3 aPosition,aNormal;in vec4 aColor,aJoints,aWeights;in float aSpin;uniform mat4 uModel,uVP,uBones[${J}];uniform mat3 uNormal;uniform bool uSkin;uniform float uSpin;uniform vec3 uSpinC[2],uSpinN[2];out vec3 vNormal,vRest;out vec4 vColor;
+vec3 spin(vec3 v,vec3 n,float a){return v*cos(a)+cross(n,v)*sin(a)+n*dot(n,v)*(1.-cos(a));}
+void main(){mat4 s=mat4(1.);if(uSkin)s=aWeights.x*uBones[int(aJoints.x)]+aWeights.y*uBones[int(aJoints.y)]+aWeights.z*uBones[int(aJoints.z)]+aWeights.w*uBones[int(aJoints.w)];vec3 P=aPosition,N=aNormal;if(aSpin!=0.&&uSpin!=0.){int k=aSpin<0.?0:1;float a=uSpin*aSpin;P=uSpinC[k]+spin(P-uSpinC[k],uSpinN[k],a);N=spin(N,uSpinN[k],a);}vec4 p=uModel*s*vec4(P,1.);vNormal=normalize(uNormal*mat3(s)*N);vColor=aColor;vRest=aPosition;gl_Position=uVP*p;}`; /* V1854 C 사용자: 별 선글라스 회전 — 별(렌즈+테두리)만 각자 가운데를 축으로 좌우 거울처럼 돔(aSpin = 왼 -1 / 오른 +1, 코받침 조각은 0) */
    const fs = `#version 300 es
 precision highp float;in vec3 vNormal,vRest;in vec4 vColor;uniform vec4 uColor;uniform float uLight,uAlpha,uGlint;uniform bool uGlowOnly;uniform vec3 uTint;out vec4 frag;
 void main(){vec3 n=normalize(vNormal);float key=max(0.,dot(n,normalize(vec3(0.,.35,1.))));float rim=max(0.,dot(n,normalize(vec3(.6,.4,-.7))));
 vec3 c=uColor.rgb*vColor.rgb*(.30+key*.80)*uLight+uTint*rim*.6;vec3 vc=vColor.rgb;float mx=max(vc.r,max(vc.g,vc.b)),mn=min(vc.r,min(vc.g,vc.b)),neon=vColor.a>.99&&mx>.55&&(mx-mn)/mx>.6&&vc.b>.3?1.:0.;/* 금색(파랑 거의 없음)은 제외 — 하늘색·분홍만 *//* V1848 C 사용자: 형광 테두리·단추 = 야광(조명과 상관없이 밝게) */c=mix(c,uColor.rgb*vc*1.25,neon);if(uGlowOnly&&neon<.5)discard;c=pow(clamp(c,0.,1.),vec3(1./2.2));float a=uAlpha*vColor.a;if(vColor.a<.99&&uGlint>=0.){float u=vRest.x*.7+(vRest.y-2.2),b=exp(-pow((u-mix(-.9,.9,uGlint))/.07,2.));c=mix(c,vec3(1.),b*.9);a=max(a,b*.9);}frag=vec4(c*a,a);}`; /* V1847 C 사용자: 맞혀서 춤 시작할 때 렌즈 위로 흰 빛줄기가 비스듬히 한 번 지나감(uGlint 0→1, 끄기 -1) */ /* V1847 C: 정점색 알파 = 반투명 렌즈(보라 별 선글라스) */
    const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(x)); return x; };
    const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
-   for (const n of ['Model', 'VP', 'Normal', 'Skin', 'Color', 'Light', 'Alpha', 'Tint', 'Glint', 'GlowOnly']) U[n] = gl.getUniformLocation(pr, 'u' + n); U.Bones = gl.getUniformLocation(pr, 'uBones[0]');
-   for (const n of ['Position', 'Normal', 'Color', 'Joints', 'Weights']) A[n] = gl.getAttribLocation(pr, 'a' + n);
+   for (const n of ['Model', 'VP', 'Normal', 'Skin', 'Color', 'Light', 'Alpha', 'Tint', 'Glint', 'GlowOnly', 'Spin']) U[n] = gl.getUniformLocation(pr, 'u' + n); U.Bones = gl.getUniformLocation(pr, 'uBones[0]'); U.SpinC = gl.getUniformLocation(pr, 'uSpinC'); U.SpinN = gl.getUniformLocation(pr, 'uSpinN');
+   for (const n of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'Spin']) A[n] = gl.getAttribLocation(pr, 'a' + n);
    skinNode = model.json.nodes.findIndex(n => n.name === 'Mole_Clay_Skin'); bodyNode = model.json.nodes.findIndex(n => n.name === 'Body');
    { const sk = rig.skins[0], bj = sk.joints.indexOf(bodyNode); bodyInvBind = sk.inverseBind.subarray(bj * 16, bj * 16 + 16); }
    const jn = model.json.skins[model.json.nodes[skinNode].skin].joints.map(n => model.json.nodes[n].name);
@@ -73,9 +74,22 @@ vec3 c=uColor.rgb*vColor.rgb*(.30+key*.80)*uLight+uTint*rim*.6;vec3 vc=vColor.rg
     const mat = source.json.materials?.[p.material]; parts.push({ vao, node, count: idx.length, color: color || (style && mat ? AP.materialColor(mat, style) : mat?.pbrMetallicRoughness?.baseColorFactor || [1, 1, 1, 1]) });
    }
    if (A.Color >= 0) gl.vertexAttrib4f(A.Color, 1, 1, 1, 1);
+   if (A.Spin >= 0) gl.vertexAttrib1f(A.Spin, 0);
+   // V1854 C 사용자: 별 선글라스 회전 — 큰 조각(별 렌즈·테두리)만 돌고 코 쪽 작은 조각은 고정. 축 = 별 렌즈 면의 가운데·수직(면적 가중)
+   const spinC = new Float32Array(6), spinN = new Float32Array(6);
+   function spinAttr(src, p, pt) {
+    const P = R.accessor(src, p.attributes.POSITION), I = R.accessor(src, p.indices), n = P.length / 3, par = Int32Array.from({ length: n }, (_, i) => i);
+    const find = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; };
+    for (let t = 0; t < I.length; t += 3) { const a = find(I[t]); par[find(I[t + 1])] = a; par[find(I[t + 2])] = a; }
+    const box = new Map(); for (let v = 0; v < n; v++) { const r = find(v); let b = box.get(r); if (!b) box.set(r, b = [1e9, -1e9, 1e9, -1e9]); b[0] = Math.min(b[0], P[v * 3]); b[1] = Math.max(b[1], P[v * 3]); b[2] = Math.min(b[2], P[v * 3 + 1]); b[3] = Math.max(b[3], P[v * 3 + 1]); }
+    const s = new Float32Array(n); for (let v = 0; v < n; v++) { const b = box.get(find(v)); if (b[1] - b[0] > .15 && b[3] - b[2] > .15) s[v] = P[v * 3] < 0 ? -1 : 1; }
+    if (p.extras.glass === 'star') for (let k = 0; k < 2; k++) { const c = [0, 0, 0], nn = [0, 0, 0]; let area = 0; for (let t = 0; t < I.length; t += 3) { const [a, b, d] = [I[t], I[t + 1], I[t + 2]]; if (s[a] !== (k ? 1 : -1)) continue; const A0 = [0, 1, 2].map(j => P[a * 3 + j]), u = [0, 1, 2].map(j => P[b * 3 + j] - A0[j]), w = [0, 1, 2].map(j => P[d * 3 + j] - A0[j]), x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...x) / 2, sg = x[2] < 0 ? -1 : 1; area += l; for (let j = 0; j < 3; j++) { c[j] += l * (P[a * 3 + j] + P[b * 3 + j] + P[d * 3 + j]) / 3; nn[j] += sg * x[j]; } } const ln = Math.hypot(...nn); for (let j = 0; j < 3; j++) { spinC[k * 3 + j] = c[j] / area; spinN[k * 3 + j] = nn[j] / ln; } }
+    gl.bindVertexArray(pt.vao); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, s, gl.STATIC_DRAW); gl.enableVertexAttribArray(A.Spin); gl.vertexAttribPointer(A.Spin, 1, gl.FLOAT, false, 0, 0);
+   }
    const dropTail = jn.indexOf('Tail');
    model.json.nodes.forEach((n, i) => { if (n.mesh === undefined) return; const h = AP.hairStyle(n); if (n.name !== 'Mole_Clay_Skin' && h !== STYLE) return; for (const p of model.json.meshes[n.mesh].primitives) { if (model.json.materials?.[p.material]?.name === 'Armpit cocoa fur') continue; /* V1846 C 사용자: 팔 아래 옷 밖으로 튀어나옴 = 겨드랑이 털 → 조끼 입으면 숨김 */ add(model, p, i, STYLE, null, h === STYLE ? HAIR : null); } });
-   if (worn) for (const { primitive } of R.instances(worn)) { add(worn, primitive, skinNode, null, null); parts[parts.length - 1].cloth = true; parts[parts.length - 1].glass = primitive.extras?.glass || null; } /* V1848 C: 선글라스 2벌(star 노랑 별 / round 초록 동그라미) */ /* V1846 C: 기본 코스튬은 부품마다 뼈 1개 고정(반지는 손가락 따라) — 팔 뼈를 몸통으로 바꾸지 않음 */
+   if (worn) for (const { primitive } of R.instances(worn)) { add(worn, primitive, skinNode, null, null); parts[parts.length - 1].cloth = true; parts[parts.length - 1].glass = primitive.extras?.glass || null; if (A.Spin >= 0 && /^star(Rim)?$/.test(primitive.extras?.glass || '')) spinAttr(worn, primitive, parts[parts.length - 1]); }
+   gl.uniform3fv(U.SpinC, spinC); gl.uniform3fv(U.SpinN, spinN); /* V1848 C: 선글라스 2벌(star 노랑 별 / round 초록 동그라미) */ /* V1846 C: 기본 코스튬은 부품마다 뼈 1개 고정(반지는 손가락 따라) — 팔 뼈를 몸통으로 바꾸지 않음 */
    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
    partNodes = [...new Set(parts.map(p => p.node))]; ready = true;
   }
@@ -184,7 +198,7 @@ vec3 c=uColor.rgb*vColor.rgb*(.30+key*.80)*uLight+uTint*rim*.6;vec3 vc=vColor.rg
    gl.uniformMatrix4fv(U.VP, false, R.multiply(P, R.lookAt([0, 1.2, 8], [0, 1.1, 0])));
    const pose = cachedPose(clip, fr / FPS_S), inst = R.transform({ scale: [SIZE, SIZE, SIZE] });
    gl.uniform1f(U.Light, 1); gl.uniform1f(U.Alpha, 1); gl.uniform3fv(U.Tint, [0, 0, 0]); let lastNode = -1;
-   { /* 렌즈 반짝임: 춤 조각 시작 후 0.05~0.45초(클립 시간) 동안 빛줄기가 지나감 */ const tm = fr / FPS_S; let st = -1; for (const [c, s] of MOVES) if (c === clip && s <= tm + 1e-6 && s > st) st = s; const g = st < 0 ? -1 : (tm - st - .05) / .4; gl.uniform1f(U.Glint, g >= 0 && g <= 1 ? g : -1); }
+   { /* 렌즈 반짝임: 춤 조각 시작 후 0.05~0.45초(클립 시간) 동안 빛줄기가 지나감 */ const tm = fr / FPS_S; let st = -1; for (const [c, s] of MOVES) if (c === clip && s <= tm + 1e-6 && s > st) st = s; const g = st < 0 ? -1 : (tm - st - .05) / .4; gl.uniform1f(U.Glint, g >= 0 && g <= 1 ? g : -1); gl.uniform1f(U.Spin, glass === 'star' ? tm * Math.PI / 5 : 0); /* V1854 C 사용자: 별 천천히 회전 1초 36° — 대기 2초 반복 = 72°(별 한 칸)라 이음매 없음 */ }
    const skirtPal = skirtPalette(clip, fr / FPS_S, pose), clothPal = vestPalette(clip, fr / FPS_S, pose, skirtPal);
    for (const pt of parts) { if (pt.glass && pt.glass !== glass && pt.glass !== glass + 'Rim') continue; /* V1853 C 사용자: 비치처럼 테두리(별 노랑·동그라미 검정) */ gl.bindVertexArray(pt.vao); const key = pt.node + (pt.cloth ? 'c' : ''); if (key !== lastNode) { lastNode = key; const e = pose.get(pt.node), mm = R.multiply(inst, e.world); gl.uniformMatrix4fv(U.Model, false, mm); gl.uniformMatrix3fv(U.Normal, false, R.normals(mm)); gl.uniform1i(U.Skin, !!e.pal); if (e.pal) gl.uniformMatrix4fv(U.Bones, false, pt.node === skinNode ? (pt.cloth ? clothPal : skirtPal) : e.pal); } gl.uniform4fv(U.Color, pt.color); if (pt.glass === glass) { gl.enable(gl.CULL_FACE); gl.depthMask(false); } gl.drawElements(gl.TRIANGLES, pt.count, gl.UNSIGNED_INT, 0); if (pt.glass === glass) { gl.disable(gl.CULL_FACE); gl.depthMask(true); } } /* V1852 C: 렌즈 뒷면 겹침 막아 투명도 고르게 */
    c = document.createElement('canvas'); c.width = W; c.height = H; const cx2 = c.getContext('2d');

@@ -213,7 +213,7 @@
   function label(text,grade) {
    const el=judgeEl;el.textContent=text;el.style.visibility='';
    const parent=el.parentElement;parent.dataset.grade=grade||'';
-   parent.classList.toggle('is-judging',Boolean(grade)&&grade!=='PERFECT');
+   parent.classList.toggle('is-judging',Boolean(grade)); // V1854 C 사용자: PERFECT 도 GREAT 처럼 커지게(2.3배)
    // V1337 C: 판정마다 getAnimations()+currentTime(강제 스타일 계산, 폰 측정 최다 비용) 대신 같은 모양 애니메이션 두 개를 번갈아 걸어 재시작
    judgePop=!judgePop;parent.dataset.pop=judgePop?'1':'0';
   }
