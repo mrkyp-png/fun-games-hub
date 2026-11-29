@@ -59,6 +59,6 @@ const desc = Buffer.from(JSON.stringify(json)), jp = Buffer.alloc((desc.length +
 const bin = Buffer.concat(chunks), bp = Buffer.alloc((bin.length + 3) & ~3); bin.copy(bp);
 const head = Buffer.alloc(12); head.write('glTF'); head.writeUInt32LE(2, 4); head.writeUInt32LE(12 + 8 + jp.length + 8 + bp.length, 8);
 const jh = Buffer.alloc(8); jh.writeUInt32LE(jp.length); jh.write('JSON', 4); const bh = Buffer.alloc(8); bh.writeUInt32LE(bp.length); bh.write('BIN\0', 4);
-const out = path.resolve(__dirname, '../../mole/assets/home3d/mole-costume-base-vest.glb');
+const out = path.resolve(__dirname, '../../mole/assets/home3d/mole-costume-base-vest-v1852.glb'); // 다시 만들 때마다 이름 바꿀 것(휴대폰 그림 캐시)
 fs.writeFileSync(out, Buffer.concat([head, jh, jp, bh, bp]));
 console.log('saved', out, 'vertices', total, 'parts', json.meshes[0].primitives.length);

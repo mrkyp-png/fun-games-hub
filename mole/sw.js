@@ -198,7 +198,8 @@
 // V1849 C: rhythm exit stops music at once, beach mole 2/3 sunglasses + red/blue hair, mole 3 black dojo.
 // V1850 C: beach moles sharper (dpr cap 1.25 -> 1.6).
 // V1851 C: beach mole 3 = neon costume (pink vest, blond), beach glasses rims + jump glint, star glasses closer.
-const CACHE = 'mole-game-v1851-C';
+// V1852 C: costume file renamed (phones kept old cached glb), lens back faces culled (even transparency).
+const CACHE = 'mole-game-v1852-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
