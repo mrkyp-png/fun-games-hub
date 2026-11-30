@@ -225,7 +225,8 @@
 // V1876 C: plaza mole has body thickness when walking (real shop/rhythm walls), island slopes solid while flying.
 // V1877 C: beach FPS (no per-grain reflow, sunset written only on change), stuck sand after quitting from pause, plaza resolution adapts 1.25-2x.
 // V1878 C: portrait everywhere except the plaza and the whack game (catch-in-order stays portrait), rotate notice for rhythm/cannon.
-const CACHE = 'mole-game-v1878-C';
+// V1879 C: neon per-song moles - song 1 beach repair mole, song 2 straw-hat mole, song 4 suit (neon glasses).
+const CACHE = 'mole-game-v1879-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
