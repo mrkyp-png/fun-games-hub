@@ -15,9 +15,9 @@
   // V1869 C 사용자: 비치볼은 무기들보다 뒤(바다에 떠 있을 때 무기가 그 앞으로 지나감) → 무기 층(z 4)보다 아래 층
   const ballLayer = document.createElement('div'); ballLayer.className = 'rp-beach-balls'; ballLayer.setAttribute('aria-hidden', 'true'); const wl = stage.querySelector('[data-rp-weapons]'); stage.insertBefore(ballLayer, wl || null);
   const ballEls = Array.from({ length: 4 }, () => { const w = document.createElement('span'); w.className = 'rp-beach-ball'; w.hidden = true; const img = document.createElement('img'); img.src = BALL_SRC; img.alt = ''; w.appendChild(img); ballLayer.appendChild(w); return w; });
-  let grainAt = 0, running = false, duration = 0, windStart = -1, windOn = false, sunset = 0, nextGull = 0, lastL = null, balls = [];
+  let grainAt = 0, paused = false, lastSun = -1, running = false, duration = 0, windStart = -1, windOn = false, sunset = 0, nextGull = 0, lastL = null, balls = [];
   function start(list, songDuration, diff) {
-   stop(); running = true; duration = songDuration || 0; sunset = 0; nextGull = 6 + Math.random() * 6;
+   stop(); running = true; duration = songDuration || 0; sunset = 0; lastSun = -1; nextGull = 6 + Math.random() * 6;
    const notes = list || [];
    // 센 바람: 노트가 가장 많이 몰린 8초(곡 처음·끝 4초 제외)
    const times = notes.map(n => n.targetTime).filter(Number.isFinite).sort((a, b) => a - b); let best = -1, bestCount = 0;
@@ -31,10 +31,10 @@
    }
   }
   function stop() {
-   running = false; windOn = false; balls = []; ballEls.forEach(e => { e.hidden = true; e.classList.remove('is-sunk'); }); shadow.classList.remove('is-on'); windTag.classList.remove('is-on');
+   running = false; windOn = false; balls = []; pause(false); grains.forEach(g => { if (g._anim) { g._anim.cancel(); g._anim = null; } }); /* V1877 C 사용자: 일시정지에서 그만두면 멈춤 표시가 남아 다음 판 모래가 그 자리에 멈춰 있던 것 */ ballEls.forEach(e => { e.hidden = true; e.classList.remove('is-sunk'); }); shadow.classList.remove('is-on'); windTag.classList.remove('is-on');
    if (moles && moles.setWind) moles.setWind(0); if (visual && visual.setSunset) visual.setSunset(0);
   }
-  function pause(on) { layer.classList.toggle('is-paused', !!on); ballLayer.classList.toggle('is-paused', !!on); }
+  function pause(on) { paused = !!on; layer.classList.toggle('is-paused', paused); ballLayer.classList.toggle('is-paused', paused); grains.forEach(g => { if (g._anim && g._anim.playState !== 'finished') { if (paused) g._anim.pause(); else g._anim.play(); } }); }
   function holeTop(L, lane) { const r = L && L.holeRects && L.holeRects[lane]; return r ? { x: r.x + r.w / 2, y: r.y, w: r.w } : null; }
   // 누른 칸에 판정할 비치볼이 있으면 그 시간 차이(초)
   function ballDue(lane, apexT) { let best = null; for (const b of balls) if (b.state === 'fly' && b.lane === lane) { const d = Math.abs(apexT - b.at); if (!best || d < best.d) best = { ball: b, d }; } return best; }
@@ -52,7 +52,8 @@
    if (!running || !st) return; lastL = L;
    // 콤보 노을: 콤보 80에서 가장 진하게, 끊기면 천천히 돌아옴
    const target = Math.min(1, (st.combo || 0) / 80); sunset += (target - sunset) * (target > sunset ? .02 : .01);
-   if (visual && visual.setSunset) visual.setSunset(sunset); screen.style.setProperty('--rp-sunset', sunset.toFixed(3));
+   if (visual && visual.setSunset) visual.setSunset(sunset);
+   if (Math.abs(sunset - lastSun) > .01) { lastSun = sunset; screen.style.setProperty('--rp-sunset', sunset.toFixed(2)); } /* V1877 C: 매 프레임 화면 전체 스타일 다시 계산(fps 저하) → 값이 바뀔 때만 */
    // 센 바람
    const w = windStart >= 0 ? t - windStart : -1, k = w < 0 || w > WIND_LEN ? 0 : Math.min(1, w / RAMP, (WIND_LEN - w) / RAMP);
    if (k > 0 && !windOn) { windOn = true; if (!reduced.matches) windTag.classList.add('is-on'); }
@@ -97,8 +98,12 @@
    for (let i = 0; i < n; i++) {
     const g = grains[grainAt++ % grains.length], a = (i / (n - 1) - .5) * 2.4 + (Math.random() - .5) * .3;
     g.style.left = (top.x + (Math.random() - .5) * top.w * .5).toFixed(1) + 'px'; g.style.top = top.y.toFixed(1) + 'px';
-    g.style.setProperty('--dx', (Math.sin(a) * spread * (.5 + Math.random() * .5)).toFixed(1) + 'px'); g.style.setProperty('--dy', (-Math.cos(a) * spread * (.35 + Math.random() * .35)).toFixed(1) + 'px');
-    g.style.background = ['#f4d28f', '#e8bd6c', '#fbe3b0', '#d9a75a'][i % 4]; g.classList.remove('is-on'); void g.offsetWidth; g.classList.add('is-on');
+    g.style.background = ['#f4d28f', '#e8bd6c', '#fbe3b0', '#d9a75a'][i % 4];
+    /* V1877 C: 알갱이마다 화면 다시 재기(offsetWidth)를 하던 것 → 웹 애니메이션으로(fps 저하 원인) */
+    const dx = Math.sin(a) * spread * (.5 + Math.random() * .5), dy = -Math.cos(a) * spread * (.35 + Math.random() * .35);
+    if (g._anim) g._anim.cancel();
+    g._anim = g.animate([{ opacity: 1, transform: 'translate(0,0)' }, { opacity: 1, transform: `translate(${(dx * .8).toFixed(1)}px,${dy.toFixed(1)}px)`, offset: .6 }, { opacity: 0, transform: `translate(${dx.toFixed(1)}px,${(dy * -.2).toFixed(1)}px)` }], { duration: 550, easing: 'cubic-bezier(.2,.7,.4,1)' });
+    if (paused) g._anim.pause();
    }
   }
   function hit(lane, grade, n, L) { sand(lane, grade, L); }

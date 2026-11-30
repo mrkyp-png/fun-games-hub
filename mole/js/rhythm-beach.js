@@ -37,7 +37,7 @@
    if(!running||paused)return;
    lastTime=Math.max(0,time);
    // V1857 C 사용자: 콤보가 쌓이면 하늘·바다가 노을빛 (V1859 C 사용자: 박자 물결 삭제)
-   ocean.setSunset(sunset);sky.style.setProperty('--rp-sunset',sunset.toFixed(3));
+   ocean.setSunset(sunset);if(Math.abs(sunset-(sky._sun??-1))>.01){sky._sun=sunset;sky.style.setProperty('--rp-sunset',sunset.toFixed(2));} /* V1877 C: 값이 바뀔 때만(매 프레임 스타일 다시 계산 → fps 저하) */
    ocean.render(reduced.matches?0:lastTime);
   }
   stop();layout();return {start,stop,pause,hurt,combo,update,layout,setSunset(v){sunset=Math.max(0,Math.min(1,v));},dbg(){return {running,paused,seaHidden:sea.hidden,ocean:ocean.dbg()};}};

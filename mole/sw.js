@@ -223,7 +223,8 @@
 // V1874 C: back-of-head mohawk shows short when the hat lifts (no bald), lowest strands below the brim removed.
 // V1875 C: beach ball judged at the tap moment inside the target, shop door opens inward, plaza buildings solid while flying.
 // V1876 C: plaza mole has body thickness when walking (real shop/rhythm walls), island slopes solid while flying.
-const CACHE = 'mole-game-v1876-C';
+// V1877 C: beach FPS (no per-grain reflow, sunset written only on change), stuck sand after quitting from pause, plaza resolution adapts 1.25-2x.
+const CACHE = 'mole-game-v1877-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.

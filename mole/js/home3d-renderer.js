@@ -305,6 +305,17 @@ displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V18
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = {}, clothLag = [0, 0, 0], environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, sunQuad = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
     let retired = false, lastView, lastPose;
     const resetSize = () => { size = null; };
+    /* V1877 C 사용자: 광장이 흐림(1.25배 고정) → 2배부터 그리고 fps 가 50 아래면 0.25씩 낮춤, 여유(57+)가 길게 이어지면 다시 올림. 낮춘 단계 위로는 30초 동안 안 올림 */
+    const RES = { cap: 2, min: 1.25, max: 2, last: 0, frames: 0, time: 0, good: 0, blockAbove: 9, blockUntil: 0 };
+    function adaptRes() {
+      const t = performance.now(), dt = RES.last ? t - RES.last : 0; RES.last = t;
+      if (!dt || dt > 120) return; /* 멈췄다 다시 그릴 때는 재지 않음 */
+      RES.frames++; RES.time += dt; if (RES.time < 2000) return;
+      const fps = RES.frames * 1000 / RES.time; RES.frames = 0; RES.time = 0;
+      if (fps < 50 && RES.cap > RES.min) { RES.blockAbove = RES.cap; RES.blockUntil = t + 30000; RES.cap = Math.max(RES.min, RES.cap - .25); RES.good = 0; size = null; }
+      else if (fps >= 57) { if (++RES.good >= 3 && RES.cap < RES.max && (RES.cap + .25 < RES.blockAbove || t > RES.blockUntil)) { RES.cap += .25; RES.good = 0; size = null; } }
+      else RES.good = 0;
+    }
     const observer = root.ResizeObserver ? new root.ResizeObserver(resetSize) : null;
     if (observer) observer.observe(canvas); else root.addEventListener('resize', resetSize);
     function active() { return !retired && !!gl && !gl.isContextLost(); }
@@ -511,8 +522,9 @@ displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V18
       render(view, pose) {
         if (!active()) return;
         lastView = view; lastPose = pose;
-        // 화면 크기는 바뀔 때만 읽음(매 프레임 배치 계산 방지), 해상도는 1.25배까지(저사양 폰)
-        if (!size) { const b = canvas.getBoundingClientRect(), dpr = Math.min(root.devicePixelRatio || 1, 1.25); size = { cw: b.width, ch: b.height, w: Math.max(1, Math.round(b.width * dpr)), h: Math.max(1, Math.round(b.height * dpr)) }; }
+        // 화면 크기는 바뀔 때만 읽음(매 프레임 배치 계산 방지), 해상도는 fps 따라 1.25~2배(adaptRes)
+        adaptRes();
+        if (!size) { const b = canvas.getBoundingClientRect(), dpr = Math.min(root.devicePixelRatio || 1, RES.cap); size = { cw: b.width, ch: b.height, w: Math.max(1, Math.round(b.width * dpr)), h: Math.max(1, Math.round(b.height * dpr)) }; }
         const w = size.w, h = size.h;
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         gl.viewport(0, 0, w, h);
