@@ -201,7 +201,7 @@ vec3 P=aPosition;if(uShrink){vec3 d=P-vec3(0.,2.25,-.10);float r=length(d);vec3 
     const fragment=`#version 300 es
 precision highp float;in vec3 vNormal,vWorld;in vec4 vColor;in vec2 vUV;in float vRestY;uniform vec4 uColor;uniform float uHatShade,uLift;uniform bool uShrink;uniform bool uShadow,uBeamReady;
 uniform sampler2D uBeamTexture;uniform vec4 uBeamRects[4],uBeamAxes[4],uBeamCells[4],uCanvasFit;uniform vec3 uEmitters[4],uBeamColors[4];uniform int uBeamCount;out vec4 frag;
-void main(){if(uShrink&&vRestY<2.55&&uLift<.05)discard;if(uShadow){float r=length(vUV*2.-1.);frag=vec4(0.,0.,.03,(1.-smoothstep(.1,1.,r))*.34);return;}
+void main(){if(uShrink&&vRestY<2.55&&uLift<.7)discard;/* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 */if(uShadow){float r=length(vUV*2.-1.);frag=vec4(0.,0.,.03,(1.-smoothstep(.1,1.,r))*.34);return;}
 vec3 n=normalize(vNormal);float key=max(0.,dot(n,normalize(vec3(-.4,.85,.65))));float rim=max(0.,dot(n,normalize(vec3(.75,.35,-.65))));
 vec3 color=uColor.rgb*vColor.rgb*(.40+key*.63)+vec3(.035,.055,.10)*rim;color*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V1864 C 사용자: 모자가 뜰수록 그림자 작아지고 옅어짐 *//* V1860 C 사용자: 밀짚모자 챙 아래 얼굴 그림자(비치와 같은 값) */
 if(uBeamReady){

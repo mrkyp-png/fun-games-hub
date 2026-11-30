@@ -212,7 +212,8 @@
 // V1863 C: rhythm entry dancer mohawk like the plaza (hidden under hat, springs up while the hat hops).
 // V1864 C: pang cannon start fix (ocean shader line), hat no longer flies off on teleport, faster hat drop, hat-height face shade, spring mohawk, vest hem no longer sinks into body, brighter pink result boxes, arcade mole hides mohawk.
 // V1865 C: stone fist extra (simultaneous-hit) fists drawn opaque, same stone color.
-const CACHE = 'mole-game-v1865-C';
+// V1866 C: mohawk lower part stays hidden unless the hat is well off (no back poke while walking).
+const CACHE = 'mole-game-v1866-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
