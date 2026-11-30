@@ -1882,9 +1882,9 @@ img.gold-model-source { visibility:hidden !important; }
    "동일한 글러브로 동일 애니메이션"). 투명도 50%(사용자 지정). opacity 는 filter 로 얹어서,
    JS paint() 가 매 프레임 덮어쓰는 inline style.opacity 와 안 부딪힌다. 무적 중 황금 필터
    (.gs-invincible .lane-boxing-glove img)에도 그대로 얹히도록 더 구체적인 셀렉터로 같이 지정. */
-.lane-boxing-glove--clone img { filter: opacity(0.5) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4)); }
+.lane-boxing-glove--clone img { filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4)); }
 #game-screen.gs-invincible .lane-boxing-glove--clone img {
-  filter: opacity(0.5) sepia(1) saturate(3) brightness(0.95) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
+  filter: sepia(1) saturate(3) brightness(0.95) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
 }
 /* 지진 먼지 파동 — 기존 링/흙먼지 재사용, 갈색·조금 크게. */
 .hit-fx-ring--quake { width: 30%; border-width: 4px; animation-duration: 0.5s; }
@@ -8811,7 +8811,7 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 #game-screen.gs-alipunch.gs-weapon-enhanced[data-weapon-level="1"]:not(.gs-invincible) .lane-boxing-glove .lane-boxing-idle-art {
   filter: opacity(var(--glove-opacity, 1)) var(--weapon-glow);
 }
-#game-screen .lane-boxing-glove--clone { --glove-opacity: .5; }
+#game-screen .lane-boxing-glove--clone { --glove-opacity: 1; } /* V1865 C 사용자: 돌주먹 추가 주먹 반투명 없앰 */
 #game-screen.gs-invincible .lane-boxing-glove img,
 #game-screen.gs-alipunch.gs-invincible .game-hammer-models { filter: opacity(var(--glove-opacity, 1)) url("#game-enhance-glove-gold") var(--weapon-glow, brightness(1)); }
 .ph3-stage .has-enh { filter: drop-shadow(0 0 6px var(--enh)) drop-shadow(0 0 16px var(--enh)); } /* 사진관은 Glow 그대로 */
