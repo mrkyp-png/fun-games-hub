@@ -97,19 +97,30 @@ function browShape(runtime,worlds,kind){
 }
 // V1843 C 사용자: 세이프찬스 조끼도 주황 조끼와 똑같이 — 머리 위쪽 점(고글, 높이 1.95 위·머리 뼈 위주)은 머리 뼈, 나머지는 몸통 뼈에 딱 붙임(팔·머리 무게가 섞여 늘어나던 것 제거)
 // V1855 C 사용자: 파마머리 = 새 두더지(review/beach-hair 블렌더) — 옛 곱슬(털모자 같음) 부품은 curly-old 로 바꿔 안 그리고, 새 파마를 몸 스킨(머리 뼈)으로 붙인 모델을 돌려줌
-function permHair(model,perm){
- if(!perm)return model;const g=JSON.parse(JSON.stringify(model.json)),s=perm.json,bo=model.bin.length;let bin=new Uint8Array(bo+perm.bin.length);bin.set(model.bin);bin.set(perm.bin,bo);
+// V1860 C: 머리 뼈에 붙는 부품(파마·밀짚모자)을 몸 스킨에 붙여 새 모델로 돌려줌
+function attachHead(model,src,name,matName,extras,before){
+ const g=JSON.parse(JSON.stringify(model.json)),s=src.json,bo=model.bin.length;let bin=new Uint8Array(bo+src.bin.length);bin.set(model.bin);bin.set(src.bin,bo);
  const vo=g.bufferViews.length,ao=g.accessors.length,mo=g.meshes.length,skin=g.nodes.findIndex(n=>n.name==='Mole_Clay_Skin');if(skin<0)return model;
  g.bufferViews.push(...s.bufferViews.map(v=>({...v,buffer:0,byteOffset:(v.byteOffset||0)+bo})));g.accessors.push(...s.accessors.map(a=>({...a,bufferView:a.bufferView+vo})));
- const mat=(g.materials=g.materials||[]).push({name:'Perm hair',pbrMetallicRoughness:{baseColorFactor:[1,1,1,1]}})-1;g.meshes.push(...s.meshes.map(m=>({...m,primitives:m.primitives.map(p=>({...p,material:mat,attributes:Object.fromEntries(Object.entries(p.attributes).map(([k,v])=>[k,v+ao])),...(p.indices===undefined?{}:{indices:p.indices+ao})}))})));
+ const mat=(g.materials=g.materials||[]).push({name:matName,pbrMetallicRoughness:{baseColorFactor:[1,1,1,1]}})-1;g.meshes.push(...s.meshes.map(m=>({...m,primitives:m.primitives.map(p=>({...p,material:mat,attributes:Object.fromEntries(Object.entries(p.attributes).map(([k,v])=>[k,v+ao])),...(p.indices===undefined?{}:{indices:p.indices+ao})}))})));
  // V1857 C: 행동 두더지(음료·방귀·도둑)는 뼈 순서가 달라 5번 = 오른손 → 파마가 손을 따라감. 대상 모델의 실제 머리 뼈 번호로 다시 씀
  const hj=g.skins[g.nodes[skin].skin].joints.findIndex(n=>g.nodes[n].name==='Head');
  if(hj>=0)for(const m of g.meshes.slice(mo))for(const p of m.primitives){const cnt=g.accessors[p.attributes.JOINTS_0].count,data=new Uint16Array(cnt*4);for(let i=0;i<cnt;i++)data[i*4]=hj;const off=(bin.length+3)&~3,next=new Uint8Array(off+data.byteLength);next.set(bin);next.set(new Uint8Array(data.buffer),off);bin=next;const v=g.bufferViews.push({buffer:0,byteOffset:off,byteLength:data.byteLength})-1;p.attributes.JOINTS_0=g.accessors.push({bufferView:v,componentType:5123,count:cnt,type:'VEC4'})-1;}
- for(const n of g.nodes)if(n.extras?.appearanceStyle==='curly')n.extras={...n.extras,appearanceStyle:'curly-old'};
- const idx=g.nodes.push({name:'Perm_Hair',mesh:mo,skin:g.nodes[skin].skin,extras:{appearanceStyle:'curly'}})-1,parent=g.nodes.findIndex(n=>(n.children||[]).includes(skin));
+ if(before)before(g);
+ const idx=g.nodes.push({name,mesh:mo,skin:g.nodes[skin].skin,extras})-1,parent=g.nodes.findIndex(n=>(n.children||[]).includes(skin));
  if(parent>=0)g.nodes[parent].children.push(idx);else for(const sc of g.scenes||[])if(sc.nodes.includes(skin))sc.nodes.push(idx);
  g.buffers=[{byteLength:bin.length}];return {json:g,bin};
 }
+function permHair(model,perm){return perm?attachHead(model,perm,'Perm_Hair','Perm hair',{appearanceStyle:'curly'},g=>{for(const n of g.nodes)if(n.extras?.appearanceStyle==='curly')n.extras={...n.extras,appearanceStyle:'curly-old'};}):model;}
+// V1860 C 사용자: 광장·진입 화면 모히칸 두더지에 밀짚모자(모히칸·이마 고글은 쓰는 쪽에서 숨김)
+// V1860 C 사용자: 점프하면 모자가 머리에서 떴다가 떨어져 다시 얹힘 — 모자는 머리보다 약한 중력(7.5×머리크기/초²)으로 떠 있다가 내려옴. 크게 솟을 때만(머리크기 1.2배/초 이상) 떠오름. 반환 = 머리 위로 뜬 높이
+function hatHop(st,y,t,unit){
+ if(!(st.t>=0)||t-st.t>.25||t<st.t){st.t=t;st.py=y;st.h=y;st.v=0;return 0;}
+ const dt=t-st.t;if(dt<=0)return Math.max(0,st.h-y);const hv=(y-st.py)/dt;st.t=t;st.py=y;
+ st.v-=7.5*unit*dt;st.h+=st.v*dt;if(st.h<=y){st.h=y;st.v=hv>1.2*unit?hv*1.05:Math.max(st.v,hv);}
+ return Math.min(st.h-y,.5*unit);
+}
+function strawHat(model,hat){return hat?attachHead(model,hat,'Straw_Hat','Straw hat',{strawHat:true}):model;}
 function rigidWorn(model,worn){
  if(!worn)return worn;const names=model.json.skins[0].joints.map(n=>model.json.nodes[n].name),body=names.indexOf('Body'),head=names.indexOf('Head');if(body<0||head<0)return worn;
  const g=JSON.parse(JSON.stringify(worn.json));let bin=worn.bin;
@@ -124,5 +135,5 @@ function rigidWorn(model,worn){
 const faces=new WeakMap();
 function face(runtime,hurt=false){if(!faces.has(runtime)){const clip=runtime.animations.find(c=>c.name==='Smile'),smile=clip?clip.tracks.filter(t=>{const name=runtime.model.json.nodes[t.node].name;return name==='Jaw'||/^(Brow|MouthCorner|HappyEye)\.[LR]$/.test(name)||(t.path==='scale'&&/^(Eye|PainEye)\.[LR]$/.test(name))}):[];const hidden=runtime.model.json.nodes.flatMap((n,i)=>/^HappyEye\.[LR]$/.test(n.name)?[{node:i,path:'scale',times:new Float32Array([0]),values:new Float32Array([0,0,0]),width:3}]:[]);faces.set(runtime,{smile,hidden})}return faces.get(runtime)[hurt?'hidden':'smile']}
 function pose(runtime,clip,time,loop,expression,windTime,id='mohawk'){return R.pose(runtime,clip,time,loop,expression,{animation:'HairWind_'+names[id],time:windTime})}
-MG.MoleAppearances={styles,palettes,random,load,prepare,paint,materialColor,vertexColors,hairStyle,face,pose,arcadeRepair,wornCostume,costumeParts,vestLift,rigidWorn,browShape,straightBrow,permHair};
+MG.MoleAppearances={styles,palettes,random,load,prepare,paint,materialColor,vertexColors,hairStyle,face,pose,arcadeRepair,wornCostume,costumeParts,vestLift,rigidWorn,browShape,straightBrow,permHair,strawHat,hatHop};
 })(window);

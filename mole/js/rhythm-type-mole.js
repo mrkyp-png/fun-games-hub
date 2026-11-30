@@ -177,7 +177,7 @@
   }
   const reduced=root.matchMedia('(prefers-reduced-motion: reduce)');
   function loadModel(){
-    if(!modelPromise)modelPromise=fetch(modelURL).then(response=>{if(!response.ok)throw Error('Rhythm mole model '+response.status);return response.arrayBuffer();}).then(R.parseGLB).then(model=>root.MoleGame.MoleAppearances.prepare(model,['mohawk'])).then(model=>root.MoleGame.MoleAppearances.paint(model,'mohawk')).catch(error=>{modelPromise=null;throw error;});
+    if(!modelPromise)modelPromise=fetch(modelURL).then(response=>{if(!response.ok)throw Error('Rhythm mole model '+response.status);return response.arrayBuffer();}).then(R.parseGLB).then(model=>root.MoleGame.MoleAppearances.prepare(model,['mohawk'])).then(model=>root.MoleGame.MoleAppearances.paint(model,'mohawk')).then(model=>root.MoleGame.MoleAppearances.wornCostume('straw-hat-v1854').catch(()=>null).then(hat=>root.MoleGame.MoleAppearances.strawHat(model,hat))) /* V1860 C 사용자: 춤추는 모히칸 두더지 = 밀짚모자 */.catch(error=>{modelPromise=null;throw error;});
     return modelPromise;
   }
   // V1819 C 사용자: 브금 첫 바퀴 끝 무렵 좌우에서 가시머리(타임 키퍼)·파마머리(세이프 찬스)가 걸어와 모히칸 뒤 좌우에 서고, 두 번째 바퀴부터 같이 춤
@@ -194,16 +194,16 @@
     const vertex=`#version 300 es
 precision highp float;
 in vec3 aPosition,aNormal;in vec4 aColor,aJoints,aWeights;in vec2 aUV;
-uniform mat4 uModel,uVP,uBones[${jointCount}];uniform mat3 uNormal;uniform bool uSkin;
-out vec3 vNormal,vWorld;out vec4 vColor;out vec2 vUV;
+uniform mat4 uModel,uVP,uBones[${jointCount}];uniform mat3 uNormal;uniform bool uSkin;uniform vec4 uCloth,uHem;uniform float uClothT;
+out vec3 vNormal,vWorld;out vec4 vColor;out vec2 vUV;out float vRestY;
 void main(){mat4 s=mat4(1.);if(uSkin)s=aWeights.x*uBones[int(aJoints.x)]+aWeights.y*uBones[int(aJoints.y)]+aWeights.z*uBones[int(aJoints.z)]+aWeights.w*uBones[int(aJoints.w)];
-vec4 p=uModel*s*vec4(aPosition,1.);vWorld=p.xyz;vNormal=normalize(uNormal*mat3(s)*aNormal);vColor=aColor;vUV=aUV;gl_Position=uVP*p;}`;
+vec3 P=aPosition;if(uCloth.w>0.){bool hem=uCloth.w>2.5;float top=hem?uHem.x:1.75,bot=hem?uHem.y:.35,w=pow(clamp((top-P.y)/(top-bot),0.,1.),1.3);if(!hem)w*=smoothstep(.35,-.05,P.z);vec2 rad=normalize(P.xz-(hem?uHem.zw:vec2(0.,-.05))+vec2(1e-4));float wave=sin(uClothT*3.+P.y*4.+P.x*2.);P+=(vec3(uCloth.x,0.,hem?0.:-.04-abs(uCloth.x)*.5)*(1.+.3*wave)+vec3(0.,uCloth.y,0.)+vec3(rad.x,0.,rad.y)*uCloth.z)*w;}/* V1860 C 사용자: 조끼 밑단도(짧은 조끼 = 아래 0.4만) *//* V1860 C 사용자: 타임키퍼 망토 출렁임 — 몸 움직임보다 늦게 따라옴 */vec4 p=uModel*s*vec4(P,1.);vWorld=p.xyz;vNormal=normalize(uNormal*mat3(s)*aNormal);vColor=aColor;vUV=aUV;vRestY=aPosition.y;gl_Position=uVP*p;}`;
     const fragment=`#version 300 es
-precision highp float;in vec3 vNormal,vWorld;in vec4 vColor;in vec2 vUV;uniform vec4 uColor;uniform bool uShadow,uBeamReady;
+precision highp float;in vec3 vNormal,vWorld;in vec4 vColor;in vec2 vUV;in float vRestY;uniform vec4 uColor;uniform float uHatShade;uniform bool uShadow,uBeamReady;
 uniform sampler2D uBeamTexture;uniform vec4 uBeamRects[4],uBeamAxes[4],uBeamCells[4],uCanvasFit;uniform vec3 uEmitters[4],uBeamColors[4];uniform int uBeamCount;out vec4 frag;
 void main(){if(uShadow){float r=length(vUV*2.-1.);frag=vec4(0.,0.,.03,(1.-smoothstep(.1,1.,r))*.34);return;}
 vec3 n=normalize(vNormal);float key=max(0.,dot(n,normalize(vec3(-.4,.85,.65))));float rim=max(0.,dot(n,normalize(vec3(.75,.35,-.65))));
-vec3 color=uColor.rgb*vColor.rgb*(.40+key*.63)+vec3(.035,.055,.10)*rim;
+vec3 color=uColor.rgb*vColor.rgb*(.40+key*.63)+vec3(.035,.055,.10)*rim;color*=1.-.45*uHatShade*smoothstep(2.02,2.30,vRestY);/* V1860 C 사용자: 밀짚모자 챙 아래 얼굴 그림자(비치와 같은 값) */
 if(uBeamReady){
   vec2 pixel=vec2(gl_FragCoord.x,uCanvasFit.w-gl_FragCoord.y),design=(pixel-uCanvasFit.yz)/uCanvasFit.x;
   for(int i=0;i<4;i++){if(i>=uBeamCount)break;
@@ -224,7 +224,7 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
     gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     const U={},A={},buffers=[],vaos=[];
-    for(const name of ['Model','VP','Bones','Normal','Skin','Color','Shadow','BeamReady','BeamTexture','BeamRects','BeamAxes','BeamCells','Emitters','BeamColors','BeamCount','CanvasFit'])U[name]=gl.getUniformLocation(program,'u'+(['Bones','BeamRects','BeamAxes','BeamCells','Emitters','BeamColors'].includes(name)?name+'[0]':name));
+    for(const name of ['Model','VP','Bones','Normal','Skin','Color','HatShade','Cloth','ClothT','Hem','Shadow','BeamReady','BeamTexture','BeamRects','BeamAxes','BeamCells','Emitters','BeamColors','BeamCount','CanvasFit'])U[name]=gl.getUniformLocation(program,'u'+(['Bones','BeamRects','BeamAxes','BeamCells','Emitters','BeamColors'].includes(name)?name+'[0]':name));
     for(const name of ['Position','Normal','Color','Joints','Weights','UV'])A[name]=gl.getAttribLocation(program,'a'+name);
     function attribute(name,data,width){
       if(A[name]<0)return;
@@ -232,6 +232,8 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
       gl.enableVertexAttribArray(A[name]);gl.vertexAttribPointer(A[name],width,gl.FLOAT,false,0,0);
     }
     const parts=[];
+    // V1860 C: 짧은 조끼 밑단 범위 = 가장 낮은 점부터 위로 0.4, 흔들림 중심 = 그 밑단 점들의 가운데
+    function hemOf(source,p){const P=R.accessor(source,p.attributes.POSITION);let mn=1e9;for(let i=1;i<P.length;i+=3)mn=Math.min(mn,P[i]);const top=mn+.4;let cx=0,cz=0,n=0;for(let i=0;i<P.length;i+=3)if(P[i+1]<top){cx+=P[i];cz+=P[i+2];n++;}return new Float32Array([top,mn,n?cx/n:0,n?cz/n:0]);}
     function addPart(source,primitive,index,style,list=parts,jointMap=null,dropJoint=-1){
         const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);
         for(const [name,key,width] of [['Position','POSITION',3],['Normal','NORMAL',3],['Color','COLOR_0',4],['Joints','JOINTS_0',4],['Weights','WEIGHTS_0',4]]){
@@ -247,12 +249,12 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
         list.push({vao,node:index,indexed:!!indices,count:indices?indices.length:source.json.accessors[primitive.attributes.POSITION].count,
           color:style&&material?AP.materialColor(material,style):material?.pbrMetallicRoughness?.baseColorFactor||[1,1,1,1]});
     }
-    model.json.nodes.forEach((node,index)=>{
-      if((node.name!=='Mole_Clay_Skin'&&root.MoleGame.MoleAppearances.hairStyle(node)!=='mohawk')||node.mesh===undefined)return;
-      for(const primitive of model.json.meshes[node.mesh].primitives)addPart(model,primitive,index);
+    const hasHat=model.json.nodes.some(n=>n.name==='Straw_Hat');model.json.nodes.forEach((node,index)=>{
+      if((node.name!=='Mole_Clay_Skin'&&node.name!=='Straw_Hat'&&root.MoleGame.MoleAppearances.hairStyle(node)!=='mohawk')||node.mesh===undefined)return;if(hasHat&&root.MoleGame.MoleAppearances.hairStyle(node)==='mohawk')return; /* V1860 C 사용자: 밀짚모자 쓰면 모히칸·이마 고글 숨김 */
+      for(const primitive of model.json.meshes[node.mesh].primitives){addPart(model,primitive,index);if(hasHat&&node.name==='Mole_Clay_Skin')parts[parts.length-1].hatShade=true;if(node.name==='Straw_Hat')parts[parts.length-1].hat=true;}
     });
     if(!parts.length)throw Error('Rhythm stage mole skin missing');
-    for(const {joint,primitive} of root.MoleGame.MoleAppearances.costumeParts(model,costume)){addPart(costume,primitive,joint);parts[parts.length-1].vest=model.json.nodes[joint].name==='Body';} // V1842 C: 주황 조끼(몸통 부품)만 팔 따라 올림
+    for(const {joint,primitive} of root.MoleGame.MoleAppearances.costumeParts(model,costume)){if(hasHat&&model.json.nodes[joint].name==='Head')continue;addPart(costume,primitive,joint);if(model.json.nodes[joint].name==='Body')parts[parts.length-1].hem=hemOf(costume,primitive);parts[parts.length-1].vest=model.json.nodes[joint].name==='Body';} // V1842 C: 주황 조끼(몸통 부품)만 팔 따라 올림
     // 친구 두더지: 같은 춤 모델(머리 2종 붙임)을 따로 준비, 몸색·머리·복장은 머리 모양별로
     let rig2=null;const friendParts={};
     if(friends){
@@ -263,14 +265,14 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
       FRIENDS.forEach((f,k)=>{const list=friendParts[f.style]=[];
         model2.json.nodes.forEach((node,index)=>{if(node.mesh===undefined)return;const hair=AP.hairStyle(node);if(node.name!=='Mole_Clay_Skin'&&hair!==f.style)return;for(const primitive of model2.json.meshes[node.mesh].primitives){addPart(model2,primitive,index,f.style,list);if(hair===f.style&&f.hair&&node.name!=='Perm_Hair')list[list.length-1].color=f.hair;}});
         worn[k]=AP.rigidWorn(model2,worn[k]); /* V1844 C 사용자: 타임키퍼 목걸이 줄도 조끼와 같은 기준(몸통 고정 + 팔 따라 위로) */
-        if(worn[k]&&skin2>=0)for(const {primitive} of R.instances(worn[k])){addPart(worn[k],primitive,skin2,null,list,clothMap,f.style==='curly'?jn.indexOf('Head'):-1);list[list.length-1].vest=true;}});/* V1842 C: 세이프찬스 조끼만 팔 따라 올림(홀드타임 망토 제외) */
+        if(worn[k]&&skin2>=0)for(const {primitive} of R.instances(worn[k])){addPart(worn[k],primitive,skin2,null,list,clothMap,f.style==='curly'?jn.indexOf('Head'):-1);list[list.length-1].vest=true;if(f.style==='spiky')list[list.length-1].cape=true;else list[list.length-1].hem=hemOf(worn[k],primitive);}});/* V1842 C: 세이프찬스 조끼만 팔 따라 올림(홀드타임 망토 제외) */
     }
     const shadow=gl.createVertexArray();vaos.push(shadow);gl.bindVertexArray(shadow);
     attribute('Position',new Float32Array([-.85,.002,-.48,.85,.002,-.48,.85,.002,.48,-.85,.002,-.48,.85,.002,.48,-.85,.002,.48]),3);
     attribute('UV',new Float32Array([0,0,1,0,1,1,0,0,1,1,0,1]),2);
     gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     if(A.Color>=0)gl.vertexAttrib4f(A.Color,1,1,1,1);
-    const camera=R.lookAt([0,3,8],[0,0,0]);
+    const camera=R.lookAt([0,3,8],[0,0,0]);const hatState={},capeState={};
     const beamTexture=gl.createTexture();let beamImage=null;
     return {
       render(time,width,height,reduce){
@@ -315,20 +317,26 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
         gl.uniformMatrix4fv(U.Model,false,floor);gl.uniformMatrix3fv(U.Normal,false,R.normals(floor));gl.drawArrays(gl.TRIANGLES,0,6);gl.uniform1i(U.Shadow,0);
         /* V1842 C 사용자: 광장 조끼 기준 — 점프(통통 점프)는 팔꿈치 높이 0.5배 / V1843 C 사용자: 한 손·두 손 드는 춤은 더 높이 든 팔꿈치 기준 0.45배(0.3에서 더 올림) */
         const vestWorlds=(rigX,ws,clip,dance=.45)=>{const hop=/Jump|Hop/.test(clip||'');return AP.vestLift(rigX,ws,clip,hop?Math.max(.6,dance):dance,true).worlds;}; /* V1844 C 사용자: 춤 통통 점프도 팔 제일 높이 들면 조끼 더 — 더 높이 든 팔 기준, 주황 0.7·세이프찬스 0.6 */ /* V1843 C 사용자: 주황 조끼는 팔 다 올릴 때 세이프찬스 높이까지 → 손 드는 춤 0.6 */
+        let hatOff=0,clothLag=[0,0,0],clothT=time;
+        // V1860 C: 몸(Body) 이동·오르내림의 반대쪽으로 옷자락이 늦게 따라감(용수철). [좌우, 위아래, 바깥 퍼짐]
+        function clothSpring(st,inst,rigX,ws,scale){const bn=rigX.model.json.nodes.findIndex(n=>n.name==='Body'),bp=R.multiply(inst,ws[bn]),dtc=Math.min(.1,Math.max(1e-3,time-(st.t??time-.016)));const vx=st.x===undefined?0:(bp[12]-st.x)/dtc,vy=st.y===undefined?0:(bp[13]-st.y)/dtc;st.t=time;st.x=bp[12];st.y=bp[13];const k=Math.min(1,dtc*6);st.lx=(st.lx||0)+(Math.max(-.25,Math.min(.25,-vx*.12))-(st.lx||0))*k;st.ly=(st.ly||0)+(Math.max(-.12,Math.min(.12,-vy*.08))-(st.ly||0))*k;return [st.lx/scale,st.ly/scale,Math.max(0,st.ly)*.8/scale];}
         function drawParts(list,inst,rigX,ws,vws=ws){for(const part of list){
-          const pw=part.vest?vws:ws;gl.bindVertexArray(part.vao);const matrix=R.multiply(inst,pw[part.node]),bones=R.palette(rigX,pw,part.node);
-          gl.uniformMatrix4fv(U.Model,false,matrix);gl.uniformMatrix3fv(U.Normal,false,R.normals(matrix));gl.uniform4fv(U.Color,part.color);
+          const pw=part.vest?vws:ws;gl.bindVertexArray(part.vao);const matrix=part.hat&&hatOff?R.multiply(R.transform({translation:[0,hatOff,0]}),R.multiply(inst,pw[part.node])):R.multiply(inst,pw[part.node]),bones=R.palette(rigX,pw,part.node);
+          gl.uniformMatrix4fv(U.Model,false,matrix);gl.uniformMatrix3fv(U.Normal,false,R.normals(matrix));gl.uniform4fv(U.Color,part.color);gl.uniform1f(U.HatShade,part.hatShade?1:0);{const mode=part.cape?2:part.hem?3:0;if(part.hem)gl.uniform4fv(U.Hem,part.hem);gl.uniform4f(U.Cloth,mode?clothLag[0]:0,mode?clothLag[1]:0,mode?clothLag[2]:0,mode);}gl.uniform1f(U.ClothT,clothT);
           gl.uniform1i(U.Skin,!!bones);if(bones)gl.uniformMatrix4fv(U.Bones,false,bones);
           if(part.indexed)gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,0);else gl.drawArrays(gl.TRIANGLES,0,part.count);
         }}
-        drawParts(parts,instance,rig,worlds,vestWorlds(rig,worlds,state.clip,.7)); /* 사용자: 주황 조금만 더(0.6 → 0.7) */
+        {const hn=rig.model.json.nodes.findIndex(n=>n.name==='Head');hatOff=hn>=0?AP.hatHop(hatState,R.multiply(instance,worlds[hn])[13],time,state.scale*1.8):0;} /* V1860 C 사용자: 점프 때 모자 떴다 떨어짐 */
+        clothLag=clothSpring(capeState.main=capeState.main||{},instance,rig,worlds,state.scale);
+        drawParts(parts,instance,rig,worlds,vestWorlds(rig,worlds,state.clip,.7));clothLag=[0,0,0]; /* 사용자: 주황 조금만 더(0.6 → 0.7) */
         if(rig2&&!reduce)FRIENDS.forEach(f=>{const fs=friendState(time,f.side,state);if(!fs)return;
           const ws=AP.pose(rig2,fs.clip,fs.clipTime,true,fs.phase==='dance'?null:AP.face(rig2,false),time,f.style);
           const inst=R.transform({translation:[fs.x,.105*fs.scale,fs.z],rotation:[0,Math.sin(fs.heading/2),0,Math.cos(fs.heading/2)],scale:[fs.scale,fs.scale,fs.scale]});
           gl.bindVertexArray(shadow);gl.uniform1i(U.Shadow,1);gl.uniform1i(U.Skin,0);const fl=R.transform({translation:[fs.x,0,fs.z],scale:[fs.scale,1,fs.scale]});
           gl.uniformMatrix4fv(U.Model,false,fl);gl.uniformMatrix3fv(U.Normal,false,R.normals(fl));gl.drawArrays(gl.TRIANGLES,0,6);gl.uniform1i(U.Shadow,0);
           if(f.style==='spiky')AP.browShape(rig2,ws,'angry'); /* V1844 C 사용자: 왼쪽 타임키퍼 = 화난 눈썹 */
-          drawParts(friendParts[f.style],inst,rig2,ws,vestWorlds(rig2,ws,fs.clip));});
+          clothLag=clothSpring(capeState[f.style]=capeState[f.style]||{},inst,rig2,ws,fs.scale);
+          drawParts(friendParts[f.style],inst,rig2,ws,vestWorlds(rig2,ws,fs.clip));clothLag=[0,0,0];});
       },
       dispose(){for(const b of buffers)gl.deleteBuffer(b);for(const v of vaos)gl.deleteVertexArray(v);gl.deleteTexture(beamTexture);gl.deleteProgram(program);}
     };

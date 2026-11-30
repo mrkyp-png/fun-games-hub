@@ -229,10 +229,10 @@ function discoTopMatrix() { const D = root.MoleGame.Home3DLayout.DISCO, s = D.to
   const VS = `#version 300 es
 precision highp float;
 in vec3 aPosition;in vec3 aNormal;in vec4 aColor;in vec4 aJoints;in vec4 aWeights;in vec2 aUV;
-uniform mat4 uVP,uModel,uBones[48];uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate;
-out vec3 vWorld,vNormal;out vec4 vColor;out vec2 vUV;
+uniform mat4 uVP,uModel,uBones[48];uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate,uCloth,uHem;
+out vec3 vWorld,vNormal;out vec4 vColor;out vec2 vUV;out float vRestY;
 float seaH(vec2 p,float t){return .06*sin(.55*p.x+1.1*t)+.04*sin(.8*p.y-.9*t+1.3)+.02*sin(.37*(p.x+p.y)+1.7*t);}
-void main(){mat4 skin=mat4(1.);if(uSkin)skin=uBones[int(aJoints.x)]*aWeights.x+uBones[int(aJoints.y)]*aWeights.y+uBones[int(aJoints.z)]*aWeights.z+uBones[int(aJoints.w)]*aWeights.w;vec4 p=uModel*skin*vec4(aPosition,1.);if(uRhythmBars){float h=.68+.27*sin(uTime*.6981317008+aUV.x*4.*.9);p.y=uBarBase+(p.y-uBarBase)*h;}if(uGlass){float opened=clamp(uGlassOpen,0.,1.);opened=opened*opened*(3.-2.*opened);p.y-=2.40*opened;}
+void main(){vRestY=aPosition.y;mat4 skin=mat4(1.);if(uSkin)skin=uBones[int(aJoints.x)]*aWeights.x+uBones[int(aJoints.y)]*aWeights.y+uBones[int(aJoints.z)]*aWeights.z+uBones[int(aJoints.w)]*aWeights.w;vec3 P0=aPosition;if(uCloth.w>0.){float w=pow(clamp((uHem.x-P0.y)/(uHem.x-uHem.y),0.,1.),1.3);vec2 rad=normalize(P0.xz-uHem.zw+vec2(1e-4));P0+=(vec3(uCloth.x,uCloth.y,uCloth.z)+vec3(rad.x,0.,rad.y)*max(0.,uCloth.y)*.8)*w;}/* V1860 C 사용자: 광장 주황 조끼 밑단 — 걷기·점프보다 늦게 따라옴 */vec4 p=uModel*skin*vec4(P0,1.);if(uRhythmBars){float h=.68+.27*sin(uTime*.6981317008+aUV.x*4.*.9);p.y=uBarBase+(p.y-uBarBase)*h;}if(uGlass){float opened=clamp(uGlassOpen,0.,1.);opened=opened*opened*(3.-2.*opened);p.y-=2.40*opened;}
 vec4 animatedColor=aColor;
 if(uNotes){float side=dot(p.xz-uNoteGate.xy,uNoteGate.zw);if(abs(side)>1.25&&p.y>1.85){
  float phase=uTime*3.4+(side>0.?1.25:0.);
@@ -262,7 +262,7 @@ vec4 portalColor(vec2 uv,float t){
   vec3 mint=vec3(.53,.96,.85),ivory=vec3(.94,1.,.97);
   return vec4(mix(mint,ivory,max(flow,entry)*.78),strength);
 }
-in vec3 vWorld,vNormal;in vec4 vColor;in vec2 vUV;uniform vec4 uColor;uniform bool uIsland,uFloor,uSign,uSea,uShadowPass,uSunDisc,uCloud,uActor,uGlow,uTexBase;uniform float uTime;uniform vec3 uSun;uniform mat4 uShadowVP,uShadowVPM;uniform highp sampler2DShadow uShadowS,uShadowM;uniform vec4 uClouds[5];uniform sampler2D uTex;uniform vec3 uEye;uniform vec2 uPlayer;uniform float uFogK;out vec4 frag;
+in vec3 vWorld,vNormal;in vec4 vColor;in vec2 vUV;in float vRestY;uniform float uHatShade;uniform vec4 uColor;uniform bool uIsland,uFloor,uSign,uSea,uShadowPass,uSunDisc,uCloud,uActor,uGlow,uTexBase;uniform float uTime;uniform vec3 uSun;uniform mat4 uShadowVP,uShadowVPM;uniform highp sampler2DShadow uShadowS,uShadowM;uniform vec4 uClouds[5];uniform sampler2D uTex;uniform vec3 uEye;uniform vec2 uPlayer;uniform float uFogK;out vec4 frag;
 float vis(highp sampler2DShadow m,vec3 q,float px){float v=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(m,vec3(q.xy+vec2(i,j)*px,q.z-.004));return v/9.;}
 vec3 lproj(mat4 M,vec3 p){vec4 sp=M*vec4(p,1.);return sp.xyz/sp.w*.5+.5;}
 bool inside(vec3 q){return q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.;}
@@ -297,11 +297,11 @@ if(!uActor&&!uFloor&&!uTexBase){
   vec3 accents=mix(vec3(luminance),displayColor,1.27);
   displayColor=clamp(accents+vec3(.10,.067,.018)*warmth,0.,1.);
 }
-float fog=smoothstep(30.,150.,length(uEye-vWorld)/uFogK)*.3;frag=vec4(mix(displayColor,vec3(.45,.72,.94),fog),uColor.a*vColor.a);}`;
+displayColor*=1.-.45*uHatShade*smoothstep(2.02,2.30,vRestY);/* V1860 C 사용자: 밀짚모자 챙 아래 얼굴 그림자 */float fog=smoothstep(30.,150.,length(uEye-vWorld)/uFogK)*.3;frag=vec4(mix(displayColor,vec3(.45,.72,.94),fog),uColor.a*vColor.a);}`;
 
   function create(canvas) {
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
-    let gl, program, U, A, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, sunQuad = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
+    let gl, program, U, A, hatState = {}, clothState = {}, clothLag = [0, 0, 0], environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, sunQuad = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
     let retired = false, lastView, lastPose;
     const resetSize = () => { size = null; };
     const observer = root.ResizeObserver ? new root.ResizeObserver(resetSize) : null;
@@ -320,7 +320,7 @@ float fog=smoothstep(30.,150.,length(uEye-vWorld)/uFogK)*.3;frag=vec4(mix(displa
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
-      U = {}; for (const k of ['CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SunDisc', 'Cloud', 'Actor', 'ShadowVPM', 'Clouds', 'FogK', 'Glow', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
+      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SunDisc', 'Cloud', 'Actor', 'ShadowVPM', 'Clouds', 'FogK', 'Glow', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
       A = {}; for (const k of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'UV']) A[k] = gl.getAttribLocation(program, 'a' + k);
       gl.enable(gl.DEPTH_TEST);
       // 해 쪽에서 본 깊이 지도: 섬·건물(1초마다 1024) / 두더지·구름(매 프레임 512) — 저사양 대비
@@ -380,7 +380,7 @@ float fog=smoothstep(30.,150.,length(uEye-vWorld)/uFogK)*.3;frag=vec4(mix(displa
     function draw(m, world, bones, isActor = !!bones) {
       gl.bindVertexArray(m.vao);
       gl.uniformMatrix4fv(U.Model, false, world); gl.uniformMatrix3fv(U.Normal, false, R.normals(world));
-      gl.uniform1i(U.Skin, !!bones); gl.uniform1i(U.Actor, isActor); if (bones) gl.uniformMatrix4fv(U.Bones, false, bones);
+      gl.uniform1i(U.Skin, !!bones); gl.uniform1i(U.Actor, isActor); gl.uniform1f(U.HatShade, m.hatShade ? 1 : 0); if (m.hem) { gl.uniform4fv(U.Hem, m.hem); gl.uniform4f(U.Cloth, clothLag[0], clothLag[1], clothLag[2], 1); } else gl.uniform4f(U.Cloth, 0, 0, 0, 0); if (bones) gl.uniformMatrix4fv(U.Bones, false, bones);
       gl.uniform1i(U.RhythmSign,false);gl.uniform1i(U.CandySign,m.sign==='shop'||m.sign==='lightMode'||m.sign==='rhythm'||!!m.candyBand); /* V1731 C: 리듬팡도 테두리 있는 사탕 글씨 → 무지개는 글자 안쪽에만(테두리 유지) */gl.uniform2f(U.CandyBand,...(m.candyBand||[0,1]));gl.uniform1i(U.GlintOnly,!!m.candyBand);
       gl.uniform1i(U.Floor, m.floor); gl.uniform1i(U.Sea, !!m.sea); gl.uniform4fv(U.Color, m.color);
       if (m.texBase) { gl.uniform1i(U.TexBase, 1); gl.uniform1i(U.Sign, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.texBase); gl.uniform1i(U.Tex, 0); if (m.indexed) gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.count); gl.uniform1i(U.TexBase, 0); return; } /* 그림 질감 + 보통 조명(Tripo 배) */
@@ -427,6 +427,8 @@ float fog=smoothstep(30.,150.,length(uEye-vWorld)/uFogK)*.3;frag=vec4(mix(displa
         mole = await appearance.prepare(mole, ['mohawk']);
         if (!active()) throw Error('Plaza renderer unavailable');
         mole = appearance.paint(mole, 'mohawk');
+        mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
+        const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat');
         /* 고정 소품(Tripo, 그림 질감): [{url, world}] — 디스코 팡팡 상판·받침 */
         for (const pr of propList || []) load(pr.url).then((mdl) => { if (!active()) return; const ins = R.instances(mdl); for (const i of ins) { const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, look: pr.look, sign: pr.signNode===i.name?pr.action:null, texBase: null }); glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; }); props.push(m); } }).catch(() => {}); /* plain = 그림 없는 모델(재질 색) */
         if (boatModel) { boat = R.instances(boatModel).map((i) => Object.assign(mesh(boatModel, i.primitive), { world: i.world, texBase: null })); for (const b of boat) glbTexture(boatModel, R.instances(boatModel)[0].primitive).then((t) => { b.texBase = t; }).catch(() => {}); }
@@ -491,12 +493,14 @@ float fog=smoothstep(30.,150.,length(uEye-vWorld)/uFogK)*.3;frag=vec4(mix(displa
             || (track.path === 'scale' && /^(Eye|PainEye)\.[LR]$/.test(name));
         });
         mole.json.nodes.forEach((n, node) => { // 일반 홈 = Mole_Clay_Skin 만(Carrier/CarryBomb 렌더 금지)
-          if ((n.name !== 'Mole_Clay_Skin' && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk') || n.mesh === undefined) return;
-          for (const p of mole.json.meshes[n.mesh].primitives) { const m = Object.assign(mesh(mole, p), { node }); actor.push(m); glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {}); } /* V1655 C: 신규 두더지 = 그림(텍스처) 색 */
+          if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk') || n.mesh === undefined) return;
+          if (hasHat && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return;
+          for (const p of mole.json.meshes[n.mesh].primitives) { const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat' }); actor.push(m); glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {}); } /* V1655 C: 신규 두더지 = 그림(텍스처) 색 */
         });
         if (!actor.length) throw Error('Mole skin missing');
         for (const { joint, primitive } of root.MoleGame.MoleAppearances.costumeParts(mole, playerCostume)) {
-          actor.push(Object.assign(mesh(playerCostume, primitive), { node: joint, vest: mole.json.nodes[joint].name === 'Body' }));
+          if (hasHat && mole.json.nodes[joint].name === 'Head') continue;
+          actor.push(Object.assign(mesh(playerCostume, primitive), { node: joint, vest: mole.json.nodes[joint].name === 'Body' })); if (mole.json.nodes[joint].name === 'Body') { const P = R.accessor(playerCostume, primitive.attributes.POSITION); let mn = 1e9; for (let i = 1; i < P.length; i += 3) mn = Math.min(mn, P[i]); let cx = 0, cz = 0, c = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < mn + .4) { cx += P[i]; cz += P[i + 2]; c++; } actor[actor.length - 1].hem = new Float32Array([mn + .4, mn, c ? cx / c : 0, c ? cz / c : 0]); } /* V1860 C: 밑단 = 가장 낮은 점부터 위로 0.4 */
         }
         /* V1841 C 사용자: 팔을 올리면 팔꿈치가 올라간 만큼 조끼(몸통 부품)를 모양 그대로 위로 — 휴식 자세 대비 몸통 기준 팔꿈치 높이 */
         { const at = (name) => mole.json.nodes.findIndex((n) => n.name === name), rest = R.pose(rig, null, 0, false), ids = [at('Body'), at('Forearm.L'), at('Forearm.R')];
@@ -520,7 +524,7 @@ float fog=smoothstep(30.,150.,length(uEye-vWorld)/uFogK)*.3;frag=vec4(mix(displa
         gl.uniform1f(U.Time, now % 10000); gl.uniform3fv(U.Sun, sun);
         const worlds = root.MoleGame.MoleAppearances.pose(rig, pose.clip, pose.t, pose.loop, smileFace, now);
         const inst = R.transform({ translation: [view.x, pose.y || 0, view.z], rotation: [0, Math.sin(view.heading / 2), 0, Math.cos(view.heading / 2)], scale: [0.65 * (pose.s ?? 1), 0.65 * (pose.s ?? 1), 0.65 * (pose.s ?? 1)] }); // pose.s = 크기(동전 구멍으로 빨려 듦)
-        const drawMole = () => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; for (const m of actor) draw(m, R.multiply(m.vest ? vestInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true); if (pose.fade) { for (const m of actor) m.color = m.color0; gl.disable(gl.BLEND); } };
+        const drawMole = () => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = hatOff ? R.multiply(R.transform({ translation: [0, hatOff, 0] }), inst) : inst; { /* V1860 C 사용자: 조끼 밑단 용수철 — 몸이 움직인 반대쪽(몸통 기준 좌표)으로 늦게 따라감 */ const bn = rig.model.json.nodes.findIndex((n) => n.name === 'Body'), bw = R.multiply(inst, worlds[bn]), st = clothState, dtc = Math.min(.1, Math.max(1e-3, now - (st.t ?? now - .016))); const v = st.p ? [0, 1, 2].map((k) => (bw[12 + k] - st.p[k]) / dtc) : [0, 0, 0]; st.t = now; st.p = [bw[12], bw[13], bw[14]]; const k = Math.min(1, dtc * 6), target = v.map((x, i) => Math.max(-.3, Math.min(.3, -x * (i === 1 ? .08 : .1)))); st.l = (st.l || [0, 0, 0]).map((x, i) => x + (target[i] - x) * k); const s2 = bw[0] * bw[0] + bw[1] * bw[1] + bw[2] * bw[2]; clothLag = [0, 1, 2].map((c) => (st.l[0] * bw[c * 4] + st.l[1] * bw[c * 4 + 1] + st.l[2] * bw[c * 4 + 2]) / s2); } /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ for (const m of actor) draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true); if (pose.fade) { for (const m of actor) m.color = m.color0; gl.disable(gl.BLEND); } };
         const drawClouds = () => { clouds.forEach((m, i) => { const c = cloudPos(i, now); gl.uniform1i(U.Cloud, 1); draw(m, R.transform({ translation: [c[0], c[1], c[2]], scale: [c[3], c[3], c[3]] }), null); gl.uniform1i(U.Cloud, 0); }); };
         // 그림자: 해 쪽에서 섬 전체(반지름 16)를 내려다보는 직교 카메라. 섬·건물은 1초마다, 두더지·구름은 매 프레임
         if (now - staticAt > 1 || !staticVP) {
