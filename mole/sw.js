@@ -220,7 +220,8 @@
 // V1871 C: song 2 round glasses 85% (stay under the fedora brim), plaza mohawk 10% shorter.
 // V1872 C: plaza mohawk another 10% shorter.
 // V1873 C: back-of-head mohawk stays hidden unless the hat is nearly fully off (plaza, entry).
-const CACHE = 'mole-game-v1873-C';
+// V1874 C: back-of-head mohawk shows short when the hat lifts (no bald), lowest strands below the brim removed.
+const CACHE = 'mole-game-v1874-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
