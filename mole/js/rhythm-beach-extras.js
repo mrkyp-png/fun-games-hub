@@ -4,7 +4,7 @@
    맞히면 그 무기 점수 2배, 못 맞히면 MISS + 바다에 떨어져 반쯤 잠긴 채 5초(시야 방해) 뒤 사라짐. 파도 진행 줄·박자 물결 삭제 */
 (function (root) {
  'use strict';
- const BALL_SRC = 'assets/rhythm/beach-ball-v1857.png', WIND_LEN = 8, RAMP = 1, FLY = 1.4, SINK = .8, FLOAT = 5, FADE = .5;
+ const BALL_SRC = 'assets/rhythm/beach-ball-v1857.png', WIND_LEN = 8, RAMP = 1, FLY = 2.2 /* V1869 C 사용자: 더 천천히(1.4 → 2.2초) */, SINK = .8, FLOAT = 5, FADE = .5;
  function create(screen, stage, moles, visual, onBallMiss) {
   const reduced = root.matchMedia('(prefers-reduced-motion: reduce)');
   const layer = document.createElement('div'); layer.className = 'rp-beach-fx'; layer.setAttribute('aria-hidden', 'true'); stage.appendChild(layer);
@@ -12,7 +12,9 @@
   const windTag = document.createElement('b'); windTag.className = 'rp-wind-tag'; windTag.textContent = 'WIND!'; layer.appendChild(windTag);
   const grains = Array.from({ length: 48 }, () => { const g = document.createElement('i'); g.className = 'rp-sand-grain'; layer.appendChild(g); return g; });
   // 공 하나 = 잠김용 틀(아래 절반 가림) + 공 그림
-  const ballEls = Array.from({ length: 4 }, () => { const w = document.createElement('span'); w.className = 'rp-beach-ball'; w.hidden = true; const img = document.createElement('img'); img.src = BALL_SRC; img.alt = ''; w.appendChild(img); layer.appendChild(w); return w; });
+  // V1869 C 사용자: 비치볼은 무기들보다 뒤(바다에 떠 있을 때 무기가 그 앞으로 지나감) → 무기 층(z 4)보다 아래 층
+  const ballLayer = document.createElement('div'); ballLayer.className = 'rp-beach-balls'; ballLayer.setAttribute('aria-hidden', 'true'); const wl = stage.querySelector('[data-rp-weapons]'); stage.insertBefore(ballLayer, wl || null);
+  const ballEls = Array.from({ length: 4 }, () => { const w = document.createElement('span'); w.className = 'rp-beach-ball'; w.hidden = true; const img = document.createElement('img'); img.src = BALL_SRC; img.alt = ''; w.appendChild(img); ballLayer.appendChild(w); return w; });
   let grainAt = 0, running = false, duration = 0, windStart = -1, windOn = false, sunset = 0, nextGull = 0, lastL = null, balls = [];
   function start(list, songDuration, diff) {
    stop(); running = true; duration = songDuration || 0; sunset = 0; nextGull = 6 + Math.random() * 6;
@@ -32,7 +34,7 @@
    running = false; windOn = false; balls = []; ballEls.forEach(e => { e.hidden = true; e.classList.remove('is-sunk'); }); shadow.classList.remove('is-on'); windTag.classList.remove('is-on');
    if (moles && moles.setWind) moles.setWind(0); if (visual && visual.setSunset) visual.setSunset(0);
   }
-  function pause(on) { layer.classList.toggle('is-paused', !!on); }
+  function pause(on) { layer.classList.toggle('is-paused', !!on); ballLayer.classList.toggle('is-paused', !!on); }
   function holeTop(L, lane) { const r = L && L.holeRects && L.holeRects[lane]; return r ? { x: r.x + r.w / 2, y: r.y, w: r.w } : null; }
   // 누른 칸에 판정할 비치볼이 있으면 그 시간 차이(초)
   function ballDue(lane, apexT) { let best = null; for (const b of balls) if (b.state === 'fly' && b.lane === lane) { const d = Math.abs(apexT - b.at); if (!best || d < best.d) best = { ball: b, d }; } return best; }

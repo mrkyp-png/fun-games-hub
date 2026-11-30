@@ -10725,3 +10725,6 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
   animation:rp-droplets .8s ease-out both; }
 @keyframes rp-droplets { 0% { opacity:0; transform:translate(-50%,-50%) scale(.5); } 25% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-62%) scale(1.35); } }
 @media (prefers-reduced-motion:reduce) { .rp-sand-grain.is-on, .rp-gull-shadow.is-on, .rp-wind-tag.is-on, .rp-a-grade-word.is-on::after { animation:none; opacity:0; } }
+/* V1869 C 사용자: 비치볼 층 = 무기(z 4) 뒤 */
+.rp-beach-balls { position:absolute; inset:0; pointer-events:none; z-index:3; overflow:visible; }
+#rhythm-screen.is-type-b .rp-beach-balls { display:none; }

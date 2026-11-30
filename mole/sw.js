@@ -215,7 +215,8 @@
 // V1866 C: mohawk lower part stays hidden unless the hat is well off (no back poke while walking).
 // V1867 C: mohawk fully hidden until the hat is well off; straw hat sits 0.07 lower (plaza, entry).
 // V1868 C: hat seated deeper only on the plaza intro (no hop there), mohawk grows only when the hat is nearly off, beach ball 1.2x with PANG and grade word on hit.
-const CACHE = 'mole-game-v1868-C';
+// V1869 C: neon gold mole for simultaneous notes (gold hair and vest), beach ball slower and behind weapons.
+const CACHE = 'mole-game-v1869-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
