@@ -211,7 +211,7 @@
       if (air) { /* 공중: 막힘 없이 이동(섬 둘레 30 안), 떨어지다 땅·갑판·바다에 닿음 */
         const nx = view.x + v.x * s + (air.vx || 0) * dt, nz = view.z + v.z * s + (air.vz || 0) * dt; /* vx·vz = 팡팡에서 튕겨 나갈 때(V1661 C) */ /* V1635 C 사용자: 지구 끝까지 — 거리 제한 없음 */
         if (v.x || v.z) view.heading = Math.atan2(v.x, v.z); walking = false;
-        { /* V1875 C 사용자: 하늘에서도 건물·기구 통과 금지 — 꼭대기보다 낮으면 옆으로 못 들어감(벽을 따라 미끄러짐) */ const lo = (x, z) => { const so = L.solidAt(x, z); return !so || air.y >= so.top; };
+        { /* V1875 C 사용자: 하늘에서도 건물·기구 통과 금지 — 꼭대기보다 낮으면 옆으로 못 들어감(벽을 따라 미끄러짐) */ const lo = (x, z) => { const so = L.solidAt(x, z); if (so && air.y < so.top) return false; const it = Math.max(L.islandTop(x, z), L.islandAt(x, z) ? L.groundHeight(x, z) : -9); return !(it > 0.05 && air.y < it - 0.05); }; /* V1876 C 사용자: 섬 산기슭도 옆에서 뚫고 못 들어감 */
           if (lo(nx, nz)) { view.x = nx; view.z = nz; } else { if (lo(nx, view.z)) view.x = nx; else if (air.vx) air.vx = 0; if (lo(view.x, nz)) view.z = nz; else if (air.vz) air.vz = 0; } }
         air.vy -= G * dt; air.y += air.vy * dt;
         { const so = L.solidAt(view.x, view.z); /* 꼭대기에 내려앉으면 지붕에 걸쳐 바깥쪽으로 미끄러져 내려감 */
