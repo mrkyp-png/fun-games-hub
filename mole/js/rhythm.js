@@ -938,6 +938,8 @@
     $('[data-rp-home]').addEventListener('click', showSongs);
     $('[data-rp-other]').addEventListener('click', function () { if (activeB) { bGame.stop(); showSelect(); return; } cancelAnimationFrame(raf); try { src && src.stop(); } catch (e) { /* 무시 */ } st = null; showSelect(); });
 
+    /* V1878 C 사용자: 리듬팡은 가로 금지(화면 깨짐) — 들어오면 바로 세로 고정(나간 뒤는 index.html 방향 관리가 정함) */
+    function lockPortrait() { try { var o = root.screen && root.screen.orientation; if (o && o.lock) o.lock('portrait').catch(function () {}); } catch (e) { /* 방향 잠금 못 하는 환경 */ } }
     function close(why) {
       if (closing) return;
       closing = true;
@@ -1049,7 +1051,7 @@
     $('[data-rp-songs-home]').addEventListener('click', function () { close(); });
     $('[data-rp-types-home]').addEventListener('click', function () { close(); });
     // V1367 C: 진입 = 스코어 리듬팡 탭 해금(mole.rp.entered). V1369 C: 이 주석이 한 줄 함수 안에 들어가 아래 el.hidden=false 까지 막았던 것 수정
-    function open() { closing = false; prepareSelectionDecor(); try { localStorage.setItem('mole.rp.entered', '1'); } catch (e) {} setEntryBgm(true); resetBoss(); clearAGauge(); el.hidden = false; $('[data-rp-pause]').hidden = true; $('[data-rp-result]').hidden = true; wlayer.innerHTML = '';
+    function open() { closing = false; lockPortrait(); prepareSelectionDecor(); try { localStorage.setItem('mole.rp.entered', '1'); } catch (e) {} setEntryBgm(true); resetBoss(); clearAGauge(); el.hidden = false; $('[data-rp-pause]').hidden = true; $('[data-rp-result]').hidden = true; wlayer.innerHTML = '';
       // v974(사용자 지정): 진입 시 배경은 항상 첫 화면 — 지난 판의 두더지·구멍·버튼·점수·HP 잔상 비움(시작하면 start() 가 다시 만듦)
       $('[data-rp-lanes]').innerHTML = ''; $('[data-rp-btns]').innerHTML = ''; moleEls = null; btnEls = null;
       $('[data-rp-score]').textContent = '0'; $('[data-rp-combo]').textContent = '0'; statusJudge.textContent = 'READY'; statusTime.textContent = '0:00'; statusSeconds = -1; $('[data-rp-hp]').style.width = ''; $('[data-rp-hpbar]').classList.remove('is-low');

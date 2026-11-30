@@ -45,3 +45,6 @@
 
 /* Portrait combat: independent HUD rows and a thumb-sized bottom control area. */
 @media (orientation:portrait){.ppc-boss-hud{top:115px;left:22%;right:22%}.ppc-notice{left:12%;right:12%;top:25%;font-size:23px}.ppc-dialog{width:94%;padding:20px 16px}.ppc-result{font-size:13px}}
+
+/* V1878 C 사용자: 리듬팡·팡팡캐논은 가로 금지 — 방향 잠금이 안 되는 곳(브라우저 탭 등)에서 폰을 눕히면 세로로 돌려 달라는 안내로 덮음 */
+@media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#rhythm-screen:not([hidden])::after,.pang-cannon-screen::after{content:'\1F4F1  \C138\B85C\B85C  \B3CC\B824  \C8FC\C138\C694';position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#0b1530;color:#fff;font:900 22px/1.4 'Jua',sans-serif;}}

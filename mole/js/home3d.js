@@ -584,6 +584,7 @@
       watchCanvas(ui.canvas);
       bootRenderer(ui.canvas);
     }
+    root.MoleGame.Home3DLive = api; /* V1878 C: index.html 화면 방향 관리가 광장 상태(돌아다니는 중인지)를 봄 */
     return api;
   }
   // 받을 것이 있는 곳(빨간 점): 기존 홈 뱃지와 같은 판단 함수(game.js refreshHomeBadges)

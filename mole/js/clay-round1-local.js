@@ -394,7 +394,7 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
 }
 function prepare(){if(ready)return Promise.resolve(true);if(!loading)loading=initialize().catch(e=>{canvas?.remove();loading=null;throw e});return loading}
 function frame(){queued=false;if(!active)return;if(!document.hidden)paint();queued=true;requestAnimationFrame(frame)}
-function applyOrientation(){try{const orientation=root.screen?.orientation;if(orientation?.lock)orientation.lock(active?'any':'portrait').catch(()=>{});}catch(e){/* Keep responsive layout when orientation locking is unavailable. */}}
+function applyOrientation(){try{const orientation=root.screen?.orientation;if(orientation?.lock)orientation.lock(active&&!document.getElementById('game-screen')?.classList.contains('gs-order')?'any':'portrait').catch(()=>{});/* V1878 C 사용자: 순서대로 잡아라 = 세로만 */}catch(e){/* Keep responsive layout when orientation locking is unavailable. */}}
 function setActive(value){if(MG.HUD&&MG.HUD.setPopupMode)MG.HUD.setPopupMode(!!value);active=!!value;applyOrientation();document.getElementById('game-screen').classList.toggle('clay-round-one',active);if(canvas)canvas.hidden=!active;if(!active){stopBoardShake();generation++;pending=false;entries.clear();lastClock=0;if(paint)paint()}else if(!queued){queued=true;requestAnimationFrame(frame)}}
 function wait(callback){if(ready)return false;if(pending)return true;pending=true;const token=generation;const attempt=()=>prepare().then(()=>{if(token!==generation)return;pending=false;callback()}).catch(e=>{console.error('Local clay preparation',e);if(token===generation)setTimeout(attempt,1000)});attempt();return true}
 function renderPop(m){
