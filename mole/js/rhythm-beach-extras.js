@@ -39,7 +39,7 @@
   // 누른 칸에 판정할 비치볼이 있으면 그 시간 차이(초)
   function ballDue(lane, apexT) { let best = null; for (const b of balls) if (b.state === 'fly' && b.lane === lane) { const d = Math.abs(apexT - b.at); if (!best || d < best.d) best = { ball: b, d }; } return best; }
   function ballHit(due, t, grade) {
-   const b = due.ball; b.state = 'hit'; b.hitAt = Math.max(t, b.at); /* 누른 순간이 아니라 과녁 도착(최고점) 때 튕겨 나감 */
+   const b = due.ball; b.state = 'hit'; b.hitAt = t; /* V1875 C: 누른 순간 그 자리에서 튕겨 나감 */
    const L = lastL; if (L && L.laneX) { const tag = document.createElement('b'); tag.className = 'rp-ball-bonus'; tag.textContent = '×2'; tag.style.left = L.laneX[b.lane] + 'px'; tag.style.top = (L.targetY - L.weaponR * 2.2) + 'px'; layer.appendChild(tag); setTimeout(() => tag.remove(), 950); }
   }
   function place(b, x, y, size, rot, opacity) {
@@ -64,17 +64,19 @@
     for (const b of balls) {
      if (b.state === 'gone') continue;
      const cx = L.laneX[b.lane], cy = L.targetY;
+     /* V1875 C 사용자: 내려오는 무기와 위아래 반대 — 일정한 속도로 올라와 과녁을 지나침(과녁 통과 순간=정타). 옆 이동은 75%에서 끝나고 마지막은 곧게 위로 */
+     const p = (t - (b.at - FLY)) / FLY, q = Math.min(1, p / .75), fx = b.x0 * W + (cx - b.x0 * W) * (1 - Math.pow(1 - q, 2)), fy = H + size + (cy - H - size) * p;
      if (b.state === 'fly') {
       if (t < b.at - FLY) continue;
-      if (t > b.at + judgeLate) { b.state = 'sea'; b.missAt = t; b.sx = cx + (Math.random() - .5) * W * .35; b.sy = sea + (cy - sea) * (.25 + Math.random() * .25); if (onBallMiss) onBallMiss(b.lane); continue; }
-      const p = Math.min(1.08, (t - (b.at - FLY)) / FLY), x = b.x0 * W + (cx - b.x0 * W) * (1 - Math.pow(1 - Math.min(1, p), 2)), y = H + size + (cy - H - size) * (1 - Math.pow(1 - p, 2));
-      place(b, x, y, size, t * 260, 1);
+      if (t > b.at + judgeLate) { b.state = 'sea'; b.missAt = t; b.mx = fx; b.my = fy; b.sx = cx + (Math.random() - .5) * W * .35; b.sy = sea + (cy - sea) * (.25 + Math.random() * .25); if (onBallMiss) onBallMiss(b.lane); continue; }
+      place(b, fx, fy, size, t * 260, 1);
      } else if (b.state === 'hit') {
-      const u = t - b.hitAt; if (u < 0) { const p = (t - (b.at - FLY)) / FLY, x = b.x0 * W + (cx - b.x0 * W) * (1 - Math.pow(1 - Math.min(1, p), 2)), y = H + size + (cy - H - size) * (1 - Math.pow(1 - p, 2)); place(b, x, y, size, t * 260, 1); continue; } if (u > .6) { release(b); continue; }
-      place(b, cx + u * W * .35, cy - u * H * .55 + u * u * H * .4, size * (1 - u * .4), t * 520, 1 - u / .6);
+      const u = t - b.hitAt; if (u < 0) { place(b, fx, fy, size, t * 260, 1); continue; } if (u > .6) { release(b); continue; }
+      if (b.hx === undefined) { b.hx = fx; b.hy = fy; }
+      place(b, b.hx + u * W * .35, b.hy - u * H * .55 + u * u * H * .4, size * (1 - u * .4), t * 520, 1 - u / .6);
      } else if (b.state === 'sea') {
       const u = t - b.missAt;
-      if (u < SINK) { const q = u / SINK; place(b, cx + (b.sx - cx) * q, cy + (b.sy - cy) * q - Math.sin(Math.PI * q) * H * .12, size * (1 - .35 * q), t * 260, 1); if (b.el) b.el.classList.remove('is-sunk'); }
+      if (u < SINK) { const q = u / SINK; place(b, b.mx + (b.sx - b.mx) * q, b.my + (b.sy - b.my) * q - Math.sin(Math.PI * q) * H * .12, size * (1 - .35 * q), t * 260, 1); if (b.el) b.el.classList.remove('is-sunk'); }
       else if (u < SINK + FLOAT + FADE) { const bob = Math.sin(u * 3) * size * .04, o = u < SINK + FLOAT ? 1 : 1 - (u - SINK - FLOAT) / FADE; place(b, b.sx, b.sy + bob, size * .65, Math.sin(u * 1.5) * 12, o); if (b.el) b.el.classList.add('is-sunk'); }
       else release(b);
      }

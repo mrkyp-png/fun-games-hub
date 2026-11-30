@@ -95,6 +95,20 @@
       return Math.abs(p.side)<s.halfWidth+.4 && Math.abs(p.along)<s.halfDepth+.4 && !doorCorridor(s,x,z);
     }) && !RIDES.some((s) => Math.hypot(x - s.x, z - s.z) < s.body) && Math.hypot(x - DISCO.x, z - DISCO.z) >= DISCO.body;
   }
+  /* V1875 C 사용자: 날아서 내려올 때 건물·기구를 통과함 → 하늘에서도 건물은 꼭대기 높이까지 꽉 찬 덩어리. 높이 = plaza.glb 등 모델에서 잰 값(+여유) */
+  const SOLID_TOP = { mole: 5.5, rhythm: 5.4, shop: 4.95, board: 4.05, neonSnake: 4.05, pangCannon: 3.6, board2: 5.0 };
+  function solidAt(x, z) {
+    let best = null;
+    for (const s of SITES) {
+      const top = SOLID_TOP[s.id]; if (!top) continue;
+      let hit;
+      if (!s.halfWidth) hit = Math.hypot(x - s.x, z - s.z) < s.body;
+      else { const p = doorCoordinates(s, x, z); hit = Math.abs(p.side) < s.halfWidth + .4 && Math.abs(p.along) < s.halfDepth + .4 && !doorCorridor(s, x, z); }
+      if (hit && (!best || top > best.top)) best = { top, x: s.x, z: s.z };
+    }
+    if (Math.hypot(x - DISCO.x, z - DISCO.z) < DISCO.body && (!best || 3.85 > best.top)) best = { top: 3.85, x: DISCO.x, z: DISCO.z };
+    return best;
+  }
   function slide(p, dx, dz) {
     let x = p.x, z = p.z;
     if (allowed(x + dx, z)) x += dx;
@@ -161,7 +175,7 @@
     const a=angle+(travel-entryLength)/radius;
     return {x:cx+radius*Math.cos(a),y:cy+radius*Math.sin(a),rot:Math.atan2(Math.cos(a),-Math.sin(a)),speed,entrySeconds:entryLength/speed};
   }
-  const api = { setIslands, islandAt, islandHeight, islandTop, ISLAND_R, WALK_R, FENCE_OUT, HOLE_R, SPAWN, SITES, RIDES, BOAT, BOARD, DISCO, BEACH, onBeach, groundHeight, ARCADE_K, ARCADE_HOLES, ARCADE_BUTTONS, ROUND_COLORS, pickHole, rideExit, nearestRide, entryPoint, doorPoint, doorApproach, doorCoordinates, crossedDoor, allowed, slide, nearest, pathVia, deepSwimPose };
+  const api = { setIslands, islandAt, islandHeight, islandTop, ISLAND_R, WALK_R, FENCE_OUT, HOLE_R, SPAWN, SITES, RIDES, BOAT, BOARD, DISCO, BEACH, onBeach, groundHeight, ARCADE_K, ARCADE_HOLES, ARCADE_BUTTONS, ROUND_COLORS, pickHole, rideExit, nearestRide, entryPoint, doorPoint, doorApproach, doorCoordinates, crossedDoor, allowed, solidAt, slide, nearest, pathVia, deepSwimPose };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { root.MoleGame = root.MoleGame || {}; root.MoleGame.Home3DLayout = api; }
 })(typeof window !== 'undefined' ? window : globalThis);

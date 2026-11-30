@@ -58,7 +58,7 @@
     return open + Math.max(-dt/0.8,Math.min(dt/0.55,target-open));
   }
   function shopDoorMatrix(world, open) {
-    const angle=-Math.PI*.53*open;
+    const angle=Math.PI*.53*open; /* V1875 C 사용자: 문이 바깥으로 열리며 옆에 선 두더지를 통과 → 안쪽으로 열림 */
     return R.multiply(world,R.transform({rotation:[0,Math.sin(angle/2),0,Math.cos(angle/2)]}));
   }
   function gateBarHeight(index,time) { return .68+.27*Math.sin(time*(2*Math.PI/9)+index*.9); }
