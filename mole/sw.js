@@ -219,7 +219,8 @@
 // V1870 C: neon gold mole lighter (star, 2 dances), song 2 suit mole (fedora, tie, square glasses, hat/tie sway), mohawk springs up with hat, plaza/entry hat tweaks.
 // V1871 C: song 2 round glasses 85% (stay under the fedora brim), plaza mohawk 10% shorter.
 // V1872 C: plaza mohawk another 10% shorter.
-const CACHE = 'mole-game-v1872-C';
+// V1873 C: back-of-head mohawk stays hidden unless the hat is nearly fully off (plaza, entry).
+const CACHE = 'mole-game-v1873-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
