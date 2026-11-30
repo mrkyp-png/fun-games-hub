@@ -208,7 +208,8 @@
 // V1859 C: beach ball = enemy weapon (HARD only, random time, from bottom edge, miss sinks in sea 5s), wave progress and beat foam removed, softer miss wobble.
 // V1860 C: straw hat on plaza and rhythm entry mole (face shade, jump hop), bigger perm sway, vest/cape hem sway (beach, entry, plaza).
 // V1861 C: plaza mole keeps a short mohawk under the straw hat (visible when the hat hops off).
-const CACHE = 'mole-game-v1861-C';
+// V1862 C: plaza mohawk fully hidden under the hat (no back lump); forehead/top mohawk springs to full length only while the hat hops off.
+const CACHE = 'mole-game-v1862-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
