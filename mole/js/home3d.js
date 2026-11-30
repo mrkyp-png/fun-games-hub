@@ -411,7 +411,7 @@
         camGround += (gy - camGround) * Math.min(1, dt * 5); if (camGround > 0.02) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camGround });
       }
       if (camLift > 0.05) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camLift, dist: (cv.dist || 7.5) + camLift * 0.9, pitch: Math.min(1.3, cv.pitch + camLift * 0.015), far: 80 + camLift * 4 });
-      rd.render(cv, pose());
+      rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO' })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
       if (revealFrame && rd.active()) { revealFrame = false; ui.frameReady(); }
       if (ui && ui.setBoardHand) { /* 게시판 손: 카메라가 다 붙었을 때 가운데 칸 아래 */
         let hp = null; if (boardAim && boardCam > 0.3 && rd.vp()) { const c = document.querySelector('#home3d .h3-canvas'), B = L.BOARD, pm = boardPanels().find((p) => p.kind === 'daily' && !p.back), q = c && pm && MG.Home3DRenderer.project(rd.vp(), root.StudioRig.point(pm.world, [0, -B.PANEL_H * 0.62, 0]));

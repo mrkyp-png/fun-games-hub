@@ -58,7 +58,7 @@
    if (moles && moles.setWind) moles.setWind(reduced.matches ? 0 : k, windStart);
    // 비치볼
    if (L && L.laneX) {
-    const size = L.weaponR * 1.9, H = L.H || stage.clientHeight, W = L.W || stage.clientWidth, sea = Number.isFinite(L.horizonY) ? L.horizonY : H * .37, judgeLate = .16;
+    const size = L.weaponR * 1.9 * 1.2 /* V1868 C 사용자: 1.2배(과녁 안에 맞게) */, H = L.H || stage.clientHeight, W = L.W || stage.clientWidth, sea = Number.isFinite(L.horizonY) ? L.horizonY : H * .37, judgeLate = .16;
     for (const b of balls) {
      if (b.state === 'gone') continue;
      const cx = L.laneX[b.lane], cy = L.targetY;
