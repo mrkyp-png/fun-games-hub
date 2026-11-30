@@ -210,7 +210,8 @@
 // V1861 C: plaza mole keeps a short mohawk under the straw hat (visible when the hat hops off).
 // V1862 C: plaza mohawk fully hidden under the hat (no back lump); forehead/top mohawk springs to full length only while the hat hops off.
 // V1863 C: rhythm entry dancer mohawk like the plaza (hidden under hat, springs up while the hat hops).
-const CACHE = 'mole-game-v1863-C';
+// V1864 C: pang cannon start fix (ocean shader line), hat no longer flies off on teleport, faster hat drop, hat-height face shade, spring mohawk, vest hem no longer sinks into body, brighter pink result boxes, arcade mole hides mohawk.
+const CACHE = 'mole-game-v1864-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.

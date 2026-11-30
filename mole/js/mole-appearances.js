@@ -116,10 +116,13 @@ function permHair(model,perm){return perm?attachHead(model,perm,'Perm_Hair','Per
 // V1860 C 사용자: 점프하면 모자가 머리에서 떴다가 떨어져 다시 얹힘 — 모자는 머리보다 약한 중력(7.5×머리크기/초²)으로 떠 있다가 내려옴. 크게 솟을 때만(머리크기 1.2배/초 이상) 떠오름. 반환 = 머리 위로 뜬 높이
 function hatHop(st,y,t,unit){
  if(!(st.t>=0)||t-st.t>.25||t<st.t){st.t=t;st.py=y;st.h=y;st.v=0;return 0;}
- const dt=t-st.t;if(dt<=0)return Math.max(0,st.h-y);const hv=(y-st.py)/dt;st.t=t;st.py=y;
- st.v-=7.5*unit*dt;st.h+=st.v*dt;if(st.h<=y){st.h=y;st.v=hv>1.2*unit?hv*1.05:Math.max(st.v,hv);}
+ const dt=t-st.t;if(dt<=0)return Math.max(0,Math.min(st.h-y,.5*unit));const hv=(y-st.py)/dt;st.t=t;st.py=y;
+ if(Math.abs(hv)>12*unit){st.h=y;st.v=0;return 0;}/* V1864 C 사용자: 모자가 올라간 뒤 안 내려옴 — 순간이동(배·문)으로 머리가 한 번에 튀면 모자를 하늘로 쏘던 것 막음 */
+ st.v-=(st.v<0?22:7.5)*unit*dt;/* V1864 C 사용자: 올라간 뒤 떨어질 땐 빠르게 복귀 */st.h+=st.v*dt;if(st.h<=y){st.h=y;st.v=hv>1.2*unit?Math.min(hv*1.05,5*unit):Math.max(st.v,hv);}if(st.h-y>.5*unit){st.h=y+.5*unit;if(st.v>0)st.v=0;}/* 모자는 머리 위 0.5배 높이를 넘지 않고 거기서부터 떨어짐 */
  return Math.min(st.h-y,.5*unit);
 }
+// V1864 C 사용자: 모자 뜰 때 모히칸이 자연스럽게 — 용수철로 솟아 살짝 넘쳤다 출렁이며 제자리, 모자가 머리에 가까워지면 먼저 빠르게 눌림. lift = 모자 뜬 정도(0~1), 반환 = 모히칸 길이 비율(0=짧게, 1=원래, 넘침 1.15까지)
+function hairSpring(st,lift,t){const dt=st.t>=0&&t>st.t&&t-st.t<.25?t-st.t:0;st.t=t;st.k=st.k||0;st.v=st.v||0;if(dt>0){const target=lift>.25?1:0;st.v+=(140*(target-st.k)-12*st.v)*dt;st.k+=st.v*dt;}st.k=Math.max(0,Math.min(1.15,st.k,lift*1.3));if(st.k===lift*1.3&&st.v>0)st.v=0;return st.k;}
 function strawHat(model,hat){return hat?attachHead(model,hat,'Straw_Hat','Straw hat',{strawHat:true}):model;}
 function rigidWorn(model,worn){
  if(!worn)return worn;const names=model.json.skins[0].joints.map(n=>model.json.nodes[n].name),body=names.indexOf('Body'),head=names.indexOf('Head');if(body<0||head<0)return worn;
@@ -135,5 +138,5 @@ function rigidWorn(model,worn){
 const faces=new WeakMap();
 function face(runtime,hurt=false){if(!faces.has(runtime)){const clip=runtime.animations.find(c=>c.name==='Smile'),smile=clip?clip.tracks.filter(t=>{const name=runtime.model.json.nodes[t.node].name;return name==='Jaw'||/^(Brow|MouthCorner|HappyEye)\.[LR]$/.test(name)||(t.path==='scale'&&/^(Eye|PainEye)\.[LR]$/.test(name))}):[];const hidden=runtime.model.json.nodes.flatMap((n,i)=>/^HappyEye\.[LR]$/.test(n.name)?[{node:i,path:'scale',times:new Float32Array([0]),values:new Float32Array([0,0,0]),width:3}]:[]);faces.set(runtime,{smile,hidden})}return faces.get(runtime)[hurt?'hidden':'smile']}
 function pose(runtime,clip,time,loop,expression,windTime,id='mohawk'){return R.pose(runtime,clip,time,loop,expression,{animation:'HairWind_'+names[id],time:windTime})}
-MG.MoleAppearances={styles,palettes,random,load,prepare,paint,materialColor,vertexColors,hairStyle,face,pose,arcadeRepair,wornCostume,costumeParts,vestLift,rigidWorn,browShape,straightBrow,permHair,strawHat,hatHop};
+MG.MoleAppearances={styles,palettes,random,load,prepare,paint,materialColor,vertexColors,hairStyle,face,pose,arcadeRepair,wornCostume,costumeParts,vestLift,rigidWorn,browShape,straightBrow,permHair,strawHat,hatHop,hairSpring};
 })(window);

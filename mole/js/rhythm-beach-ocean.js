@@ -5,7 +5,8 @@
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
  const FS=`#version 300 es
 precision highp float;
-uniform vec2 uSize;uniform float uTime,uSunset;uniform vec3 uSun;out vec4 frag;
+uniform vec2 uSize;uniform float uTime;uniform vec3 uSun;out vec4 frag;
+uniform float uSunset; // V1860 C: 팡팡캐논(pang-cannon-beach.js)이 윗줄을 그대로 찾아 바꿔 씀 — 윗줄은 건드리지 말 것
 float seaH(vec2 p,float t){return .06*sin(.55*p.x+1.1*t)+.04*sin(.8*p.y-.9*t+1.3)+.02*sin(.37*(p.x+p.y)+1.7*t);}
 void main(){
  vec2 uv=vec2(gl_FragCoord.x/uSize.x,1.-gl_FragCoord.y/uSize.y);
