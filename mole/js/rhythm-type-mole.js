@@ -201,7 +201,7 @@ vec3 P=aPosition;if(uShrink){vec3 d=P-vec3(0.,2.25,-.10);float r=length(d);vec3 
     const fragment=`#version 300 es
 precision highp float;in vec3 vNormal,vWorld;in vec4 vColor;in vec2 vUV;in float vRestY;uniform vec4 uColor;uniform float uHatShade,uLift;uniform bool uShrink;uniform bool uShadow,uBeamReady;
 uniform sampler2D uBeamTexture;uniform vec4 uBeamRects[4],uBeamAxes[4],uBeamCells[4],uCanvasFit;uniform vec3 uEmitters[4],uBeamColors[4];uniform int uBeamCount;out vec4 frag;
-void main(){if(uShrink&&vRestY<2.55&&uLift<.7)discard;/* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 */if(uShadow){float r=length(vUV*2.-1.);frag=vec4(0.,0.,.03,(1.-smoothstep(.1,1.,r))*.34);return;}
+void main(){if(uShrink&&uLift<.7)discard;/* V1867 C 사용자: 그래도 뒤에 조금 나옴 → 모자가 충분히 뜨기 전엔 모히칸을 아예 안 그림 *//* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 */if(uShadow){float r=length(vUV*2.-1.);frag=vec4(0.,0.,.03,(1.-smoothstep(.1,1.,r))*.34);return;}
 vec3 n=normalize(vNormal);float key=max(0.,dot(n,normalize(vec3(-.4,.85,.65))));float rim=max(0.,dot(n,normalize(vec3(.75,.35,-.65))));
 vec3 color=uColor.rgb*vColor.rgb*(.40+key*.63)+vec3(.035,.055,.10)*rim;color*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V1864 C 사용자: 모자가 뜰수록 그림자 작아지고 옅어짐 *//* V1860 C 사용자: 밀짚모자 챙 아래 얼굴 그림자(비치와 같은 값) */
 if(uBeamReady){
@@ -321,7 +321,7 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
         // V1860 C: 몸(Body) 이동·오르내림의 반대쪽으로 옷자락이 늦게 따라감(용수철). [좌우, 위아래, 바깥 퍼짐]
         function clothSpring(st,inst,rigX,ws,scale){const bn=rigX.model.json.nodes.findIndex(n=>n.name==='Body'),bp=R.multiply(inst,ws[bn]),dtc=Math.min(.1,Math.max(1e-3,time-(st.t??time-.016)));const vx=st.x===undefined?0:(bp[12]-st.x)/dtc,vy=st.y===undefined?0:(bp[13]-st.y)/dtc;st.t=time;st.x=bp[12];st.y=bp[13];const k=Math.min(1,dtc*6);st.lx=(st.lx||0)+(Math.max(-.25,Math.min(.25,-vx*.12))-(st.lx||0))*k;st.ly=(st.ly||0)+(Math.max(-.12,Math.min(.12,-vy*.08))-(st.ly||0))*k;return [st.lx/scale,st.ly/scale,Math.max(0,st.ly)*.8/scale];}
         function drawParts(list,inst,rigX,ws,vws=ws){for(const part of list){
-          const pw=part.vest?vws:ws;gl.bindVertexArray(part.vao);const matrix=part.hat&&hatOff?R.multiply(R.transform({translation:[0,hatOff,0]}),R.multiply(inst,pw[part.node])):R.multiply(inst,pw[part.node]),bones=R.palette(rigX,pw,part.node);
+          const pw=part.vest?vws:ws;gl.bindVertexArray(part.vao);const matrix=part.hat?R.multiply(R.transform({translation:[0,hatOff,0]}),R.multiply(inst,R.multiply(R.transform({translation:[0,-.07,0]}),pw[part.node]))):R.multiply(inst,pw[part.node]),bones=R.palette(rigX,pw,part.node);
           gl.uniformMatrix4fv(U.Model,false,matrix);gl.uniformMatrix3fv(U.Normal,false,R.normals(matrix));gl.uniform4fv(U.Color,part.color);gl.uniform1f(U.HatShade,part.hatShade?hatShadeK:0);gl.uniform1i(U.Shrink,!!part.shrink);gl.uniform1f(U.Lift,part.shrink?hatLiftN:0);{const mode=part.cape?2:part.hem?3:0;if(part.hem)gl.uniform4fv(U.Hem,part.hem);gl.uniform4f(U.Cloth,mode?clothLag[0]:0,mode?clothLag[1]:0,mode?clothLag[2]:0,mode);}gl.uniform1f(U.ClothT,clothT);
           gl.uniform1i(U.Skin,!!bones);if(bones)gl.uniformMatrix4fv(U.Bones,false,bones);
           if(part.indexed)gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,0);else gl.drawArrays(gl.TRIANGLES,0,part.count);
