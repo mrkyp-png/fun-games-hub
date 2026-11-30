@@ -63,7 +63,9 @@
   // V1824 C 네온 새 방식 시험판(?neon2=1): 위 판 3D 춤 두더지 + 앞 스포트. 판정·채보는 그대로
   /* V1825 C 사용자: 새 방식이 기본. 예전 방식으로 되돌리려면 DANCE_MODE 를 false 로(주소 ?neon2=0 이면 예전 방식) */
   const DANCE_MODE=!/[?&]neon2=0\b/.test(root.location.search);let dancers=null;if(DANCE_MODE)board.classList.add('rb-dance-mode');/* V1827 C 사용자: 게임 진입 때 예전 색 원·검은 원이 잠깐 보임 → 판이 만들어질 때부터 새 방식 표시 */
-  function dancersOn(){if(!DANCE_MODE)return null;if(!dancers&&MG.RhythmBDancers){dancers=MG.RhythmBDancers.create(board);board.classList.add('rb-dance-mode');}return dancers;}
+  // V1899 C 사용자: 노래마다 두더지 차림(outfit) — 차림마다 한 번만 만들고, 안 쓰는 차림의 화면 요소는 숨김
+  const dancerSets={};let dancerOutfit='base';
+  function dancersOn(outfit){if(!DANCE_MODE)return null;outfit=outfit||dancerOutfit;if(!MG.RhythmBDancers)return dancers;if(!dancerSets[outfit]){const before=new Set(board.children);const inst=MG.RhythmBDancers.create(board,outfit);dancerSets[outfit]={inst,nodes:[...board.children].filter(n=>!before.has(n))};}if(outfit!==dancerOutfit||!dancers){for(const k in dancerSets)for(const n of dancerSets[k].nodes)n.style.display=k===outfit?'':'none';if(dancers&&dancers!==dancerSets[outfit].inst)dancers.clear();}dancerOutfit=outfit;dancers=dancerSets[outfit].inst;board.classList.add('rb-dance-mode');return dancers;}
   const notePools=Array.from({length:9},()=>[]),visibleNotes=[];
   function createNoteVisual(lane){
    const el=document.createElement('div');el.className='rb-note';el.setAttribute('aria-hidden','true');el.hidden=true;
@@ -322,7 +324,7 @@
    if(!state.ended)frame=requestAnimationFrame(tick);
   }
   async function start(diff,options){
-   stop();dancersOn();/* V1827 C 사용자: 시작할 때 예전 원이 잠깐 보이던 것 — 새 방식 표시를 시작 즉시 켬 */const token=generation;error.hidden=true;label('LOADING');startShade.hidden=false;startShade.style.opacity='.9';
+   stop();dancersOn((options&&options.outfit)||'base');/* V1827 C 사용자: 시작할 때 예전 원이 잠깐 보이던 것 — 새 방식 표시를 시작 즉시 켬 */const token=generation;error.hidden=true;label('LOADING');startShade.hidden=false;startShade.style.opacity='.9';
    state={diff,practice:!!(options&&options.practice),notes:[],score:0,combo:0,maxCombo:0,cnt:{PERFECT:0,GREAT:0,GOOD:0,MISS:0},paused:false,ended:false,loading:true,t0:Infinity,lat:0,count:null,startPhase:-1,renderCursor:0,renderOrdered:true,pressCursors:Array(9).fill(0),laserCursors:Array(9).fill(0),activeVisualsByLane:Array(9).fill(0)};updateHud();
    try{
     const [data]=await Promise.all([opts.loadSong(),opts.prepareAssets?opts.prepareAssets():Promise.resolve()]);if(token!==generation)return false;
