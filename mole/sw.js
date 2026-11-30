@@ -217,7 +217,8 @@
 // V1868 C: hat seated deeper only on the plaza intro (no hop there), mohawk grows only when the hat is nearly off, beach ball 1.2x with PANG and grade word on hit.
 // V1869 C: neon gold mole for simultaneous notes (gold hair and vest), beach ball slower and behind weapons.
 // V1870 C: neon gold mole lighter (star, 2 dances), song 2 suit mole (fedora, tie, square glasses, hat/tie sway), mohawk springs up with hat, plaza/entry hat tweaks.
-const CACHE = 'mole-game-v1870-C';
+// V1871 C: song 2 round glasses 85% (stay under the fedora brim), plaza mohawk 10% shorter.
+const CACHE = 'mole-game-v1871-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
