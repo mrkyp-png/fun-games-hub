@@ -227,7 +227,8 @@
 // V1878 C: portrait everywhere except the plaza and the whack game (catch-in-order stays portrait), rotate notice for rhythm/cannon.
 // V1879 C: neon per-song moles - song 1 beach repair mole, song 2 straw-hat mole, song 4 suit (neon glasses).
 // V1880 C: neon song 5 = beach perm mole (pink vest), gold mole vests turn yellow on songs 1/2/5.
-const CACHE = 'mole-game-v1880-C';
+// V1881 C: on-screen version label (build-tag) brought up to date (was stuck at V 1874 C).
+const CACHE = 'mole-game-v1881-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
