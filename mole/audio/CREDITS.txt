@@ -108,7 +108,9 @@
       tense.mp3   = "Intense" — nastelbom (Pixabay 453507), 전체
       boss.mp3    = "Epic Music" — nastelbom (Pixabay 602452), 전체
       intro.mp3   = "The Glorious Stride (Song 1)" — jean-paul-v (Pixabay 337674), 앞 6.5초+페이드
-      victory.mp3 = "Victory" — sonican (Pixabay 486914), 앞 7초+페이드
+      victory.mp3 = "Victory" — sonican (Pixabay 486914), 일반 라운드 클리어용 앞 7초+페이드
+      all-clear-victory-march.mp3 = "Victory March" — CSCProd (Pixabay 271530), 올 클리어용 전체 2:19.
+      https://pixabay.com/music/main-title-victory-march-271530/ (Pixabay Content License, 2026-12-01)
       defeat.mp3  = 아래 V1767 C 합성곡 유지.
     원본: 바탕화면 atlasaudio-battle-drums-636771.mp3 외 4개.
   - (이전) 팡팡캐논 배경음악 audio/pang-cannon/intro·battle·tense·victory·defeat.mp3 (V1767 C):
