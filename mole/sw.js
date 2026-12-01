@@ -234,7 +234,8 @@
 // V1885 C: neon 10-combo jump spin + whirl, long notes (HOLD) on songs 4-6, GREAT timing bar green.
 // V1886 C: ~3s long notes in simpler spots, 20-combo tornado, HOLD shown first + release point, neon combo brightening (zone tints removed), entry lights -30%, beach volleyball rally from song 4.
 // V1887 C: neon tornado spins around the vertical axis (12 pre-drawn directions), no '3D plaza preparing' text.
-const CACHE = 'mole-game-v1887-C';
+// V1888 C: long notes only in corner lanes, notes during a hold moved away from the held corner, max 4 buttons at once.
+const CACHE = 'mole-game-v1888-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
