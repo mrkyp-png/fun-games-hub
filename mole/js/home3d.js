@@ -503,7 +503,7 @@
           if (near && near.action !== 'lightMode' && st.inputEnabled() && !jumping()) { if(near.doorDepth) enterDoor(near); else openSite(near); return; } if (st.state === 'INTRO' || st.inputEnabled()) jump(); }
       });
       const ko = () => root.FGH.I18N.lang === 'ko';
-      /* V1887 C 사용자: 광장 열릴 때 '3D 공간 준비 중' 글자 안 띄움(실패 때는 다시 시도 버튼이 따로 나옴) */
+      ui.setLoading(null); /* V1887 C 사용자: 광장 열릴 때 '3D 공간 준비 중' 글자 안 띄움 / V1889 C: 글자 담던 빈 상자도 숨김(실패 때는 다시 시도 버튼이 따로 나옴) */
       const jumpLabel = () => ui.setJumpLabel(ko() ? '점프' : 'Jump'); jumpLabel();
       refreshHud(); show(true);
       const signsNow = () => rd.buildSigns(root.FGH.I18N.lang, L.SITES, t);
@@ -566,7 +566,7 @@
           renderer.setBoard(boardPanels());
           refreshBoard(true);
           if (!booted) readyAt = time;
-          booted = ready = true;
+          booted = ready = true; if (root.__home3dReady) root.__home3dReady(); /* V1889 C: 첫 로딩 화면에 광장 준비 끝 알림 */
           ui.setLoading(null);
           wake();
           if (MG.Home3DText) MG.Home3DText.ready().then(() => {
@@ -576,7 +576,7 @@
         } catch (err) {
           if (rd !== renderer) return;
           renderer.retire();
-          console.error('3D home:', err);
+          console.error('3D home:', err); if (root.__home3dReady) root.__home3dReady();
           ui.setLoading(null);
           offerRetry();
         }

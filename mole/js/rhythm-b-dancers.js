@@ -202,7 +202,7 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
     else if (n.state === 'pending') { if (n.hold > 0) hp = -2; const u = ease((t - (n.targetTime - LEAD)) / LEAD), rk = Math.min(2, rankOf(n)); alpha = (.35 + .65 * u) * RANK_ALPHA[rk]; light = .35 + .8 * Math.max(0, 1 - Math.abs(t - n.targetTime) / .12) * .9 + .25 * u; time = t; spotLevel[d.lane] = Math.max(spotLevel[d.lane], .18 + .5 * u + (Math.abs(t - n.targetTime) < .1 ? .4 : 0)); }
     else { live.delete(id); continue; }
     if (isChord(n)) padGold[d.lane] = 1;
-    list.push({ lane: d.lane, glass: d.glass, gold: d.gold, color: colorOf(d), fading: d.hitAt != null || d.missAt != null, alpha, light, clip, time, scale, tilt, spin, lift, whirl, hp, yawK, hl: n.hold || 0, lit: d.hitAt != null ? 1 - (t - d.hitAt) / danceLen : d.missAt != null ? 0 : Math.max(0, Math.min(1, .3 + .7 * Math.max(0, (t - (n.targetTime - LEAD)) / LEAD))) });
+    list.push({ lane: d.lane, glass: d.glass, gold: d.gold, color: colorOf(d), fading: d.hitAt != null || d.missAt != null, alpha, light, clip, time, scale, tilt, spin, lift, whirl, hp, yawK, tt: n.targetTime, hl: n.hold || 0, lit: d.hitAt != null ? 1 - (t - d.hitAt) / danceLen : d.missAt != null ? 0 : Math.max(0, Math.min(1, .3 + .7 * Math.max(0, (t - (n.targetTime - LEAD)) / LEAD))) });
     targets.push({ lane: d.lane, color: colorOf(d), level: d.hitAt != null ? .55 * alpha : d.missAt != null ? .15 * alpha : (.18 + .32 * Math.max(0, (t - (n.targetTime - LEAD)) / LEAD) + (Math.abs(t - n.targetTime) < .1 ? .2 : 0)) * RANK_LIGHT[Math.min(2, rankOf(n))] });
    }
    for (let i = 0; i < 9; i++) { const v = Math.min(1, spotLevel[i]); const s = spots[i]; const o = v.toFixed(2); if (s.style.opacity !== o) { s.style.opacity = o; s.style.setProperty('--spot-color', LANE_COLORS[i]); floors[i].style.setProperty('--lit', o); } }
@@ -214,7 +214,7 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
    const w = Math.round(bw * dpr), h = Math.round(ch * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
    ctx2.clearRect(0, 0, w, h); makeBudget = 1; /* V1883 C 사용자 FPS: 한 화면에 새로 그리는 춤 그림은 1장까지 */ if (!list.length && !preHold.length) return;
    const cell = 300 / 952 * w; ensureSprites(cell);
-   for (const n of preHold) { const cx = (26 + (n.lane % 3) * 300 + 150) / 952 * w, cy = (26 + Math.floor(n.lane / 3) * 300 + 150) / 952 * w, col = (n.chordSize || 1) >= 2 ? GOLD : LANE_COLORS[n.lane]; holdRing(cx, cy + FEET * cell, cell, col, -2, n.hold); holdText(cx, cy, cell, col, t); }
+   for (const n of preHold) { const cx = (26 + (n.lane % 3) * 300 + 150) / 952 * w, cy = (26 + Math.floor(n.lane / 3) * 300 + 150) / 952 * w, col = (n.chordSize || 1) >= 2 ? GOLD : LANE_COLORS[n.lane]; holdRing(cx, cy + FEET * cell, cell, col, -2, n.hold); holdText(cx, cy, cell, col, t); holdCount(cx, cy + FEET * cell, cell, col, n.targetTime - t, 60 / (bpm || 120)); }
    for (const m of list) {
     const sp = m.yawK >= 0 ? yawSprite(m.glass, m.gold, m.yawK) : sprite(m.clip, m.time, m.glass, m.gold); if (!sp) continue;
     const cx = (26 + (m.lane % 3) * 300 + 150) / 952 * w, cy = (26 + Math.floor(m.lane / 3) * 300 + 150) / 952 * w, feet = FEET * cell, ox = -spriteW / 2, oy = -TOP * cell - feet;
@@ -228,7 +228,7 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
     // V1839 C 사용자: 조명 방식만 V1830 으로 복귀 — 두더지 몸에 칸 색 물들임 없음(선명도·금색·차례·칸 색은 유지)
     if (m.light > 1) { ctx2.globalCompositeOperation = 'lighter'; ctx2.globalAlpha = Math.min(1, m.alpha * (m.light - 1) * .6); ctx2.drawImage(sp, ox, oy); }
     ctx2.restore();
-    if (m.hp === -2) holdText(cx, cy, cell, m.color, t); /* V1885 C 사용자: 롱노트 = 나타날 때 HOLD 글자(누르면 사라짐) */
+    if (m.hp === -2) { holdText(cx, cy, cell, m.color, t); holdCount(cx, cy + feet, cell, m.color, m.tt - t, 60 / (bpm || 120)); } /* V1885 C 사용자: 롱노트 = 나타날 때 HOLD 글자(누르면 사라짐) */
    }
   }
   // V1830 C 사용자 FPS: 두더지를 매 화면 3D 로 새로 그리지 않음 — 휴대폰에서 같은 3D 로 장면마다 한 번만 그려 두고(초당 20장 분량) 붙여 씀
@@ -248,6 +248,8 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
    ctx2.restore();
   }
   function holdText(cx, cy, cell, color, t) { ctx2.save(); ctx2.font = '900 ' + Math.round(cell * .16) + 'px sans-serif'; ctx2.textAlign = 'center'; ctx2.lineJoin = 'round'; ctx2.globalAlpha = .7 + .3 * Math.sin(t * 12); ctx2.lineWidth = cell * .035; ctx2.strokeStyle = '#fff'; ctx2.strokeText('HOLD', cx, cy - cell * .5); ctx2.fillStyle = color; ctx2.fillText('HOLD', cx, cy - cell * .5); ctx2.restore(); }
+  /* V1889 C 사용자: 롱노트 시작 전 3, 2, 1 — 도착 3박 전부터 1박마다, 발판 고리 가운데 큰 숫자 */
+  function holdCount(x, y, cell, color, remain, beat) { const c = Math.ceil(remain / beat - 1e-3); if (c < 1 || c > 3) return; const f = 1 - (c - remain / beat); ctx2.save(); ctx2.textAlign = 'center'; ctx2.textBaseline = 'middle'; ctx2.lineJoin = 'round'; const s = cell * (.26 + .08 * Math.max(0, f)); ctx2.font = '900 ' + Math.round(s) + 'px sans-serif'; ctx2.globalAlpha = .55 + .45 * Math.max(0, Math.min(1, f * 1.5)); ctx2.lineWidth = cell * .04; ctx2.strokeStyle = '#fff'; ctx2.strokeText(String(c), x, y - cell * .05); ctx2.fillStyle = color; ctx2.fillText(String(c), x, y - cell * .05); ctx2.restore(); }
   function hold(n, until) { const d = track(n); d.holdUntil = until; }
   function unhold(n, t, ok) { const d = live.get(n.id); if (!d) return; d.holdUntil = 0; d.hitAt = t; d.spin = !!ok; } /* 끝까지 누르면 마무리 회전 */
   function whirlFx(x, y, cell, color, k) {
