@@ -238,7 +238,8 @@
 // V1889 C: loading screen stays after GET NOW until the plaza is ready (no black screen/empty box), long-note 3-2-1 countdown.
 // V1890 C: plaza wait safety timer (20s) starts at the GET NOW tap, not page open.
 // V1891 C: neon stage haze removed, stronger combo brightening, previous song mole set freed before building the next (phone freeze).
-const CACHE = 'mole-game-v1891-C';
+// V1892 C: neon background stays dark; buttons/pads brighten 5% per 10 combo; frame glow by combo step + beat pulse.
+const CACHE = 'mole-game-v1892-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.

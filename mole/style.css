@@ -10655,7 +10655,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 .rb-board:not(.rb-dance-mode) .rb-dance-spot { display:none; }
 /* V1826 C 사용자: 새 방식 아래 버튼 = 평소엔 안 보이고(검은 구슬 없음) 누를 때만 기판 */
 .rb-board.rb-dance-mode .rb-hit--glass .rb-press-face { opacity:0 !important; }
-.rb-board.rb-dance-mode .rb-circuit--glass:not(.is-pressed) { opacity:.15 !important; } /* 사용자: 아래 버튼 위치가 안 보임 → 위 발판처럼 아주 옅게, 누르면 밝게 */
+.rb-board.rb-dance-mode .rb-circuit--glass:not(.is-pressed) { opacity:calc(.15 + var(--combo-lift, 0) * .55) !important; } /* V1892 C 사용자: 콤보 단계마다 아래 버튼(회로 그림)이 밝아짐 — --combo-lift 는 rhythm-b-play 가 단계 바뀔 때만 바꿈 */ /* 사용자: 아래 버튼 위치가 안 보임 → 위 발판처럼 아주 옅게, 누르면 밝게 */
 /* V1827 C 사용자: 새 방식 — 콤보 배경의 칸 구멍(검은 원) 없앰 */
 .rb-board.rb-dance-mode .rb-combo-background { mask:none !important; -webkit-mask:none !important; }
 /* ① 무대 바닥 자국(위 9칸, 두더지 발밑) · 아래 칸 아주 옅은 선 */
