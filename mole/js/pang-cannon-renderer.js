@@ -45,6 +45,7 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
     const local=muzzle?R.multiply(muzzleBasisInv,item.world):null;
     return {...item,mesh:primitive(cannon,part,null,local),color:cannon.json.materials[part.material].pbrMetallicRoughness.baseColorFactor,wheel,wheelInv:wheel?R.inverse(wheel):null,muzzle};
    }),moleParts=[];
+   const wheelContacts=[...new Set(rig.wheelOf.values())].map(hub=>[hub[12],rig.offset[1],hub[14]]);
    let wheelRoll=0,rollOrigin=null;
    const cheekShrink=R.multiply(R.transform({translation:rig.pivot}),R.multiply(R.transform({scale:[1,1,.45]}),R.transform({translation:rig.pivot.map(x=>-x)})));
    for(let node=0;node<mole.json.nodes.length;node++){const n=mole.json.nodes[node];if(n.mesh===undefined||/^CarryBomb|^Surprise|Mole_Carrier/.test(n.name))continue;for(const p of mole.json.meshes[n.mesh].primitives){const mat=mole.json.materials[p.material];if((mat.name||'').startsWith('Carry bomb'))continue;moleParts.push({node,style:n.extras?.appearanceStyle||null,primitive:p,mesh:primitive(mole,p,'mohawk'),color:AP.materialColor(mat,'mohawk')});}}
@@ -176,6 +177,18 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
     const progress=Math.max(0,Math.min(1,(state.combatSeconds-state.trappedAt)/1.2));
     return -3.2*progress*progress;
    }
+   function cannonChassis(pose,camera){
+    const u=M.project(camera.vp,cannonOrigin||cannonStart())[0];
+    const edge=(u-.5)*2;
+    const t=Math.max(0,Math.min(1,(Math.abs(edge)-.12)/.48));
+    if(!t)return pose.body;
+    // Keep the turret seated at its pivot while the inner wheels lean down toward screen center.
+    const angle=Math.sign(edge)*(Math.PI/18)*t*t*(3-2*t),s=Math.sin(angle/2);
+    const rotation=[camera.view[2]*s,camera.view[6]*s,camera.view[10]*s,Math.cos(angle/2)];
+    const tilt=R.multiply(R.transform({translation:pose.pivot,rotation}),
+     R.transform({translation:pose.pivot.map(v=>-v)}));
+    return R.multiply(tilt,pose.body);
+   }
    function muzzleForShot(target,state){
     const mouth=cannonPose(target,0).muzzle;
     return [mouth[0],mouth[1]+cannonDrop(state),mouth[2]];
@@ -188,6 +201,18 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
    // V1759 C: gentle wake rings under each boat; stronger and trailing behind while it sails in, turns or sails out.
    function wake(b,time){gl.depthMask(false);for(let k=0;k<3;k++){const a=(time*.45+k/3+b.index*.37)%1,len=b.scale,r=len*(.55+a*1.5),alpha=(1-a)*(.25+.55*b.move);draw(ringMesh,R.transform({translation:[b.x,b.waterY+.03,b.z+b.dir*a*len*1.3],scale:[r,1,r*.55]}),[1,1,1,alpha]);}gl.depthMask(true);}
    function shadow(x,z,r,alpha=.32){gl.depthMask(false);draw(shadowMesh,R.transform({translation:[x,A.heightAt(x,z)+.04,z],rotation:surfaceRotation({pos:[x,0,z]},[0,0,0,1]),scale:[r,1,r*.65]}),[.035,.09,.18,alpha]);gl.depthMask(true);}
+   function cannonContactShadows(pose,chassis,drop){
+    const alpha=(nightG>0?.57:.45)*Math.max(0,1+drop/.38);
+    if(alpha<=0)return;
+    const rotation=[0,Math.sin(pose.yaw/2),0,Math.cos(pose.yaw/2)];
+    const scale=[.25*rig.scale,1,.34*rig.scale];
+    gl.depthMask(false);
+    for(const contact of wheelContacts){
+     const [x,y,z]=R.point(chassis,contact);
+     draw(shadowMesh,R.transform({translation:[x,y-.018,z],rotation,scale}),[.012,.031,.075,alpha]);
+    }
+    gl.depthMask(true);
+   }
    function environment(state,time){const theme=Themes.forRound(state?.round||1),index=Themes.themes.indexOf(theme);gl.uniform1i(U.sceneTheme,index);for(const [key,value]of Object.entries({groundTint:theme.ground,rockTint:theme.rock,bankTint:theme.bank,capTint:theme.cap,skyTint:theme.sky,farTint:theme.far}))gl.uniform3fv(U[key],value);gl.uniform1f(U.sceneTime,state?.combatSeconds??time);if(index===0){gl.depthMask(false);gl.disable(gl.DEPTH_TEST);draw(screenQuad,R.identity(),[1,1,1,1],null,beachTexture,0,4);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);draw(terrain.ground,R.identity(),[1,1,1,1],null,beachTexture,0,5);}else{draw(atmosphere.sky,R.identity(),[1,1,1,1],null,null,0,3);draw(terrain.groundFlat,R.identity(),[1,1,1,1],null,null,1);draw(terrain.decor,R.identity(),[1,1,1,1],null,null,4);draw(atmosphere.far,R.identity(),[1,1,1,1],null,null,0,1);}for(const o of state?.obstacles||arena.rocks){shadow(o.pos[0]+.35,o.pos[2]+.25,o.half[0]*1.1,.22);const world=R.transform({translation:[o.pos[0],o.pos[1]+o.half[1],o.pos[2]],scale:o.half});draw(terrain.rock,world,[1,1,1,1],null,null,2);if(index===1||index===5)draw(terrain.cap,world,[1,1,1,1],null,null,3);}if(index===1||index===2||index===3||index===7)draw(atmosphere.weather,R.identity(),[1,1,1,index===7?.28:.6],null,null,0,2);
 
     if(index===3)for(let i=0;i<6;i++){const x=(i%2?1:-1)*23,z=18+i*12,pulse=.7+.3*Math.sin(time*.9+i);draw(cube,R.transform({translation:[x,3,z],rotation:[0,0,Math.sin(.16),Math.cos(.16)],scale:[1.1,6.5,1.1]}),[.11*pulse,.45*pulse,.65*pulse,1]);}
@@ -318,6 +343,8 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
     rollOrigin=cannonOrigin?[...cannonOrigin]:null;
     const spinWheel=R.transform({rotation:[0,Math.sin(wheelRoll/2),0,Math.cos(wheelRoll/2)]});
     const drop=cannonDrop(state);
+    const chassis=cannonChassis(pose,camera);
+    cannonContactShadows(pose,chassis,drop);
     const fallW=R.transform({translation:[0,drop,0]});
     const barrel=k?R.multiply(pose.barrel,R.transform({translation:[0,-.22*k,0]})):pose.barrel;
     const muzzleWorld=R.multiply(fallW,R.multiply(barrel,rig.barrelBasis));
@@ -332,7 +359,7 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
       gl.uniform1f(U.muzzleSqueeze,0);
       continue;
      }
-     const mount=rig.barrelNames.has(d.name)?barrel:rig.turretNames.has(d.name)&&pose.turret?(/^Blue side cheek/.test(d.name)?R.multiply(pose.turret,cheekShrink):pose.turret):pose.body;
+     const mount=rig.barrelNames.has(d.name)?barrel:rig.turretNames.has(d.name)&&pose.turret?(/^Blue side cheek/.test(d.name)?R.multiply(pose.turret,cheekShrink):pose.turret):chassis;
      const world=d.wheel?R.multiply(d.wheel,R.multiply(spinWheel,R.multiply(d.wheelInv,d.world))):d.world;
      draw(d.mesh,R.multiply(fallW,R.multiply(mount,world)),d.color);
     }
