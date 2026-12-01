@@ -1,5 +1,13 @@
 /* Portrait controller; owns its input, simulation, audio and final settlement. */
 (function(root){'use strict';const MG=root.MoleGame,C=MG.PangCannonConfig,S=MG.PangCannonStore,Settings=root.FGH.Settings,COMBAT=new Set(['NORMAL_COMBAT','ROUND_RESOLVING']);
+ // Clear the resolved V1903 shadow error before the FPS panel reads its saved history.
+ try{
+  const key='mole.diag',history=JSON.parse(root.localStorage.getItem(key)||'[]');
+  if(Array.isArray(history)){
+   const kept=history.filter(line=>typeof line!=='string'||!(/provided value cannot be converted to a sequence/i.test(line)&&line.includes('@pang-cannon-renderer.js?v=1903-G:351')));
+   if(kept.length!==history.length)root.localStorage.setItem(key,JSON.stringify(kept));
+  }
+ }catch(e){/* Diagnostics storage may be unavailable. */}
  async function open(options={}){
   if(document.querySelector('.pang-cannon-screen'))return false;
   if(!(MG.LaneCannon?.FLIGHT_MS>0))throw Error('Existing cannon flight timing unavailable');

@@ -213,7 +213,7 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
     if(krakenFight){
      const [x,y,z]=R.point(pose.body,[0,rig.offset[1],0]);
      const body=R.transform({translation:[x,y-.04,z],rotation,scale:[1.14*rig.scale,1,1.34*rig.scale]});
-     draw(shadowMesh,body,[.014,.035,.088],alpha*1.08);
+     draw(shadowMesh,body,[.014,.035,.088,alpha*1.08]);
     }
     for(const contact of wheelContacts){
      const [x,y,z]=R.point(chassis,contact);
