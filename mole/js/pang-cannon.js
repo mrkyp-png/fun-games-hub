@@ -120,6 +120,21 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   function distantBoom(){if(!Settings.get('sound')||document.hidden)return;const s=new Audio('audio/cannon-boom'+(1+Math.floor(rnd(0,8)))+'.mp3');s.volume=.18;s.playbackRate=.75;s.preservesPitch=false;s.play().catch(()=>{});}
   const alertArt={tactic:'assets/pang-cannon/alerts/tactic-blue.webp',boss:'assets/pang-cannon/alerts/boss-red.webp'};
   for(const src of Object.values(alertArt))new Image().src=src;
+  function fitWarHeading(copy,heading,detail){
+   heading.style.fontSize='';
+   let low=10,high=Math.floor(parseFloat(root.getComputedStyle(heading).fontSize)),best=low;
+   const available=copy.clientHeight-detail.offsetHeight-4;
+   while(low<=high){
+    const size=Math.floor((low+high)/2);
+    heading.style.fontSize=size+'px';
+    const twoLines=Math.ceil(size*2.08)+1;
+    if(heading.offsetHeight<=Math.min(available,twoLines)&&heading.scrollWidth<=heading.clientWidth){
+     best=size;
+     low=size+1;
+    }else high=size-1;
+   }
+   heading.style.fontSize=best+'px';
+  }
   function warBanner(round,title,kind='tactic'){
    host.querySelectorAll('.ppc-war').forEach(banner=>banner.remove());
    const banner=document.createElement('div');
@@ -138,6 +153,10 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    banner.append(art,copy);
    banner.addEventListener('animationend',e=>{if(e.target===banner&&e.animationName==='ppc-war')banner.remove();});
    host.appendChild(banner);
+   fitWarHeading(copy,heading,detail);
+   document.fonts?.ready.then(()=>{
+    if(banner.isConnected)fitWarHeading(copy,heading,detail);
+   });
    host.classList.toggle('ppc-alert--boss',kind==='boss');
    host.classList.remove('ppc-alert');
    void host.offsetWidth;
@@ -275,51 +294,59 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   }
   function pause(){if(!game||!game.pause())return;accum=0;last=0;controls.reset();pauseMenu();audio();}
   function pauseMenu(){lastPhase='PAUSED';modal(t('일시정지','PAUSED'),'',[[t('게임 재개','Resume'),()=>{if(game.resume()){accum=0;last=0;hide();lastPhase='';updatePhase();audio();}}],[t('광장 복귀','Back to plaza'),()=>modal(t('게임을 그만할까요?','Leave this game?'),t('진행 중인 게임의 보상은 지급되지 않아요.','An unfinished game will not receive a reward.'),[[t('나가기','Leave'),close],[t('취소','Cancel'),pauseMenu]])]]);}
-  let celebration=null,lastCelebratedRun=null;
+  let celebration=null;
   function clearCelebration(){
    celebration?.remove();
    celebration=null;
   }
   function celebrateClear(){
-   if(lastCelebratedRun===runId||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
-   lastCelebratedRun=runId;
+   if(celebration||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
    const layer=document.createElement('div');
    layer.className='ppc-celebration';
    layer.setAttribute('aria-hidden','true');
-   const colors=['#fbd453','#ff7378','#58efab','#62dfff','#ca96ff'];
-   for(let i=0;i<28;i++){
+   const colors=['#ffe65c','#ff5578','#48f1a3','#5de9ff','#bd8aff','#ffa54e'];
+   // Reuse the same elements on every cycle so the popup can stay open indefinitely.
+   const confettiCount=108;
+   for(let i=0;i<confettiCount;i++){
     const piece=document.createElement('i');
+    const fallTime=rnd(2.65,4.65);
     piece.className='ppc-confetti';
-    piece.style.left=(i+.5)*100/28+'%';
+    piece.style.left=(i+rnd(.15,.85))*100/confettiCount+'%';
     piece.style.background=colors[i%colors.length];
-    piece.style.setProperty('--fall-delay',rnd(0,.95)+'s');
-    piece.style.setProperty('--fall-time',rnd(2.3,3)+'s');
-    piece.style.setProperty('--drift',rnd(-45,45)+'px');
-    piece.style.setProperty('--spin',rnd(180,650)+'deg');
+    piece.style.setProperty('--fall-delay',rnd(-fallTime,.35)+'s');
+    piece.style.setProperty('--fall-time',fallTime+'s');
+    piece.style.setProperty('--drift',rnd(-64,64)+'px');
+    piece.style.setProperty('--spin',rnd(-580,580)+'deg');
     layer.appendChild(piece);
    }
-   for(const [x,y,delay] of [[18,24,0],[80,20,.32],[57,15,.78]]){
+   const sites=[
+    [14,17,0],[86,16,.24],[53,10,.5],
+    [18,43,.76],[80,39,1.03],[47,53,1.3],
+    [12,75,1.56],[87,73,1.82],[53,86,2.08]
+   ];
+   for(const [x,y,delay] of sites){
     const burst=document.createElement('div');
     burst.className='ppc-firework';
     burst.style.left=x+'%';
     burst.style.top=y+'%';
     burst.style.setProperty('--burst-delay',delay+'s');
-    for(let i=0;i<10;i++){
+    burst.style.setProperty('--burst-period',rnd(2.9,3.9)+'s');
+    for(let i=0;i<14;i++){
      const spark=document.createElement('i');
-     const angle=i*Math.PI/5;
-     const reach=rnd(31,63);
-     spark.style.background=colors[(i+x)%colors.length];
+     const angle=i*Math.PI/7;
+     const reach=rnd(51,94);
+     const color=colors[(Math.floor(x/10)+(i%4===0?1:0))%colors.length];
+     spark.style.background=color;
+     spark.style.setProperty('--burst-color',color);
      spark.style.setProperty('--burst-x',Math.cos(angle)*reach+'px');
      spark.style.setProperty('--burst-y',Math.sin(angle)*reach+'px');
+     spark.style.setProperty('--burst-angle',angle+'rad');
      burst.appendChild(spark);
     }
     layer.appendChild(burst);
    }
    celebration=layer;
-   layer.addEventListener('animationend',e=>{
-    if(e.target===layer&&celebration===layer)clearCelebration();
-   });
-   overlay.insertBefore(layer,dialog);
+   overlay.appendChild(layer);
   }
   function showIceClear(extra,buttons){
    modal('ALL CLEAR!','',buttons,extra);
