@@ -18,7 +18,7 @@
   const floors = Array.from({ length: 9 }, (_, lane) => { const el = document.createElement('i'); el.className = 'rb-stage-floor'; el.setAttribute('aria-hidden', 'true');
    el.style.left = ((26 + (lane % 3) * 300 + 150) / 952 * 100) + '%'; el.style.top = ((26 + Math.floor(lane / 3) * 300 + 262) / 2078 * 100) + '%'; el.style.backgroundImage = 'url("assets/rhythm-b/circuit-rim-' + lane + ([2, 6, 8].includes(lane) ? '-v1833' : '') + '.svg")'; /* V1827 C 사용자: 발판 = 아래 기판 버튼 그림을 눕힌 것 */ board.appendChild(el); return el; });
   const grid = document.createElement('div'); grid.className = 'rb-stage-grid'; grid.setAttribute('aria-hidden', 'true'); for (let i = 0; i < 9; i++) grid.appendChild(document.createElement('i')); board.appendChild(grid);
-  const haze = document.createElement('div'); haze.className = 'rb-stage-haze'; haze.setAttribute('aria-hidden', 'true'); board.appendChild(haze);
+  const haze = document.createElement('div'); haze.className = 'rb-stage-haze'; haze.setAttribute('aria-hidden', 'true'); haze.style.visibility = 'hidden'; /* V1891 C 사용자: 콤보 오르면 판마다 뿌옇게 끼던 색 안개 삭제(display 는 곡 세트 보이기 때 다시 켜져서 visibility 로 숨김) */ board.appendChild(haze);
   const FIX = [[.10, '#4fd8ff', -14], [.30, '#ff5cc8', 8], [.50, '#b48cff', -6], [.70, '#ff5cc8', 12], [.90, '#4fd8ff', -10]];
   const fixtures = FIX.map(([x, color, aim], i) => {
    const beam = document.createElement('i'); beam.className = 'rb-stage-beam'; beam.setAttribute('aria-hidden', 'true'); beam.style.left = (x * 100) + '%'; beam.style.setProperty('--beam-color', color); beam.style.setProperty('--beam-aim', aim + 'deg'); beam.style.setProperty('--beam-delay', (-i * .7) + 's'); board.appendChild(beam);
