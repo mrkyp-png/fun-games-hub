@@ -130,6 +130,7 @@
       }
       function up() {
         if(!hit.classList.contains('is-pressed'))return;
+        if(play&&play.release)play.release(i); /* V1885 C 사용자: 롱노트 — 손 뗀 순간 알림 */
         for(let j=0;j<moving.length;j++)from[j]=getComputedStyle(moving[j]).transform;
         cap.src='assets/rhythm-b/button-face-v1124/face-'+i+([2,6,8].includes(i)?'-v1833':'')+'.svg';if(flowFx)flowFx.press(i,false);
         surfaces.forEach(el=>el.classList.remove('is-pressed'));if(flowSurfaces[i])flowSurfaces[i].classList.remove('is-pressed');

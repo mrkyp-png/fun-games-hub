@@ -152,7 +152,7 @@
   const gaugeSvg=status.querySelector('svg');
   for(const [grade,strength] of [['GOOD',.44],['GREAT',.72],['PERFECT',1]])for(const side of [-1,1]){const line=document.createElementNS('http://www.w3.org/2000/svg','line');line.dataset.zone=grade;line.dataset.side=side;const x=1+(50+side*46*strength)/100*778;line.setAttribute('x1',x);line.setAttribute('x2',x);line.setAttribute('y1','32');line.setAttribute('y2','42');line.setAttribute('stroke','#7993a8');line.setAttribute('stroke-opacity','.55');line.setAttribute('stroke-width','1');line.setAttribute('vector-effect','non-scaling-stroke');gaugeSvg.appendChild(line);}
   board.appendChild(status);
-  const timingColors={PERFECT:'#ffea00',GREAT:'#b000ff',GOOD:'#00bfff',MISS:'#ff1744'},timingAnimations=Array(1).fill(null);let timingCursor=0;
+  const timingColors={PERFECT:'#ffea00',GREAT:'#3dff6e' /* V1885 C 사용자: 리듬바 GREAT = 글자색(초록)과 같게(보라였음) */,GOOD:'#00bfff',MISS:'#ff1744'},timingAnimations=Array(1).fill(null);let timingCursor=0;
   const timingLights=Array.from({length:1},()=>{const el=document.createElement('span');el.className='rb-timing-light';el.hidden=true;status.appendChild(el);return el;});
   function showTiming(grade){const i=0,el=timingLights[i],strength={PERFECT:1,GREAT:.72,GOOD:.44,MISS:.12}[grade];
    if(timingAnimations[i])timingAnimations[i].cancel();el.hidden=false;el.dataset.grade=grade;el.dataset.strength=strength;el.style.left='50%';el.style.setProperty('--timing-color',timingColors[grade]);status.setAttribute('aria-label',grade);
@@ -246,17 +246,20 @@
   function stopAudio(){hitSources.forEach(s=>{try{s.stop();}catch(e){}});hitSources.clear();sources.forEach(s=>{try{s.stop();}catch(e){}});sources=[];melodyGain=null;}
   function clearRings(){visibleNotes.length=0;for(const pool of notePools)for(const slot of pool){if(slot.owner)releaseNoteVisual(slot.owner);else{slot.el.hidden=true;slot.el.remove();}}}
   function stop(){if(dancers)dancers.clear();if(opts.onStop)opts.onStop();generation++;cancelAnimationFrame(frame);frame=0;stopAudio();clearEffects();clearRings();clearLights();clearCues();resetSpace();updateProgress(0);updateCombo(0,true);state=null;error.hidden=true;}
+  /* V1885 C 사용자: 롱노트 끝 — 끝까지 누르면 누를 때 등급 점수 한 번 더·콤보 +1, 끝나기 0.2초 넘게 일찍 떼면 MISS·콤보 끊김 */
+  function holdEnd(n,ok,t){const i=state.holds.indexOf(n);if(i<0)return;state.holds.splice(i,1);n.holdUntil=0;if(ok){const g=n.holdGrade;state.cnt[g]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);state.score+=rules.points(g,state.combo);label(g,g);showTiming(g);}else{state.cnt.MISS++;state.combo=0;label('MISS','MISS');showTiming('MISS');}const dz=dancersOn();if(dz&&dz.unhold)dz.unhold(n,t,ok);updateHud();}
+  function release(lane){if(!state||state.ended||state.paused||!state.holds||!state.holds.length)return;const t=time();for(const n of [...state.holds])if(n.lane===lane&&t<n.holdUntil-.2)holdEnd(n,false,t);}
   function finish(clear){
    if(!state||state.ended)return;
    if(clear)updateProgress(1);
    state.ended=true;clearLights();clearCues();cancelAnimationFrame(frame);frame=0;stopAudio();clearEffects();clearRings();
-   opts.onFinish({score:state.score,combo:state.combo,maxCombo:state.maxCombo,cnt:{...state.cnt},totalNotes:state.notes.length,diff:state.diff,practice:state.practice},clear);
+   opts.onFinish({score:state.score,combo:state.combo,maxCombo:state.maxCombo,cnt:{...state.cnt},totalNotes:state.notes.length+state.notes.filter(n=>n.hold>0).length,diff:state.diff,practice:state.practice},clear);
   }
   function miss(note){
    if(!state||state.ended)return;
    if(!note||note.state!=='pending')return;
    note.state='miss';{const dz=dancersOn();if(dz)dz.miss(note,time());}releaseNoteVisual(note);darkenLane(note.lane);if(opts.onNoteEnd)opts.onNoteEnd(note.lane);
-   state.cnt.MISS++;state.combo=0;muteMelody(false);label('MISS','MISS');updateHud();
+   state.cnt.MISS++;if(note.hold>0)state.cnt.MISS++;/* V1885 C: 롱노트 머리를 놓치면 끝도 MISS */state.combo=0;muteMelody(false);label('MISS','MISS');updateHud();
    showTiming('MISS');
   }
   function hasCharacter(lane){if(!state||state.ended||state.loading||time()<0||(state.playAt&&context.currentTime<state.playAt))return false;if(state.activeVisualsByLane[lane]>0)return true;const t=time(),notes=state.notesByLane[lane],good=rules.diffs[state.diff].judge.goodMs/1000;let i=state.laserCursors[lane];while(i<notes.length){const n=notes[i];if(n.state!=='pending'||t>n.targetTime+good){i++;continue;}state.laserCursors[lane]=i;return t>=n.spawnTime;}state.laserCursors[lane]=i;return false;}
@@ -270,7 +273,7 @@
    // Empty input never changes score, combo, or MISS.
    // Like A: an existing future note outside the input window remains pending until its deadline.
    const grade=rules.grade(delta*1000,state.diff);if(!grade)return false;
-   best.state='hit';hitSound(best,grade);successEffect(best,t,grade);darkenLane(best.lane);state.cnt[grade]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);
+   best.state='hit';hitSound(best,grade);successEffect(best,t,grade);if(best.hold>0){best.holdUntil=best.targetTime+best.hold;best.holdGrade=grade;state.holds.push(best);const dz=dancersOn();if(dz&&dz.hold)dz.hold(best,best.holdUntil);} /* V1885 C 사용자: 롱노트 — 누른 채로 끝까지(끝 판정은 holdEnd) */darkenLane(best.lane);state.cnt[grade]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);
    state.score+=rules.points(grade,state.combo);muteMelody(true);label(grade,grade);updateHud();
    showTiming(grade,(t-best.targetTime)*1000);
    if(grade==='PERFECT'){const stage=Math.floor(state.combo/10);showPowerWord('perfect-'+lane,'PERFECT',stage?comboPalette[(stage-1)%comboPalette.length]:'#00cfff');}
@@ -297,7 +300,7 @@
   }
   function tick(){
    frame=0;if(!state||state.ended||state.paused)return;
-   const t=time();
+   const t=time();if(state.holds.length)for(const n of [...state.holds])if(t>=n.holdUntil)holdEnd(n,true,t);
    if(opts.onTime)opts.onTime(t);
     const countIn=state.countIn,readyElapsed=context.currentTime-state.readyStart,inCount=readyElapsed<countIn;
     const stage=readyElapsed<state.readySecondAt?0:readyElapsed<state.readyGoAt?1:2;
@@ -325,7 +328,7 @@
   }
   async function start(diff,options){
    stop();dancersOn((options&&options.outfit)||'base');/* V1827 C 사용자: 시작할 때 예전 원이 잠깐 보이던 것 — 새 방식 표시를 시작 즉시 켬 */const token=generation;error.hidden=true;label('LOADING');startShade.hidden=false;startShade.style.opacity='.9';
-   state={diff,practice:!!(options&&options.practice),notes:[],score:0,combo:0,maxCombo:0,cnt:{PERFECT:0,GREAT:0,GOOD:0,MISS:0},paused:false,ended:false,loading:true,t0:Infinity,lat:0,count:null,startPhase:-1,renderCursor:0,renderOrdered:true,pressCursors:Array(9).fill(0),laserCursors:Array(9).fill(0),activeVisualsByLane:Array(9).fill(0)};updateHud();
+   state={diff,practice:!!(options&&options.practice),notes:[],score:0,combo:0,maxCombo:0,cnt:{PERFECT:0,GREAT:0,GOOD:0,MISS:0},holds:[],paused:false,ended:false,loading:true,t0:Infinity,lat:0,count:null,startPhase:-1,renderCursor:0,renderOrdered:true,pressCursors:Array(9).fill(0),laserCursors:Array(9).fill(0),activeVisualsByLane:Array(9).fill(0)};updateHud();
    try{
     const [data]=await Promise.all([opts.loadSong(),opts.prepareAssets?opts.prepareAssets():Promise.resolve()]);if(token!==generation)return false;
     context=data.ctx;state.lat=rules.latency?rules.latency(context):0;
@@ -333,7 +336,7 @@
     if(opts.onSong)opts.onSong(data.song);
     let times=data.song&&data.song.charts&&data.song.charts[diff];
     const authored=data.song&&data.song.patterns&&data.song.patterns[diff];
-    const authoredNotes=authored?authored.flatMap(e=>e.lanes.map(lane=>({time:e.time,lane,sound:e.sound||'kick',chordSize:e.lanes.length}))):null;
+    const authoredNotes=authored?authored.flatMap(e=>e.lanes.map(lane=>({time:e.time,lane,sound:e.sound||'kick',chordSize:e.lanes.length,hold:e.hold||0}))):null;
     if(authoredNotes)times=authoredNotes.map(n=>n.time);
     if(!times){const c=rules.config,spb=60/c.song.bpm,D=rules.diffs[diff];times=[];for(let i=0;i<c.chart.beats;i++){if(i%D.rest===D.rest-1)continue;times.push(c.song.firstBeat+(c.chart.startBeat+i)*spb);if(i%2&&Math.random()<D.half)times.push(c.song.firstBeat+(c.chart.startBeat+i+.5)*spb);}}
     // Preserve the authored chart's established spacing; the wider judge window
@@ -346,8 +349,8 @@
      const authoredNote=authoredNotes&&authoredNotes[id];
      const lane=authoredNote?authoredNote.lane:free[Math.floor(Math.random()*free.length)];
      if(!Number.isFinite(targetTime)||!Number.isInteger(lane)||lane<0||lane>8||!free.includes(lane))throw new Error('Invalid authored lane spacing');
-     last[lane]=targetTime;
-     return {id,lane,targetTime,spawnTime:targetTime-rules.diffs[diff].travel,state:'pending',el:null,character:null,ring:null,visualSlot:null,visualActive:false,sound:authoredNote?authoredNote.sound:'kick',chordSize:authoredNote?authoredNote.chordSize:chordCounts.get(targetTime)};
+     last[lane]=targetTime+(authoredNote&&authoredNote.hold||0); /* V1885 C: 롱노트는 끝난 뒤부터 같은 칸 간격 */
+     return {id,lane,targetTime,spawnTime:targetTime-rules.diffs[diff].travel,state:'pending',el:null,character:null,ring:null,visualSlot:null,visualActive:false,sound:authoredNote?authoredNote.sound:'kick',chordSize:authoredNote?authoredNote.chordSize:chordCounts.get(targetTime),hold:authoredNote&&authoredNote.hold||0};
     });
     state.notesByLane=Array.from({length:9},()=>[]);for(const n of state.notes)state.notesByLane[n.lane].push(n);state.notesByLane.forEach(notes=>notes.sort((a,b)=>a.targetTime-b.targetTime));
     for(let i=1;i<state.notes.length;i++)if(state.notes[i].spawnTime<state.notes[i-1].spawnTime){state.renderOrdered=false;break;}
@@ -370,7 +373,7 @@
    }catch(e){if(token!==generation)return false;state.loading=false;state.ended=true;state.error=String(e.message||e);label('ERROR');error.hidden=false;startShade.hidden=true;stopAudio();return false;}
   }
   function pause(on){if(!state||state.ended)return;state.paused=on;if(on){cancelAnimationFrame(frame);frame=0;}effects.forEach(a=>{if(a.playState!=='idle'){if(on)a.pause();else a.play();}});perfectArcAnimations.flat().forEach(a=>{if(on&&a.playState==='running'){a._rhythmPaused=true;a.pause();}else if(!on&&a._rhythmPaused){a._rhythmPaused=false;a.play();}});if(context&&!state.loading){if(on)context.suspend();else context.resume();}if(!on&&!state.loading&&!frame)frame=requestAnimationFrame(tick);}
-  return {start,stop,silence:stopAudio /* V1849 C: 소리만 즉시 끄기(화면은 그대로) */,pause,press,hasCharacter,dbg:()=>state?{t:time(),diff:state.diff,practice:state.practice,loading:state.loading,paused:state.paused,ended:state.ended,error:state.error,score:state.score,combo:state.combo,maxCombo:state.maxCombo,cnt:{...state.cnt},notes:state.notes.map(n=>({id:n.id,lane:n.lane,targetTime:n.targetTime,spawnTime:n.spawnTime,state:n.state}))}:null};
+  return {start,stop,release,silence:stopAudio /* V1849 C: 소리만 즉시 끄기(화면은 그대로) */,pause,press,hasCharacter,dbg:()=>state?{t:time(),diff:state.diff,practice:state.practice,loading:state.loading,paused:state.paused,ended:state.ended,error:state.error,score:state.score,combo:state.combo,maxCombo:state.maxCombo,cnt:{...state.cnt},notes:state.notes.map(n=>({id:n.id,lane:n.lane,targetTime:n.targetTime,spawnTime:n.spawnTime,state:n.state}))}:null};
  }
  MG.RhythmBPlay={create};
 })(window);

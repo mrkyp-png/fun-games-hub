@@ -231,7 +231,8 @@
 // V1882 C: neon songs 1/2 vest hems sway outward and lift with the arms like the neon vest.
 // V1883 C: neon FPS - at most one new dance sprite drawn per frame (borrow a nearby frame), gold sprites warmed first.
 // V1884 C: neon moles back on phones (bone count back to 57, under the 256 uniform limit), previous song's mole set freed on song change.
-const CACHE = 'mole-game-v1884-C';
+// V1885 C: neon 10-combo jump spin + whirl, long notes (HOLD) on songs 4-6, GREAT timing bar green.
+const CACHE = 'mole-game-v1885-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
