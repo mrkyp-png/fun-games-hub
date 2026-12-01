@@ -18,7 +18,7 @@ function create(stage){
  async function initialize(model,costume,others=[],surprise=null,glasses=null,hat=null,perm=null){
   if(canvas)canvas.remove();parts=[];
   canvas=document.createElement('canvas');canvas.className='rp-beach-moles-3d';canvas.setAttribute('aria-hidden','true');canvas.hidden=true;
-  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true;ready=false;stop()});canvas.addEventListener('webglcontextrestored',()=>{lost=false;loading=null;prepare().catch(console.error)});
+  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(e.target!==canvas)return;lost=true;ready=false;stop()});canvas.addEventListener('webglcontextrestored',e=>{if(e.target!==canvas)return;lost=false;loading=null;prepare().catch(console.error)}); /* V1894 C: 정리(dispose)한 옛 화면의 이벤트는 무시 */
   gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true});if(!gl)throw Error('WebGL2 is required for beach characters');rig=R.prepare(model);fingerAxes=knuckleAxes(rig);{const nodes=rig.model.json.nodes,h=nodes.findIndex(n=>n.name==='Head'),walk=k=>{headTree.push(k);for(const c of nodes[k].children||[])walk(c);};headTree=[];if(h>=0)walk(h);eyeBones=nodes.map((n,k)=>[k,n.name]).filter(([,n])=>/^Eye\.[LR]$/.test(n||''));browBones=nodes.map((n,k)=>/^Brow\.[LR]$/.test(n.name||'')?k:-1).filter(k=>k>=0);}armRestPose=restArms(rig);
   const joints=Math.max(...rig.skins.map(s=>s.joints.length));
   const vs=`#version 300 es
@@ -153,7 +153,9 @@ precision highp float;in vec3 vNormal,vRest;in vec4 vColor;in float vHand;unifor
   gl.disable(gl.SCISSOR_TEST);
  }
  function stop(){if(canvas)canvas.hidden=true;stage.classList.remove('rp-3d-ready')}
- return {prepare,render,stop,setBeat,setWind(k,at){windBoost=Math.max(0,k);if(Number.isFinite(at))windStartAt=at;},holeGeometry:()=>geometry,dbg:()=>({ready,lost,styles:AP.styles.slice(),contexts:canvas?1:0,maxRestingHandError:lastHandError})};
+ /* V1894 C 사용자: 모든 게임 = 팡팡캐논처럼(들어갈 때 로딩, 나갈 때 전부 정리) — 리듬팡 나가면 비치 두더지 3D 화면·부품 버림, 다음 판 로딩 때 prepare() 가 새로 만듦 */
+ function dispose(){stop();const c=canvas,g=gl;canvas=null;gl=null;parts=[];ready=false;loading=null;lost=false;try{g&&g.getExtension('WEBGL_lose_context')?.loseContext();}catch(e){/* 이미 잃은 화면 */}if(c)c.remove();}
+ return {prepare,render,stop,dispose,setBeat,setWind(k,at){windBoost=Math.max(0,k);if(Number.isFinite(at))windStartAt=at;},holeGeometry:()=>geometry,dbg:()=>({ready,lost,styles:AP.styles.slice(),contexts:canvas?1:0,maxRestingHandError:lastHandError})};
 }
 MG.RhythmBeachMoles={create};
 })(window);

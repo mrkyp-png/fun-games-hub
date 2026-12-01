@@ -952,6 +952,8 @@
         statusFx.stop(); clearButtonWaves(); setEntryBgm(false); cancelEntry(); beachVisual.stop(); beachMoles.stop(); if (beachExtras) beachExtras.stop();
         updateACombo(0,true); lyricTicker.clear(); clearAGauge(); resultSerial++;
         if (bGame) bGame.stop(); activeB = false; cancelAnimationFrame(raf);
+        /* V1894 C 사용자: 모든 게임 = 팡팡캐논처럼 — 리듬팡을 나가면 비치·네온 두더지 3D 와 그림을 모두 정리(다음에 들어갈 때 로딩 화면에서 다시 준비) */
+        if (beachMoles && beachMoles.dispose) beachMoles.dispose(); if (bGame && bGame.disposeDancers) bGame.disposeDancers();
         try { src && src.stop(); } catch (e) { /* optional audio */ }
         if (ctx && ctx.state === 'suspended') ctx.resume();
         st = null; $('[data-rp-pause]').hidden = true;

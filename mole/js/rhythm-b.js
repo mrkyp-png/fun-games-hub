@@ -249,7 +249,7 @@
         running = false; board.classList.remove('rb-wire-running'); paused = false; releaseAll(); play.stop();
         flowFx.stop();rippleFx.stop();laserFx.stop();clearSpawnWaves();
       },
-      silence() { if (play && play.silence) play.silence(); }, // V1857 C: 나갈 때 소리 즉시 정지(V1849 에서 이 연결이 빠져 bGame.silence 오류 → 네온에서 나갈 때 멈춤)
+      silence() { if (play && play.silence) play.silence(); }, disposeDancers() { if (play && play.disposeDancers) play.disposeDancers(); }, /* V1894 C: 리듬팡 나갈 때 네온 두더지 세트 정리 */ // V1857 C: 나갈 때 소리 즉시 정지(V1849 에서 이 연결이 빠져 bGame.silence 오류 → 네온에서 나갈 때 멈춤)
       dbg() { return play.dbg(); },
       flowDebug() { return flowFx.dbg(); },
       rippleDebug(){return rippleFx.dbg();},

@@ -383,7 +383,9 @@
    }catch(e){if(token!==generation)return false;state.loading=false;state.ended=true;state.error=String(e.message||e);label('ERROR');error.hidden=false;startShade.hidden=true;stopAudio();return false;}
   }
   function pause(on){if(!state||state.ended)return;state.paused=on;if(on){cancelAnimationFrame(frame);frame=0;}effects.forEach(a=>{if(a.playState!=='idle'){if(on)a.pause();else a.play();}});perfectArcAnimations.flat().forEach(a=>{if(on&&a.playState==='running'){a._rhythmPaused=true;a.pause();}else if(!on&&a._rhythmPaused){a._rhythmPaused=false;a.play();}});if(context&&!state.loading){if(on)context.suspend();else context.resume();}if(!on&&!state.loading&&!frame)frame=requestAnimationFrame(tick);}
-  return {start,stop,release,silence:stopAudio /* V1849 C: 소리만 즉시 끄기(화면은 그대로) */,pause,press,hasCharacter,dbg:()=>state?{t:time(),diff:state.diff,practice:state.practice,loading:state.loading,paused:state.paused,ended:state.ended,error:state.error,score:state.score,combo:state.combo,maxCombo:state.maxCombo,cnt:{...state.cnt},notes:state.notes.map(n=>({id:n.id,lane:n.lane,targetTime:n.targetTime,spawnTime:n.spawnTime,state:n.state}))}:null};
+  /* V1894 C 사용자: 리듬팡 나가면 네온 두더지 세트(3D·미리 그린 그림 수백 장) 모두 정리 — 다음 판 시작 때 dancersOn 이 새로 만듦 */
+  function disposeDancers(){for(const k in dancerSets){const s=dancerSets[k];try{s.inst.clear();if(s.inst.dispose)s.inst.dispose();}catch(e){/* 이미 정리됨 */}for(const n of s.nodes)n.remove();delete dancerSets[k];}dancers=null;}
+  return {start,stop,release,disposeDancers,silence:stopAudio /* V1849 C: 소리만 즉시 끄기(화면은 그대로) */,pause,press,hasCharacter,dbg:()=>state?{t:time(),diff:state.diff,practice:state.practice,loading:state.loading,paused:state.paused,ended:state.ended,error:state.error,score:state.score,combo:state.combo,maxCombo:state.maxCombo,cnt:{...state.cnt},notes:state.notes.map(n=>({id:n.id,lane:n.lane,targetTime:n.targetTime,spawnTime:n.spawnTime,state:n.state}))}:null};
  }
  MG.RhythmBPlay={create};
 })(window);
