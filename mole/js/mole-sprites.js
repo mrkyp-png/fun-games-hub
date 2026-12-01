@@ -98,8 +98,9 @@
   // 안 하면 라운드 중 두더지가 올라오며 프레임(전신/빠끔/모자)을 처음 바꿀 때마다
   // PNG 디코드가 메인 스레드에서 일어나 화면이 끊긴다. 이미지 객체 참조를 붙잡아 캐시 유지.
   let preloadRefs = null;
+  let preloadReady = null;
   function preloadAll() {
-    if (preloadRefs) return preloadRefs;
+    if (preloadReady) return preloadReady;
     const files = [];
     for (let i = 1; i <= POSE_COUNT; i++) files.push('mole2-rise' + i);
     for (let i = 1; i <= 5; i++) files.push('mole2-hit' + i);
@@ -114,25 +115,28 @@
     preloadRefs = files.map(function (f) {
       const img = new Image();
       img.src = spriteUrl(f);
-      if (img.decode) img.decode().catch(function () {});
       return img;
     });
     const hammer = new Image();
     hammer.src = 'assets/weapons/mallet-clay-v1739.png';
-    if (hammer.decode) hammer.decode().catch(function () {});
     preloadRefs.push(hammer);
     // V1400 C 사용자: 게임 입장 때 보드 배경이 늦게 떠 진한 청색이 보임 → 라운드 배경 그림도 미리 받아 디코드.
     ['board-scene', 'board-scene-spring', 'board-scene-summer', 'board-scene-autumn', 'board-scene-winter'].forEach(function (n) {
       const bg = new Image(); bg.src = 'assets/' + n + '.jpg?v=1376';
-      if (bg.decode) bg.decode().catch(function () {});
       preloadRefs.push(bg);
     });
-    return preloadRefs;
+    preloadReady = Promise.allSettled(preloadRefs.map(img => img.decode?.()));
+    return preloadReady;
+  }
+
+  function releasePreload() {
+    preloadRefs?.forEach(img => img.removeAttribute('src'));
+    preloadRefs = preloadReady = null;
   }
 
   const api = {
     POSE_COUNT, OBSTACLE_COUNT, HEAD_ANCHOR,
-    riseFile, hitFile, sinkForDepth, obstacleFile, spriteUrl, preloadAll, headAnchor,
+    riseFile, hitFile, sinkForDepth, obstacleFile, spriteUrl, preloadAll, releasePreload, headAnchor,
     animalRestingDepth, animalFileForDepth
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

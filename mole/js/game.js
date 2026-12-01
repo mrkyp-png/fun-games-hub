@@ -425,6 +425,21 @@
     if (feverBgm && !feverBgm.paused) feverBgm.pause();
   }
 
+  function releaseMoleAudio() {
+    stopBgm();
+    clearTimeout(bgmFadeTimer);
+    bgmFadeTimer = null;
+    currentBgm = '';
+    for (const el of [...bgmEls, document.getElementById('bgm-fever')]) {
+      el.pause();
+      el.playbackRate = 1;
+      delete el.dataset.hiddenPaused;
+      el.removeAttribute('src');
+      el.load();
+    }
+    MG.HitFx.endMoleAudio();
+  }
+
   function setRhythmEntryBgm(want, fadeMs) {
     rhythmEntryBgmWantPlay = !!want;
     const entry = document.getElementById('rhythm-entry-bgm');
@@ -654,32 +669,95 @@
     if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
     // V1372 C 사용자: 두더지팡은 티켓 개념 없음 — 하트로만 진입(티켓은 리듬팡 전용)
     refreshChapterNav();
-    gameStarting = true;
-    if (home3d) home3d.gameStarted({ keepVisible: true });
-    setNavLock(true); // 인트로~카운트다운 동안 ⊞ 잠금
-    // ⚠️ 다이얼패드·게임판 전환은 전부 startRound() 에서 한 번에(원래대로) — beginGame() 에서
-    // 미리 건드리는 시도를 여러 번 했다가("숫자만 먼저", "무기 구획선만 먼저" 등) 회전 애니메이션이
-    // 시작 전에 이미 숫자로 바뀌어있는 등 계속 어긋나서(사용자 지적 다수) 전부 되돌림 — 홈 배경도
-    // 다이얼패드도 인트로가 끝나는 시점에 다 같이 게임 모드로 바뀐다.
-    // 게임 BGM 은 여기서(시작 버튼 탭 = 사용자 제스처 콜스택 안) 튼다. startRound 는 인트로
-    // 2~4초 뒤라 그때 play() 하면 모바일/PWA 자동재생 정책에 막혀 소리가 안 났음(사용자 보고).
-    playScreenBgm('game');
-    currentDiff = currentDifficulty();
-    applyDiffClass(currentDiff);
-    preloadRoundMoles(); // 라운드1 플레이하는 동안 미리 받아둬야 라운드2 전환 때 안 늦음
-    startRound({ fresh: true, direct: true });
+    enterMoleGame(() => {
+      currentDiff = currentDifficulty();
+      applyDiffClass(currentDiff);
+      startRound({ fresh: true, direct: true });
+    });
   }
 
-  // 라운드 전환 두더지 이미지 6장(텍스트 콜아웃 있던 2장 제외) — 늦게 로드되면 "라운드N" 글자만 먼저 뜨고 이미지가
-  // 뒤늦게 팝인해 화면이 두 번 나오는 것처럼 보임(사용자 보고). 미리 캐시에 올려둔다.
-  let roundMolesPreloaded = false;
-  function preloadRoundMoles() {
-    if (roundMolesPreloaded) return;
-    roundMolesPreloaded = true;
-    for (let i = 1; i <= 6; i++) {
-      const img = new Image();
-      img.src = 'assets/round-moles/mole' + i + '.png';
+  let moleEntry = null;
+  function enterMoleGame(start) {
+    gameStarting = true;
+    home3d?.gameStarted({ keepVisible: true });
+    setNavLock(true);
+    // 시작 탭에서 재생을 요청해 휴대폰의 자동재생 제한을 피한다.
+    playScreenBgm('game');
+    MG.HitFx.beginMoleAudio();
+    const feverBgm = document.getElementById('bgm-fever');
+    if (!feverBgm.hasAttribute('src')) feverBgm.src = 'audio/bgm-fever.mp3';
+    const ko = I18N.lang === 'ko';
+    const overlay = document.createElement('div');
+    overlay.id = 'mole-entry-loading';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', ko ? '두더지팡' : 'Mole Pang');
+    const panel = document.createElement('div');
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.textContent = ko ? '다시 시도' : 'Retry';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.textContent = ko ? '광장 복귀' : 'Back to plaza';
+    back.addEventListener('click', () => showStartScreenNow());
+    panel.append(status, retry, back);
+    overlay.append(panel);
+    const entry = { overlay, timer: 0 };
+    moleEntry = entry;
+    document.body.append(overlay);
+    back.focus();
+
+    async function prepare() {
+      retry.hidden = true;
+      status.textContent = ko ? '두더지팡 준비 중…' : 'Preparing Mole Pang…';
+      try {
+        await Promise.race([
+          Promise.all([MG.ClayRoundOne.prepare(), MG.MoleSprites.preloadAll()]),
+          new Promise((_, reject) => {
+            entry.timer = setTimeout(() => reject(new Error('Mole Pang loading timed out')), 30000);
+          })
+        ]);
+        if (moleEntry !== entry) return;
+        start();
+        closeMoleEntry();
+      } catch (error) {
+        if (moleEntry !== entry) return;
+        console.error('Mole Pang preparation', error);
+        MG.ClayRoundOne.dispose();
+        MG.MoleSprites.releasePreload();
+        setNavLock(true);
+        gameStarting = true;
+        stopBgm();
+        MG.HitFx.endMoleAudio();
+        status.textContent = ko ? '두더지팡을 준비하지 못했습니다.' : 'Could not prepare Mole Pang.';
+        retry.hidden = false;
+        retry.focus();
+      } finally {
+        clearTimeout(entry.timer);
+      }
     }
+    retry.addEventListener('click', () => {
+      MG.HitFx.beginMoleAudio();
+      playScreenBgm('game');
+      prepare();
+    });
+    overlay.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') back.click();
+      if (event.key === 'Tab' && (retry.hidden || (event.shiftKey ? document.activeElement === retry : document.activeElement === back))) {
+        event.preventDefault();
+        (event.shiftKey || retry.hidden ? back : retry).focus();
+      }
+    });
+    prepare();
+  }
+
+  function closeMoleEntry() {
+    if (!moleEntry) return;
+    clearTimeout(moleEntry.timer);
+    moleEntry.overlay.remove();
+    moleEntry = null;
   }
 
   // 커튼(.ri-curtain)이 뜰 때마다 재생 — 원(노랑+분홍 동심원, 위치 고정)이 제자리에서
@@ -1361,11 +1439,20 @@
     showStartScreenNow(opts);
   }
   function showStartScreenNow(opts) {
+    const leavingMoleGame = !!(state || gameStarting || moleEntry);
+    closeMoleEntry();
     unmountFeverField();
     document.getElementById('game-screen').classList.remove('fever-hammer-parked','fever-field-active');
     const feverBar=document.getElementById('lane-button-bar');
     if(feverBar){feverBar.style.transform='';feverBar.style.transition='';feverBar.querySelectorAll('.lane-button').forEach(b=>b.style.visibility='')}
-    if (MG.ClayRoundOne) MG.ClayRoundOne.setActive(false);
+    if (leavingMoleGame) {
+      MG.ClayRoundOne?.dispose();
+      MG.MoleSprites.releasePreload();
+      releaseMoleAudio();
+      MG.GameGuide?.close?.();
+      document.getElementById('game-screen').classList.remove('gs-rush');
+      document.querySelectorAll('#mole-board [class^="hit-fx-"], .fx-top, .hit-fx-smoke--top').forEach(el => el.remove());
+    }
     document.getElementById('game-screen').classList.remove('gs-order'); orderCleanup(); // V1722 C: '순서대로 잡아라' 상태창·창 정리
     clearTimeout(nextRoundTimer); nextRoundTimer = 0;
     document.getElementById('game-screen').classList.remove('gs-intro');
@@ -1376,9 +1463,14 @@
     // 네비를 열면 그쪽이 확대되며 홈은 자동으로 원래 크기로 돌아감(같은 setActiveNav 토글).
     if (sharedLaneControls) sharedLaneControls.setActiveNav('home');
     if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
     if (sharedPopElements) sharedPopElements.clear();
     if (state && state.holeLayer) state.holeLayer.clear();
     if (state && state.laneHammer) state.laneHammer.clear();
+    if (leavingMoleGame) {
+      MG.GameCannonModel?.releaseGPU();
+      MG.GameHammerModels?.releaseGPU();
+    }
     resetHot();
     clearInvincibleFx();
     state = null;
@@ -1394,7 +1486,7 @@
     // 상점/아이템 등에서 홈으로 돌아올 때 홈 브금이 이미 재생 중이면 재호출하지 않는다 —
     // playScreenBgm('home') 은 매번 호출 시 다음 곡으로 넘어가버려서, 안 건드리면 원래
     // 이어질 곡이 화면 전환마다 계속 스킵되는 문제였음(사용자 지정 — 브금은 화면 전환과 무관하게 유지).
-    if (!(opts && opts.deferBgm) && !/\/bgm-home-\d/.test(currentBgm)) playScreenBgm('home');
+    if (!(opts && opts.deferBgm) && (leavingMoleGame || !/\/bgm-home-\d/.test(currentBgm))) playScreenBgm('home');
     const go = document.getElementById('gameover-overlay');
     go.hidden = true; go.classList.remove('is-win', 'is-lose', 'is-sliding');
     hideWinChoice(); // V1715 C: 성공 팝업도 닫음
@@ -1505,7 +1597,6 @@
   function startRound(opts) {
     unmountFeverField();
     const clayRoundOne = true;
-    if (clayRoundOne && MG.ClayRoundOne && MG.ClayRoundOne.wait(() => startRound(opts))) return;
     if (MG.ClayRoundOne) MG.ClayRoundOne.setActive(clayRoundOne);
     if (MG.ClayRoundOne) MG.ClayRoundOne.setGridSize(roundGridSize());
     applyButtonRowColors(roundGridSize());
@@ -2224,9 +2315,9 @@
     const board = document.getElementById(p.regionId >= roundGridSize() ** 2 && state.feverField ? 'fever-hole-board' : 'mole-board'); if (!board) return;
     const g = roundGridSize(), d = MG.HitFx.spawnTop(board, 'hit-fx-golden', p.x, p.y, '<i></i><b>✦</b><b>✧</b><b>✦</b><b>✧</b><b>✦</b>', 7000); // V1717 C 사용자: 두더지 그림보다 앞
     d.style.width = (board.getBoundingClientRect().width / g * .95) + 'px'; d.style.setProperty('--g', g);
-    const popId = p.id, t0 = performance.now();
+    const owner = state, popId = p.id, t0 = performance.now();
     (function watch() { // 두더지가 잡히거나 내려가면 바로 끔
-      const live = state && state.scheduler && state.scheduler.getActivePops().some((q) => q.id === popId && !q.dying && !(q.sinkIn > 0));
+      const live = d.isConnected && state === owner && owner.scheduler.getActivePops().some((q) => q.id === popId && !q.dying && !(q.sinkIn > 0));
       if (!live || performance.now() - t0 > 6000) { d.classList.add('is-out'); setTimeout(() => d.remove(), 250); return; }
       setTimeout(watch, 120);
     })();
@@ -2412,7 +2503,8 @@
         forceQuakeNext = false;
         if (sharedLaneControls) sharedLaneControls.flashBurst(regionId); // 캐논과 동일한 골드 링(사용자 지정)
         document.querySelectorAll('#mole-hammer-layer .lane-hammer--gold > img').forEach((im) => goldZap(im)); // V1409 C 사용자: 지진 발동 = 무기에 파란 번개
-        setTimeout(() => quakeRipple(regionId, 0), 40);
+        const owner = state;
+        setTimeout(() => { if (state === owner && !owner.ended) quakeRipple(regionId, 0); }, 40);
       }
     }
 
@@ -2578,8 +2670,9 @@
   function burstAutoFire(regionId, n, i) {
     i = i || 0;
     if (i >= n || !state || state.ended) return;
+    const owner = state;
     setTimeout(() => {
-      if (!state || state.ended) return;
+      if (state !== owner || owner.ended) return;
       const sp = state.spawnPoints.find((s) => s.regionId === regionId);
       const res = state.scheduler.resolveRegion(regionId, { burst: true });
       const pr = res[0] || null;
@@ -2587,7 +2680,7 @@
       const ty = pr ? pr.yFrac : (sp ? sp.y : 0.5);
       const fk = sharedPopElements.frameKeyAt ? sharedPopElements.frameKeyAt(regionId) : null;
       if (sharedLaneControls) sharedLaneControls.flashBurst(regionId); // 자동샷 = 골드 링 (대포 3발과 동기)
-      state.laneHammer.strike(tx, ty, () => { onHammerImpact(tx, ty, res); }, fk);
+      state.laneHammer.strike(tx, ty, () => { if (state === owner && !owner.ended) onHammerImpact(tx, ty, res); }, fk);
       burstAutoFire(regionId, n, i + 1);
     }, BURST_SHOT_GAP);
   }
@@ -3286,16 +3379,11 @@
     if (gameStarting || state) return;
     const mm = document.getElementById('more-menu');
     if ((mm && !mm.hidden) || (screenNav && screenNav.current())) return;
-    gameStarting = true;
-    if (home3d) home3d.gameStarted({ keepVisible: true });
-    setNavLock(true);
-    playScreenBgm('game');
-    startOrderRound(round);
+    enterMoleGame(() => startOrderRound(round));
   }
   function startOrderRound(round) {
     arcadeOrderRound = round;
     unmountFeverField();
-    if (MG.ClayRoundOne && MG.ClayRoundOne.wait(() => startOrderRound(round))) return;
     MG.ClayRoundOne.setActive(true);
     MG.ClayRoundOne.setGridSize(GRID_SIZE);
     sessionGen++;
@@ -3675,10 +3763,6 @@
       if (moreMenu && mm && !mm.hidden) moreMenu.refresh();
     });
 
-    // 두더지/방해물/구멍/망치 스프라이트를 지금 미리 디코드 (시작화면 대화 도는 동안).
-    // 안 하면 첫 라운드에서 두더지가 올라오며 프레임 바꿀 때 디코드 hitch 로 끊긴다.
-    MG.MoleSprites.preloadAll();
-
     // 다이얼러 버튼은 시작 화면에도 계속 보인다 (폰 컨셉) — 홈 화면은 항상 기존 16버튼
     // 다이얼러로 불변(사용자 지정). 챕터1~3 라운드 진행 중에만 startRound() 가
     // ensureLaneControlsForChapter(true) 로 9홀 숫자패드로 바꿨다가, 홈으로 돌아오면
@@ -3729,7 +3813,7 @@
       localStorage.setItem('mole.difficulty', currentDiff);
       if (chapter >= 1 && chapter <= MG.Progress.MAX_CHAPTER) setChapter(chapter);
       applyDiffClass(currentDiff);
-      startRound({ fresh: true });
+      window.__debugStartRound();
     };
     window.__debugSetChapter = (n) => { setChapter(n); };
     window.__debugStartOrder = (n) => { beginOrderGame(n || 1); }; // V1722 C: '순서대로 잡아라' 바로 시작
@@ -3740,7 +3824,10 @@
       target: MG.Progress.target(currentChapter()),
       rec: MG.Progress.get(currentChapter(), currentLight())
     });
-    window.__debugStartRound = () => startRound({ fresh: true });
+    window.__debugStartRound = () => {
+      if (state) startRound({ fresh: true });
+      else if (!gameStarting) enterMoleGame(() => startRound({ fresh: true }));
+    };
     window.__debugGetConfig = () => (state ? state.config : null);
     window.__debugGetActivePops = () => (state ? state.scheduler.getActivePops().map((p) => ({
       regionId: p.regionId, type: p.type, dying: p.dying, sinkIn: p.sinkIn, bombKind: p.bombKind,

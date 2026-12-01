@@ -1,7 +1,7 @@
 /* Local amateur-round-one trial. Actual GLB skin animation, one shared canvas. */
 (function(root){'use strict';
 const MG=root.MoleGame,R=root.StudioRig,AP=MG.MoleAppearances,base='assets/checkerboard-v1590/';
-let active=false,ready=false,loading=null,pending=false,generation=0,clockTime=0,lastClock=0,canvas,paint,queued=false;
+let active=false,ready=false,loading=null,clockTime=0,lastClock=0,canvas,paint,frameId=0;
 const entries=new Map();
 const BEHAVIORS=['drink','smoke','phone','thief'],behaviorActors=new Map();
 // 일반 두더지 자리: 기본·술·담배·휴대폰·도둑 5가지 중 무작위(폭탄 든 두더지는 폭탄 동작 유지)
@@ -210,10 +210,10 @@ function poseForBase(runtime,m,motion,now=clockTime){
  const resting=original.map((matrix,i)=>/^(UpperArm|Forearm|Hand|Finger[123]|Thumb)\./.test(runtime.model.json.nodes[i].name||'')?moving[i]:matrix);
  return m.dying&&!m.killed?tuckArms(runtime,resting,withdrawProgress(m,now)):resting;
 }
-async function initialize(){
- const board=document.getElementById('mole-board');canvas=document.createElement('canvas');canvas.className='clay-mole-canvas clay-mole-canvas--world';canvas.hidden=true;document.getElementById('game-screen').appendChild(canvas);
- const gl=canvas.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true,stencil:true});if(!gl)throw Error('WebGL2 unavailable for local 3D trial');
- const response=await fetch('assets/characters-v1727/mole-game-smile.glb') /* V1727 C: 폭탄 든 두더지 놀란 눈 부품 추가 */;if(!response.ok)throw Error('Mole model load failed');const perm=await AP.wornCostume('perm-hair-v1855').catch(()=>null),model=AP.permHair(await AP.prepare(R.parseGLB(await response.arrayBuffer())),perm) /* V1855 C 사용자: 두더지팡 파마 두더지 = 새 파마머리 */,runtime=R.prepare(model),draws=[];let estimatedGpuBytes=0;
+async function initialize(canvas,gl,signal){
+ const board=document.getElementById('mole-board');
+ const response=await fetch('assets/characters-v1727/mole-game-smile.glb',{signal}) /* V1727 C: 폭탄 든 두더지 놀란 눈 부품 추가 */;if(!response.ok)throw Error('Mole model load failed');const perm=await AP.wornCostume('perm-hair-v1855').catch(()=>null),model=AP.permHair(await AP.prepare(R.parseGLB(await response.arrayBuffer())),perm) /* V1855 C 사용자: 두더지팡 파마 두더지 = 새 파마머리 */,runtime=R.prepare(model),draws=[];let estimatedGpuBytes=0;
+ signal.throwIfAborted();
  // 나쁜 두더지 모델은 관절 54개 → 셰이더 배열을 54로(54*4+14+24=254 ≤ WebGL2 최소 256)
  const joints=Math.max(54,...runtime.skins.map(s=>s.joints.length));if(joints*4+Math.ceil(joints/4)+24>gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS))throw Error('이 기기의 관절 셰이더 용량을 초과합니다.');
  const vs=`#version 300 es
@@ -246,15 +246,15 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
  await makeDraws(model,draws);
 
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1i(loc.uBase,0);gl.uniform1i(loc.uNormal,1);
- const rimResponse=await fetch(base+'floor-mask.webp');if(!rimResponse.ok)throw Error('Hole rim load failed');const rimBitmap=await createImageBitmap(await rimResponse.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),rimTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+2);gl.bindTexture(gl.TEXTURE_2D,rimTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,rimBitmap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);rimBitmap.close();gl.uniform1i(loc.uRim,2);
+ const rimResponse=await fetch(base+'floor-mask.webp',{signal});if(!rimResponse.ok)throw Error('Hole rim load failed');const rimBitmap=await createImageBitmap(await rimResponse.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),rimTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+2);gl.bindTexture(gl.TEXTURE_2D,rimTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,rimBitmap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);rimBitmap.close();gl.uniform1i(loc.uRim,2);
  const flagsFor=(runtime,model)=>runtime.skins.map(skeleton=>{const flags=new Float32Array(Math.ceil(skeleton.joints.length/4)*4);skeleton.joints.forEach((j,i)=>{flags[i]=/^(UpperArm|Forearm|Hand|Finger[123]|Thumb)\.|^BombCarry$/.test(model.json.nodes[j].name||'')?1:0});return flags});
  const baseActor={model,runtime,draws,rimFlags:flagsFor(runtime,model)};
  // 나쁜 두더지(술·담배·휴대폰·도둑): 기본 두더지 준비 후 뒤에서 불러옴. 못 불러오면 일반 두더지로 나옴.
- Promise.all(BEHAVIORS.map(async id=>{const r=await fetch(id==='drink'?'assets/characters-v1725/behavior-drink.glb':id==='smoke'?'assets/characters-v1729/behavior-smoke.glb' /* V1727 C 사용자: 담배 → 방귀 두더지 */:'assets/characters-v1694/behavior-'+id+'.glb') /* V1724 C 사용자: 술 두더지 → 쥬스 두더지(주황 병·동그란 눈·연분홍 볼, 동작 그대로) */;if(!r.ok)throw Error('Behavior model '+id+' '+r.status);const raw=R.parseGLB(await r.arrayBuffer());raw.json.animations=raw.json.animations||[];const bm=AP.permHair(await AP.prepare(raw),perm),brt=R.prepare(bm),clip=brt.animations.find(c=>c.name==='Behavior');behaviorActors.set(id,{model:bm,runtime:brt,draws:await makeDraws(bm,[]),rimFlags:flagsFor(brt,bm),clip:clip?'Behavior':null})})).catch(e=>console.error('Behavior moles',e));
+ Promise.all(BEHAVIORS.map(async id=>{const r=await fetch(id==='drink'?'assets/characters-v1725/behavior-drink.glb':id==='smoke'?'assets/characters-v1729/behavior-smoke.glb' /* V1727 C 사용자: 담배 → 방귀 두더지 */:'assets/characters-v1694/behavior-'+id+'.glb',{signal}) /* V1724 C 사용자: 술 두더지 → 쥬스 두더지(주황 병·동그란 눈·연분홍 볼, 동작 그대로) */;if(!r.ok)throw Error('Behavior model '+id+' '+r.status);const raw=R.parseGLB(await r.arrayBuffer());raw.json.animations=raw.json.animations||[];const bm=AP.permHair(await AP.prepare(raw),perm),brt=R.prepare(bm),clip=brt.animations.find(c=>c.name==='Behavior');signal.throwIfAborted();const behaviorDraws=await makeDraws(bm,[]);signal.throwIfAborted();behaviorActors.set(id,{model:bm,runtime:brt,draws:behaviorDraws,rimFlags:flagsFor(brt,bm),clip:clip?'Behavior':null})})).catch(e=>{if(!signal.aborted)console.error('Behavior moles',e)});
  function bind(b,id,size){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(id);gl.vertexAttribPointer(id,size,gl.FLOAT,false,0,0)}
  const angle=Math.PI/6,eye=[0,1+10*Math.sin(angle),10*Math.cos(angle)];
  gl.uniform3fv(loc.uEye,eye);
- paint=()=>{
+ const render=()=>{
   syncBoardShake();
   const dpr=Math.min(devicePixelRatio||1,1.5),size=Math.max(1,Math.round(board.clientWidth*dpr));
   const horizontal=feverField&&root.matchMedia('(orientation:landscape)').matches;
@@ -390,13 +390,59 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
   foregroundBombs.forEach(draw=>draw());
  };
  await Promise.all(['floor-mask.webp',...Array.from({length:9},(_,i)=>'cell-'+i+'.webp')].map(file=>{const img=new Image();img.src=base+file;return img.decode()}));
- ready=true;return true;
+ signal.throwIfAborted();
+ if(gl.isContextLost())throw Error('Mole graphics context lost');
+ paint=render;
+ ready=true;
 }
-function prepare(){if(ready)return Promise.resolve(true);if(!loading)loading=initialize().catch(e=>{canvas?.remove();loading=null;throw e});return loading}
-function frame(){queued=false;if(!active)return;if(!document.hidden)paint();queued=true;requestAnimationFrame(frame)}
+function prepare(){
+ if(ready)return Promise.resolve();
+ if(loading)return loading.promise;
+ const surface=document.createElement('canvas');
+ canvas=surface;
+ surface.className='clay-mole-canvas clay-mole-canvas--world';
+ surface.hidden=true;
+ document.getElementById('game-screen').appendChild(surface);
+ const controller=new AbortController();
+ const gl=surface.getContext('webgl2',{antialias:true,alpha:true,premultipliedAlpha:true,stencil:true});
+ const job={controller,gl};
+ loading=job;
+ job.promise=Promise.resolve().then(()=>{
+  if(!gl)throw Error('WebGL2 unavailable for Mole Pang');
+  return initialize(surface,gl,controller.signal);
+ }).catch(error=>{
+  if(loading===job)dispose();
+  throw error;
+ });
+ return job.promise;
+}
+function frame(){
+ frameId=0;
+ if(!active)return;
+ if(!document.hidden)paint();
+ frameId=requestAnimationFrame(frame);
+}
 function applyOrientation(){try{const orientation=root.screen?.orientation;if(orientation?.lock)orientation.lock(active&&!document.getElementById('game-screen')?.classList.contains('gs-order')?'any':'portrait').catch(()=>{});/* V1878 C 사용자: 순서대로 잡아라 = 세로만 */}catch(e){/* Keep responsive layout when orientation locking is unavailable. */}}
-function setActive(value){if(MG.HUD&&MG.HUD.setPopupMode)MG.HUD.setPopupMode(!!value);active=!!value;applyOrientation();document.getElementById('game-screen').classList.toggle('clay-round-one',active);if(canvas)canvas.hidden=!active;if(!active){stopBoardShake();generation++;pending=false;entries.clear();lastClock=0;if(paint)paint()}else if(!queued){queued=true;requestAnimationFrame(frame)}}
-function wait(callback){if(ready)return false;if(pending)return true;pending=true;const token=generation;const attempt=()=>prepare().then(()=>{if(token!==generation)return;pending=false;callback()}).catch(e=>{console.error('Local clay preparation',e);if(token===generation)setTimeout(attempt,1000)});attempt();return true}
+function setActive(value){
+ active=!!value;
+ MG.HUD?.setPopupMode?.(active);
+ applyOrientation();
+ document.getElementById('game-screen').classList.toggle('clay-round-one',active);
+ if(canvas)canvas.hidden=!active;
+ if(active&&!frameId)frameId=requestAnimationFrame(frame);
+ if(!active){cancelAnimationFrame(frameId);frameId=0;stopBoardShake();entries.clear();lastClock=0}
+}
+function dispose(){
+ setActive(false);
+ loading?.controller.abort();
+ loading?.gl?.getExtension('WEBGL_lose_context')?.loseContext();
+ canvas?.remove();
+ loading=canvas=paint=null;
+ behaviorActors.clear();
+ ready=false;
+ feverField=false;
+ clockTime=0;
+}
 function renderPop(m){
  if(!active||!canRender(m))return false;
  if(!entries.has(m.el)){
@@ -415,7 +461,5 @@ function renderPop(m){
 function clock(now){if(lastClock)clockTime+=Math.min(.05,Math.max(0,(now-lastClock)/1000));lastClock=now}
 function clear(){stopBoardShake();entries.clear();lastClock=0;if(paint)paint()}
 function flash(m){if(active&&canRender(m))m._clayFlashUntil=clockTime+.09}
-MG.ClayRoundOne={prepare,wait,setActive,setGridSize,setFeverField,getGridSize:()=>gridSize,renderPop,clock,clear,flash,animalVariant,canRender,clipFor,poseFor,sinkDepth,retreatTranslation,boardShakeOffset,shakeBoard,withdrawProgress,isActive:()=>active};
-// Warm the actual model before the user starts round one; does not gate unrelated screens.
-setTimeout(()=>prepare().catch(e=>console.warn('Local clay prewarm',e)),0);
+MG.ClayRoundOne={prepare,dispose,setActive,setGridSize,setFeverField,getGridSize:()=>gridSize,renderPop,clock,clear,flash,animalVariant,canRender,clipFor,poseFor,sinkDepth,retreatTranslation,boardShakeOffset,shakeBoard,withdrawProgress,isActive:()=>active};
 })(window);

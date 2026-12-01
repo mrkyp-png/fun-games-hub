@@ -44,7 +44,7 @@
         src.buffer = moleHurtBuffers[(Math.random() * moleHurtBuffers.length) | 0];
         const g = ctx.createGain();
         g.gain.value = 1; // 안 들린다는 사용자 지적 — 최대치로
-        src.connect(g).connect(ctx.destination);
+        src.connect(g).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -74,7 +74,7 @@
         src.buffer = buf;
         const g = ctx.createGain();
         g.gain.value = 0.9;
-        src.connect(g).connect(ctx.destination);
+        src.connect(g).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -121,7 +121,7 @@
         src.buffer = bombBlastBuffer;
         const g = ctx.createGain();
         g.gain.value = HIT_GAIN;
-        src.connect(g).connect(ctx.destination);
+        src.connect(g).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -151,7 +151,7 @@
         src.playbackRate.value = 1 + (Math.random() * 2 - 1) * HIT_PITCH_JITTER; // 반복 재생이라 살짝 지터
         const g = ctx.createGain();
         g.gain.value = 0.4;
-        src.connect(g).connect(ctx.destination);
+        src.connect(g).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -210,7 +210,7 @@
         src.buffer = cannonRotateBuffer;
         const g = ctx.createGain();
         g.gain.value = 0.7;
-        src.connect(g).connect(ctx.destination);
+        src.connect(g).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -239,7 +239,7 @@
         src.buffer = cannonWheelBuffer;
         const g = ctx.createGain();
         g.gain.value = 0.45;
-        src.connect(g).connect(ctx.destination);
+        src.connect(g).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -277,7 +277,7 @@
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.1, t); // 점처럼 작게 시작
         g.gain.linearRampToValueAtTime(1, t + dur); // 착지 시점에 원본 음량으로(사용자 지적 — 볼륨 추가 상향)
-        src.connect(g).connect(ctx.destination);
+        src.connect(g).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -333,7 +333,7 @@
         src.buffer = buf;
         const g = ctx.createGain();
         g.gain.value = 0.5; // 두더지 비명에 묻힌다는 사용자 지적 — 낮춤
-        src.connect(g).connect(ctx.destination);
+        src.connect(g).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -361,7 +361,7 @@
         src.buffer = fightBuffer;
         const g = ctx.createGain();
         g.gain.value = 0.85;
-        src.connect(g).connect(ctx.destination);
+        src.connect(g).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -396,7 +396,7 @@
         src.playbackRate.value = 1 + (Math.random() * 2 - 1) * HIT_PITCH_JITTER;
         const g = ctx.createGain();
         g.gain.value = UI_TAP_GAIN * (1 + (Math.random() * 2 - 1) * HIT_GAIN_JITTER);
-        src.connect(g).connect(ctx.destination);
+        src.connect(g).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -417,7 +417,7 @@
         g.gain.setValueAtTime(0.0001, t);
         g.gain.exponentialRampToValueAtTime(0.05, t + 0.004);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
-        o.connect(g).connect(ctx.destination);
+        o.connect(g).connect(effectDestination(ctx));
         o.start(t);
         o.stop(t + 0.045);
       });
@@ -448,9 +448,31 @@
   // start() 부터 걸어버리면 그 한 번은 소리 없이 씹힌다(사용자 리포트 "소리가 안나오는거도
   // 많다", 간헐적) — 재생부는 전부 이 헬퍼를 거쳐, 이미 running 이면 즉시·아니면 resume()
   // 완료 후에 실제로 소리를 낸다.
+  let moleAudio = null;
+  function beginMoleAudio() {
+    moleAudio = { gain: null };
+  }
+
+  function endMoleAudio() {
+    moleAudio?.gain?.disconnect();
+    moleAudio = null;
+  }
+
+  function effectDestination(ctx) {
+    if (!moleAudio) return ctx.destination;
+    if (!moleAudio.gain) {
+      moleAudio.gain = ctx.createGain();
+      moleAudio.gain.connect(ctx.destination);
+    }
+    return moleAudio.gain;
+  }
+
   function whenReady(ctx, fn) {
     if (ctx.state === 'running') { fn(); return; }
-    ctx.resume().then(fn).catch(() => {});
+    const owner = moleAudio;
+    ctx.resume().then(() => {
+      if (owner === moleAudio) fn();
+    }).catch(() => {});
   }
 
   function getCtx() {
@@ -506,7 +528,7 @@
       o.frequency.value = freq * (0.92 + Math.random() * 0.16);
       g.gain.setValueAtTime(0.14, ctx.currentTime);
       g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
-      o.connect(g).connect(ctx.destination);
+      o.connect(g).connect(effectDestination(ctx));
       o.start();
       o.stop(ctx.currentTime + 0.13);
     } catch (e) { /* 오디오 불가 환경 무시 */ }
@@ -543,7 +565,7 @@
           src.playbackRate.value = rate;
           const g = ctx.createGain();
           g.gain.value = gain;
-          src.connect(g).connect(ctx.destination);
+          src.connect(g).connect(effectDestination(ctx));
           src.start();
         });
         return;
@@ -569,7 +591,7 @@
         src.buffer = cannonBuffers[(Math.random() * cannonBuffers.length) | 0];
         src.playbackRate.value = (light ? TAP_RATE : 1) * (1 + (Math.random() * 2 - 1) * HIT_PITCH_JITTER);
         gain.gain.value = Math.max(.02, (light ? TAP_GAIN : HIT_GAIN) * (1 + (Math.random() * 2 - 1) * HIT_GAIN_JITTER));
-        src.connect(gain).connect(ctx.destination);
+        src.connect(gain).connect(effectDestination(ctx));
         src.start();
       });
     } catch (e) { /* optional audio */ }
@@ -585,7 +607,7 @@
 
       const master = ctx.createGain();
       master.gain.value = Math.max(0.02, level);
-      master.connect(ctx.destination);
+      master.connect(effectDestination(ctx));
 
       // 몸통 — 사인, 피치가 빠르게 떨어진다 = "퍽"의 무게
       const bodyDur = p[2] * (light ? 0.6 : 1);
@@ -935,7 +957,7 @@
         const t = ctx.currentTime;
         const master = ctx.createGain();
         master.gain.value = 0.16;
-        master.connect(ctx.destination);
+        master.connect(effectDestination(ctx));
 
         const o = ctx.createOscillator();
         o.type = 'sine';
@@ -965,6 +987,6 @@
   }
 
   const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, whiff, emerge, emergeSound, warmup, uiTap, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeDust, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
-  if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = api; }
+  if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio }; }
 })(typeof window !== 'undefined' ? window : null);
 

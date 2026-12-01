@@ -720,3 +720,40 @@
 /* V1713 C 사용자: 폭탄 두더지 버튼 표시 — 노말은 더 흐리게, 프로는 표시 안 함(아마추어는 그대로) */
 #game-screen.diff-mid .lane-bomb-indicator { opacity: .22 !important; }
 #game-screen.diff-legend .lane-bomb-indicator { display: none !important; }
+
+#mole-entry-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 10002;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #07182ee8;
+  color: white;
+  text-align: center;
+}
+
+#mole-entry-loading > div {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 300px);
+  padding: 24px;
+  border: 1px solid #ffffff55;
+  border-radius: 20px;
+  background: #172d47;
+}
+
+#mole-entry-loading p { margin: 0 0 4px; font-weight: 700; }
+
+#mole-entry-loading button:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: #f7d881;
+  color: #172d47;
+  font: inherit;
+  font-weight: 700;
+}

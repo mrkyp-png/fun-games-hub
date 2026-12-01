@@ -241,7 +241,8 @@
 // V1892 C: neon background stays dark; buttons/pads brighten 5% per 10 combo; frame glow by combo step + beat pulse.
 // V1893 C: neon frame glow aligned to the big frame line, spreads outward per combo step, beat ring grows outward.
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
-const CACHE = 'mole-game-v1894-C';
+// V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
+const CACHE = 'mole-game-v1895-G';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
