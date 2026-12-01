@@ -229,7 +229,8 @@
 // V1880 C: neon song 5 = beach perm mole (pink vest), gold mole vests turn yellow on songs 1/2/5.
 // V1881 C: on-screen version label (build-tag) brought up to date (was stuck at V 1874 C).
 // V1882 C: neon songs 1/2 vest hems sway outward and lift with the arms like the neon vest.
-const CACHE = 'mole-game-v1882-C';
+// V1883 C: neon FPS - at most one new dance sprite drawn per frame (borrow a nearby frame), gold sprites warmed first.
+const CACHE = 'mole-game-v1883-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.

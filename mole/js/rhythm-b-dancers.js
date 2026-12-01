@@ -209,7 +209,7 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
    if (!ready || failed) return;
    const bw = board.clientWidth, bh = board.clientHeight, dpr = Math.min(root.devicePixelRatio || 1, 2), ch = bh * 936 / 2078; /* V1831 C 사용자: 흐림 → 휴대폰 선명도(최대 2배) */
    const w = Math.round(bw * dpr), h = Math.round(ch * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-   ctx2.clearRect(0, 0, w, h); if (!list.length) return;
+   ctx2.clearRect(0, 0, w, h); makeBudget = 1; /* V1883 C 사용자 FPS: 한 화면에 새로 그리는 춤 그림은 1장까지 */ if (!list.length) return;
    const cell = 300 / 952 * w; ensureSprites(cell);
    for (const m of list) {
     const sp = sprite(m.clip, m.time, m.glass, m.gold); if (!sp) continue;
@@ -230,10 +230,10 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
   const tintC = document.createElement('canvas'), tintCtx = tintC.getContext('2d');
   function ensureSprites(cell) {
    const W = Math.round(cell * CW), H = Math.round(cell * CH); if (W === spriteW && H === spriteH) return; spriteW = W; spriteH = H; spriteCell = cell; sprites.clear(); glc.width = W; glc.height = H; tintC.width = W; tintC.height = H;
-   warmJobs = []; for (const gold of [false, true]) for (const g of gold ? ['star'] : GLASSES) { for (let f = 0; f < 2 * FPS_S; f++) warmJobs.push(['Idle', f, g, gold]); MOVES.forEach(([clip, start], mi) => { if (gold && !GOLD_MOVES.includes(mi)) return; const f0 = Math.round(start * FPS_S); for (let f = f0; f <= f0 + Math.ceil(1.15 * FPS_S); f++) warmJobs.push([clip, f, g, gold]); }); } /* V1870 C 사용자: FPS — 금색은 별 선글라스·춤 2가지만 */ /* V1869 C: 금색 두더지도 미리 그림(일반 먼저) */
+   warmJobs = []; for (const gold of [true, false]) /* V1883 C 사용자: 금색(동시 출현) 그림을 먼저 — 한꺼번에 여러 마리라 즉석 그리기가 몰림 */ for (const g of gold ? ['star'] : GLASSES) { for (let f = 0; f < 2 * FPS_S; f++) warmJobs.push(['Idle', f, g, gold]); MOVES.forEach(([clip, start], mi) => { if (gold && !GOLD_MOVES.includes(mi)) return; const f0 = Math.round(start * FPS_S); for (let f = f0; f <= f0 + Math.ceil(1.15 * FPS_S); f++) warmJobs.push([clip, f, g, gold]); }); } /* V1870 C 사용자: FPS — 금색은 별 선글라스·춤 2가지만 */ /* V1869 C: 금색 두더지도 미리 그림(일반 먼저) */
    (function step() { if (!warmJobs || !warmJobs.length) return; const deadline = performance.now() + 6; while (warmJobs.length && performance.now() < deadline) { const [c, fr, g, gd] = warmJobs.shift(); makeSprite(c, fr, g, gd); } if (warmJobs.length) setTimeout(step, 16); })();
   }  function frameOf(clip, time) { let fr = Math.round(time * FPS_S); if (clip === 'Idle') fr = ((fr % (2 * FPS_S)) + 2 * FPS_S) % (2 * FPS_S); return fr; }
-  function sprite(clip, time, glass = GLASSES[0], gold = false) { const fr = frameOf(clip, time); return sprites.get(clip + '|' + fr + '|' + glass + (gold ? '|g' : '')) || makeSprite(clip, fr, glass, gold); }
+  let makeBudget = 1; function sprite(clip, time, glass = GLASSES[0], gold = false) { const fr = frameOf(clip, time), K = f => clip + '|' + f + '|' + glass + (gold ? '|g' : ''), have = sprites.get(K(fr)); if (have) return have; if (makeBudget > 0) { makeBudget--; return makeSprite(clip, fr, glass, gold); } for (let d = 1; d <= 6; d++) { const c = sprites.get(K(fr - d)) || sprites.get(K(fr + d)); if (c) return c; } return sprites.get(clip + '|' + fr + '|' + glass) || makeSprite(clip, fr, glass, gold); } /* V1883 C: 1장 넘으면 바로 옆 장면(±6)·일반 색 그림으로 잠깐 대신, 다음 화면에 그림 */
   function makeSprite(clip, fr, glass = GLASSES[0], gold = false) {
    const key = clip + '|' + fr + '|' + glass + (gold ? '|g' : ''); let c = sprites.get(key); if (c) return c; const W = spriteW, H = spriteH; if (!W) return null;
    gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
