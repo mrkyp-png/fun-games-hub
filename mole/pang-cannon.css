@@ -227,6 +227,38 @@
   text-align: end;
 }
 
+.pang-cannon .ppc-dialog--defeat {
+  width: min(94%, 440px);
+  gap: 8px;
+  padding: 10px 12px 15px;
+  color: #243b56;
+  background: linear-gradient(165deg, #e7f3f8, #c9dcea);
+}
+.ppc-dialog--defeat h2 {
+  color: #304762;
+  font-size: clamp(24px, 7cqw, 34px);
+}
+.ppc-dialog--defeat .ppc-defeat-stats {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.ppc-defeat-stats p {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 11px;
+  border: 1px solid #f7fbfe;
+  border-radius: 12px;
+  background: #f3f9fbc9;
+  font-weight: 700;
+  text-align: start;
+}
+.ppc-defeat-stats b {
+  color: #243b56;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
 .ppc-ice-chip {
   position: absolute;
   width: 5px;

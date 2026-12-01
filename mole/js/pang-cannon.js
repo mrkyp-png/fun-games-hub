@@ -250,7 +250,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   const provider=options.rewardedAd||null;
   function adAvailable(){try{return !!provider&&typeof provider.available==='function'&&provider.available()===true&&typeof provider.show==='function';}catch(e){return false;}}
   function hide(){screenToken++;clearCelebration();overlay.hidden=true;dialog.innerHTML='';last=0;if(ready&&!closed&&!raf)raf=requestAnimationFrame(frame);}
-  function modal(title,description,buttons=[],extra=null){const token=++screenToken;clearCelebration();overlay.hidden=false;if(raf){cancelAnimationFrame(raf);raf=0;}last=0;accum=0;dialog.classList.remove('ppc-dialog--loading','ppc-dialog--ice-clear');dialog.innerHTML='';if(title){const h=document.createElement('h2');h.textContent=title;dialog.appendChild(h);}if(description){const p=document.createElement('p');p.textContent=description;dialog.appendChild(p);}if(extra)dialog.appendChild(extra);const actions=document.createElement('div');actions.className='ppc-actions';for(const [label,fn,disabled]of buttons){const b=document.createElement('button');b.className='ppc-action';b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',()=>{if(closed||b.disabled||token!==screenToken)return;try{fn();}catch(e){error(e,fn);}});actions.appendChild(b);}if(buttons.length)dialog.appendChild(actions);controls.setEnabled(false);controls.reset();}
+  function modal(title,description,buttons=[],extra=null){const token=++screenToken;clearCelebration();overlay.hidden=false;if(raf){cancelAnimationFrame(raf);raf=0;}last=0;accum=0;dialog.classList.remove('ppc-dialog--loading','ppc-dialog--ice-clear','ppc-dialog--defeat');dialog.innerHTML='';if(title){const h=document.createElement('h2');h.textContent=title;dialog.appendChild(h);}if(description){const p=document.createElement('p');p.textContent=description;dialog.appendChild(p);}if(extra)dialog.appendChild(extra);const actions=document.createElement('div');actions.className='ppc-actions';for(const [label,fn,disabled]of buttons){const b=document.createElement('button');b.className='ppc-action';b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',()=>{if(closed||b.disabled||token!==screenToken)return;try{fn();}catch(e){error(e,fn);}});actions.appendChild(b);}if(buttons.length)dialog.appendChild(actions);controls.setEnabled(false);controls.reset();}
   function error(e,retry){console.error('PANG PANG CANNON',e);blocked=true;audio();modal(t('저장을 마치지 못했어요','Could not complete this action'),t('진행 상태를 유지했습니다. 다시 시도해 주세요.','Your session has been preserved. Please retry.'),[[t('다시 시도','Retry'),()=>{blocked=false;retry();}],[t('광장 복귀','Back to plaza'),close]]);}
   function notify(text,seconds=1){$('.ppc-notice').textContent=text;noticeUntil=clock+seconds;}
   function preGame(){if(closed)return;blocked=false;$('.ppc-score').textContent='SCORE 0';updateHearts(MG.Economy.getHearts());$('.ppc-progress').textContent='8 ROUNDS';$('.ppc-pause').disabled=true;$('.ppc-notice').textContent='';host.classList.remove('ppc-hurt');host.classList.remove('ppc-shield');game?.dispose();game=null;settled=null;lastPhase='';count.hidden=true;labels.innerHTML='';badges.clear();modal('PANG PANG CANNON',t('왼쪽 조이스틱으로 캐논을 움직이고, 오른쪽 조이스틱으로 조준창을 움직여요. 조준창에 무기가 들어오면 자동 발사! 격추하거나 피하세요!','Left stick moves the cannon, right stick moves the reticle. Weapons inside the reticle are fired at automatically. Shoot them down or dodge!'),[[t('게임 시작','Start'),newGame],[t('라운드 선택(임시)','Round (temp)'),roundPicker],[t('내 기록','My records'),records],[t('광장 복귀','Back to plaza'),close]]);audio();}
@@ -284,6 +284,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    game?.dispose();
    game=next;
    if(tracks.allClear)tracks.allClear.currentTime=0;
+   failureArt=null;
    runId=S.newId();
    warnRound=flashAt=hitStopUntil=beatAt=slowUntil=0;
    lastManualFire=-Infinity;
@@ -361,40 +362,42 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    celebration=layer;
    overlay.appendChild(layer);
   }
-  function showIceClear(extra,buttons){
-   modal('ALL CLEAR!','',buttons,extra);
-   dialog.classList.add('ppc-dialog--ice-clear');
+  const defeatArt={
+   normal:['torch-out','cracked-ice','closed-gate'],
+   finalBoss:['breached-wall','hourglass']
+  };
+  let failureArt=null;
+  function showResultArtwork(title,extra,buttons,style,source){
+   modal(title,'',buttons,extra);
+   dialog.classList.add(style);
    const hero=document.createElement('img');
    hero.className='ppc-clear-hero';
-   hero.src='assets/pang-cannon/alerts/all-clear-ice.webp';
+   hero.src=source;
    hero.alt='';
    hero.decoding='async';
    dialog.prepend(hero);
-   celebrateClear();
+  }
+  function showFailure(state,extra,buttons){
+   const pool=state.timeOver||(state.round===C.rounds.length&&state.bossPhase)?defeatArt.finalBoss:defeatArt.normal;
+   if(!failureArt)failureArt=pool[Math.floor(Math.random()*pool.length)];
+   const title=state.timeOver?t('시간 초과','TIME UP'):'GAME OVER';
+   showResultArtwork(title,extra,buttons,'ppc-dialog--defeat','assets/pang-cannon/results/'+failureArt+'.webp');
   }
   function results(){if(!game)return;try{if(game.state.phase==='GAME_OVER'||game.state.phase==='ALL_CLEAR')game.finalize();if(!settled)settled=S.settle(game.state,runId);}catch(e){error(e,results);return;}blocked=false;lastPhase='RESULT';const s=game.state,extra=document.createElement('div'),allClear=s.finalResult==='ALL_CLEAR';
-   extra.className=allClear?'ppc-result ppc-clear-stats':'ppc-result';
-   const score=[t('최종 점수','Score'),s.score],coins=[t('획득 코인','Coins'),'+'+settled.coins],combo=[t('최고 콤보','Best combo'),s.maxCombo];
-   const fields=allClear?[score,coins]:[
-    [t('도달 라운드','Round'),s.round],score,coins,[t('놓친 무기','Missed weapons'),s.misses],
-    [t('투사체 격추','Projectiles'),s.intercepts],combo,[t('전투시간','Combat time'),s.combatSeconds.toFixed(1)+t('초','s')]
-   ];for(const [label,value]of fields){
-    const row=document.createElement('p');
-    if(allClear){
-     const name=document.createElement('span'),amount=document.createElement('b');
-     name.textContent=label;
-     amount.textContent=value;
-     row.append(name,amount);
-    }else row.textContent=label+' '+value;
+   extra.className=allClear?'ppc-result ppc-clear-stats':'ppc-result ppc-defeat-stats';
+   const fields=[[t('최종 점수','Score'),s.score],[t('획득 코인','Coins'),'+'+settled.coins]];
+   for(const [label,value]of fields){
+    const row=document.createElement('p'),name=document.createElement('span'),amount=document.createElement('b');
+    name.textContent=label;
+    amount.textContent=value;
+    row.append(name,amount);
     extra.appendChild(row);
    }
-   if(!allClear&&settled.newRecord){const badge=document.createElement('b');badge.textContent='NEW RECORD!';extra.appendChild(badge);}
-   if(!allClear&&s.continued){const p=document.createElement('p');p.textContent=t('이어하기 사용','Continued');extra.appendChild(p);}
-   const buttons=[[t('다시 도전','Retry'),newGame]];
-   if(!allClear)buttons.push([t('내 기록','My records'),records]);
-   buttons.push([t('광장 복귀','Back to plaza'),close]);
-   if(allClear)showIceClear(extra,buttons);
-   else modal(s.timeOver?t('시간 초과','TIME UP'):s.finalResult,'',buttons,extra);
+   const buttons=[[t('다시 도전','Retry'),newGame],[t('광장 복귀','Back to plaza'),close]];
+   if(allClear){
+    showResultArtwork('ALL CLEAR!',extra,buttons,'ppc-dialog--ice-clear','assets/pang-cannon/alerts/all-clear-ice.webp');
+    celebrateClear();
+   }else showFailure(s,extra,buttons);
    audio();
   }
   async function continueAd(){if(adBusy||!adAvailable()||!game.requestContinue(true))return;adBusy=true;lastPhase='AD_CONTINUE';modal(t('이어하기','CONTINUE'),t('광고 완료를 기다리고 있어요.','Waiting for the rewarded ad to complete.'));audio();try{const completed=await provider.show();if(closed||game.state.phase!=='AD_CONTINUE')return;game.completeContinue(completed===true);if(document.hidden&&game.state.phase==='COUNTDOWN')game.pause();lastPhase='';accum=0;last=0;hide();updatePhase();audio();}catch(e){if(!closed&&game.state.phase==='AD_CONTINUE'){game.completeContinue(false);lastPhase='';updatePhase();}}finally{adBusy=false;}}
