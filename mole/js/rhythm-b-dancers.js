@@ -48,7 +48,7 @@
    const buf = await (await fetch('assets/characters-v1692/mole-rhythm-dance-v2.glb')).arrayBuffer();
    const SUIT = OUTFIT === 'suit', model = SUIT || SAFE ? AP.strawHat(await AP.prepare(R.parseGLB(buf), [HS]), await AP.wornCostume(SUIT ? 'fedora-v1897' : 'straw-hat-v1854').catch(() => null)) : PERM ? AP.permHair(await AP.prepare(R.parseGLB(buf), [HS]), await AP.wornCostume('perm-hair-v1855').catch(() => null)) : await AP.prepare(R.parseGLB(buf), [HS]), worn = await AP.wornCostume(COSTUME); /* V1870 C 사용자: 검정 중절모·양복(OUTFIT 'suit') — 노래별 캐릭 선정 때 씀 */
    rig = R.prepare(model); TM.addDanceVariations(rig, R);
-   const J = rig.skins[0].joints.length + SKIRT_N + 1 + SKIRT_N /* V1882 C: + 짧은 조끼 밑단 뼈 8개 */, NECK_BONE = rig.skins[0].joints.length + SKIRT_N; /* V1846 C: 뼈 + 옷자락 뼈 8개 + 목걸이 뼈(몸통 그대로) */
+   const J = rig.skins[0].joints.length + SKIRT_N + 1 /* V1884 C: 뼈 늘리면 휴대폰 그래픽 한도(256) 넘어 3D 안 켜짐(V1882 사고) — 늘리지 말 것 */, NECK_BONE = rig.skins[0].joints.length + SKIRT_N; /* V1846 C: 뼈 + 옷자락 뼈 8개 + 목걸이 뼈(몸통 그대로) */
    const vs = `#version 300 es
 precision highp float;in vec3 aPosition,aNormal;in vec4 aColor,aJoints,aWeights;in float aSpin,aGoldM;out float vGoldM;uniform mat4 uModel,uVP,uBones[${J}];uniform mat3 uNormal;uniform bool uSkin;uniform float uSpin;uniform vec3 uSpinC[2],uSpinN[2];out vec3 vNormal,vRest;out vec4 vColor;
 vec3 spin(vec3 v,vec3 n,float a){return v*cos(a)+cross(n,v)*sin(a)+n*dot(n,v)*(1.-cos(a));}
@@ -90,7 +90,7 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
     for (let v = 0; v < n; v++) {
      let j = bj; if (J0) { let b = 0; for (let q = 1; q < 4; q++) if (W0[v * 4 + q] > W0[v * 4 + b]) b = q; j = J0[v * 4 + b]; }
      const y = P[v * 3 + 1], w = j === bj && y < top ? Math.pow((top - y) / .4, 1.3) : 0, ang = Math.atan2(P[v * 3], P[v * 3 + 2] + .04), k = ((Math.round(ang / (2 * Math.PI / SKIRT_N)) % SKIRT_N) + SKIRT_N) % SKIRT_N;
-     J[v * 4] = j; J[v * 4 + 1] = nb + SKIRT_N + 1 + k; W[v * 4] = 1 - w; W[v * 4 + 1] = w;
+     J[v * 4] = j; J[v * 4 + 1] = nb + k; W[v * 4] = 1 - w; W[v * 4 + 1] = w;
     }
     return { Position: P, Normal: N, Joints: J, Weights: W };
    }
@@ -146,7 +146,7 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
    return R.multiply(R.transform({ translation: [pv[0] + off[0], pv[1] + off[1], pv[2] + off[2]], rotation: [0, 0, Math.sin(tilt / 2), Math.cos(tilt / 2)] }), R.transform({ translation: [-pv[0], -pv[1], -pv[2]] }));
   }
   function skirtPalette(clip, time, pose) {
-   const base = pose.get(skinNode).pal, gain = root.__neonSkirtGain ?? 3 /* 사용자 비교표 '약 3' */, out = new Float32Array(base.length + (SKIRT_N * 2 + 1) * 16); out.set(base);
+   const base = pose.get(skinNode).pal, gain = root.__neonSkirtGain ?? 3 /* 사용자 비교표 '약 3' */, out = new Float32Array(base.length + (SKIRT_N + 1) * 16); out.set(base);
    const bodyPal = base.subarray(rig.skins[0].joints.indexOf(bodyNode) * 16, rig.skins[0].joints.indexOf(bodyNode) * 16 + 16);
    const now = pose.get('body'), prev = cachedPose(clip, time - SKIRT_LAG).get('body'), back = R.inverse(now), q = SKIRT_PIVOT;
    const was = R.point(back, R.point(prev, q)), lag = [was[0] - q[0], was[1] - q[1], was[2] - q[2]];
@@ -160,14 +160,14 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
     out.set(R.multiply(bodyPal, R.multiply(toP, R.multiply(turn, R.multiply(tilt, fromP)))), (base.length / 16 + k) * 16);
    }
    out.set(bodyPal, (base.length / 16 + SKIRT_N) * 16); // 목걸이·음표 뼈 = 몸통 그대로(팔 따라 올리지 않음)
-   { const vq = VEST_PIVOT || q, vTo = R.transform({ translation: vq }), vFrom = R.transform({ translation: vq.map(v => -v) }); for (let k = 0; k < SKIRT_N; k++) { const a = k * 2 * Math.PI / SKIRT_N, nx = Math.sin(a), nz = Math.cos(a), th = Math.max(0, Math.min(SKIRT_MAX, gain * (lag[0] * nx + lag[2] * nz) + flare)), s = Math.sin(th / 2), tilt = R.transform({ rotation: [-nz * s, 0, nx * s, Math.cos(th / 2)] }); out.set(R.multiply(bodyPal, R.multiply(vTo, R.multiply(tilt, vFrom))), (base.length / 16 + SKIRT_N + 1 + k) * 16); } } /* V1882 C: 짧은 조끼 밑단 뼈(바깥으로만) */
+   if (VEST_PIVOT) { const vq = VEST_PIVOT, vTo = R.transform({ translation: vq }), vFrom = R.transform({ translation: vq.map(v => -v) }); for (let k = 0; k < SKIRT_N; k++) { const a = k * 2 * Math.PI / SKIRT_N, nx = Math.sin(a), nz = Math.cos(a), th = Math.max(0, Math.min(SKIRT_MAX, gain * (lag[0] * nx + lag[2] * nz) + flare)), s = Math.sin(th / 2), tilt = R.transform({ rotation: [-nz * s, 0, nx * s, Math.cos(th / 2)] }); out.set(R.multiply(bodyPal, R.multiply(vTo, R.multiply(tilt, vFrom))), (base.length / 16 + k) * 16); } } /* V1882 C: 짧은 조끼 밑단(1·2번 곡, 네온 치마 없음) = 옷자락 뼈를 조끼용(축 = 밑단 윗선, 바깥으로만)으로 덮어씀 */
    return out;
   }
   // V1846 C 사용자: 팔을 올리면 조끼도 같이 — 광장·진입 화면과 같은 규칙(더 높이 든 팔꿈치 기준, 통통 점프 0.6·다른 춤 0.7). 몸통·옷자락 뼈만 모양 그대로 위로(반지·손은 그대로)
   function vestPalette(clip, time, pose, pal) {
    const ws = AP.pose(rig, clip, Math.round(time * 60) / 60, true, null, 0, HS), lift = AP.vestLift(rig, ws, clip, /Jump|Hop/.test(clip) ? .6 : .7, true).lift; if (!lift) return pal;
    const out = new Float32Array(pal), up = R.transform({ translation: [0, lift, 0] }), sk = rig.skins[0], bj = sk.joints.indexOf(bodyNode), n = sk.joints.length;
-   for (const j of [bj, ...Array.from({ length: SKIRT_N }, (_, k) => n + k), ...Array.from({ length: SKIRT_N }, (_, k) => n + SKIRT_N + 1 + k)]) out.set(R.multiply(up, pal.subarray(j * 16, j * 16 + 16)), j * 16);
+   for (const j of [bj, ...Array.from({ length: SKIRT_N }, (_, k) => n + k)]) out.set(R.multiply(up, pal.subarray(j * 16, j * 16 + 16)), j * 16);
    return out;
   }
   const loading = init().catch(e => { failed = true; console.warn('Neon dancers unavailable', e); });
@@ -183,7 +183,8 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
   const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
   // 매 프레임: 다가오는 노트(박자 0.5초 전부터)·춤추는 노트를 그림
   // V1824 C 사용자: 춤 빠르기를 곡 박자에 맞춤 — 맞힌 뒤 1박 동안 춤 2박 분량을 재생(튕기는 순간이 박자에 떨어짐)
-  function render(t, notes, renderCursor, bpm, combo) {
+  let disposed = false;
+  function render(t, notes, renderCursor, bpm, combo) { if (disposed) return;
    { const st = stageFor(combo || 0); if (st !== shownStage) { shownStage = st; board.dataset.danceStage = String(st); } layoutGrid(); }
    const beat = 60 / (bpm || 120), danceLen = Math.max(.32, Math.min(.55, beat)), rate = 1 / beat;
    for (let id = renderCursor; id < notes.length; id++) { const n = notes[id]; if (n.targetTime - LEAD > t) break; if (n.state === 'pending') track(n); }
@@ -251,7 +252,9 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
    for (const pt of parts) { if (!pt.cloth || (pt.glass && pt.glass !== glass)) continue; gl.bindVertexArray(pt.vao); if (lastNode !== 'c') { lastNode = 'c'; const e = pose.get(pt.node), mm = R.multiply(inst, e.world); gl.uniformMatrix4fv(U.Model, false, mm); gl.uniformMatrix3fv(U.Normal, false, R.normals(mm)); gl.uniform1i(U.Skin, 1); gl.uniformMatrix4fv(U.Bones, false, clothPal); } gl.uniform4fv(U.Color, gold && pt.hair ? HAIR_GOLD : pt.color); gl.uniform1i(U.Gold, gold && ((pt.cloth && !pt.glass) || !!pt.goldKey)); gl.uniform4f(U.GoldKey, 0, 0, 0, pt.goldKey ? 1 : 0); if (pt.glass === glass) { gl.enable(gl.CULL_FACE); gl.depthMask(false); } gl.drawElements(gl.TRIANGLES, pt.count, gl.UNSIGNED_INT, 0); if (pt.glass === glass) { gl.disable(gl.CULL_FACE); gl.depthMask(true); } } /* V1852 C: 렌즈 뒷면 겹침 막아 투명도 고르게 */
    gl.uniform1i(U.GlowOnly, 0); const blur = Math.max(2, Math.round(W * .02));
    cx2.filter = 'blur(' + blur + 'px)'; cx2.globalAlpha = .9; cx2.drawImage(glc, 0, 0); cx2.drawImage(glc, 0, 0); cx2.filter = 'none'; cx2.globalAlpha = 1; cx2.drawImage(body, 0, 0); sprites.set(key, c); return c;
-  }  return { render, hit, miss, clear, loading, ready: () => ready, debugSprite: (clip, time, cell, glass, gold) => { ensureSprites(cell); warmJobs = []; sprites.clear(); return makeSprite(clip, frameOf(clip, time), glass || GLASSES[0], !!gold); } /* 검토용: 춤 한 장면 그림 */ };
+  }  /* V1884 C 사용자: 곡 바꾸면 앞 곡 두더지 세트(3D 화면·미리 그린 그림 수백 장)를 지움 — 쌓이면 휴대폰 메모리 넘침 */
+  function dispose() { disposed = true; ready = false; warmJobs = null; sprites.clear(); poseCache.clear(); try { gl && gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { /* 이미 사라진 화면 */ } }
+  return { render, hit, miss, clear, dispose, loading, ready: () => ready, debugSprite: (clip, time, cell, glass, gold) => { ensureSprites(cell); warmJobs = []; sprites.clear(); return makeSprite(clip, frameOf(clip, time), glass || GLASSES[0], !!gold); } /* 검토용: 춤 한 장면 그림 */ };
  }
  MG.RhythmBDancers = { create };
 })(window);
