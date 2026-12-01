@@ -9,17 +9,23 @@ const COUNT = { EASY: 4, NORMAL: 6, HARD: 8 }, GAP = { EASY: 2.242, NORMAL: 1.89
 for (const d of Object.keys(COUNT)) {
   const ev = j.patterns[d]; ev.forEach(e => delete e.hold);
   const cands = [];
+  /* V1886 C 사용자: 롱노트는 약 3초, 복잡한 곳 말고 단순한 곳에만 — 앞 1초~끝+0.5초 안에 동시 노트 없음, 누르는 동안 다른 노트 적음 */
+  const beats = Math.max(2, Math.round(3 / beat)), hold = beats * beat;
   ev.forEach((e, i) => {
     if (e.lanes.length !== 1 || e.time < 8 || e.time > j.length - 8) return;
-    const L = e.lanes[0], next = ev.slice(i + 1).find(x => x.lanes.includes(L)), room = (next ? next.time : j.length) - e.time - GAP[d];
-    const beats = Math.min(6, Math.floor(room / beat)); if (beats < 2) return;
-    const hold = beats * beat, busy = ev.filter(x => x.time > e.time + .01 && x.time < e.time + hold).length;
-    if (busy > BUSY[d] * Math.ceil(beats / 2)) return;
-    cands.push({ i, t: e.time, beats, hold, score: beats - busy * .7 });
+    /* 같은 칸이 롱노트 앞뒤로 비어 있어야 함 — 원래 칸이 안 되면 그 시각에 비어 있는 다른 칸으로 옮김(박자·시각은 그대로) */
+    const freeLane = L0 => !ev.some(x => x !== e && x.lanes.includes(L0) && x.time > e.time - GAP[d] && x.time < e.time + hold + GAP[d]);
+    const L = freeLane(e.lanes[0]) ? e.lanes[0] : [0, 1, 2, 3, 4, 5, 6, 7, 8].find(freeLane);
+    if (L === undefined) return;
+    const during = ev.filter(x => x.time > e.time + .01 && x.time < e.time + hold);
+    if (during.some(x => x.lanes.length > 1)) return; /* 사용자: 한 손은 롱노트, 다른 손으로 다른 노트 — 누르는 동안 동시(2개) 노트만 없으면 됨 */
+    const after = ev.filter(x => x.time >= e.time + hold && x.time < e.time + hold + 1.5).length;
+    if (after > (+process.env.AFTER_N || (d === 'HARD' ? 3 : 2)) + (d === 'EASY' ? 0 : +(process.env.AFTER_PLUS || 0))) return; /* 사용자: 롱노트 떼자마자 빠른 박자 몰아치는 곳 제외 */
+    cands.push({ i, t: e.time, beats, hold, lane: L, score: -during.length - after * .5 });
   });
   const k = COUNT[d], span = (j.length - 16) / k, picked = [];
   for (let s = 0; s < k; s++) { const a = 8 + s * span, b = a + span, c = cands.filter(x => x.t >= a && x.t < b && !picked.some(p => Math.abs(p.t - x.t) < 4)).sort((x, y) => y.score - x.score)[0]; if (c) picked.push(c); }
-  for (const p of picked) ev[p.i].hold = +(p.hold - .02).toFixed(3);
+  for (const p of picked) { ev[p.i].hold = +(p.hold - .02).toFixed(3); ev[p.i].lanes = [p.lane]; }
   console.log(d, 'holds', picked.length, picked.map(p => p.t.toFixed(2) + 's/' + p.beats + 'beat').join(' '));
 }
 if (write) { fs.writeFileSync(file, JSON.stringify(j)); console.log('written', file); }

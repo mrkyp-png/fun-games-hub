@@ -188,7 +188,7 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
    { const st = stageFor(combo || 0); if (st !== shownStage) { shownStage = st; board.dataset.danceStage = String(st); } layoutGrid(); }
    const beat = 60 / (bpm || 120), danceLen = Math.max(.32, Math.min(.55, beat)), rate = 1 / beat;
    for (let id = renderCursor; id < notes.length; id++) { const n = notes[id]; if (n.targetTime - LEAD > t) break; if (n.state === 'pending') track(n); }
-   { const c = combo || 0; if (c >= 10 && Math.floor(c / 10) > Math.floor(lastCombo / 10)) for (const d of live.values()) if (d.hitAt != null && t - d.hitAt < .15) d.spin = true; lastCombo = c; } /* V1885 C 사용자: 10콤보마다 방금 맞힌 두더지가 점프 회전 + 회오리(미리 그린 그림을 돌리기만 — 새 그림 없음) */
+   { const c = combo || 0; if (c >= 10 && Math.floor(c / 10) > Math.floor(lastCombo / 10)) for (const d of live.values()) if (d.hitAt != null && t - d.hitAt < .15) { if (Math.floor(c / 10) % 2) d.spin = true; else d.tornado = true; } lastCombo = c; } /* V1886 C 사용자: 10·30·50… = 점프 회전, 20·40·60… = 회오리 타고 올라가며 사라짐 */ /* V1885 C 사용자: 10콤보마다 방금 맞힌 두더지가 점프 회전 + 회오리(미리 그린 그림을 돌리기만 — 새 그림 없음) */
    const spotLevel = new Float32Array(9);
    const list = [], targets = [];
    // V1832 C 사용자: 순서대로 오는 것과 동시 출현 구분 — 아직 안 누른 두더지를 박자 순으로 차례(0=지금 누를 것), 다음 차례는 흐리게. 같은 박자(동시)는 조명·발판·두더지 빛 모두 금색(연결선은 지저분해서 뺌)
@@ -197,7 +197,7 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
    const isChord = n => (n.chordSize || 1) >= 2, colorOf = d => isChord(d.n) ? GOLD : LANE_COLORS[d.lane]; const padGold = new Uint8Array(9);
    for (const [id, d] of live) {
     const n = d.n; let alpha, light, clip = 'Idle', time = 0, scale = 1, tilt = 0;
-    let spin = 0, lift = 0, whirl = -1, hp = -1; if (d.hitAt != null && d.holdUntil && t < d.holdUntil) { const mv = MOVES[d.move]; clip = mv[0]; time = mv[1] + ((t - d.hitAt) * rate) % 1.1; alpha = 1; light = 1.15; scale = 1 + .05 * Math.sin((t - d.hitAt) * 6); spotLevel[d.lane] = 1; hp = Math.max(0, Math.min(1, (t - n.targetTime) / n.hold)); } /* V1885 C 사용자: 롱노트 누르는 동안 춤 계속(미리 그린 춤 반복) */ else if (d.hitAt != null) { const k = (t - d.hitAt) / (d.spin ? Math.max(.75, danceLen) : danceLen); if (d.spin && k < 1) { const e = ease(Math.min(1, k / .8)); spin = e * 2 * Math.PI * (d.lane % 2 ? -1 : 1); lift = Math.sin(Math.min(1, k / .8) * Math.PI) * .35; whirl = k; } if (k >= 1) { live.delete(id); continue; } const mv = MOVES[d.move]; clip = mv[0]; time = mv[1] + (t - d.hitAt) * rate; alpha = d.spin ? 1 - ease((k - .75) / .25) : 1 - ease((k - .2) / .8); light = 1.15; scale = 1 + .08 * Math.sin(Math.min(1, k * 2) * Math.PI); spotLevel[d.lane] = Math.max(spotLevel[d.lane], 1 - k); }
+    let spin = 0, lift = 0, whirl = -1, hp = -1; if (d.hitAt != null && d.holdUntil && t < d.holdUntil) { const mv = MOVES[d.move]; clip = mv[0]; time = mv[1] + ((t - d.hitAt) * rate) % 1.1; alpha = 1; light = 1.15; scale = 1 + .05 * Math.sin((t - d.hitAt) * 6); spotLevel[d.lane] = 1; hp = Math.max(0, Math.min(1, (t - n.targetTime) / n.hold)); } /* V1885 C 사용자: 롱노트 누르는 동안 춤 계속(미리 그린 춤 반복) */ else if (d.hitAt != null) { const k = (t - d.hitAt) / (d.tornado ? Math.max(1.1, danceLen) : d.spin ? Math.max(.75, danceLen) : danceLen); if (d.tornado && k < 1) { const e = ease(k); spin = (k * k * 6 + k * 2) * Math.PI * (d.lane % 2 ? -1 : 1); lift = e * 1.5; whirl = Math.min(.99, k * .9); } else if (d.spin && k < 1) { const e = ease(Math.min(1, k / .8)); spin = e * 2 * Math.PI * (d.lane % 2 ? -1 : 1); lift = Math.sin(Math.min(1, k / .8) * Math.PI) * .35; whirl = k; } if (k >= 1) { live.delete(id); continue; } const mv = MOVES[d.move]; clip = mv[0]; time = mv[1] + (t - d.hitAt) * rate; alpha = d.tornado ? 1 - ease((k - .5) / .5) : d.spin ? 1 - ease((k - .75) / .25) : 1 - ease((k - .2) / .8); light = 1.15; scale = d.tornado ? 1 - .65 * ease(Math.max(0, (k - .25) / .75)) /* 회오리: 빨려 올라가며 작아지고 사라짐 */ : 1 + .08 * Math.sin(Math.min(1, k * 2) * Math.PI); spotLevel[d.lane] = Math.max(spotLevel[d.lane], 1 - k); }
     else if (d.missAt != null || n.state === 'miss') { if (d.missAt == null) d.missAt = t; const k = (t - d.missAt) / MISS_OUT; if (k >= 1) { live.delete(id); continue; } alpha = .8 * (1 - k); light = .45; tilt = .35 * ease(k) * (n.lane % 2 ? 1 : -1); time = t; }
     else if (n.state === 'pending') { if (n.hold > 0) hp = -2; const u = ease((t - (n.targetTime - LEAD)) / LEAD), rk = Math.min(2, rankOf(n)); alpha = (.35 + .65 * u) * RANK_ALPHA[rk]; light = .35 + .8 * Math.max(0, 1 - Math.abs(t - n.targetTime) / .12) * .9 + .25 * u; time = t; spotLevel[d.lane] = Math.max(spotLevel[d.lane], .18 + .5 * u + (Math.abs(t - n.targetTime) < .1 ? .4 : 0)); }
     else { live.delete(id); continue; }
@@ -209,10 +209,12 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
    for (let i = 0; i < 9; i++) { const g = padGold[i] ? 'gold' : 'lane'; if (floors[i].dataset.tone !== g) { floors[i].dataset.tone = g; floors[i].style.backgroundImage = 'url("assets/rhythm-b/' + (padGold[i] ? 'circuit-rim-2' : 'circuit-rim-' + i + ([2, 6, 8].includes(i) ? '-v1833' : '')) + '.svg")'; } } /* 동시 출현 발판 = 금색 회로판 */
    aimFixtures(t, targets);
    if (!ready || failed) return;
+   const preHold = []; for (let id = renderCursor; id < notes.length; id++) { const n = notes[id]; if (n.spawnTime > t) break; if (n.hold > 0 && n.state === 'pending' && !live.has(n.id)) preHold.push(n); } /* V1886 C 사용자: HOLD 는 제일 먼저 — 노트가 출발하는 순간부터(두더지 나오기 전) 발판에 HOLD·빈 고리 */
    const bw = board.clientWidth, bh = board.clientHeight, dpr = Math.min(root.devicePixelRatio || 1, 2), ch = bh * 936 / 2078; /* V1831 C 사용자: 흐림 → 휴대폰 선명도(최대 2배) */
    const w = Math.round(bw * dpr), h = Math.round(ch * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-   ctx2.clearRect(0, 0, w, h); makeBudget = 1; /* V1883 C 사용자 FPS: 한 화면에 새로 그리는 춤 그림은 1장까지 */ if (!list.length) return;
+   ctx2.clearRect(0, 0, w, h); makeBudget = 1; /* V1883 C 사용자 FPS: 한 화면에 새로 그리는 춤 그림은 1장까지 */ if (!list.length && !preHold.length) return;
    const cell = 300 / 952 * w; ensureSprites(cell);
+   for (const n of preHold) { const cx = (26 + (n.lane % 3) * 300 + 150) / 952 * w, cy = (26 + Math.floor(n.lane / 3) * 300 + 150) / 952 * w, col = (n.chordSize || 1) >= 2 ? GOLD : LANE_COLORS[n.lane]; holdRing(cx, cy + FEET * cell, cell, col, -2, n.hold); holdText(cx, cy, cell, col, t); }
    for (const m of list) {
     const sp = sprite(m.clip, m.time, m.glass, m.gold); if (!sp) continue;
     const cx = (26 + (m.lane % 3) * 300 + 150) / 952 * w, cy = (26 + Math.floor(m.lane / 3) * 300 + 150) / 952 * w, feet = FEET * cell, ox = -spriteW / 2, oy = -TOP * cell - feet;
@@ -226,7 +228,7 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
     // V1839 C 사용자: 조명 방식만 V1830 으로 복귀 — 두더지 몸에 칸 색 물들임 없음(선명도·금색·차례·칸 색은 유지)
     if (m.light > 1) { ctx2.globalCompositeOperation = 'lighter'; ctx2.globalAlpha = Math.min(1, m.alpha * (m.light - 1) * .6); ctx2.drawImage(sp, ox, oy); }
     ctx2.restore();
-    if (m.hp === -2) { ctx2.save(); ctx2.font = '900 ' + Math.round(cell * .14) + 'px sans-serif'; ctx2.textAlign = 'center'; ctx2.lineJoin = 'round'; ctx2.globalAlpha = .65 + .35 * Math.sin(t * 12); ctx2.lineWidth = cell * .03; ctx2.strokeStyle = '#fff'; ctx2.strokeText('HOLD', cx, cy - cell * .5); ctx2.fillStyle = m.color; ctx2.fillText('HOLD', cx, cy - cell * .5); ctx2.restore(); } /* V1885 C 사용자: 롱노트 = 나타날 때 HOLD 글자(누르면 사라짐) */
+    if (m.hp === -2) holdText(cx, cy, cell, m.color, t); /* V1885 C 사용자: 롱노트 = 나타날 때 HOLD 글자(누르면 사라짐) */
    }
   }
   // V1830 C 사용자 FPS: 두더지를 매 화면 3D 로 새로 그리지 않음 — 휴대폰에서 같은 3D 로 장면마다 한 번만 그려 두고(초당 20장 분량) 붙여 씀
@@ -241,9 +243,11 @@ vec3 base=uColor.rgb*vColor.rgb;if(uGold&&uGoldKey.w<.5&&vColor.a>.99&&max(vColo
   function holdRing(x, y, cell, color, p, len) {
    const total = Math.min(1, len / 3) * 2 * Math.PI, a0 = -Math.PI / 2, rx = cell * .42, ry = cell * .14; ctx2.save(); ctx2.globalCompositeOperation = 'lighter'; ctx2.strokeStyle = color; ctx2.lineCap = 'round';
    ctx2.globalAlpha = .45; ctx2.lineWidth = cell * .022; ctx2.beginPath(); ctx2.ellipse(x, y, rx, ry, 0, a0, a0 + total); ctx2.stroke();
-   if (p > 0) { ctx2.globalAlpha = .95; ctx2.lineWidth = cell * .055; ctx2.beginPath(); ctx2.ellipse(x, y, rx, ry, 0, a0, a0 + total * p); ctx2.stroke(); }
+   if (p > 0) { const blink = p > 1 - .3 / Math.max(.3, len) ? .5 + .5 * Math.sin(performance.now() / 45) : 0; ctx2.globalAlpha = .95; ctx2.lineWidth = cell * .055; ctx2.strokeStyle = blink ? 'rgba(255,255,255,' + (.6 + .4 * blink).toFixed(2) + ')' : color; ctx2.beginPath(); ctx2.ellipse(x, y, rx, ry, 0, a0, a0 + total * p); ctx2.stroke(); } /* 다 차기 0.3초 전부터 하얗게 깜빡 = 곧 떼도 됨 */
+   { const ae = a0 + total; ctx2.globalAlpha = 1; ctx2.fillStyle = '#fff'; ctx2.beginPath(); ctx2.arc(x + Math.cos(ae) * rx, y + Math.sin(ae) * ry, cell * .035, 0, 6.283); ctx2.fill(); } /* V1886 C 사용자: 손 떼는 지점 = 고리 끝 하얀 점(여기까지 차면 성공) */
    ctx2.restore();
   }
+  function holdText(cx, cy, cell, color, t) { ctx2.save(); ctx2.font = '900 ' + Math.round(cell * .16) + 'px sans-serif'; ctx2.textAlign = 'center'; ctx2.lineJoin = 'round'; ctx2.globalAlpha = .7 + .3 * Math.sin(t * 12); ctx2.lineWidth = cell * .035; ctx2.strokeStyle = '#fff'; ctx2.strokeText('HOLD', cx, cy - cell * .5); ctx2.fillStyle = color; ctx2.fillText('HOLD', cx, cy - cell * .5); ctx2.restore(); }
   function hold(n, until) { const d = track(n); d.holdUntil = until; }
   function unhold(n, t, ok) { const d = live.get(n.id); if (!d) return; d.holdUntil = 0; d.hitAt = t; d.spin = !!ok; } /* 끝까지 누르면 마무리 회전 */
   function whirlFx(x, y, cell, color, k) {

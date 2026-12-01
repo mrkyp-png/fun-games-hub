@@ -146,7 +146,7 @@
       x: lamp.x + ux * calibration.emitterDistance, y: lamp.y + uy * calibration.emitterDistance,
       distance: distance - calibration.emitterDistance,
       width: 235 + 32 * Math.sin(t * .31 + index),
-      intensity: .83 + .1 * Math.sin(t * .43 + lamp.phase),
+      intensity: (.83 + .1 * Math.sin(t * .43 + lamp.phase)) * .7, /* V1886 C 사용자: 리듬팡 진입 화면 조명 30% 낮춤 */
       pitch: .5 + .45 * Math.sin(t * .29 + lamp.phase)
     };
   }
