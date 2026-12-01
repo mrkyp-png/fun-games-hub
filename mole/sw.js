@@ -233,7 +233,8 @@
 // V1884 C: neon moles back on phones (bone count back to 57, under the 256 uniform limit), previous song's mole set freed on song change.
 // V1885 C: neon 10-combo jump spin + whirl, long notes (HOLD) on songs 4-6, GREAT timing bar green.
 // V1886 C: ~3s long notes in simpler spots, 20-combo tornado, HOLD shown first + release point, neon combo brightening (zone tints removed), entry lights -30%, beach volleyball rally from song 4.
-const CACHE = 'mole-game-v1886-C';
+// V1887 C: neon tornado spins around the vertical axis (12 pre-drawn directions), no '3D plaza preparing' text.
+const CACHE = 'mole-game-v1887-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.

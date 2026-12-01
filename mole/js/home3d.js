@@ -503,7 +503,7 @@
           if (near && near.action !== 'lightMode' && st.inputEnabled() && !jumping()) { if(near.doorDepth) enterDoor(near); else openSite(near); return; } if (st.state === 'INTRO' || st.inputEnabled()) jump(); }
       });
       const ko = () => root.FGH.I18N.lang === 'ko';
-      ui.setLoading(ko() ? '3D 공간 준비 중…' : 'Preparing 3D plaza…');
+      /* V1887 C 사용자: 광장 열릴 때 '3D 공간 준비 중' 글자 안 띄움(실패 때는 다시 시도 버튼이 따로 나옴) */
       const jumpLabel = () => ui.setJumpLabel(ko() ? '점프' : 'Jump'); jumpLabel();
       refreshHud(); show(true);
       const signsNow = () => rd.buildSigns(root.FGH.I18N.lang, L.SITES, t);
