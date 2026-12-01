@@ -65,3 +65,167 @@
 
 /* V1878 C 사용자: 리듬팡·팡팡캐논은 가로 금지 — 방향 잠금이 안 되는 곳(브라우저 탭 등)에서 폰을 눕히면 세로로 돌려 달라는 안내로 덮음 */
 @media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#rhythm-screen:not([hidden])::after,.pang-cannon-screen::after{content:'\1F4F1  \C138\B85C\B85C  \B3CC\B824  \C8FC\C138\C694';position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#0b1530;color:#fff;font:900 22px/1.4 'Jua',sans-serif;}}
+
+/* Compact preparation dialog; the renderer does not expose a percentage. */
+.pang-cannon .ppc-dialog--loading {
+  padding-block: 12px;
+  gap: 9px;
+}
+.ppc-dialog--loading h2 {
+  font-size: 19px;
+}
+.ppc-loading-bar {
+  position: relative;
+  width: min(100%, 220px);
+  height: 7px;
+  margin-inline: auto;
+  border-radius: 999px;
+  background: #21375338;
+  overflow: hidden;
+}
+.ppc-loading-bar::before {
+  content: '';
+  display: block;
+  width: 36%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2387ad, #38cfa4);
+  animation: ppc-load-sweep 1.35s ease-in-out infinite;
+}
+@keyframes ppc-load-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(280%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ppc-loading-bar::before { animation: none; transform: translateX(89%); }
+}
+
+/* Thrown ship impact and final victory celebration. */
+.ppc-ship-spark {
+  position: absolute;
+  width: 9px;
+  height: 3px;
+  border-radius: 2px;
+  background: #fff1ac;
+  box-shadow: 0 0 5px #ff9d44;
+  animation: ppc-ship-spark .27s ease-out both;
+}
+.ppc-ship-spark:nth-child(even) {
+  width: 6px;
+  height: 4px;
+  background: #ffb456;
+}
+@keyframes ppc-ship-spark {
+  from { opacity: 1; transform: translate(-50%,-50%) rotate(var(--spark-angle)); }
+  to { opacity: 0; transform: translate(var(--spark-x),var(--spark-y)) rotate(var(--spark-angle)) scale(.55); }
+}
+.ppc-celebration {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  animation: ppc-celebration-end 4.1s linear both;
+}
+.ppc-celebration + .ppc-dialog {
+  position: relative;
+  z-index: 1;
+}
+@keyframes ppc-celebration-end {
+  0%, 94% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.ppc-confetti {
+  position: absolute;
+  top: -12px;
+  width: 7px;
+  height: 11px;
+  border-radius: 1px;
+  animation: ppc-confetti-fall var(--fall-time) var(--fall-delay) ease-in both;
+}
+@keyframes ppc-confetti-fall {
+  from { transform: translate3d(0,-12px,0) rotate(0); }
+  to { transform: translate3d(var(--drift),105dvh,0) rotate(var(--spin)); }
+}
+.ppc-firework {
+  position: absolute;
+}
+.ppc-firework i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  box-shadow: 0 0 7px #fff6bf;
+  animation: ppc-firework-burst .8s var(--burst-delay) ease-out both;
+}
+@keyframes ppc-firework-burst {
+  0% { opacity: 0; transform: scale(.6); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--burst-x),var(--burst-y)) scale(.35); }
+}
+
+.ppc-boss-hud > header {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.ppc-boss-clock {
+  color: #fff7bc;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px #160c25, 0 2px 2px #160c25;
+}
+.ppc-boss-clock.is-urgent { color: #ff626b; }
+
+.pang-cannon .ppc-dialog--ice-clear {
+  width: min(94%, 440px);
+  gap: 8px;
+  padding: 10px 12px 15px;
+  color: #102f65;
+  background:
+    linear-gradient(145deg, #ffffffda, transparent 32%) border-box,
+    linear-gradient(180deg, #e5fbff, #b9e9fa 55%, #add7f9);
+}
+.ppc-clear-hero {
+  display: block;
+  width: 100%;
+  max-height: min(218px, 32cqh);
+  object-fit: contain;
+  object-position: center bottom;
+  margin-bottom: -5px;
+}
+.ppc-dialog--ice-clear h2 {
+  padding: .26em .36em .21em;
+  border: 1px solid #a9eaff;
+  border-radius: 14px;
+  background: linear-gradient(170deg, #f8fdff, #cceffc 62%, #a2d7ef);
+  color: #143d7c;
+  font-size: clamp(24px, 7.3cqw, 36px);
+  line-height: 1.1;
+  text-shadow: 0 2px #f1fcff, 0 3px #73b9de;
+  box-shadow: 0 3px 0 #6aa8df, inset 0 1px #fff;
+}
+.ppc-dialog--ice-clear .ppc-clear-stats {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.ppc-clear-stats p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 11px;
+  border: 1px solid #e8fbff;
+  border-radius: 12px;
+  background: linear-gradient(165deg, #d4f8ff, #a1ddee);
+  box-shadow: inset 0 2px 3px #75bdd552, 0 1px 0 #80bedc;
+  font-weight: 700;
+  text-align: start;
+}
+.ppc-clear-stats b {
+  color: #113871;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
