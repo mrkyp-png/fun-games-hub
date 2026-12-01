@@ -3,8 +3,17 @@
  async function open(options={}){
   if(document.querySelector('.pang-cannon-screen'))return false;
   if(!(MG.LaneCannon?.FLIGHT_MS>0))throw Error('Existing cannon flight timing unavailable');
-  const en=Settings.get('lang')==='en',t=(ko,eng)=>en?eng:ko,rootEl=document.createElement('section');rootEl.className='pang-cannon-screen';rootEl.setAttribute('aria-label','PANG PANG CANNON');rootEl.innerHTML='<main class="pang-cannon"><canvas class="ppc-canvas"></canvas><header class="ppc-hud"><div class="ppc-hearts">♥♥♥</div><b class="ppc-score">SCORE 0</b><div class="ppc-progress"></div><button class="ppc-pause" aria-label="Pause">Ⅱ</button></header><div class="ppc-reticle"></div><div class="ppc-labels"></div><div class="ppc-notice" aria-live="polite"></div><div class="ppc-count" hidden></div><div class="ppc-overlay"><div class="ppc-dialog"></div></div></main>';document.body.appendChild(rootEl);
+  const en=Settings.get('lang')==='en',t=(ko,eng)=>en?eng:ko,rootEl=document.createElement('section');rootEl.className='pang-cannon-screen';rootEl.setAttribute('aria-label','PANG PANG CANNON');rootEl.innerHTML='<main class="pang-cannon"><canvas class="ppc-canvas"></canvas><header class="ppc-hud"><div class="ppc-hearts"><img src="assets/home2/ic-heart.png" alt=""><span class="ppc-heart-count"></span></div><b class="ppc-score">SCORE 0</b><div class="ppc-progress"></div><button class="ppc-pause" aria-label="'+t('일시정지','Pause')+'">Ⅱ</button></header><div class="ppc-reticle"></div><div class="ppc-labels"></div><div class="ppc-notice" aria-live="polite"></div><div class="ppc-count" hidden></div><div class="ppc-overlay"><div class="ppc-dialog"></div></div></main>';document.body.appendChild(rootEl);
   const $=s=>rootEl.querySelector(s),host=$('main'),canvas=$('canvas'),overlay=$('.ppc-overlay'),dialog=$('.ppc-dialog'),reticle=$('.ppc-reticle'),count=$('.ppc-count'),labels=$('.ppc-labels'),abort=new AbortController();let viewer=null,game=null,runId=null,closed=false,ready=false,blocked=false,raf=0,last=0,accum=0,clock=0,seen=0,lastPhase='',screenToken=0,settled=null,shotTarget=null,shotUntil=0,noticeUntil=0,adBusy=false,lastManualFire=-Infinity,renderKey='';const badges=new Map();
+  const heartBadge=$('.ppc-hearts'),heartCount=$('.ppc-heart-count');
+  let displayedHearts;
+  function updateHearts(amount){
+   if(amount===displayedHearts)return;
+   displayedHearts=amount;
+   heartCount.textContent=MG.Economy.formatK(amount);
+   heartBadge.setAttribute('aria-label',t('하트 ','Hearts ')+amount);
+  }
+  updateHearts(MG.Economy.getHearts());
   const chargeSeconds=.075;
   let pendingShot=null,shotFlashAt=-Infinity;
 
@@ -68,7 +77,33 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   function thump(t0,f,v){const a=actx,o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(f,t0);o.frequency.exponentialRampToValueAtTime(f*.5,t0+.12);g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.001,t0+.18);o.connect(g).connect(a.destination);o.start(t0);o.stop(t0+.2);}
   function heartbeat(){const a=ac();if(!a)return;const t=a.currentTime;thump(t,70,.5);thump(t+.22,60,.35);}
   function distantBoom(){if(!Settings.get('sound')||document.hidden)return;const s=new Audio('audio/cannon-boom'+(1+Math.floor(rnd(0,8)))+'.mp3');s.volume=.18;s.playbackRate=.75;s.preservesPitch=false;s.play().catch(()=>{});}
-  function warBanner(round,title){host.querySelectorAll('.ppc-war').forEach(x=>x.remove());/* V1788 C 사용자: 알림 상자 겹침(크라켄 바로: 적 함대 접근 뒤에 파이널 보스) → 새 상자만 남김 */const b=document.createElement('div');b.className='ppc-war';b.innerHTML='<b>'+(title||t('적 함대 접근!','ENEMY FLEET!'))+'</b><span>ROUND '+round+(title?'':' · '+t('격침 ','SINK ')+C.sinkTarget(round))+'</span>';b.addEventListener('animationend',e=>{if(e.target===b)b.remove();});host.appendChild(b);host.classList.remove('ppc-alert');void host.offsetWidth;host.classList.add('ppc-alert');siren();Settings.vibrate([60,80,60]);}
+  const alertArt={tactic:'assets/pang-cannon/alerts/tactic-blue.webp',boss:'assets/pang-cannon/alerts/boss-red.webp'};
+  for(const src of Object.values(alertArt))new Image().src=src;
+  function warBanner(round,title,kind='tactic'){
+   host.querySelectorAll('.ppc-war').forEach(banner=>banner.remove());
+   const banner=document.createElement('div');
+   banner.className='ppc-war ppc-war--'+kind;
+   banner.setAttribute('role','status');
+   const art=document.createElement('img');
+   art.src=alertArt[kind];
+   art.alt='';
+   const copy=document.createElement('div');
+   copy.className='ppc-war-copy';
+   const heading=document.createElement('b');
+   heading.textContent=title||t('적 함대 접근!','ENEMY FLEET!');
+   const detail=document.createElement('span');
+   detail.textContent='ROUND '+round+(title?'':' · '+t('격침 ','SINK ')+C.sinkTarget(round));
+   copy.append(heading,detail);
+   banner.append(art,copy);
+   banner.addEventListener('animationend',e=>{if(e.target===banner&&e.animationName==='ppc-war')banner.remove();});
+   host.appendChild(banner);
+   host.classList.toggle('ppc-alert--boss',kind==='boss');
+   host.classList.remove('ppc-alert');
+   void host.offsetWidth;
+   host.classList.add('ppc-alert');
+   siren();
+   Settings.vibrate([60,80,60]);
+  }
   function horizonFlash(){const w=host.clientWidth,h=host.clientHeight,cam=MG.PangCannonViewMath.camera(w/h),y=cam.beach.horizon/cam.beach.height*h,x=rnd(.1,.9)*w,f=document.createElement('i');f.className='ppc-flash';f.style.left=x+'px';f.style.top=y+'px';f.style.setProperty('--s',rnd(.6,1.3));f.addEventListener('animationend',()=>f.remove(),{once:true});fxLayer.appendChild(f);setTimeout(distantBoom,rnd(500,1200));}
   let fireAt=0;function fireShips(){const T=MG.PangCannonFleet.state.tactic,s=game?.state;if(!T||T.kind!=='fireship'||!s||clock<fireAt)return;fireAt=clock+.22;const F=MG.PangCannonFleet;for(let j=0;j<T.n;j++){const i=F.tac0+j;if(s.sunk[i])continue;const b=F.sample(i,s.fleetSeconds,s.round);if(!b.visible)continue;const [x,y]=at([b.x,b.waterY+b.scale*.45,b.z]),w=host.clientWidth*Math.max(.25,Math.min(1.2,40/b.z));spawn(MZ.flash.frames[1+Math.floor(rnd(0,2))],x+rnd(-.03,.03)*w,y,w*.1,'ppc-sp ppc-burn',{'--rot':(-90+rnd(-15,15))+'deg'});spawn(SMOKES[Math.floor(rnd(0,4))],x,y-w*.04,w*.09,'ppc-sp ppc-puff ppc-puff-dark',{'--dx':rnd(-6,6)+'px','--dy':-w*.12+'px','--rot':'0deg'});}}
   function warTick(){if(!game)return;fireShips();const s=game.state,fighting=COMBAT.has(s.phase);if(s.phase==='COUNTDOWN'&&warnRound!==s.round&&s.countdown>2.5){warnRound=s.round;warBanner(s.round);}const danger=fighting&&s.hearts===1;host.classList.toggle('ppc-danger',danger);if(danger&&clock>=beatAt){beatAt=clock+.95;heartbeat();}if(fighting&&clock>=flashAt){if(flashAt)horizonFlash();flashAt=clock+rnd(4,8);}}
@@ -109,16 +144,63 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   function modal(title,description,buttons=[],extra=null){const token=++screenToken;overlay.hidden=false;dialog.innerHTML='';if(title){const h=document.createElement('h2');h.textContent=title;dialog.appendChild(h);}if(description){const p=document.createElement('p');p.textContent=description;dialog.appendChild(p);}if(extra)dialog.appendChild(extra);const actions=document.createElement('div');actions.className='ppc-actions';for(const [label,fn,disabled]of buttons){const b=document.createElement('button');b.className='ppc-action';b.textContent=label;b.disabled=!!disabled;b.addEventListener('click',()=>{if(closed||b.disabled||token!==screenToken)return;try{fn();}catch(e){error(e,fn);}});actions.appendChild(b);}dialog.appendChild(actions);controls.setEnabled(false);controls.reset();}
   function error(e,retry){console.error('PANG PANG CANNON',e);blocked=true;audio();modal(t('저장을 마치지 못했어요','Could not complete this action'),t('진행 상태를 유지했습니다. 다시 시도해 주세요.','Your session has been preserved. Please retry.'),[[t('다시 시도','Retry'),()=>{blocked=false;retry();}],[t('광장 복귀','Back to plaza'),close]]);}
   function notify(text,seconds=1){$('.ppc-notice').textContent=text;noticeUntil=clock+seconds;}
-  function preGame(){if(closed)return;blocked=false;$('.ppc-score').textContent='SCORE 0';$('.ppc-hearts').textContent='♥♥♥';$('.ppc-progress').textContent='8 ROUNDS';$('.ppc-pause').disabled=true;$('.ppc-notice').textContent='';host.classList.remove('ppc-hurt');host.classList.remove('ppc-shield');game?.dispose();game=null;settled=null;lastPhase='';count.hidden=true;labels.innerHTML='';badges.clear();modal('PANG PANG CANNON',t('왼쪽 조이스틱으로 캐논을 움직이고, 오른쪽 조이스틱으로 조준창을 움직여요. 조준창에 무기가 들어오면 자동 발사! 격추하거나 피하세요!','Left stick moves the cannon, right stick moves the reticle. Weapons inside the reticle are fired at automatically. Shoot them down or dodge!'),[[t('게임 시작','Start'),newGame],[t('라운드 선택(임시)','Round (temp)'),roundPicker],[t('내 기록','My records'),records],[t('광장 복귀','Back to plaza'),close]]);audio();}
+  function preGame(){if(closed)return;blocked=false;$('.ppc-score').textContent='SCORE 0';updateHearts(MG.Economy.getHearts());$('.ppc-progress').textContent='8 ROUNDS';$('.ppc-pause').disabled=true;$('.ppc-notice').textContent='';host.classList.remove('ppc-hurt');host.classList.remove('ppc-shield');game?.dispose();game=null;settled=null;lastPhase='';count.hidden=true;labels.innerHTML='';badges.clear();modal('PANG PANG CANNON',t('왼쪽 조이스틱으로 캐논을 움직이고, 오른쪽 조이스틱으로 조준창을 움직여요. 조준창에 무기가 들어오면 자동 발사! 격추하거나 피하세요!','Left stick moves the cannon, right stick moves the reticle. Weapons inside the reticle are fired at automatically. Shoot them down or dodge!'),[[t('게임 시작','Start'),newGame],[t('라운드 선택(임시)','Round (temp)'),roundPicker],[t('내 기록','My records'),records],[t('광장 복귀','Back to plaza'),close]]);audio();}
   function records(){const data=S.records(),list=document.createElement('div');list.className='ppc-records';for(const [i,r]of data.runs.slice(0,10).entries()){const p=document.createElement('p');p.textContent=(i+1)+'. '+r.score+' · R'+r.round+(r.continued?' · '+t('이어하기','Continued'):'');list.appendChild(p);}if(!data.runs.length)list.textContent=t('아직 기록이 없어요.','No records yet.');modal(t('내 기록','MY RECORDS'),t('최고 도달 라운드 ','Highest round ')+data.maxRound,[[t('돌아가기','Back'),()=>game?.state.phase==='RESULT'?results():preGame()]],list);}
-  let pickRound=1,pickBoss=false;/* V1785 C 사용자 임시: 라운드 선택(크라켄 시험용, 출시 전 삭제) */function roundPicker(){modal(t('라운드 선택 (임시)','Pick round (temp)'),t('시험용입니다. 출시 전에 없앱니다.','For testing only.'),[1,2,3,4,5,6,7,8].map(r=>[(r===8?t('8 크라켄','8 Kraken'):r)+'',()=>{pickRound=r;newGame();}]).concat([[t('크라켄 바로','Kraken now'),()=>{pickRound=8;pickBoss=true;newGame();}],[t('뒤로','Back'),preGame]]));}function newGame(){if(!ready)return;MG.HitFx?.cannonSound({warmup:true});game?.dispose();runId=S.newId();warnRound=0;flashAt=0;hitStopUntil=0;beatAt=0;slowUntil=0;lastManualFire=-Infinity;settled=null;seen=0;clock=0;accum=0;last=0;blocked=false;shotTarget=null;pendingShot=null;shotFlashAt=-Infinity;$('.ppc-notice').textContent='';noticeUntil=0;labels.innerHTML='';badges.clear();game=MG.PangCannonCore.create({cannonStart:viewer.cannonStart(),playerFlightSeconds:MG.LaneCannon.FLIGHT_MS/1000,throwOrigin:viewer.throwOrigin?(index,time,age)=>viewer.throwOrigin(index,time,age):undefined,bonusShape:viewer.actorShape,radiusForWeapon:p=>viewer.radiusForWeapon?viewer.radiusForWeapon(p):MG.PangCannonFlight.radius(p),playerProjectileRadius:viewer.playerProjectileRadius,originForTarget:target=>viewer.poseForTarget(target).muzzle,muzzleForTarget(target){shotTarget=[...target];shotUntil=clock+MG.LaneCannon.FLIGHT_MS/1000;return viewer.poseForTarget(target).muzzle;}});game.start(['shield','targeting','ai'],pickRound,pickBoss);pickRound=1;pickBoss=false;hide();lastPhase='';audio();updatePhase();updateHUD();}
+  let pickRound=1,pickBoss=false;/* V1785 C 사용자 임시: 라운드 선택(크라켄 시험용, 출시 전 삭제) */function roundPicker(){modal(t('라운드 선택 (임시)','Pick round (temp)'),t('시험용입니다. 출시 전에 없앱니다.','For testing only.'),[1,2,3,4,5,6,7,8].map(r=>[(r===8?t('8 크라켄','8 Kraken'):r)+'',()=>{pickRound=r;newGame();}]).concat([[t('크라켄 바로','Kraken now'),()=>{pickRound=8;pickBoss=true;newGame();}],[t('뒤로','Back'),preGame]]));}function newGame(){
+   if(!ready)return;
+   const next=MG.PangCannonCore.create({
+    heartBalance:MG.Economy,
+    cannonStart:viewer.cannonStart(),
+    playerFlightSeconds:MG.LaneCannon.FLIGHT_MS/1000,
+    throwOrigin:viewer.throwOrigin?(index,time,age)=>viewer.throwOrigin(index,time,age):undefined,
+    bonusShape:viewer.actorShape,
+    radiusForWeapon:p=>viewer.radiusForWeapon?viewer.radiusForWeapon(p):MG.PangCannonFlight.radius(p),
+    playerProjectileRadius:viewer.playerProjectileRadius,
+    originForTarget:target=>viewer.poseForTarget(target).muzzle,
+    muzzleForTarget(target){
+     shotTarget=[...target];
+     shotUntil=clock+MG.LaneCannon.FLIGHT_MS/1000;
+     return viewer.muzzleForShot?.(target,game.state)??viewer.poseForTarget(target,0).muzzle;
+    }
+   });
+   if(!next.start(['shield','targeting','ai'],pickRound,pickBoss)){
+    updateHearts(next.state.hearts);
+    modal(t('하트가 없어요','No hearts left'),t('하트가 충전되면 게임을 시작할 수 있어요.','You can start once a heart refills.'),[
+     [t('뒤로','Back'),preGame],[t('광장 복귀','Back to plaza'),close]
+    ]);
+    return;
+   }
+   MG.HitFx?.cannonSound({warmup:true});
+   game?.dispose();
+   game=next;
+   runId=S.newId();
+   warnRound=flashAt=hitStopUntil=beatAt=slowUntil=0;
+   lastManualFire=-Infinity;
+   settled=null;
+   seen=clock=accum=last=0;
+   blocked=false;
+   shotTarget=pendingShot=null;
+   shotFlashAt=-Infinity;
+   shotUntil=0;
+   $('.ppc-notice').textContent='';
+   noticeUntil=0;
+   labels.innerHTML='';
+   badges.clear();
+   pickRound=1;
+   pickBoss=false;
+   hide();
+   lastPhase='';
+   audio();
+   updatePhase();
+   updateHUD();
+  }
   function pause(){if(!game||!game.pause())return;accum=0;last=0;controls.reset();pauseMenu();audio();}
   function pauseMenu(){lastPhase='PAUSED';modal(t('일시정지','PAUSED'),'',[[t('게임 재개','Resume'),()=>{if(game.resume()){accum=0;last=0;hide();lastPhase='';updatePhase();audio();}}],[t('광장 복귀','Back to plaza'),()=>modal(t('게임을 그만할까요?','Leave this game?'),t('진행 중인 게임의 보상은 지급되지 않아요.','An unfinished game will not receive a reward.'),[[t('나가기','Leave'),close],[t('취소','Cancel'),pauseMenu]])]]);}
   function results(){if(!game)return;try{if(game.state.phase==='GAME_OVER'||game.state.phase==='ALL_CLEAR')game.finalize();if(!settled)settled=S.settle(game.state,runId);}catch(e){error(e,results);return;}blocked=false;lastPhase='RESULT';const s=game.state,extra=document.createElement('div');extra.className='ppc-result';const fields=[[t('도달 라운드','Round'),s.round],[t('최종 점수','Score'),s.score],[t('획득 코인','Coins'),'+'+settled.coins],[t('놓친 무기','Missed weapons'),s.misses],[t('투사체 격추','Projectiles'),s.intercepts],[t('최고 콤보','Best combo'),s.maxCombo],[t('전투시간','Combat time'),s.combatSeconds.toFixed(1)+t('초','s')]];for(const [label,value]of fields){const p=document.createElement('p');p.textContent=label+' '+value;extra.appendChild(p);}if(settled.newRecord){const p=document.createElement('b');p.textContent='NEW RECORD!';extra.appendChild(p);}if(s.continued){const p=document.createElement('p');p.textContent=t('이어하기 사용','Continued');extra.appendChild(p);}modal(s.finalResult,'',[[t('다시 도전','Retry'),newGame],[t('내 기록','My records'),records],[t('광장 복귀','Back to plaza'),close]],extra);audio();}
   async function continueAd(){if(adBusy||!adAvailable()||!game.requestContinue(true))return;adBusy=true;lastPhase='AD_CONTINUE';modal(t('이어하기','CONTINUE'),t('광고 완료를 기다리고 있어요.','Waiting for the rewarded ad to complete.'));audio();try{const completed=await provider.show();if(closed||game.state.phase!=='AD_CONTINUE')return;game.completeContinue(completed===true);if(document.hidden&&game.state.phase==='COUNTDOWN')game.pause();lastPhase='';accum=0;last=0;hide();updatePhase();audio();}catch(e){if(!closed&&game.state.phase==='AD_CONTINUE'){game.completeContinue(false);lastPhase='';updatePhase();}}finally{adBusy=false;}}
   function updatePhase(){if(!game||blocked||lastPhase===game.state.phase)return;const s=game.state;lastPhase=s.phase;count.hidden=s.phase!=='COUNTDOWN';if(!COMBAT.has(s.phase)){pendingShot=null;shotFlashAt=-Infinity;shotUntil=0;}if(s.phase==='COUNTDOWN'){hide();audio();}else if(COMBAT.has(s.phase)){hide();}else if(s.phase==='ROUND_CLEAR'){const extra=document.createElement('p');extra.textContent=t('라운드 점수 ','Round score ')+(s.score-s.roundStartScore)+' · '+t('누적 ','Total ')+s.score+' · '+t('하트 +1 → ','Hearts +1 → ')+s.hearts;modal('ROUND '+s.round+' CLEAR',t('다음 라운드에 도전하세요.','Ready for the next round?'),[[t('NEXT ROUND','NEXT ROUND'),()=>{game.nextRound();hide();last=0;accum=0;lastPhase='';updatePhase();}]],extra);audio();}else if(s.phase==='PAUSED')pauseMenu();else if(s.phase==='GAME_OVER'){audio();if(!s.continued&&adAvailable())modal('GAME OVER',t('광고를 보고 실패한 라운드를 다시 시작할 수 있어요.','Watch an ad to restart the failed round.'),[[t('광고 보고 이어하기','Watch ad & continue'),continueAd],[t('결과 보기','View result'),results]]);else results();}else if(s.phase==='ALL_CLEAR')results();}
-  function processEvents(){if(!game)return;for(const e of game.state.events){if(e.serial<=seen)continue;seen=e.serial;if(e.type==='fire'){fx('fire');muzzleFx(e.target);}else if(e.type==='intercept'){fx('intercept');if(e.kind==='ship')shipBlastFx(e.pos,e.r||1,Math.abs(e.id||0)%4>0);else popFx(e.pos,e.points,e.points<50,e.kind);notify((e.combo>=3?e.combo+' COMBO · ':'')+'+'+e.points,.6);}else if(e.type==='dodge'){fx('light');blastFx(e.pos,false);}else if(e.type==='miss'&&e.pos)blastFx(e.pos,true);else if(e.type==='bonusHit'){fx('hit');notify('+'+e.points,.6);}else if(e.type==='split')fx('light');else if(e.type==='enemyFire'&&e.origin)throwFx(e.origin);else if(e.type==='boatHit'){fx('hit');popFx(e.pos,e.points,true,null);}else if(e.type==='shipHit'){fx('hit');popFx(e.pos,10,true,null);}else if(e.type==='shipCrash'){fx('hit');shipBlastFx(e.pos,e.r||3,e.big);shake(e.big?26:12,e.big?700:400);Settings.vibrate(e.big?[60,40,90]:[40]);}else if(e.type==='shieldBlock'){shieldBubble();Settings.vibrate([20,30,20]);notify(t('실드 방어!','SHIELD!'),.8);}else if(e.type==='skill')notify(e.id==='ai'?t('AI 자동 사격!','AI AUTO-FIRE!'):e.id==='shield'?t('실드 준비!','SHIELD READY!'):t('타겟팅!','TARGETING!'),.8);else if(e.type==='bossStart')warBanner(e.round,e.round===8?t('파이널 보스 출현!','FINAL BOSS!'):t('보스 출현!','BOSS INCOMING!'));else if(e.type==='midStart')warBanner(e.round,t('중간보스 출현!','MID-BOSS INCOMING!'));else if(e.type==='tactic')warBanner(game.state.round,t(e.name+'!',e.en+'!'));else if(e.type==='formationBroken'){fx('hit');notify(t('진형 붕괴! ','FORMATION BROKEN! ')+'+'+e.points,1.2);}else if(e.type==='ramHit'){blastFx(e.pos,true);if(e.fire)for(let k=0;k<3;k++)setTimeout(()=>{if(!closed)blastFx([e.pos[0]+rnd(-3,3),e.pos[1],e.pos[2]+rnd(-2,2)],false);},150+k*180);}else if(e.type==='boatSunk'){fx('hit');sinkFx(e.pos,e.boss,e.points);notify((e.boss?t('보스 격침! ','BOSS SUNK! '):t('격침! ','SUNK! '))+'+'+e.points,1);}else if(e.type==='shotMiss'&&e.pos[2]>24)splashFx(seaSpot(e.pos));else if(e.type==='hurt'){fx('hurt');host.classList.add('ppc-hurt');}}}
-  function updateHUD(){if(!game)return;const s=game.state;$('.ppc-score').textContent='SCORE '+s.score;$('.ppc-hearts').textContent=Array.from({length:3},(_,i)=>i<s.hearts?'♥':'♡').join('');$('.ppc-progress').textContent='ROUND '+s.round+'\n'+(s.bossPhase?'BOSS':t('격침 ','SUNK ')+Math.min(s.roundSinks||0,s.sinkTarget||0)+'/'+(s.sinkTarget||0));$('.ppc-pause').disabled=!['COUNTDOWN','NORMAL_COMBAT','ROUND_RESOLVING'].includes(s.phase);controls.setEnabled(!blocked&&overlay.hidden&&['COUNTDOWN','NORMAL_COMBAT','ROUND_RESOLVING'].includes(s.phase));const qty=id=>MG.Skills?MG.Skills.getQuantity(id):0;controls.setSkills(s.skills.map(sk=>sk.id));for(const b of controls.buttons){const sk=s.skills.find(sk=>sk.id===b.dataset.skill);b.classList.toggle('is-empty',qty(b.dataset.skill)<=0||!COMBAT.has(s.phase)||(!!sk&&sk.cooldown>1e-8));b.dataset.cooldown=sk&&sk.cooldown>0?String(Math.ceil(sk.cooldown)):'';b.dataset.qty=String(qty(b.dataset.skill));b.classList.toggle('is-active',!!sk&&(sk.active>0||(sk.id==='shield'&&!!s.shieldArmed)));}host.classList.toggle('ppc-hurt',s.hurtRemaining>.8);host.classList.toggle('ppc-shield',!!s.shieldArmed||s.shieldUntil>s.combatSeconds);if(s.phase==='COUNTDOWN')count.textContent=String(Math.max(1,Math.ceil(s.countdown)));}
+  function processEvents(){if(!game)return;for(const e of game.state.events){if(e.serial<=seen)continue;seen=e.serial;if(e.type==='fire'){fx('fire');muzzleFx(e.target);}else if(e.type==='intercept'){fx('intercept');if(e.kind==='ship')shipBlastFx(e.pos,e.r||1,Math.abs(e.id||0)%4>0);else popFx(e.pos,e.points,e.points<50,e.kind);notify((e.combo>=3?e.combo+' COMBO · ':'')+'+'+e.points,.6);}else if(e.type==='dodge'){fx('light');blastFx(e.pos,false);}else if(e.type==='miss'&&e.pos)blastFx(e.pos,true);else if(e.type==='bonusHit'){fx('hit');notify('+'+e.points,.6);}else if(e.type==='split')fx('light');else if(e.type==='enemyFire'&&e.origin)throwFx(e.origin);else if(e.type==='boatHit'){fx('hit');popFx(e.pos,e.points,true,null);}else if(e.type==='shipHit'){fx('hit');popFx(e.pos,10,true,null);}else if(e.type==='shipCrash'){fx('hit');shipBlastFx(e.pos,e.r||3,e.big);shake(e.big?26:12,e.big?700:400);Settings.vibrate(e.big?[60,40,90]:[40]);}else if(e.type==='shieldBlock'){shieldBubble();Settings.vibrate([20,30,20]);notify(t('실드 방어!','SHIELD!'),.8);}else if(e.type==='skill')notify(e.id==='ai'?t('AI 자동 사격!','AI AUTO-FIRE!'):e.id==='shield'?t('실드 준비!','SHIELD READY!'):t('타겟팅!','TARGETING!'),.8);else if(e.type==='bossStart')warBanner(e.round,e.round===8?t('파이널 보스 출현!','FINAL BOSS!'):t('보스 출현!','BOSS INCOMING!'),'boss');else if(e.type==='midStart')warBanner(e.round,t('중간보스 출현!','MID-BOSS INCOMING!'),'boss');else if(e.type==='tactic')warBanner(game.state.round,t(e.name+'!',e.en+'!'));else if(e.type==='formationBroken'){fx('hit');notify(t('진형 붕괴! ','FORMATION BROKEN! ')+'+'+e.points,1.2);}else if(e.type==='ramHit'){blastFx(e.pos,true);if(e.fire)for(let k=0;k<3;k++)setTimeout(()=>{if(!closed)blastFx([e.pos[0]+rnd(-3,3),e.pos[1],e.pos[2]+rnd(-2,2)],false);},150+k*180);}else if(e.type==='boatSunk'){fx('hit');sinkFx(e.pos,e.boss,e.points);notify((e.boss?t('보스 격침! ','BOSS SUNK! '):t('격침! ','SUNK! '))+'+'+e.points,1);}else if(e.type==='shotMiss'&&e.pos[2]>24)splashFx(seaSpot(e.pos));else if(e.type==='hurt'){fx('hurt');host.classList.add('ppc-hurt');}}}
+  function updateHUD(){if(!game)return;const s=game.state;$('.ppc-score').textContent='SCORE '+s.score;updateHearts(s.hearts);$('.ppc-progress').textContent='ROUND '+s.round+'\n'+(s.bossPhase?'BOSS':t('격침 ','SUNK ')+Math.min(s.roundSinks||0,s.sinkTarget||0)+'/'+(s.sinkTarget||0));$('.ppc-pause').disabled=!['COUNTDOWN','NORMAL_COMBAT','ROUND_RESOLVING'].includes(s.phase);controls.setEnabled(!blocked&&overlay.hidden&&['COUNTDOWN','NORMAL_COMBAT','ROUND_RESOLVING'].includes(s.phase));const qty=id=>MG.Skills?MG.Skills.getQuantity(id):0;controls.setSkills(s.skills.map(sk=>sk.id));for(const b of controls.buttons){const sk=s.skills.find(sk=>sk.id===b.dataset.skill);b.classList.toggle('is-empty',qty(b.dataset.skill)<=0||!COMBAT.has(s.phase)||(!!sk&&sk.cooldown>1e-8));b.dataset.cooldown=sk&&sk.cooldown>0?String(Math.ceil(sk.cooldown)):'';b.dataset.qty=String(qty(b.dataset.skill));b.classList.toggle('is-active',!!sk&&(sk.active>0||(sk.id==='shield'&&!!s.shieldArmed)));}host.classList.toggle('ppc-hurt',s.hurtRemaining>.8);host.classList.toggle('ppc-shield',!!s.shieldArmed||s.shieldUntil>s.combatSeconds);if(s.phase==='COUNTDOWN')count.textContent=String(Math.max(1,Math.ceil(s.countdown)));}
   function frame(now){
    if(closed)return;
    raf=requestAnimationFrame(frame);
@@ -143,10 +225,10 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
     }
    }else accum=0;
    const phase=game?.state.phase||'PRE_GAME';
-   if(COMBAT.has(phase)&&!blocked)advanceShot();
    const key=[phase,aim.u,aim.v,root.innerWidth,root.innerHeight,root.devicePixelRatio].join(':');
    if(viewer&&(COMBAT.has(phase)||phase==='COUNTDOWN'||key!==renderKey)){
     viewer.setCannon(game?.state.cannon,game?.state.cannonHeading);
+    if(COMBAT.has(phase)&&!blocked)advanceShot();
     const target=pendingShot?.target||(clock<shotUntil?shotTarget:null);
     const squeeze=pendingShot?Math.min(1,(clock-pendingShot.started)/chargeSeconds):0;
     viewer.render(aim,clock,game?.state||null,target,{squeeze,flashAge:clock-shotFlashAt});

@@ -8,11 +8,13 @@
   function lost(e){e.preventDefault();options.onLost?.();}
   try{
    const [cannon,boatModel,backgroundSource]=await Promise.all([load(MG.PangCannonConfig.assets.cannon),load(MG.PangCannonConfig.assets.boat),load(MG.PangCannonConfig.assets.backgroundMole)]),mole=await AP.prepare(backgroundSource,AP.styles);if(options.signal?.aborted||!canvas.isConnected)throw Error('Cannon scene closed during load');
-   const rig=M.analyze(cannon),runtime=R.prepare(mole),jointCount=Math.max(1,...runtime.skins.map(s=>s.joints.length));if(jointCount*4+16>gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS))throw Error('Cannon scene joint capacity');Throw.install(runtime);
+   const rig=M.analyze(cannon),playerProjectileRadius=rig.boreRadius*rig.scale*.96;
+   rig.scale*=MG.PangCannonConfig.visual.playerCannonScale;
+   const runtime=R.prepare(mole),jointCount=Math.max(1,...runtime.skins.map(s=>s.joints.length));if(jointCount*4+16>gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS))throw Error('Cannon scene joint capacity');Throw.install(runtime);
    function shader(type,source){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
    program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
 precision highp float;precision highp int;layout(location=0)in vec3 position;layout(location=1)in vec3 normal;layout(location=2)in vec4 color;layout(location=3)in vec4 joints;layout(location=4)in vec4 weights;layout(location=5)in vec2 uv;uniform mat4 model,vp,bones[${jointCount}];uniform mat3 normalMatrix;uniform bool skinned;uniform float muzzleSqueeze;out vec3 N;out vec4 C;out vec2 UV;out vec3 W;${FX.vertex}
-void main(){mat4 skin=mat4(1.);if(skinned)skin=weights.x*bones[int(joints.x)]+weights.y*bones[int(joints.y)]+weights.z*bones[int(joints.z)]+weights.w*bones[int(joints.w)];vec3 local=scenePosition(position);if(sceneSurface==5)local.y=0.;/* V1787 C: 크라켄 다리 꿈틀·말림은 뼈대(skin)로 옮김 */if(sceneSurface==8){float u=uv.x;/* 깃발 그림 가로 = 돛대(0)→끝(1) */local.z+=.035*u*sin(u*5.6-sceneTime*6.);local.y+=.008*u*sin(u*4.-sceneTime*5.);}vec3 normalLocal=normal;if(muzzleSqueeze>0.){float t=clamp((local.y-.92)/.42,0.,1.),weight=t*t*(3.-2.*t),slope=6.*t*(1.-t)/.42;float spread=1.+.24*muzzleSqueeze*weight;float axial=1.-.16*muzzleSqueeze*slope;normalLocal.y=(normal.y-.24*muzzleSqueeze*slope*dot(local.xz,normal.xz)/spread)/axial;normalLocal.xz/=spread;local.xz*=spread;local.y-=.16*muzzleSqueeze*weight;}vec4 world=model*skin*vec4(local,1.);W=world.xyz;gl_Position=sceneSurface==4?vec4(position,1.):vp*world;N=normalMatrix*mat3(skin)*normalLocal;C=color;UV=uv;}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+void main(){mat4 skin=mat4(1.);if(skinned)skin=weights.x*bones[int(joints.x)]+weights.y*bones[int(joints.y)]+weights.z*bones[int(joints.z)]+weights.w*bones[int(joints.w)];vec3 local=scenePosition(position);if(sceneSurface==5)local.y=0.;/* V1787 C: 크라켄 다리 꿈틀·말림은 뼈대(skin)로 옮김 */if(sceneSurface==8){float u=uv.x;/* 깃발 그림 가로 = 돛대(0)→끝(1) */local.z+=.035*u*sin(u*5.6-sceneTime*6.);local.y+=.008*u*sin(u*4.-sceneTime*5.);}vec3 normalLocal=normal;if(muzzleSqueeze>0.){float t=clamp((local.y-.92)/.42,0.,1.),weight=t*t*(3.-2.*t),slope=6.*t*(1.-t)/.42;float spread=1.+.27*muzzleSqueeze*weight;float axial=1.-.17*muzzleSqueeze*slope;normalLocal.y=(normal.y-.27*muzzleSqueeze*slope*dot(local.xz,normal.xz)/spread)/axial;normalLocal.xz/=spread;local.xz*=spread;local.y-=.17*muzzleSqueeze*weight;}vec4 world=model*skin*vec4(local,1.);W=world.xyz;gl_Position=sceneSurface==4?vec4(position,1.):vp*world;N=normalMatrix*mat3(skin)*normalLocal;C=color;UV=uv;}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;precision highp int;in vec3 N;in vec4 C;in vec2 UV;in vec3 W;uniform vec4 material,groundPlane;uniform bool textured;uniform sampler2D image;out vec4 frag;${FX.fragment}
 ${Beach.fragment}
 vec4 moonColor(vec2 uv){vec2 q=(uv-.5)*3.;float r=length(q),aa=fwidth(r);float t=clamp(distance(q,vec2(-.12))/.62,0.,1.);vec3 c=t<.6?mix(vec3(1.,.992,.941),vec3(.953,.906,.722),t/.6):mix(vec3(.953,.906,.722),vec3(.89,.831,.604),(t-.6)/.4);float disc=1.-smoothstep(.5-aa,.5+aa,r);float g=.33*exp(-pow(max(0.,r-.5)/.32,2.));vec4 glow=vec4(1.,.965,.784,g);return vec4(mix(glow.rgb,c,disc),max(disc,glow.a));}
@@ -129,8 +131,17 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
     const origin=cannonOrigin||cannonStart();
     if(!k)return M.pose(rig,target,origin,bodyYaw);
     const dx=target[0]-origin[0],dz=target[2]-origin[2],length=Math.hypot(dx,dz)||1;
-    const distance=kickAmount*k;
+    const distance=kickAmount*k*MG.PangCannonConfig.visual.playerCannonScale;
     return M.pose(rig,target,[origin[0]-dx/length*distance,origin[1],origin[2]-dz/length*distance],bodyYaw);
+   }
+   function cannonDrop(state){
+    if(!state?.trapped)return 0;
+    const progress=Math.max(0,Math.min(1,(state.combatSeconds-state.trappedAt)/1.2));
+    return -3.2*progress*progress;
+   }
+   function muzzleForShot(target,state){
+    const mouth=cannonPose(target,0).muzzle;
+    return [mouth[0],mouth[1]+cannonDrop(state),mouth[2]];
    }
    const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
    function steer(pos,heading){if(!pos){bodyYaw=0;return;}if(!Number.isFinite(heading))return;const diff=wrap(heading-bodyYaw);bodyYaw=wrap(bodyYaw+Math.max(-.2,Math.min(.2,diff)));}
@@ -151,7 +162,7 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
    let eventState=null,eventSerial=0;const effects=[],siloFired={};/* V1784 C 사용자: 잠수함이 쏘면 그 갑판 미사일이 날아감 → 3초 비었다가 0.6초에 걸쳐 발사관에서 올라옴(재장전) */
    function combatEffects(state,time){if(!state)return;if(eventState!==state){eventState=state;eventSerial=0;effects.length=0;for(const k in siloFired)delete siloFired[k];}for(const e of state.events||[]){if(e.serial<=eventSerial)continue;eventSerial=e.serial;if((e.type==='intercept'&&e.kind==='ship')||e.type==='shipCrash')effects.push({kind:'debris',v:Math.abs(e.id||0)%4,pos:[...e.pos],r:e.r||1,seed:e.serial,start:time,until:time+2.6});if((e.type==='boatHit'||e.type==='boatSunk')&&(Fleet.isBoss(e.boat)||Fleet.isMid(e.boat)||/sub$|kraken/.test(bkind(e.boat)||'')))bossHitAt[e.boat]=state.fleetSeconds;if(e.type==='enemyFire'){curBoat=e.boat;if(bkind(e.boat)==='kraken')krThrow[krLeg(state.fleetSeconds)]=state.fleetSeconds;}if(e.type==='enemyFire'&&(Fleet.isMid(e.boat)||/sub$/.test(bkind(e.boat)||''))){/* 쏜 갑판 미사일 = 포구에서 가장 가까운 발사관 */const lo=R.point(R.inverse(Fleet.sample(e.boat,state.fleetSeconds,fleetRound).world),e.origin),tips=Fleet.isMid(e.boat)||bkind(e.boat)==='midsub'?MID_TIPS:SUB_HATCH;let k=0;tips.forEach((t,j)=>{if(Math.abs(t[0]-lo[0])<Math.abs(tips[k][0]-lo[0]))k=j;});siloFired[e.boat+':'+k]=state.fleetSeconds;}if(e.type==='enemyFire'&&((Fleet.isBoss(e.boat)&&cannonBoss())||Fleet.isMid(e.boat)))effects.push({kind:'bfire',pos:e.origin,until:time+.6,start:time,size:Fleet.sample(e.boat,state.fleetSeconds,fleetRound).scale*.055});if(e.type==='kill'||e.type==='intercept'||e.type==='bossKilled'||e.type==='shipHit'){const shot=state.enemyShots.find(p=>p.id===e.id),pos=e.pos||shot?.pos;if(pos)effects.push({kind:'hit',pos:[pos[0],pos[1],pos[2]],until:time+.3,start:time});}}for(let i=effects.length-1;i>=0;i--){const e=effects[i],age=time-e.start;if(time>e.until){effects.splice(i,1);continue;}if(e.kind==='debris'){debris(e,time);continue;}if(e.kind==='bfire'){/* V1782 C: 보스 대포 발사 = 포구에 기존 불꽃·연기 그림(정면 판) */gl.depthMask(false);for(const [frames,fps,col,k,asp]of [[mzTex.smoke,7,[.42,.4,.4,.7],1.3,218/512],[mzTex.flash,18,[1.43,1.43,1.43,.85],1,232/512]]){const fi=Math.floor(age*fps);if(fi>=frames.length)continue;const m=new Float32Array(flagBase);m[12]=e.pos[0];m[13]=e.pos[1];m[14]=e.pos[2];const s=e.size*k*2;/* 그림은 오른쪽을 향함 → 90° 돌려 위로(포탄이 솟는 쪽), 불꽃 뿌리가 포구에 오게 */draw(quad,R.multiply(m,R.multiply(R.transform({translation:[0,s*.48,0],rotation:[0,0,Math.SQRT1_2,Math.SQRT1_2]}),R.transform({scale:[s,s*asp,1]}))),col,null,frames[fi]);}gl.depthMask(true);continue;}for(let k=0;k<6;k++){const a=k*Math.PI/3;particle([e.pos[0]+Math.cos(a)*age*3,e.pos[1]+age*2,e.pos[2]+Math.sin(a)*age*3],.08*(1-age/.3),k%2?[.8,.9,1,1]:[1,.8,.3,1]);}}}
    function rocketHeading(p){const dx=p.pos[0]-p.previous[0],dy=p.pos[1]-p.previous[1],l=Math.hypot(dx,dy);if(l<1e-6)return null;const x=dx/l,w=1+dy/l,n=Math.hypot(x,w);return n<1e-6?[1,0,0,0]:[0,0,-x/n,w/n];}
-   function projectile(kind,pos,radius,time,flight=null){if(kind==='player'){const a=time*9,world=R.transform({translation:pos,rotation:[Math.sin(a/2),0,0,Math.cos(a/2)],scale:[radius,radius,radius]});for(const p of ballParts)draw(p.mesh,R.multiply(world,p.world),p.color,null,p.texture);return;}const parts=kind==='ship'?shipVariants[Math.abs(flight?.id||0)%shipVariants.length]:weaponParts[kind];if(!parts)return;const spin=flight?time*(kind==='rocket'?.5:1.6):0,angle=kind==='rocket'&&flight?(flight.age<flight.launchSeconds?-.35:Math.PI+.2):.12,heading=kind==='rocket'&&flight&&flight.age>=flight.launchSeconds&&flight.previous?rocketHeading(flight):null,world=R.transform({translation:pos,rotation:flight?.rot/* V1792 C: 크라켄이 쥔 배 = 고리 축 방향 고정 */||heading||[Math.sin(angle/2)*Math.cos(spin/2),Math.cos(angle/2)*Math.sin(spin/2),-Math.sin(angle/2)*Math.sin(spin/2),Math.cos(angle/2)*Math.cos(spin/2)],scale:kind==='rocket'?[radius*1.1,radius*1.1,radius*1.1]:[radius,radius,radius]});for(const p of parts){let local=p.world;if(kind==='rocket'&&/flame/i.test(p.materialName)){const pulse=.88+.18*Math.sin(time*31)+.08*Math.sin(time*47);local=R.multiply(R.transform({translation:[0,-.6,0]}),R.multiply(R.transform({scale:[1,pulse,1]}),R.multiply(R.transform({translation:[0,.6,0]}),local)));}draw(p.mesh,R.multiply(world,local),p.color,null,p.texture);}}
+   function projectile(kind,pos,radius,time,flight=null){if(kind==='player'){const a=time*9,clearance=Math.min(1,(flight?.age??.025)/.025),scale=radius*(MG.PangCannonConfig.visual.playerCannonScale+(1-MG.PangCannonConfig.visual.playerCannonScale)*clearance),world=R.transform({translation:pos,rotation:[Math.sin(a/2),0,0,Math.cos(a/2)],scale:[scale,scale,scale]});for(const p of ballParts)draw(p.mesh,R.multiply(world,p.world),p.color,null,p.texture);return;}const parts=kind==='ship'?shipVariants[Math.abs(flight?.id||0)%shipVariants.length]:weaponParts[kind];if(!parts)return;const spin=flight?time*(kind==='rocket'?.5:1.6):0,angle=kind==='rocket'&&flight?(flight.age<flight.launchSeconds?-.35:Math.PI+.2):.12,heading=kind==='rocket'&&flight&&flight.age>=flight.launchSeconds&&flight.previous?rocketHeading(flight):null,world=R.transform({translation:pos,rotation:flight?.rot/* V1792 C: 크라켄이 쥔 배 = 고리 축 방향 고정 */||heading||[Math.sin(angle/2)*Math.cos(spin/2),Math.cos(angle/2)*Math.sin(spin/2),-Math.sin(angle/2)*Math.sin(spin/2),Math.cos(angle/2)*Math.cos(spin/2)],scale:kind==='rocket'?[radius*1.1,radius*1.1,radius*1.1]:[radius,radius,radius]});for(const p of parts){let local=p.world;if(kind==='rocket'&&/flame/i.test(p.materialName)){const pulse=.88+.18*Math.sin(time*31)+.08*Math.sin(time*47);local=R.multiply(R.transform({translation:[0,-.6,0]}),R.multiply(R.transform({scale:[1,pulse,1]}),R.multiply(R.transform({translation:[0,.6,0]}),local)));}draw(p.mesh,R.multiply(world,local),p.color,null,p.texture);}}
    const handNode=mole.json.nodes.findIndex(n=>n.name==='Hand.R');
    function throwPose(index,time,age=null,after=false){const style=['mohawk','spiky','curly','forelock','bald'][index%5],clip=age===null?'Idle':Throw.clip,t=age===null?time:after?Math.min(Throw.duration,Throw.release+age):Math.min(Throw.release,age),worlds=AP.pose(runtime,clip,t,age===null,AP.face(runtime),time,style),placement=Fleet.sample(index,time,fleetRound).mole;return{style,worlds,placement,origin:R.point(R.multiply(placement,worlds[handNode]),[0,.1,0])};}
    function throwOrigin(index,time,age){curBoat=index;if(bkind(index)==='kraken')return krakenTip(index,time);if(Fleet.isMid(index)||bkind(index)==='midsub')return R.point(Fleet.sample(index,time,fleetRound).world,MID_TIPS[Math.floor((((time-age)*5.3)%2+2)%2)]);if(Fleet.isBoss(index)&&subBoss())return R.point(Fleet.sample(index,time,fleetRound).world,SUB_HATCH[Math.floor((((time-age)*7.3)%4+4)%4)]);if(Fleet.isBoss(index)&&cannonBoss()){const k=Math.floor((((time-age)*3.7)%4+4)%4);return R.point(turretWorld(Fleet.sample(index,time,fleetRound).world,k,cannonOrigin||cannonStart()),rocketBoss()?TUBES[Math.floor((((time-age)*9.1)%3+3)%3)]:[.5,.55,0]);}return throwPose(index,time,age).origin;}
@@ -169,20 +180,34 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
    // V1782 C 사용자: 2라운드 보름달 = 3D 화면 안(별 앞, 연기 뒤), 크기 절반(지름 23px). 자리 = 예전 CSS 달 가운데(오른쪽 14%, 수평선 높이 .35).
    function moon(camera,w,h){if(!MG.PangCannonNightFx)return;const r=w/Math.max(1,canvas.getBoundingClientRect().width),d=23*r,S=d*3,cx=.86*w-23*r,cy=camera.beach.horizon/camera.beach.height*.35*h+23*r;gl.uniformMatrix4fv(U.vp,false,IDENT);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);draw(quad,new Float32Array([2/w*S,0,0,0,0,2/h*S,0,0,0,0,1,0,2/w*cx-1,1-2/h*cy,0,1]),[1,1,1,1],null,null,0,7);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(U.vp,false,camera.vp);}
    function muzzleFx(barrelWorld,camera,w,h,age){
-    const duration=.08;
-    if(age>=duration)return;
+    const flashDuration=.08,smokeStart=.045,smokeEnd=.17;
+    if(age>=smokeEnd)return;
     const mouth=M.project(camera.vp,R.point(barrelWorld,[0,1.34,0]));
     const pivot=M.project(camera.vp,R.point(barrelWorld,[0,0,0]));
     const lip=M.project(camera.vp,R.point(barrelWorld,[rig.boreRadius,1.34,0]));
     const angle=Math.atan2((mouth[1]-pivot[1])*h,(mouth[0]-pivot[0])*w);
-    const dx=Math.cos(angle),dy=Math.sin(angle),progress=age/duration;
+    const dx=Math.cos(angle),dy=Math.sin(angle);
     const diameter=Math.max(3,2*Math.hypot((lip[0]-mouth[0])*w,(lip[1]-mouth[1])*h));
-    const width=diameter*(2.1+.6*progress),height=diameter*(1.45+.4*progress);
-    const x=mouth[0]*w+dx*width*.37,y=mouth[1]*h+dy*width*.37;
-    const world=new Float32Array([2*width*dx/w,-2*width*dy/h,0,0,2*height*dy/w,2*height*dx/h,0,0,0,0,1,0,2*x/w-1,1-2*y/h,0,1]);
+    function drawLayer(width,height,lead,color,texture=null,surface=0){
+     const x=mouth[0]*w+dx*lead,y=mouth[1]*h+dy*lead;
+     const world=new Float32Array([2*width*dx/w,-2*width*dy/h,0,0,2*height*dy/w,2*height*dx/h,0,0,0,0,1,0,2*x/w-1,1-2*y/h,0,1]);
+     draw(quad,world,color,null,texture,0,surface);
+    }
     gl.uniformMatrix4fv(U.vp,false,IDENT);
     gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
-    draw(quad,world,[1,1,1,(1-progress)**1.3],null,null,0,11);
+    if(age>=smokeStart){
+     const progress=(age-smokeStart)/(smokeEnd-smokeStart);
+     const width=diameter*(1.6+.55*progress);
+     const height=diameter*(1.05+.45*progress);
+     const opacity=.32*Math.min(1,progress*5)*(1-progress);
+     drawLayer(width,height,width*.47,[.8,.83,.86,opacity],mzTex.smoke[Math.floor(progress*mzTex.smoke.length)]);
+    }
+    if(age<flashDuration){
+     const progress=age/flashDuration;
+     const opacity=1-Math.max(0,age-.025)/(flashDuration-.025);
+     const width=diameter*(2.1+.6*progress);
+     drawLayer(width,diameter*(1.45+.4*progress),width*.37,[1,1,1,opacity],null,11);
+    }
     gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
     gl.uniformMatrix4fv(U.vp,false,camera.vp);
    }
@@ -205,17 +230,16 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
     iceWall(camera,w,h,time);
     if(state&&Fleet.bossKind(Fleet.boss,state.round)==='kraken'&&!state.sunk?.[Fleet.boss])krClimb(state,state.fleetSeconds,true);/* V1786 C 사용자: 성벽 위로 올라와 앞면에 걸친 부분은 성벽보다 앞 */
     fleet(state);
-    gl.uniform4fv(U.groundPlane,[0,1,0,10000]);if(state){glow(1);for(const p of state.playerShots)if(p.alive)projectile('player',p.pos,p.radius,time);for(const p of state.enemyShots)if(p.alive){if(p.kind==='ship'&&p.pos[2]<MG.PangCannonConfig.rules.holeIceFrontZ+6){const r=p.visualRadius||p.radius,k=Math.max(0,Math.min(1,(MG.PangCannonConfig.rules.holeIceFrontZ+6-p.pos[2])/14));shadow(p.pos[0],Math.max(p.pos[2],-1),r*(1.6-.5*k),.12+.38*k);}/* V1785 C 사용자: 거대한 배가 다가오는 위압감 — 얼음판 위 그림자가 점점 진해짐 */projectile(p.kind,p.pos,p.visualRadius||p.radius,time,p);if(p.fromCannon&&p.kind==='rocket'&&p.age<p.launchSeconds+.5&&p.previous)sparks(p,time);}glow(0);}
+    gl.uniform4fv(U.groundPlane,[0,1,0,10000]);if(state){glow(1);for(const p of state.playerShots)if(p.alive)projectile('player',p.pos,p.radius,time,p);for(const p of state.enemyShots)if(p.alive){if(p.kind==='ship'&&p.pos[2]<MG.PangCannonConfig.rules.holeIceFrontZ+6){const r=p.visualRadius||p.radius,k=Math.max(0,Math.min(1,(MG.PangCannonConfig.rules.holeIceFrontZ+6-p.pos[2])/14));shadow(p.pos[0],Math.max(p.pos[2],-1),r*(1.6-.5*k),.12+.38*k);}/* V1785 C 사용자: 거대한 배가 다가오는 위압감 — 얼음판 위 그림자가 점점 진해짐 */projectile(p.kind,p.pos,p.visualRadius||p.radius,time,p);if(p.fromCannon&&p.kind==='rocket'&&p.age<p.launchSeconds+.5&&p.previous)sparks(p,time);}glow(0);}
     combatEffects(state,time);
     if(cannonOrigin&&rollOrigin)wheelRoll+=((cannonOrigin[0]-rollOrigin[0])*Math.sin(pose.yaw)+(cannonOrigin[2]-rollOrigin[2])*Math.cos(pose.yaw))/(.43*rig.scale);
     rollOrigin=cannonOrigin?[...cannonOrigin]:null;
     const spinWheel=R.transform({rotation:[0,Math.sin(wheelRoll/2),0,Math.cos(wheelRoll/2)]});
-    const fallK=state?.trapped?Math.min(1,((state.combatSeconds||0)-(state.trappedAt||0))/1.2):0;
-    const fallW=R.transform({translation:[0,-3.2*fallK*fallK,0]});
+    const drop=cannonDrop(state);
+    const fallW=R.transform({translation:[0,drop,0]});
     const barrel=k?R.multiply(pose.barrel,R.transform({translation:[0,-.22*k,0]})):pose.barrel;
     const muzzleWorld=R.multiply(fallW,R.multiply(barrel,rig.barrelBasis));
-    if(shotEffect?.flashAge>=0)muzzleFx(muzzleWorld,camera,w,h,shotEffect.flashAge);
-    if(fallK)gl.uniform4fv(U.groundPlane,[0,1,0,-((cannonOrigin||cannonStart())[1]-.05)]);
+    if(drop)gl.uniform4fv(U.groundPlane,[0,1,0,-((cannonOrigin||cannonStart())[1]-.05)]);
     glow(1);
     for(const d of cannonParts){
      if(d.muzzle){
@@ -229,9 +253,11 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
      draw(d.mesh,R.multiply(fallW,R.multiply(mount,world)),d.color);
     }
     glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);
+    // Draw the brief flash over the lip, even while the barrel recoils.
+    if(shotEffect?.flashAge>=0)muzzleFx(muzzleWorld,camera,w,h,shotEffect.flashAge);
     lastAim={target,muzzle:pose.muzzle,pivot:pose.pivot,yaw:pose.yaw,pitch:pose.pitch,projectedTarget:M.project(camera.vp,target)};return lastAim;
    }
-   canvas.addEventListener('webglcontextlost',lost);return{render,dispose,throwOrigin,actorShape,radiusForWeapon,playerProjectileRadius:rig.boreRadius*rig.scale*.96,poseForTarget:cannonPose,cannonStart,kick,setCannon:(pos,heading)=>{steer(pos,heading);cannonOrigin=pos?[...pos]:null;},groundAt(u,v,y){const r=M.ray(M.camera((canvas.width||800)/(canvas.height||450)),u,v),d=r.to.map((x,i)=>x-r.from[i]);if(Math.abs(d[1])<1e-9)return null;const t=(y-r.from[1])/d[1];return r.from.map((x,i)=>x+d[i]*t);},aimAt,projectWorld:point=>M.project(M.camera((canvas.width||800)/(canvas.height||450)).vp,point),aim:()=>lastAim,stats:()=>({drawCalls,fleetCount:Fleet.count,boatParts:boatParts.length,weaponModels:Object.keys(weaponParts),roundOneHoleCount:arena.holes.length,approachingMoles:0,ascendingBonusTargets:false,coverRockCount:arena.rocks.length,environmentTechnique:"portrait 3D round scenes with animated beach ocean and seven themed effects",roundBackgrounds:8,activeEffects:effects.length,appearanceStyles:['bald',...AP.styles],cannonParts:cannonParts.length,moleParts:moleParts.length,gpuBuffers:buffers.length})};
+   canvas.addEventListener('webglcontextlost',lost);return{render,dispose,throwOrigin,actorShape,radiusForWeapon,playerProjectileRadius,poseForTarget:cannonPose,muzzleForShot,cannonStart,kick,setCannon:(pos,heading)=>{steer(pos,heading);cannonOrigin=pos?[...pos]:null;},groundAt(u,v,y){const r=M.ray(M.camera((canvas.width||800)/(canvas.height||450)),u,v),d=r.to.map((x,i)=>x-r.from[i]);if(Math.abs(d[1])<1e-9)return null;const t=(y-r.from[1])/d[1];return r.from.map((x,i)=>x+d[i]*t);},aimAt,projectWorld:point=>M.project(M.camera((canvas.width||800)/(canvas.height||450)).vp,point),aim:()=>lastAim,stats:()=>({drawCalls,fleetCount:Fleet.count,boatParts:boatParts.length,weaponModels:Object.keys(weaponParts),roundOneHoleCount:arena.holes.length,approachingMoles:0,ascendingBonusTargets:false,coverRockCount:arena.rocks.length,environmentTechnique:"portrait 3D round scenes with animated beach ocean and seven themed effects",roundBackgrounds:8,activeEffects:effects.length,appearanceStyles:['bald',...AP.styles],cannonParts:cannonParts.length,moleParts:moleParts.length,gpuBuffers:buffers.length})};
   }catch(e){dispose();throw e;}
  }
  MG.PangCannonRenderer={create};

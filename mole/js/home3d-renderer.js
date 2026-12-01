@@ -4,6 +4,23 @@
   'use strict';
   const R = root.StudioRig;
 
+  function stepClothLag(state, body, now) {
+    const position = [body[12], body[13], body[14]];
+    const dt = Math.min(.1, Math.max(.001, now - (state.time ?? now - .016)));
+    const speed = position.map((value, axis) => state.position ? (value - state.position[axis]) / dt : 0);
+    state.time = now;
+    state.position = position;
+    state.speed = (state.speed || [0, 0, 0]).map((value, axis) =>
+      value + (speed[axis] - value) * Math.min(1, dt * 3));
+    const target = speed.map((value, axis) => Math.max(-.12, Math.min(.12,
+      -(value - state.speed[axis]) * (axis === 1 ? .08 : .1))));
+    state.lag = (state.lag || [0, 0, 0]).map((value, axis) =>
+      value + (target[axis] - value) * Math.min(1, dt * 6));
+    const scaleSquared = Math.max(1e-6, body[0] ** 2 + body[1] ** 2 + body[2] ** 2);
+    return [0, 4, 8].map(column =>
+      (state.lag[0] * body[column] + state.lag[1] * body[column + 1] + state.lag[2] * body[column + 2]) / scaleSquared);
+  }
+
   // ---------- 순수 계산(검사 가능) ----------
   function camera(view, w, h) {
     const dist = (view.dist || 7.5) * (w < h ? 1 : 6.5 / 7.5), focus = [view.cx ?? view.x, view.fy || 1.35, view.cz ?? view.z]; /* cx·cz = 카메라만(두더지 위치와 따로) */ // dist·fy = 게임기 화면용(없으면 기본)
@@ -302,7 +319,7 @@ displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V18
   function create(canvas) {
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
-    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = {}, clothLag = [0, 0, 0], environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, sunQuad = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
+    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, sunQuad = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
     let retired = false, lastView, lastPose;
     const resetSize = () => { size = null; };
     /* V1877 C 사용자: 광장이 흐림(1.25배 고정) → 2배부터 그리고 fps 가 50 아래면 0.25씩 낮춤, 여유(57+)가 길게 이어지면 다시 올림. 낮춘 단계 위로는 30초 동안 안 올림 */
@@ -389,10 +406,10 @@ displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V18
       const color = (material.pbrMetallicRoughness && material.pbrMetallicRoughness.baseColorFactor) || [1, 1, 1, 1];
       return { vao, count, indexed, color, matName: material.name || '', floor: material.name === 'Hub checker floor', sea: material.name === 'Home sea' };
     }
-    function draw(m, world, bones, isActor = !!bones) {
+    function draw(m, world, bones, isActor = !!bones, clothLag = null) {
       gl.bindVertexArray(m.vao);
       gl.uniformMatrix4fv(U.Model, false, world); gl.uniformMatrix3fv(U.Normal, false, R.normals(world));
-      gl.uniform1i(U.Skin, !!bones); gl.uniform1i(U.Actor, isActor); gl.uniform1f(U.HatShade, m.hatShade ? hatShadeK : 0); gl.uniform1i(U.Shrink, !!m.shrink); gl.uniform1f(U.Lift, m.shrink ? hatLiftN : 0); if (m.hem) { gl.uniform4fv(U.Hem, m.hem); gl.uniform4f(U.Cloth, clothLag[0], clothLag[1], clothLag[2], 1); } else gl.uniform4f(U.Cloth, 0, 0, 0, 0); if (bones) gl.uniformMatrix4fv(U.Bones, false, bones);
+      gl.uniform1i(U.Skin, !!bones); gl.uniform1i(U.Actor, isActor); gl.uniform1f(U.HatShade, m.hatShade ? hatShadeK : 0); gl.uniform1i(U.Shrink, !!m.shrink); gl.uniform1f(U.Lift, m.shrink ? hatLiftN : 0); if (m.hem && clothLag) { gl.uniform4fv(U.Hem, m.hem); gl.uniform4f(U.Cloth, clothLag[0], clothLag[1], clothLag[2], 1); } else gl.uniform4f(U.Cloth, 0, 0, 0, 0); if (bones) gl.uniformMatrix4fv(U.Bones, false, bones);
       gl.uniform1i(U.RhythmSign,false);gl.uniform1i(U.CandySign,m.sign==='shop'||m.sign==='lightMode'||m.sign==='rhythm'||!!m.candyBand); /* V1731 C: 리듬팡도 테두리 있는 사탕 글씨 → 무지개는 글자 안쪽에만(테두리 유지) */gl.uniform2f(U.CandyBand,...(m.candyBand||[0,1]));gl.uniform1i(U.GlintOnly,!!m.candyBand);
       gl.uniform1i(U.Floor, m.floor); gl.uniform1i(U.Sea, !!m.sea); gl.uniform4fv(U.Color, m.color);
       if (m.texBase) { gl.uniform1i(U.TexBase, 1); gl.uniform1i(U.Sign, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.texBase); gl.uniform1i(U.Tex, 0); if (m.indexed) gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.count); gl.uniform1i(U.TexBase, 0); return; } /* 그림 질감 + 보통 조명(Tripo 배) */
@@ -537,7 +554,15 @@ displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V18
         gl.uniform1f(U.Time, now % 10000); gl.uniform3fv(U.Sun, sun);
         const worlds = root.MoleGame.MoleAppearances.pose(rig, pose.clip, pose.t, pose.loop, smileFace, now);
         const inst = R.transform({ translation: [view.x, pose.y || 0, view.z], rotation: [0, Math.sin(view.heading / 2), 0, Math.cos(view.heading / 2)], scale: [0.65 * (pose.s ?? 1), 0.65 * (pose.s ?? 1), 0.65 * (pose.s ?? 1)] }); // pose.s = 크기(동전 구멍으로 빨려 듦)
-        const drawMole = () => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 && !pose.intro ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = R.multiply(R.transform({ translation: [0, hatOff, 0] }), pose.intro ? R.multiply(inst, HAT_SEAT) : inst); /* V1868 C 사용자: 첫 시작 화면(구멍에서 올라옴)에서만 모자를 더 깊이, 이후엔 원래대로(눈썹·뒤 챙 뚫림 없음) */ hatShadeK = 1 - Math.min(1, hatOff / (sc * 1.8 * .5)); hatLiftN = root.MoleGame.MoleAppearances.hairSpring(hairState, Math.min(1, hatOff / (sc * 1.8 * .35)), now); { /* V1860 C 사용자: 조끼 밑단 용수철 — 몸이 움직인 반대쪽(몸통 기준 좌표)으로 늦게 따라감 */ const bn = rig.model.json.nodes.findIndex((n) => n.name === 'Body'), bw = R.multiply(inst, worlds[bn]), st = clothState, dtc = Math.min(.1, Math.max(1e-3, now - (st.t ?? now - .016))); const v = st.p ? [0, 1, 2].map((k) => (bw[12 + k] - st.p[k]) / dtc) : [0, 0, 0]; st.t = now; st.p = [bw[12], bw[13], bw[14]]; st.vs = (st.vs || [0, 0, 0]).map((x, i) => x + (v[i] - x) * Math.min(1, dtc * 3)); /* V1864 C 사용자: 걸을 때 조끼가 계속 한쪽으로 젖혀져 파묻힘 → 속도가 바뀔 때(출발·멈춤·방향 전환)만 흔들림 */ const k = Math.min(1, dtc * 6), target = v.map((x, i) => Math.max(-.12, Math.min(.12, -(x - st.vs[i]) * (i === 1 ? .08 : .1)))); st.l = (st.l || [0, 0, 0]).map((x, i) => x + (target[i] - x) * k); const s2 = bw[0] * bw[0] + bw[1] * bw[1] + bw[2] * bw[2]; clothLag = [0, 1, 2].map((c) => (st.l[0] * bw[c * 4] + st.l[1] * bw[c * 4 + 1] + st.l[2] * bw[c * 4 + 2]) / s2); } /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ for (const m of actor) draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true); if (pose.fade) { for (const m of actor) m.color = m.color0; gl.disable(gl.BLEND); } };
+        let playerClothLag = null;
+        if ((pose.s ?? 1) < 1) {
+          // The plaza actor shrinks into the coin slot. The arcade actor has its own pose and scale.
+          clothState = null;
+        } else {
+          const body = rig.model.json.nodes.findIndex(n => n.name === 'Body');
+          if (body >= 0) playerClothLag = stepClothLag(clothState ||= {}, R.multiply(inst, worlds[body]), now);
+        }
+        const drawMole = () => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 && !pose.intro ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = R.multiply(R.transform({ translation: [0, hatOff, 0] }), pose.intro ? R.multiply(inst, HAT_SEAT) : inst); /* V1868 C 사용자: 첫 시작 화면(구멍에서 올라옴)에서만 모자를 더 깊이, 이후엔 원래대로(눈썹·뒤 챙 뚫림 없음) */ hatShadeK = 1 - Math.min(1, hatOff / (sc * 1.8 * .5)); hatLiftN = root.MoleGame.MoleAppearances.hairSpring(hairState, Math.min(1, hatOff / (sc * 1.8 * .35)), now); /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ for (const m of actor) draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true, playerClothLag); if (pose.fade) { for (const m of actor) m.color = m.color0; gl.disable(gl.BLEND); } };
         const drawClouds = () => { clouds.forEach((m, i) => { const c = cloudPos(i, now); gl.uniform1i(U.Cloud, 1); draw(m, R.transform({ translation: [c[0], c[1], c[2]], scale: [c[3], c[3], c[3]] }), null); gl.uniform1i(U.Cloud, 0); }); };
         // 그림자: 해 쪽에서 섬 전체(반지름 16)를 내려다보는 직교 카메라. 섬·건물은 1초마다, 두더지·구름은 매 프레임
         if (now - staticAt > 1 || !staticVP) {

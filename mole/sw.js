@@ -242,7 +242,8 @@
 // V1893 C: neon frame glow aligned to the big frame line, spreads outward per combo step, beat ring grows outward.
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
-const CACHE = 'mole-game-v1895-G';
+// V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
+const CACHE = 'mole-game-v1896-G';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -1161,6 +1162,8 @@ const SHELL = [
   './js/neon-snake-renderer.js',
   './js/neon-snake.js',
   './pang-cannon.css',
+  './assets/pang-cannon/alerts/tactic-blue.webp',
+  './assets/pang-cannon/alerts/boss-red.webp',
   './js/pang-cannon-themes.js',
   './js/pang-cannon-config.js',
   './js/pang-cannon-physics.js',
