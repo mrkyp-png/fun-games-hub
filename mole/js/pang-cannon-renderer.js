@@ -147,59 +147,69 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
    // V1785 C 사용자: 터진 배는 조각나서 흩어짐(review/cut-ship-pieces.py: 배마다 6조각, 원래 배와 같은 크기 맞춤)
    const shipPieces=await Promise.all([0,1,2,3].map(async k=>{const m=await load('assets/pang-cannon/boss-v1785c/pieces-'+k+'.glb'),parts=await prop(m,R.instances(m)),g={};for(const p of parts){const a=m.json.accessors[p.prim.attributes.POSITION];(g[p.node]=g[p.node]||{parts:[],c:R.point(p.world,a.min.map((x,i)=>(x+a.max[i])/2))}).parts.push(p);}return Object.values(g);}));
    const submarineSurface=variant=>variant===2?13:variant===3?14:0;
-   const driftingWreckage=[];
+   const driftingWreckage=[],shoreWreckage=[];
    let wreckageRound=null;
+   function wreckageProgress(state){
+    return Math.min(1,state.roundSinks/Math.max(1,state.sinkTarget));
+   }
    function addDriftingWreckage(event,state,time){
     if(Fleet.isBoss(event.boat)||Fleet.isMid(event.boat)||!state.sunk[event.boat])return;
-    const pieces=shipPieces[0];
-    const coast=MG.PangCannonConfig.rules.holeIceFrontZ+4;
-    const impact=event.impact||event.pos;
-    if(!pieces.length||impact[2]<=coast)return;
+    const pieces=shipPieces[0],impact=event.impact||event.pos;
+    const shoreEdge=MG.PangCannonConfig.rules.holeIceFrontZ+4;
+    if(!pieces.length||impact[2]<=shoreEdge)return;
     const boat=Fleet.sample(event.boat,state.sunk[event.boat].at,state.round);
-    const progress=Math.min(1,state.roundSinks/Math.max(1,state.sinkTarget));
-    const visibleLimit=2+Math.min(4,Math.floor(progress*5));
-    const count=Math.min(progress>=.5?2:1,visibleLimit-driftingWreckage.length);
+    const count=Math.min(wreckageProgress(state)>=.28?2:1,8-driftingWreckage.length);
     for(let i=0;i<count;i++){
      const seed=event.serial*.71+i*2.3;
      const startZ=impact[2]+i*.65;
+     const coast=Math.min(startZ,shoreEdge+((event.serial*7+i*3)%9)*.65);
+     const coastX=Math.max(-13,Math.min(13,impact[0]*.35+Math.sin(seed)*5.4));
      driftingWreckage.push({
       piece:pieces[(event.serial+i)%pieces.length],
-      x:impact[0]+i*boat.scale*.16,z:startZ,coast,
+      x:impact[0]+i*boat.scale*.16,z:startZ,coast,coastX,
       scale:Math.min(3.3,boat.scale*.34),
       start:time+.3+i*.16,
-      duration:Math.max(4,(startZ-coast)/(9+i*1.6)),
+      duration:Math.max(2.5,(startZ-coast)/(14+i*1.8)),
       seed
      });
+    }
+   }
+   function drawWreckagePart(drift,state,time){
+    const age=time-drift.start;
+    if(age<0)return;
+    const t=Math.min(1,age/drift.duration);
+    const z=drift.z+(drift.coast-drift.z)*t;
+    const x=drift.x+(drift.coastX-drift.x)*t+Math.sin(age*.82+drift.seed)*(.32+.51*(1-t));
+    const distance=Math.min(1,(z-drift.coast)/110);
+    const scale=drift.scale*(1.06-.28*distance);
+    const y=-.18+Fleet.wave(x,z,state.fleetSeconds)+scale*(.08+.047*Math.sin(age*2.2+drift.seed));
+    const yaw=drift.seed+Math.min(age,drift.duration)*.25+Math.sin(age*.93)*.15;
+    const alpha=Math.min(1,age/.65)*.91;
+    const world=R.multiply(R.transform({
+     translation:[x,y,z],
+     rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],
+     scale:[scale,scale,scale]
+    }),R.transform({translation:drift.piece.c.map(value=>-value)}));
+    for(const part of drift.piece.parts){
+     draw(part.mesh,R.multiply(world,part.world),[part.color[0],part.color[1],part.color[2],alpha],null,part.texture);
     }
    }
    function drawDriftingWreckage(state,time){
     if(wreckageRound!==state?.sunk){
      wreckageRound=state?.sunk;
-     driftingWreckage.length=0;
+     driftingWreckage.length=shoreWreckage.length=0;
     }
+    if(!state)return;
+    const shoreLimit=2+Math.floor(wreckageProgress(state)*10);
     for(let i=driftingWreckage.length-1;i>=0;i--){
-     const drift=driftingWreckage[i],age=time-drift.start;
-     if(age<0)continue;
-     if(age>=drift.duration){driftingWreckage.splice(i,1);continue;}
-     const t=age/drift.duration;
-     const z=drift.z+(drift.coast-drift.z)*t;
-     const x=drift.x*(1-.72*t)+Math.sin(age*.8+drift.seed)*.9;
-     // Reinforce the camera perspective without changing the drift path.
-     const distance=Math.min(1,(z-drift.coast)/110);
-     const scale=drift.scale*(1.06-.28*distance);
-     const y=-.18+Fleet.wave(x,z,state.fleetSeconds)
-      +scale*(.09+.045*Math.sin(age*2.2+drift.seed)-.24*t**8);
-     const yaw=drift.seed+age*.37;
-     const fade=Math.min(1,age/.65,(drift.duration-age)/1.2)*.87;
-     const world=R.multiply(R.transform({
-      translation:[x,y,z],
-      rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],
-      scale:[scale,scale,scale]
-     }),R.transform({translation:drift.piece.c.map(value=>-value)}));
-     for(const part of drift.piece.parts){
-      draw(part.mesh,R.multiply(world,part.world),[part.color[0],part.color[1],part.color[2],fade],null,part.texture);
-     }
+     const drift=driftingWreckage[i];
+     if(time-drift.start>=drift.duration){
+      driftingWreckage.splice(i,1);
+      if(shoreWreckage.length>=shoreLimit)shoreWreckage.shift();
+      shoreWreckage.push(drift);
+     }else drawWreckagePart(drift,state,time);
     }
+    for(const drift of shoreWreckage)drawWreckagePart(drift,state,time);
    }
    function debris(e,time){const age=time-e.start,set=shipPieces[e.v]||[];set.forEach((pc,j)=>{const h=Math.sin(j*91.7+e.seed)*43758.5,f=h-Math.floor(h),c=pc.c,l=Math.hypot(...c)||1,d=[c[0]/l+(f-.5)*.6,c[1]/l*.5+.4,c[2]/l+(f-.5)*.6],sp=e.r*(1.3+f),pos=[e.pos[0]+c[0]*e.r+d[0]*sp*age,e.pos[1]+c[1]*e.r+(d[1]*sp+e.r*1.4)*age-e.r*3.2*age*age,e.pos[2]+c[2]*e.r+d[2]*sp*age],a=age*(2+3*f),ax=[f-.5,.7,.3-f],al=Math.hypot(...ax),q=[ax[0]/al*Math.sin(a/2),ax[1]/al*Math.sin(a/2),ax[2]/al*Math.sin(a/2),Math.cos(a/2)],W=R.multiply(R.transform({translation:pos,rotation:q,scale:[e.r,e.r,e.r]}),R.transform({translation:c.map(x=>-x)}));for(const p of pc.parts)draw(p.mesh,R.multiply(W,p.world),p.color,null,p.texture,0,submarineSurface(e.v));});}
    const krThrow={},THROW_LEGS=[6,7]/* V1788 C 사용자: 뒷다리(머리 뒤 6·7번)로 잡아 던짐 */,SHIP_R=[.32,1.45,1.85,1.2,1.45];/* 사용자: 일반 병사배는 보스배보다 작게 */let krBase=0;/* SHIP_R = 정규화(길이 2) 모델을 실제 길이로: 작은 배 1, 보스배 2.5, 잠수함 3.2, 중간 잠수함 2 (보통 배 크기 기준) */
@@ -505,7 +515,42 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
     gl.uniformMatrix4fv(U.vp,false,camera.vp);
    }
-   function fleet(state){const time=state?.fleetSeconds||0,pending=state?.pendingThrow;fleetRound=state?.round||1;frameNo++;flagBase=R.inverse(M.camera((canvas.width||540)/(canvas.height||960)).view);/* V1782 C 사용자 규칙: 겹침 = 성벽에 가까울수록 앞 → 먼 배부터 가까운 배 순서로 그림 */const order=[];for(let i=0;i<Fleet.count;i++)order.push([i,Fleet.sample(i,state?.sunk?.[i]?state.sunk[i].at:time,fleetRound).z]);order.sort((a,b)=>b[1]-a[1]);for(const [i] of order){curBoat=i;if(bkind(i)==='kraken'){
+   const weatherShapes=[];
+   const weatherPartBounds=new WeakMap();
+   const cannonWeatherBody=R.bounds(cannon,R.instances(cannon).filter(part=>!rig.barrelNames.has(part.name)));
+   const cannonWeatherBarrel=R.bounds(cannon,R.instances(cannon).filter(part=>rig.barrelNames.has(part.name)));
+   function weatherBoxFor(parts){
+    let box=weatherPartBounds.get(parts);
+    if(box)return box;
+    box={low:[Infinity,Infinity,Infinity],high:[-Infinity,-Infinity,-Infinity]};
+    for(const part of parts){
+     const bounds=part.positionBounds;
+     if(!bounds?.min||!bounds?.max||/flag|missile|sub_msl|rocket/i.test(part.materialName))continue;
+     for(let bits=0;bits<8;bits++){
+      const p=R.point(part.world,bounds.min.map((v,i)=>bits&(1<<i)?bounds.max[i]:v));
+      for(let k=0;k<3;k++){box.low[k]=Math.min(box.low[k],p[k]);box.high[k]=Math.max(box.high[k],p[k]);}
+     }
+    }
+    weatherPartBounds.set(parts,box);
+    return box;
+   }
+   function addWeatherShape(camera,world,box){
+    if(!Number.isFinite(box.low[0]))return;
+    let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;
+    for(let bits=0;bits<8;bits++){
+     const p=R.point(world,box.low.map((v,i)=>bits&(1<<i)?box.high[i]:v));
+     const [u,v]=M.project(camera.vp,p);
+     if(!Number.isFinite(u)||!Number.isFinite(v))return;
+     left=Math.min(left,u);right=Math.max(right,u);top=Math.min(top,v);bottom=Math.max(bottom,v);
+    }
+    if(right<0||left>1||bottom<0||top>1)return;
+    if(weatherShapes.length===28)weatherShapes.shift();
+    weatherShapes.push({cx:(left+right)*.5,cy:(top+bottom)*.5,
+     rx:Math.max(.003,(right-left)*.49),ry:Math.max(.003,(bottom-top)*.5)});
+   }
+   const crewWeatherHead={low:[-.83,1.84,-.77],high:[.83,2.79,.76]};
+   const crewWeatherBody={low:[-.76,.40,-.75],high:[.76,1.92,.75]};
+   function fleet(state,weatherCamera){const time=state?.fleetSeconds||0,pending=state?.pendingThrow;fleetRound=state?.round||1;frameNo++;flagBase=R.inverse(M.camera((canvas.width||540)/(canvas.height||960)).view);/* V1782 C 사용자 규칙: 겹침 = 성벽에 가까울수록 앞 → 먼 배부터 가까운 배 순서로 그림 */const order=[];for(let i=0;i<Fleet.count;i++)order.push([i,Fleet.sample(i,state?.sunk?.[i]?state.sunk[i].at:time,fleetRound).z]);order.sort((a,b)=>b[1]-a[1]);for(const [i] of order){curBoat=i;if(bkind(i)==='kraken'){
      const deathAt=state?.sunk?.[i]?.at,deathAge=deathAt==null?Infinity:time-deathAt;
      const finalFlash=deathAge>=0&&deathAge<.18?1-deathAge/.18:0;
      flash(Math.max(hitFx(i,time),finalFlash));kraken(state,i,time);flash(0);continue;
@@ -513,9 +558,9 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     // V1766 C: damaged boats list to one side; a sunk boat freezes, rolls over and slides under within 2.2 s.
     const sk=state?.sunk?.[i],st=sk?time-sk.at:0;if(sk&&st>3.2)continue;if(sk&&st>2.3){foam(Fleet.sample(i,sk.at,fleetRound),st);continue;}const raw=Fleet.sample(i,sk?sk.at:time,fleetRound);if(!raw.visible)continue;
     if(Fleet.isBoss(i)||Fleet.isMid(i))bossWaterShadow(raw,.4*(sk?Math.max(0,1-st/2.2):1)*(1-(raw.dive||0)*.55));
-    const RL=MG.PangCannonConfig.rules,hpMax=Fleet.isBoss(i,fleetRound)?MG.PangCannonConfig.bossHpFor(fleetRound):Fleet.isMid(i)?10:RL.boatHp,dmg=Math.max(0,1-(state?.boatHp?.[i]??hpMax)/hpMax),sinkK=sk?Math.min(1,st/2.2):0,tilt=dmg*.16+sinkK*.6,boat={...raw,world:R.multiply(R.transform({translation:[0,-raw.scale*.75*sinkK*sinkK,0]}),R.multiply(raw.world,R.transform({rotation:[Math.sin(tilt/2),0,0,Math.cos(tilt/2)]})))};gl.uniform4fv(U.groundPlane,[0,1,0,-boat.waterY]);glow(1);const mid=Fleet.isMid(i)||bkind(i)==='midsub',boss=(Fleet.isBoss(i)&&cannonBoss())||mid;flash(boss?hitFx(i,time):0);for(const p of boss?(mid?bossMid:subBoss()?bossSub:rocketBoss()?bossNeon:bossHull):boatTypes[boat.type]||boatParts){let w=R.multiply(boat.world,p.world);if(boss&&p.materialName==='boss_flag'){/* V1783 C 사용자: 바람 왼쪽→오른쪽 — 깃발 천이 화면 왼쪽을 향하면 돛대 기준으로 뒤집음 */const o=R.point(boat.world,[0,0,0]),xa=R.point(boat.world,[1,0,0]);if((xa[0]-o[0])*flagBase[0]+(xa[1]-o[1])*flagBase[1]+(xa[2]-o[2])*flagBase[2]<0){const px=mid?.03:subBoss()?-.11:0;w=R.multiply(boat.world,R.multiply(R.transform({translation:[px,0,0]}),R.multiply(R.transform({scale:[-1,1,1]}),R.multiply(R.transform({translation:[-px,0,0]}),p.world))));}}const msl=boss&&/^sub_msl(\d)/.exec(p.materialName);if(msl){const at=siloFired[i+':'+msl[1]],age=at==null?99:time-at;if(age>=0&&age<3)continue;if(age>=0&&age<3.6)w=R.multiply(boat.world,R.multiply(R.transform({translation:[0,-.11*(1-(age-3)/.6),0]}),p.world));}if(boss&&p.materialName==='sub_prop'){/* 프로펠러 회전(축 = x, 허브 중심) */const a=time*9,c=Math.cos(a/2),s=Math.sin(a/2);w=R.multiply(boat.world,R.multiply(R.transform({translation:[0,SUB_HUB[1],SUB_HUB[2]]}),R.multiply(R.transform({rotation:[s,0,0,c]}),R.multiply(R.transform({translation:[0,-SUB_HUB[1],-SUB_HUB[2]]}),p.world))));}draw(p.mesh,w,p.color,null,p.texture,6,boss&&p.materialName==='boss_flag'?8:mid?submarineSurface(3):boss&&subBoss()?submarineSurface(2):boss&&rocketBoss()?10:0);}if(boss&&!mid&&!subBoss()){const aim=cannonOrigin||cannonStart();for(let k=0;k<BOSS_SPOTS.length;k++){const tw=turretWorld(boat.world,k,aim);for(const p of rocketBoss()?bossLauncher:bossTurret)draw(p.mesh,R.multiply(tw,p.world),p.color,null,p.texture,6);}}flash(0);glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);if(!sk)wake(boat,time);if(boss){if(sk)foam(raw,st);continue;}{/* V1779 C 사용자: 깃발 = 배 뒷머리 가운데에 기둥이 갑판까지 이어지게(그림 속 주황 기둥과 같은 굵기·색), 침몰 땐 배와 같이 기울며 물속은 잘림 */const s=boat.scale*.66,deck=R.point(boat.world,[.42,.2,0]),sx=1/* V1783 C 사용자: 바람은 왼쪽→오른쪽 컨셉 — 깃발은 언제나 오른쪽으로 */,fp=[deck[0],deck[1]+s*.86,deck[2]],e3=[flagBase[12],flagBase[13],flagBase[14]],dv=[fp[0]-e3[0],fp[1]-e3[1],fp[2]-e3[2]],dl=Math.hypot(...dv),kk=(dl+s*.5)/dl;let bb=R.multiply(new Float32Array(flagBase),R.transform({rotation:[0,0,Math.sin(-tilt*(boat.side||1)/2),Math.cos(-tilt*(boat.side||1)/2)]}));/* V1782 C 사용자: 겹침 우선순위 — 깃발·깃봉을 시선 방향으로 조금 뒤로(화면 위치·크기는 그대로) 보내 옆 배 두더지·몸통이 앞에 오게 */bb[12]=e3[0]+dv[0]*kk;bb[13]=e3[1]+dv[1]*kk;bb[14]=e3[2]+dv[2]*kk;bb=R.multiply(bb,R.transform({scale:[kk,kk,kk]}));if(sk)gl.uniform4fv(U.groundPlane,[0,1,0,-raw.waterY]);draw(quad,R.multiply(bb,R.transform({translation:[sx*s*.92*.39,0,0],scale:[sx*s*.92,s,s]})),[1,1,1,1],null,flagTextures[Math.floor(time*10+i*2)%flagTextures.length]);const len=s*.42;draw(quad,R.multiply(bb,R.transform({translation:[0,-s*.44-len/2,.001],scale:[s*.075,len,1]})),[.78,.4,.13,1]);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);}if(sk){foam(raw,st);gl.uniform4fv(U.groundPlane,[0,1,0,-raw.waterY]);const pose=throwPose(i,sk.at);drawCrew(pose,R.multiply(R.multiply(boat.world,R.inverse(raw.world)),pose.placement),new Map(),paletteForCrew(state,i));gl.uniform4fv(U.groundPlane,[0,1,0,10000]);continue;}const released=time-(state?.throwers?.[i]?.lastRelease??-Infinity),busy=pending?.boat===i||released<.35;
+    const RL=MG.PangCannonConfig.rules,hpMax=Fleet.isBoss(i,fleetRound)?MG.PangCannonConfig.bossHpFor(fleetRound):Fleet.isMid(i)?10:RL.boatHp,dmg=Math.max(0,1-(state?.boatHp?.[i]??hpMax)/hpMax),sinkK=sk?Math.min(1,st/2.2):0,tilt=dmg*.16+sinkK*.6,boat={...raw,world:R.multiply(R.transform({translation:[0,-raw.scale*.75*sinkK*sinkK,0]}),R.multiply(raw.world,R.transform({rotation:[Math.sin(tilt/2),0,0,Math.cos(tilt/2)]})))};gl.uniform4fv(U.groundPlane,[0,1,0,-boat.waterY]);glow(1);const mid=Fleet.isMid(i)||bkind(i)==='midsub',boss=(Fleet.isBoss(i)&&cannonBoss())||mid;const hull=boss?(mid?bossMid:subBoss()?bossSub:rocketBoss()?bossNeon:bossHull):boatTypes[boat.type]||boatParts;if(weatherCamera&&(!sk||st<1.4)&&boat.z<185)addWeatherShape(weatherCamera,boat.world,weatherBoxFor(hull));flash(boss?hitFx(i,time):0);for(const p of hull){let w=R.multiply(boat.world,p.world);if(boss&&p.materialName==='boss_flag'){/* V1783 C 사용자: 바람 왼쪽→오른쪽 — 깃발 천이 화면 왼쪽을 향하면 돛대 기준으로 뒤집음 */const o=R.point(boat.world,[0,0,0]),xa=R.point(boat.world,[1,0,0]);if((xa[0]-o[0])*flagBase[0]+(xa[1]-o[1])*flagBase[1]+(xa[2]-o[2])*flagBase[2]<0){const px=mid?.03:subBoss()?-.11:0;w=R.multiply(boat.world,R.multiply(R.transform({translation:[px,0,0]}),R.multiply(R.transform({scale:[-1,1,1]}),R.multiply(R.transform({translation:[-px,0,0]}),p.world))));}}const msl=boss&&/^sub_msl(\d)/.exec(p.materialName);if(msl){const at=siloFired[i+':'+msl[1]],age=at==null?99:time-at;if(age>=0&&age<3)continue;if(age>=0&&age<3.6)w=R.multiply(boat.world,R.multiply(R.transform({translation:[0,-.11*(1-(age-3)/.6),0]}),p.world));}if(boss&&p.materialName==='sub_prop'){/* 프로펠러 회전(축 = x, 허브 중심) */const a=time*9,c=Math.cos(a/2),s=Math.sin(a/2);w=R.multiply(boat.world,R.multiply(R.transform({translation:[0,SUB_HUB[1],SUB_HUB[2]]}),R.multiply(R.transform({rotation:[s,0,0,c]}),R.multiply(R.transform({translation:[0,-SUB_HUB[1],-SUB_HUB[2]]}),p.world))));}draw(p.mesh,w,p.color,null,p.texture,6,boss&&p.materialName==='boss_flag'?8:mid?submarineSurface(3):boss&&subBoss()?submarineSurface(2):boss&&rocketBoss()?10:0);}if(boss&&!mid&&!subBoss()){const aim=cannonOrigin||cannonStart();for(let k=0;k<BOSS_SPOTS.length;k++){const tw=turretWorld(boat.world,k,aim);for(const p of rocketBoss()?bossLauncher:bossTurret)draw(p.mesh,R.multiply(tw,p.world),p.color,null,p.texture,6);}}flash(0);glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);if(!sk)wake(boat,time);if(boss){if(sk)foam(raw,st);continue;}{/* V1779 C 사용자: 깃발 = 배 뒷머리 가운데에 기둥이 갑판까지 이어지게(그림 속 주황 기둥과 같은 굵기·색), 침몰 땐 배와 같이 기울며 물속은 잘림 */const s=boat.scale*.66,deck=R.point(boat.world,[.42,.2,0]),sx=1/* V1783 C 사용자: 바람은 왼쪽→오른쪽 컨셉 — 깃발은 언제나 오른쪽으로 */,fp=[deck[0],deck[1]+s*.86,deck[2]],e3=[flagBase[12],flagBase[13],flagBase[14]],dv=[fp[0]-e3[0],fp[1]-e3[1],fp[2]-e3[2]],dl=Math.hypot(...dv),kk=(dl+s*.5)/dl;let bb=R.multiply(new Float32Array(flagBase),R.transform({rotation:[0,0,Math.sin(-tilt*(boat.side||1)/2),Math.cos(-tilt*(boat.side||1)/2)]}));/* V1782 C 사용자: 겹침 우선순위 — 깃발·깃봉을 시선 방향으로 조금 뒤로(화면 위치·크기는 그대로) 보내 옆 배 두더지·몸통이 앞에 오게 */bb[12]=e3[0]+dv[0]*kk;bb[13]=e3[1]+dv[1]*kk;bb[14]=e3[2]+dv[2]*kk;bb=R.multiply(bb,R.transform({scale:[kk,kk,kk]}));if(sk)gl.uniform4fv(U.groundPlane,[0,1,0,-raw.waterY]);draw(quad,R.multiply(bb,R.transform({translation:[sx*s*.92*.39,0,0],scale:[sx*s*.92,s,s]})),[1,1,1,1],null,flagTextures[Math.floor(time*10+i*2)%flagTextures.length]);const len=s*.42;draw(quad,R.multiply(bb,R.transform({translation:[0,-s*.44-len/2,.001],scale:[s*.075,len,1]})),[.78,.4,.13,1]);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);}if(sk){foam(raw,st);gl.uniform4fv(U.groundPlane,[0,1,0,-raw.waterY]);const pose=throwPose(i,sk.at);drawCrew(pose,R.multiply(R.multiply(boat.world,R.inverse(raw.world)),pose.placement),new Map(),paletteForCrew(state,i));gl.uniform4fv(U.groundPlane,[0,1,0,10000]);continue;}const released=time-(state?.throwers?.[i]?.lastRelease??-Infinity),busy=pending?.boat===i||released<.35;
      // V1769 C perf: far boats (small on screen) skip the mole; mid-distance idle moles re-pose every 2nd frame.
-     if(!busy&&!Fleet.isBoss(i)&&boat.z>330)continue; /* V1778 C 사용자: 235 는 아직 큰 배도 빈 배로 보임 → 수평선 가까이(점처럼 작을 때)만 생략 */const cached=poseCache[i];let pose,palettes;if(!busy&&boat.z>170&&cached&&frameNo-cached.f<2){pose=cached.pose;palettes=cached.palettes;}else{pose=throwPose(i,time,pending?.boat===i?pending.age:released<.35?released:null,released<.35&&pending?.boat!==i);palettes=new Map();poseCache[i]={f:frameNo,pose,palettes};}const place=raw.mole;glow(1);drawCrew(pose,place,palettes,paletteForCrew(state,i));glow(0);if(pending?.boat===i){const p={kind:pending.kind,age:0,launchSeconds:MG.PangCannonConfig.rules.weaponLaunchSeconds,pos:pose.origin};projectile(p.kind,pose.origin,radiusForWeapon(p),time);}}}
+     if(!busy&&!Fleet.isBoss(i)&&boat.z>330)continue; /* V1778 C 사용자: 235 는 아직 큰 배도 빈 배로 보임 → 수평선 가까이(점처럼 작을 때)만 생략 */const cached=poseCache[i];let pose,palettes;if(!busy&&boat.z>170&&cached&&frameNo-cached.f<2){pose=cached.pose;palettes=cached.palettes;}else{pose=throwPose(i,time,pending?.boat===i?pending.age:released<.35?released:null,released<.35&&pending?.boat!==i);palettes=new Map();poseCache[i]={f:frameNo,pose,palettes};}const place=raw.mole;if(weatherCamera&&boat.z<145){addWeatherShape(weatherCamera,place,crewWeatherHead);addWeatherShape(weatherCamera,place,crewWeatherBody);}glow(1);drawCrew(pose,place,palettes,paletteForCrew(state,i));glow(0);if(pending?.boat===i){const p={kind:pending.kind,age:0,launchSeconds:MG.PangCannonConfig.rules.weaponLaunchSeconds,pos:pose.origin};projectile(p.kind,pose.origin,radiusForWeapon(p),time);}}}
    const actorShape=MG.PangCannonShapes.fromModel(mole,runtime,AP.pose(runtime,'Idle',0,true,AP.face(runtime),0,'mohawk'),moleParts.filter(p=>!p.style||p.style==='mohawk'),.8*MG.PangCannonConfig.visual.moleScale);
    const currentCamera=()=>M.camera((canvas.width||540)/(canvas.height||960));
    function aimRay(reticle,camera){
@@ -556,18 +601,23 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
    function draw(part,world,color,palette,texture=null,role=0,surface=0,mossModel=null){gl.uniform1i(U.paletteRole,role);if(mossModel)gl.uniformMatrix4fv(U.mossModel,false,mossModel);gl.uniform1i(U.sceneSurface,surface);gl.bindVertexArray(part.vao);gl.uniformMatrix4fv(U.model,false,world);gl.uniformMatrix3fv(U.normalMatrix,false,R.normals(world));gl.uniform4fv(U.material,color);gl.uniform1i(U.skinned,!!palette);gl.uniform1i(U.textured,!!texture);if(texture){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(U.image,0);}if(palette)gl.uniformMatrix4fv(U['bones[0]'],false,palette);if(part.indexed)gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,0);else gl.drawArrays(gl.TRIANGLES,0,part.count);drawCalls++;}
    function box(pos,scale,color){draw(cube,R.transform({translation:pos,scale}),[...color,1]);}function drawEnhancedCannon(part,world,color,level){if(level>0){gl.depthMask(false);gl.uniform1f(U.enhancementShell,Math.min(1,.62+.08*(level-1)));draw(part,R.multiply(world,R.transform({scale:[1.055,1.055,1.055]})),color);gl.uniform1f(U.enhancementShell,0);gl.depthMask(true);}draw(part,world,color);}
    function render(reticle,time=0,state=null,shotTarget=null,shotEffect=null){if(disposed)return null;const rect=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,1.5),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(.76,.83,.96,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.CULL_FACE);gl.useProgram(program);const camera=M.camera(w/h),target=aimAt(reticle,state,time,camera),k=recoil(),pose=cannonPose(shotTarget||target,k);gl.uniformMatrix4fv(U.vp,false,camera.vp);gl.uniform4fv(U.beachFrame,[w,h,camera.beach.horizon/camera.beach.height*h,camera.beach.shore/camera.beach.height*h]);{const hv=new Float32Array(128),hs=new Float32Array(128),now=state?.combatSeconds||0;[...(state?.holes||[]),...(state?.slamHoles||[])].slice(-32).forEach((o,i)=>{hs.set([o.lobes||7,o.amp??.06,o.rot||0,o.stretch||1],i*4);const r=o.r*Math.max(0,Math.min(1,(now-o.born)*6,(o.until-now)/.8)),c=M.project(camera.vp,[o.x,0,o.z]),ex=M.project(camera.vp,[o.x+r,0,o.z]),ez=M.project(camera.vp,[o.x,0,o.z+r]);hv.set([c[0]*w,c[1]*h,Math.abs(ex[0]-c[0])*w,Math.abs(ez[1]-c[1])*h],i*4);});gl.uniform4fv(U.holes,hv);gl.uniform4fv(U.holeShape,hs);}drawCalls=0;
-    nightG=state?.round===2?.6:0;gl.uniform1f(U.nightGlow,0);{const nf=MG.PangCannonNightFx;gl.uniform4fv(U.nightA,nf?[1,nf.lit,nf.cx,nf.cy]:[0,0,.5,.8]);}{const e=MG.PangCannonConfig.scene.eye,l=Math.hypot(e[0],e[1]-10,e[2]-40);gl.uniform3fv(U.nightEye,[-e[0]/l,(e[1]-10)/l,(e[2]-40)/l]);}
+    const nightMode=state?.round===2?1:state?.round===4?2:state?.round===6?3:0;
+    const nf=nightMode&&MG.PangCannonNightFx?.mode===nightMode?MG.PangCannonNightFx:null;
+    const weatherCamera=nf?.mode>1?camera:null;
+    weatherShapes.length=0;
+    nightG=nf?.mode===1?.6:nf?.mode>1?.48:0;
+    gl.uniform1f(U.nightGlow,0);gl.uniform4fv(U.nightA,nf?[nightMode,nf.lit,nf.cx,nf.cy]:[0,0,.5,.8]);{const e=MG.PangCannonConfig.scene.eye,l=Math.hypot(e[0],e[1]-10,e[2]-40);gl.uniform3fv(U.nightEye,[-e[0]/l,(e[1]-10)/l,(e[2]-40)/l]);}
     const sun=shoreSun(state?.combatSeconds??0);
     gl.uniform3fv(U.sunDirection,sun);
     gl.uniform3fv(U.eyePosition,camera.eye);
     gl.uniform4fv(U.groundPlane,[0,1,0,10000]);environment(state,time);
-    moon(camera,w,h);
+    if(nf?.mode===1)moon(camera,w,h);
     smokeColumns(time,camera);
     if(state&&Fleet.bossKind(Fleet.boss,state.round)==='kraken'&&!state.sunk?.[Fleet.boss])krClimb(state,state.fleetSeconds,false);/* 성벽 뒤(바다)에서 솟음 → 성벽이 앞(겹침 규칙) */
     drawDriftingWreckage(state,time);
     iceWall(camera,w,h,time,sun);
     if(state&&Fleet.bossKind(Fleet.boss,state.round)==='kraken'&&!state.sunk?.[Fleet.boss])krClimb(state,state.fleetSeconds,true);/* V1786 C 사용자: 성벽 위로 올라와 앞면에 걸친 부분은 성벽보다 앞 */
-    fleet(state);
+    fleet(state,weatherCamera);
     const krakenFight=!!state?.bossPhase&&Fleet.bossKind(Fleet.boss,state.round)==='kraken';
     gl.uniform4fv(U.groundPlane,[0,1,0,10000]);if(state){glow(1);for(const p of state.playerShots)if(p.alive)projectile('player',p.pos,p.radius,time,p);for(const p of state.enemyShots)if(p.alive){incomingShadow(p,krakenFight);projectile(p.kind,p.pos,p.visualRadius||p.radius,time,p,state.combatSeconds-(p.hitAt??-Infinity));if(p.fromCannon&&p.kind==='rocket'&&p.age<p.launchSeconds+.5&&p.previous)sparks(p,time);}glow(0);}
     combatEffects(state,time);
@@ -580,6 +630,10 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     const fallW=R.transform({translation:[0,drop,0]});
     const barrel=k?R.multiply(pose.barrel,R.transform({translation:[0,-.22*k,0]})):pose.barrel;
     const muzzleWorld=R.multiply(fallW,R.multiply(barrel,rig.barrelBasis));
+    if(weatherCamera){
+     addWeatherShape(weatherCamera,R.multiply(fallW,chassis),cannonWeatherBody);
+     addWeatherShape(weatherCamera,barrel,cannonWeatherBarrel);
+    }
     // Draw the flash first so the recoiling barrel and its lip can cover it.
     if(shotEffect?.flashAge>=0)muzzleFx(muzzleWorld,camera,w,h,shotEffect.flashAge);
     if(drop)gl.uniform4fv(U.groundPlane,[0,1,0,-((cannonOrigin||cannonStart())[1]-.05)]);
@@ -598,7 +652,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     gl.uniform1f(U.enhancementGlow,0);glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);
     lastAim={target,muzzle:pose.muzzle,pivot:pose.pivot,yaw:pose.yaw,pitch:pose.pitch,projectedTarget:M.project(camera.vp,target)};return lastAim;
    }
-   canvas.addEventListener('webglcontextlost',lost);return{render,dispose,throwOrigin,actorShape,radiusForWeapon,hitFlyingShip,canAimAtShip,aimAtShip,playerProjectileRadius,poseForTarget:cannonPose,muzzleForShot,cannonStart,kick,setCannon:(pos,heading)=>{steer(pos,heading);cannonOrigin=pos?[...pos]:null;},groundAt(u,v,y){const r=M.ray(M.camera((canvas.width||800)/(canvas.height||450)),u,v),d=r.to.map((x,i)=>x-r.from[i]);if(Math.abs(d[1])<1e-9)return null;const t=(y-r.from[1])/d[1];return r.from.map((x,i)=>x+d[i]*t);},aimAt,shotPoint,isWaterAim,projectWorld:point=>M.project(M.camera((canvas.width||800)/(canvas.height||450)).vp,point),aim:()=>lastAim,stats:()=>({drawCalls,fleetCount:Fleet.count,boatParts:boatParts.length,weaponModels:Object.keys(weaponParts),roundOneHoleCount:arena.holes.length,approachingMoles:0,ascendingBonusTargets:false,coverRockCount:arena.rocks.length,environmentTechnique:"portrait 3D round scenes with animated beach ocean and seven themed effects",roundBackgrounds:8,activeEffects:effects.length,appearanceStyles:['bald',...AP.styles],cannonParts:cannonParts.length,moleParts:moleParts.length,gpuBuffers:buffers.length})};
+   canvas.addEventListener('webglcontextlost',lost);return{render,dispose,weatherColliders:()=>weatherShapes,throwOrigin,actorShape,radiusForWeapon,hitFlyingShip,canAimAtShip,aimAtShip,playerProjectileRadius,poseForTarget:cannonPose,muzzleForShot,cannonStart,kick,setCannon:(pos,heading)=>{steer(pos,heading);cannonOrigin=pos?[...pos]:null;},groundAt(u,v,y){const r=M.ray(M.camera((canvas.width||800)/(canvas.height||450)),u,v),d=r.to.map((x,i)=>x-r.from[i]);if(Math.abs(d[1])<1e-9)return null;const t=(y-r.from[1])/d[1];return r.from.map((x,i)=>x+d[i]*t);},aimAt,shotPoint,isWaterAim,projectWorld:point=>M.project(M.camera((canvas.width||800)/(canvas.height||450)).vp,point),aim:()=>lastAim,stats:()=>({drawCalls,fleetCount:Fleet.count,boatParts:boatParts.length,weaponModels:Object.keys(weaponParts),roundOneHoleCount:arena.holes.length,approachingMoles:0,ascendingBonusTargets:false,coverRockCount:arena.rocks.length,environmentTechnique:"portrait 3D round scenes with animated beach ocean and seven themed effects",roundBackgrounds:8,activeEffects:effects.length,appearanceStyles:['bald',...AP.styles],cannonParts:cannonParts.length,moleParts:moleParts.length,gpuBuffers:buffers.length})};
   }catch(e){dispose();throw e;}
  }
  MG.PangCannonRenderer={create};
