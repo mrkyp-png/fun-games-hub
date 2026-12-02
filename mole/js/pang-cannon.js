@@ -468,7 +468,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    updateHUD();
   }
   function pause(){if(!game||!game.pause())return;countdownVoice.pause();count.hidden=true;reticle.hidden=true;accum=0;last=0;controls.reset();pauseMenu();audio();}
-  function pauseMenu(){lastPhase='PAUSED';modal(t('일시정지','PAUSED'),'',[[t('▶ 계속하기','▶ Continue'),()=>{if(game.resume()){accum=0;last=0;hide();lastPhase='';updatePhase();audio();}}],[t('광장 복귀','Back to plaza'),()=>modal(t('게임을 그만할까요?','Leave this game?'),t('진행 중인 게임의 보상은 지급되지 않아요.','An unfinished game will not receive a reward.'),[[t('나가기','Leave'),close],[t('취소','Cancel'),pauseMenu]])]]);}
+  function pauseMenu(){lastPhase='PAUSED';modal(t('일시정지','PAUSED'),'',[[t('▶ 계속하기','▶ Continue'),()=>{if(game.resume()){accum=0;last=0;hide();lastPhase='';updatePhase();audio();}}],[t('그만하기','Quit'),close]]);}
   let celebration=null;
   function clearCelebration(){
    celebration?.remove();
