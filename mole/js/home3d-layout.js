@@ -89,14 +89,22 @@
   /* V1876 C 사용자: 걸을 때 몸·모자 챙이 건물에 파묻힘 → 두더지 = 반지름 MOLE_R 원. 상점·리듬팡 막는 상자 = plaza.glb 에서 잰 실제 벽(상점 옆 2.32·앞뒤 1.0, 리듬팡 스피커 포함 옆 2.9·앞뒤 1.29) */
   const MOLE_R = 0.42, WALL = { shop: [2.32, 1.0], rhythm: [2.9, 1.29] };
   function boxHalf(s) { const w = WALL[s.id]; return w ? [w[0] + MOLE_R, w[1] + MOLE_R] : [s.halfWidth + .4, s.halfDepth + .4]; }
+  function siteBlocks(s,x,z) {
+    if(s.id==='mole'){
+      const dx=x-s.x,dz=z-s.z;
+      // Cabinet rim and the mallet hanging on its right, measured in the arcade model.
+      const side=.57*ARCADE_K+MOLE_R;
+      return (Math.abs(dx)<side && Math.hypot(dx,dz)<s.body+MOLE_R) ||
+        (dx>=side && dx<.82*ARCADE_K+MOLE_R && Math.abs(dz)<.22*ARCADE_K+MOLE_R);
+    }
+    if(!s.halfWidth)return Math.hypot(x-s.x,z-s.z)<s.body+MOLE_R;
+    const p=doorCoordinates(s,x,z),h=boxHalf(s);
+    return Math.abs(p.side)<h[0] && Math.abs(p.along)<h[1] && !doorCorridor(s,x,z);
+  }
   function allowed(x, z) {
     { const isl = islandAt(x, z); if (isl) return islandWalkable(isl, x, z) && !SITES.some(s=>s.island&&Math.hypot(x-s.x,z-s.z)<s.body+MOLE_R); }
     if ((Math.hypot(x, z) > WALK_R && !onBeach(x, z)) || Math.hypot(x, z) < HOLE_R) return false;
-    return !SITES.some((s) => {
-      if(!s.halfWidth) return Math.hypot(x-s.x,z-s.z)<s.body+MOLE_R;
-      const p=doorCoordinates(s,x,z), h=boxHalf(s);
-      return Math.abs(p.side)<h[0] && Math.abs(p.along)<h[1] && !doorCorridor(s,x,z);
-    }) && !RIDES.some((s) => Math.hypot(x - s.x, z - s.z) < s.body + MOLE_R) && Math.hypot(x - DISCO.x, z - DISCO.z) >= DISCO.body + MOLE_R;
+    return !SITES.some(s => siteBlocks(s,x,z)) && !RIDES.some((s) => Math.hypot(x - s.x, z - s.z) < s.body + MOLE_R) && Math.hypot(x - DISCO.x, z - DISCO.z) >= DISCO.body + MOLE_R;
   }
   /* V1875 C 사용자: 날아서 내려올 때 건물·기구를 통과함 → 하늘에서도 건물은 꼭대기 높이까지 꽉 찬 덩어리. 높이 = plaza.glb 등 모델에서 잰 값(+여유) */
   const SOLID_TOP = { mole: 5.5, rhythm: 5.4, shop: 4.95, board: 4.05, neonSnake: 4.05, pangCannon: 3.6, board2: 5.0 };
@@ -104,10 +112,7 @@
     let best = null;
     for (const s of SITES) {
       const top = SOLID_TOP[s.id]; if (!top) continue;
-      let hit;
-      if (!s.halfWidth) hit = Math.hypot(x - s.x, z - s.z) < s.body + MOLE_R;
-      else { const p = doorCoordinates(s, x, z), h = boxHalf(s); hit = Math.abs(p.side) < h[0] && Math.abs(p.along) < h[1] && !doorCorridor(s, x, z); }
-      if (hit && (!best || top > best.top)) best = { top, x: s.x, z: s.z };
+      if (siteBlocks(s,x,z) && (!best || top > best.top)) best = { top, x: s.x, z: s.z };
     }
     if (Math.hypot(x - DISCO.x, z - DISCO.z) < DISCO.body + MOLE_R && (!best || 3.85 > best.top)) best = { top: 3.85, x: DISCO.x, z: DISCO.z };
     return best;
