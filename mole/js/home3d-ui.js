@@ -105,7 +105,27 @@
     const spinBtn = el('button', 'h3-jump h3-oar h3-spin', wrap); spinBtn.type = 'button'; spinBtn.hidden = true; spinBtn.setAttribute('aria-label', 'spin'); el('span', 'h3-oar-ico', spinBtn).textContent = '💫';
     const bounceBtn = el('button', 'h3-jump h3-oar h3-bounce', wrap); bounceBtn.type = 'button'; bounceBtn.hidden = true; bounceBtn.setAttribute('aria-label', 'bounce'); el('span', 'h3-oar-ico h3-up', bounceBtn).textContent = '💨';
     spinBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (opts.onSpin) opts.onSpin(); });
-    bounceBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (opts.onBounce) opts.onBounce(); });
+    let bouncePointer = null;
+    function releaseBounce() {
+      if (bouncePointer === null) return;
+      bouncePointer = null;
+      if (opts.onBounceRelease) opts.onBounceRelease();
+    }
+    bounceBtn.addEventListener('pointerdown', (e) => {
+      if (bouncePointer !== null || e.button !== 0) return;
+      e.preventDefault();
+      bouncePointer = e.pointerId;
+      bounceBtn.setPointerCapture(e.pointerId);
+      if (opts.onBounce) opts.onBounce();
+    });
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+      bounceBtn.addEventListener(event, (e) => { if (e.pointerId === bouncePointer) releaseBounce(); });
+    }
+    bounceBtn.addEventListener('click', (e) => {
+      if (e.detail !== 0 || bouncePointer !== null) return;
+      if (opts.onBounce) opts.onBounce();
+      if (opts.onBounceRelease) opts.onBounceRelease();
+    });
     const loading = el('div', 'h3-loading', wrap); loading.setAttribute('role', 'status');
     const retry = el('button', 'h3-loading h3-retry', wrap); retry.type = 'button'; retry.hidden = true;
     // 설정·아이템·메일함은 자체 닫기 없이 아래 다이얼패드로 닫던 화면 — 광장이 그 자리를 덮으므로 대신 닫기
@@ -182,7 +202,7 @@
         if (on) for (const k in dots) dots[k].hidden = true;
       },
       setJumpMode(label) { jumpBtn.classList.toggle('is-enter', !!label); if (enterLbl.textContent !== (label || '')) enterLbl.textContent = label || ''; },
-      setEnabled(on) { input.setEnabled(on); drawKnob(); },
+      setEnabled(on) { if (!on) releaseBounce(); input.setEnabled(on); drawKnob(); },
       setLoading(text) { loading.hidden = !text; loading.textContent = text || ''; },
       setMailDot(on) { mailDot.hidden = !on; },
       /* V1653 C 사용자: 게시판 아래 손(로딩 화면 손과 같은 👆) — 눌러라 느낌, 칸 누르면 손이 그 칸을 누름 */
@@ -199,7 +219,14 @@
       /* 한 번 지나가고 사라짐(V1659 C 사용자: 각각 10분에 한 번) */
       setDeep(kind, p) { const im = deepImg[kind]; if (!p) { im.hidden = true; return; } im.hidden = false; im.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%) rotate(' + p.rot + 'rad)'; im.style.opacity = p.op; if (p.w) im.style.width = p.w.toFixed(1) + 'px'; },
       setRowing(on) { oarBtn.hidden = !on; stick.hidden = !spinBtn.hidden; }, /* V1706 C: 배에서도 방향키(배 조종) */
-      setDiscoRide(on) { spinBtn.hidden = !on; bounceBtn.hidden = !on; stick.hidden = !!on; },
+      setDiscoRide(on, flying = false, finished = false) {
+        if (!on) releaseBounce();
+        spinBtn.hidden = !on;
+        bounceBtn.hidden = !on;
+        stick.hidden = !!on;
+        jumpBtn.disabled = !!flying;
+        spinBtn.disabled = !!finished;
+      },
       setJumpLabel(text) { jumpBtn.setAttribute('aria-label', text); },
       showOffer(text, yes, no, cb) { offerTxt.textContent = text; offerYes.textContent = yes; offerNo.textContent = no; offerCb = cb; offer.hidden = false; },
       hideOffer() { offer.hidden = true; offerCb = null; },

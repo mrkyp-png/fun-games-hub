@@ -4,6 +4,17 @@
 (function (root) {
   'use strict';
   const DISCO_HEART_CHANCE = .03;
+  const DISCO_FLIGHT_HEIGHT = 24;
+  const DISCO_DURATION_SECONDS = 20;
+
+  function discoFlightStep(height, velocity, pressing, dt) {
+    velocity = pressing ? Math.min(9, velocity + 22 * dt) : Math.max(-23, velocity - 15 * dt);
+    if (!pressing && height < 2.5) velocity = Math.max(velocity, -4 - 6 * height);
+    const next = Math.max(0, Math.min(DISCO_FLIGHT_HEIGHT, height + velocity * dt));
+    if (next === 0 || next === DISCO_FLIGHT_HEIGHT) velocity = 0;
+    return { height: next, velocity };
+  }
+
   const PLAZA_GLB = 'assets/home3d/plaza.glb?v=1807-C'; // review/build-home-plaza.py (V1807 C: 뿅망치 빨간 머리 면 수 0.15→0.6, 만든 뒤 아래 후처리 다시 적용) (V1790 C: review/flatten-shop-lintel-v1790.cjs 로 상점 문 위 턱 평평하게)
   const MOLE_GLB = 'assets/characters-v1692/mole-clay-v47-smile.glb'; /* V1671 C: + Flap 동작·겨털 위치 */ /* V1670 C 사용자 확정: v44 손 다듬기(손가락 가늘게·손등 90%·손 133%·손가락 바깥으로·가운데 120%·앞 손가락 107%, review/slim-mole-thumb.py) */ // /* V1656 C 사용자: 기존 두더지로 되돌림(신규 Tripo 두더지는 노이즈·배 없음) — 기존 두더지를 다듬기로 */
   const PLAZA_COSTUME_GLB = 'assets/home3d/mole-arcade-repair.glb';
@@ -119,7 +130,8 @@
     }
     /* 날기·배: air = 공중 {y, vy, flapAt} / onBoat = 갑판 위 {u, w}(배 기준 좌표) / boardAt = 배에 오른 시각 / offer = 보상 창 */
     const deepLast = {}, deepRun = {}; /* 고래·메갈로돈: 마지막으로 다 돈 시각, 도는 중 시작 시각 */
-    let discoSpin = 0, discoLiftV = 0, discoT0 = -1, grip = 100, spinLeft = 12, bounceLeft = 3; /* discoT0 = 이번에 탄 시각(20초 도전) */ /* 디스코 팡팡: 더 도는 속도·튀는 속도 */
+    let discoSpin = 0, discoLiftV = 0, discoT0 = -1, grip = 100, spinLeft = 12, bounceLeft = 3;
+    let discoThrust = false, discoPostRide = false;
     let boatV = 0, rowSide = 1, wakeFx = [], wakeAt = 0; /* 배 속도(섬 둘레, 초당 거리)·물결 */
     let boatSteer = null; /* V1704 C: 방향키로 배 조종(배 위에서) */
     let camGround = 0; /* V1708 C: 서 있는 땅 높이(카메라) */
@@ -159,7 +171,7 @@
     function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; route = null; if (ui) ui.setEnabled(false); }
     function wake() {
       if (!ui) return;
-      ui.setEnabled(ready && (st.state === 'INTRO' || st.inputEnabled())); // 구멍 안: 시점 회전·점프만(이동은 move 에서 막음)
+      ui.setEnabled(!document.hidden && ready && (st.state === 'INTRO' || st.inputEnabled())); // 구멍 안: 시점 회전·점프만(이동은 move 에서 막음)
       last = 0;
       if (ready && !raf && api.renderAllowed() && !document.hidden) raf = requestAnimationFrame(frame);
     }
@@ -362,28 +374,81 @@
         wakeFx = wakeFx.filter((q) => time - q.at < 1.8);
         if (rd && (wakeFx.length || boatV)) rd.setSmoke(wakeFx.map((q) => { const k = (time - q.at) / 1.8; return { x: q.x, y: -0.55, z: q.z, r: q.big ? 0.25 + k * 0.9 * (0.6 + q.s) : 0.15 + k * 0.35 * (0.6 + q.s), a: (q.big ? 0.55 : 0.5) * (1 - k) }; /* 물결 작게(사용자: 배 안에 안 보이게) */ }));
         if (ui) ui.setRowing(!!(onBoat && !air));
-        { /* V1660 C 사용자: 디스코 팡팡 — 기본으로 천천히 돌고, 회전 버튼 = 더 빨리(서서히 줄어듦), 출렁이며 기울기, 점프 버튼 = 통 튐 */
-          const D = L.DISCO; discoSpin *= Math.exp(-dt * 0.5); D.yaw += (0.6 + discoSpin) * dt;
-          D.glowSpin = riding === 'disco' ? Math.max(0, (discoSpin - 0.3) / 1.5) : 0; D.glowBounce = Math.max(0, (D.glowBounce || 0) - dt * 1.6); /* V1666 C: 불빛 세기(돌기·튀기) */
-          D.tiltDir = time * 1.1; D.tilt = (0.05 + 0.025 * Math.min(1, discoSpin / 3)) * (0.7 + 0.3 * Math.sin(time * 2.3));
-          let landed = false; if (D.lift > 0 || discoLiftV > 0) { discoLiftV -= 9.5 * dt; D.lift = Math.max(0, D.lift + discoLiftV * dt); if (D.lift === 0) { discoLiftV = 0; landed = true; } }
-          if (riding === 'disco') { const se = rd.seat('disco'); view.x = se.x; view.z = se.z; view.heading = se.heading; seatY = se.y + 0.02; } /* V1665 C 사용자: 튈 때 발이 바닥에 박히지 않게 — 상판을 옮긴 뒤 같은 프레임에 자리 다시 잡음 */
-          /* V1661 C 사용자: 떨어뜨리기 놀이 — 아주 빨리 돌면(원심력) 또는 돌면서 튀었다 내려앉으면 두더지가 밖으로 튕겨 나감 */
-          if (riding === 'disco' && discoT0 < 0) { discoT0 = time; grip = 100; spinLeft = 12; bounceLeft = 3; } if (riding !== 'disco' && !air) discoT0 = -1; /* V1667 C 사용자: 버티는 힘 100, 20초 동안 회전 12번·점프 3번 */
-          const left = riding === 'disco' ? Math.max(0, 20 - (time - discoT0)) : 0;
-          if (riding === 'disco') { grip -= Math.max(0, discoSpin - 2) ** 2 * 3 * dt; if (discoSpin < 1) grip = Math.min(100, grip + 15 * dt); if (landed) grip -= discoSpin * 5; } /* 빨리 돌수록 힘 빠짐, 천천히면 다시 참, 돌며 튀었다 내려앉으면 크게 빠짐 */
-          if (ui && ui.setTimer) ui.setTimer(riding === 'disco' && left > 0 ? [Math.ceil(left), Math.max(0, Math.round(grip)), spinLeft, bounceLeft] : null);
-          /* V1662 C 사용자: 잘 안 떨어지게 — 거의 최고 속도로 돌거나, 빠르게 돌면서 튀었다 내려앉을 때 가끔 */
-          if (riding === 'disco' && grip <= 0) {
-            // Roll once when this ride ends.
+        {
+          const D = L.DISCO;
+          if (riding === 'disco' && discoT0 < 0) {
+            discoT0 = time;
+            discoPostRide = false;
+            discoThrust = false;
+            grip = 100;
+            spinLeft = 12;
+            bounceLeft = 3;
+          } else if (riding !== 'disco' && !air) {
+            discoT0 = -1;
+          }
+          const left = riding === 'disco' ? Math.max(0, DISCO_DURATION_SECONDS - (time - discoT0)) : 0;
+          if (riding === 'disco' && left === 0) discoPostRide = true;
+          discoSpin *= Math.exp(-dt * 0.5);
+          D.yaw += (0.6 + discoSpin) * dt * (discoPostRide ? 0.5 : 1);
+          D.glowSpin = riding === 'disco' ? Math.max(0, (discoSpin - 0.3) / 1.5) : 0;
+          D.glowBounce = Math.max(0, (D.glowBounce || 0) - dt * 1.6);
+          D.tiltDir = time * 1.1;
+          D.tilt = (0.05 + 0.025 * Math.min(1, discoSpin / 3)) * (0.7 + 0.3 * Math.sin(time * 2.3));
+
+          let bounceLanded = false;
+          if (riding === 'disco' && discoPostRide) {
+            if (discoThrust || D.lift > 0 || discoLiftV !== 0) {
+              const flight = discoFlightStep(D.lift, discoLiftV, discoThrust, dt);
+              D.lift = flight.height;
+              discoLiftV = flight.velocity;
+            }
+          } else if (D.lift > 0 || discoLiftV > 0) {
+            discoLiftV -= 9.5 * dt;
+            D.lift = Math.max(0, D.lift + discoLiftV * dt);
+            if (D.lift === 0) {
+              discoLiftV = 0;
+              bounceLanded = true;
+            }
+          }
+          if (riding === 'disco') {
+            const seat = rd.seat('disco');
+            view.x = seat.x;
+            view.z = seat.z;
+            view.heading = seat.heading;
+            seatY = seat.y + 0.02;
+            if (!discoPostRide) {
+              grip -= Math.max(0, discoSpin - 2) ** 2 * 3 * dt;
+              if (discoSpin < 1) grip = Math.min(100, grip + 15 * dt);
+              if (bounceLanded) grip -= discoSpin * 5;
+            }
+          }
+          if (ui && ui.setTimer) {
+            ui.setTimer(riding === 'disco' && left > 0 ? [Math.ceil(left), Math.max(0, Math.round(grip)), spinLeft, bounceLeft] : null);
+          }
+          if (riding === 'disco' && !discoPostRide && grip <= 0) {
             if (left > 0 && MG.Economy && Math.random() < DISCO_HEART_CHANCE) {
               MG.Economy.addHearts(1);
               refreshHud();
               if (ui.toast) ui.toast(root.FGH.I18N.lang === 'ko' ? '하트 +1!' : 'Heart +1!');
             }
-            const se = rd.seat('disco'), ox = se.x - D.x, oz = se.z - D.z, ol = Math.hypot(ox, oz) || 1, sp = 3.2 + discoSpin * 0.6;
-            riding = null; view.x = se.x; view.z = se.z; air = { y: se.y, vy: 3.5, vx: ox / ol * sp, vz: oz / ol * sp, flapAt: -9 }; discoSpin *= 0.4; ui.input.reset(); }
-          if (ui && ui.setDiscoRide) ui.setDiscoRide(riding === 'disco'); }
+            const seat = rd.seat('disco');
+            const ox = seat.x - D.x, oz = seat.z - D.z, distance = Math.hypot(ox, oz) || 1;
+            const speed = 3.2 + discoSpin * 0.6;
+            discoThrust = false;
+            discoPostRide = true;
+            riding = null;
+            view.x = seat.x;
+            view.z = seat.z;
+            air = { y: seat.y, vy: 3.5, vx: ox / distance * speed, vz: oz / distance * speed, flapAt: -9 };
+            discoSpin *= 0.4;
+            ui.input.reset();
+          }
+          if (ui && ui.setDiscoRide) {
+            const ridingDisco = riding === 'disco';
+            const finished = ridingDisco && discoPostRide;
+            ui.setDiscoRide(ridingDisco, finished && (D.lift > 0 || discoLiftV > 0 || discoThrust), finished);
+          }
+        }
         if (ui && ui.setDeep && rd && rd.vp()) { /* V1660 C 사용자: 1000m 고래·2000m 메갈로돈 — 아주 천천히 나타나 섬 둘레를 10분에 한 바퀴(시계 방향) 돌고 사라짐, 둘은 다른 둘레(겹침 없음) */
           const alt = air ? air.y : 0, c = document.querySelector('#home3d .h3-canvas'), cr = c && c.getBoundingClientRect();
           const qi = MG.Home3DRenderer.project(rd.vp(), [0, -0.8, 0]); /* 섬 가운데 화면 자리 — 높이 날면 섬이 점이라 화면 기준 원(사용자: 섬과 겹치지 않게) */
@@ -435,10 +500,10 @@
       if (camLift > 0.05) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camLift, dist: (cv.dist || 7.5) + camLift * 0.9, pitch: Math.min(1.3, cv.pitch + camLift * 0.015), far: 80 + camLift * 4 });
       if (riding === 'disco') {
         const D = L.DISCO;
-        cv = { ...cv, rideCamera: {
-          eyeY: seatY + 1.47 - D.lift * .25,
-          pitch: .11 + D.tilt * .35 * Math.cos(D.tiltDir - view.heading)
-        } };
+        const seatPitch = 0.11 + D.tilt * 0.35 * Math.cos(D.tiltDir - view.heading);
+        const lookDown = discoPostRide ? 1 - Math.exp(-D.lift / 4.5) : 0;
+        const eyeY = seatY + 1.47 - (discoPostRide ? 0 : D.lift * 0.25);
+        cv = { ...cv, rideCamera: { eyeY, pitch: seatPitch + (1.45 - seatPitch) * lookDown } };
       }
       rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO' })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
       if (revealFrame && rd.active()) { revealFrame = false; ui.frameReady(); }
@@ -517,11 +582,31 @@
         onMailChanged() { refreshHud(); badges = claimables(MG); ui.setMailDot(badges.includes('mail')); },
         onClose() { if (st.state === 'FEATURE') opts.homeAction('home'); },
         onExit() { if (dockIsland && onBoat) disembark(); else exitArcade(); },
-        onSpin() { if (riding === 'disco' && spinLeft > 0) { spinLeft--; discoSpin = Math.min(6, discoSpin + 0.6); grip -= 2; } }, /* V1667 C: 20초에 12번까지, 한 번 = 버티는 힘 -2 */ /* V1662 C: 잘 안 떨어지게 0.9 → 0.6 */ /* V1660 C: 팡팡 회전 버튼 = 누를수록 빨리 */
-        onBounce() { if (riding === 'disco' && bounceLeft > 0 && L.DISCO.lift <= 0.01) { bounceLeft--; discoLiftV = 4.2; L.DISCO.glowBounce = 1.4; grip -= 6; } }, /* 20초에 3번까지, 한 번 = -6 */ /* 팡팡 점프 버튼 = 통 튀어 오름(땅에 있을 때) */
+        onSpin() { if (riding === 'disco' && !discoPostRide && spinLeft > 0) { spinLeft--; discoSpin = Math.min(6, discoSpin + 0.6); grip -= 2; } },
+        onBounce() {
+          if (riding !== 'disco') return;
+          if (discoPostRide) {
+            discoThrust = true;
+            discoLiftV = Math.max(4.5, discoLiftV);
+            L.DISCO.glowBounce = 1.4;
+            return;
+          }
+          if (bounceLeft <= 0 || L.DISCO.lift > 0.01 || discoLiftV > 0) return;
+          bounceLeft--;
+          discoLiftV = 4.2;
+          L.DISCO.glowBounce = 1.4;
+          grip -= 6;
+        },
+        onBounceRelease() { discoThrust = false; },
         onRow() { if (onBoat && !air) { boatV = Math.min(4.2, boatV + 0.7); MG.Home3DLayout.BOAT.kick = (rowSide = -rowSide) * 0.08; } }, /* V1657 C: 노 한 번 = 속도 +0.7(최대 4.2), 좌우로 번갈아 기울기 */
         onJump() {
           if (doorEntry) return;
+          if (riding === 'disco') {
+            if (discoPostRide && (L.DISCO.lift > 0 || discoLiftV > 0 || discoThrust)) return;
+            discoPostRide = true;
+            discoThrust = false;
+            discoT0 = -1;
+          }
           if (riding) { const rdd = riding === 'disco' ? L.DISCO : L.RIDES.find((x) => x.id === riding), e = L.rideExit(rdd); riding = null; view.x = e.x; view.z = e.z; view.heading = Math.atan2(-e.x, -e.z); jumpAt = time; return; } // 앞으로 뛰어내림
           if (nearRide && st.inputEnabled() && !jumping()) { riding = nearRide.id; route = null; ui.input.reset(); return; } // 뛰어올라 탐
           if (inside) { if (inside.phase === 'in' && st.inputEnabled()) opts.startGame(); return; } // 게임기 안 = 시작 // 사용자: 라운드 지도 없이 바로 시작

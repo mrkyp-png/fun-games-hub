@@ -13,7 +13,7 @@
     const backImgs = [];
     const frontImgs = [];
     const shadows = [];
-    const targetCells = new Map();
+    const cellsWithHoles = new Map();
 
     function place(parent, cls, sprite, sp, list) {
       const img = document.createElement('img');
@@ -55,7 +55,7 @@
       art.src = 'assets/checkerboard-v1590/cell-' + (gridSize === 3 && !control ? sp.regionId : (cell.dataset.checkerTone === 'dark' ? 1 : 0)) + '.webp';
       if (available.has(sp.regionId)) {
         cell.appendChild(art);
-        targetCells.set(tileOffset + sp.regionId, cell);
+        cellsWithHoles.set(tileOffset + sp.regionId, cell);
       }
       cell.style.left = (sp.col * 100 / gridSize) + '%';
       cell.style.top = (sp.row * 100 / gridSize) + '%';
@@ -76,20 +76,20 @@
     });
     applySeason(season);
 
-    function setHitTargets(regions) {
-      targetCells.forEach((cell, id) => cell.classList.toggle('is-hit-target', regions.has(id)));
+    function setTargetRims(regions) {
+      cellsWithHoles.forEach((cell, id) => cell.classList.toggle('is-hammer-target', regions.has(id)));
     }
 
     function clear() {
       backImgs.concat(frontImgs, shadows).forEach((img) => img.remove());
       backImgs.length = 0;
       frontImgs.length = 0;
-      targetCells.clear();
+      cellsWithHoles.clear();
     }
 
     // 피버타임 나이트 구멍(사용자 지정) — 보드 슬라이딩 시작 시 'night', 복귀 시작 시
     // 라운드 시즌으로 전환(game.js swapBoardPositions 에서 호출).
-    return { clear, setSeason: applySeason, setHitTargets };
+    return { clear, setSeason: applySeason, setTargetRims };
   }
 
   const api = { create };

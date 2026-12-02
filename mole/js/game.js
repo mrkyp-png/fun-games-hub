@@ -48,7 +48,6 @@
     if (!el) return;
     el.classList.remove('mole-board--spring', 'mole-board--summer', 'mole-board--autumn', 'mole-board--winter');
     el.classList.add('mole-board--' + roundSeason());
-    el.classList.toggle('mole-board--soft-floor', currentChapter() === 1);
   }
   // 챕터별 날씨(사용자 지정: 챕터6 라운드1~10=비, 챕터9 라운드1~10=눈) + 챕터6은 흐린 날씨라
   // 하늘 쪽 구름도 추가(사용자: "흐린날씨에는 구름이 많고"). 매 라운드 시작마다 호출(멱등).
@@ -1338,7 +1337,7 @@
     if (resumable && !state.introActive && !state.paused) {
       state.paused = true;
       state.pausedByMenu = true;
-      updateBoardHitTargets(new Set());
+      setHammerTargetRims(new Set());
     }
     var mm = document.getElementById('more-menu');
     mm.classList.toggle('mm-paused', resumable);
@@ -2221,6 +2220,26 @@
     if (state.ended) return;
     syncPops();
 
+    // 구멍별 버튼 hot: 그 구멍에 타겟(방해물 아님)이 떠 있으면 빛낸다 (스펙 §2.3).
+    // 알리 펀치 무적 중엔 방해물도 안전한 타격 대상이 되므로 타겟과 동일하게 hot 표시.
+    const invincibleNow = alipunchInvincible();
+    const moleRegions = new Set();
+    const safeAnimalRegions = new Set(); // 무적 중 안전해진 동물 — hot 색을 노랑으로(사용자 지정)
+    const bombRegions = new Map(); // 폭탄 든 두더지가 뜬 구멍 → 'normal'|'strong' (다이얼패드 표시용, 사용자 지정)
+    state.scheduler.getActivePops().forEach((p) => {
+      // 저글 보너스 유도용으로 죽은 뒤에도 잠깐 hot 을 켜뒀었는데, 2·3타 두더지가 살아서
+      // 켜진 것과 구분이 안 돼 헷갈린다는 지적(사용자 지정) — 죽으면(dying) 바로 꺼짐.
+      // 저글 보너스 자체(점수)는 spawn-scheduler.js resolveOne() 쪽 판정이라 안 건드림, 화면
+      // 힌트만 없어짐(터치 물결 애니메이션이 끝나면 바로 사라짐).
+      // p.dying 은 최종 타격 후 SINK_DELAY(0.17s, 망치 스윙 도달 싱크용)가 지나야 켜져서, 그동안
+      // hot 표시가 안 꺼져 "성공했는데 늦게 없어진다"는 지적(사용자 지정) — sinkIn>0(최종 타격은
+      // 이미 등록됨, 침몰 대기 중)도 같이 걸러 타격 성공 즉시(다음 프레임) 꺼지게 한다.
+      if (p.dying || p.sinkIn > 0) return;
+      const et = p.good ? 'animal' : effectiveHitType(state.config, p.type); /* V1710 C 사용자: 일반 두더지(때리면 안 됨)는 버튼판 불 안 켬 */
+      if (et === 'mole') moleRegions.add(p.regionId);
+      else if ((invincibleNow || p.safeAlways) && et === 'animal') { moleRegions.add(p.regionId); safeAnimalRegions.add(p.regionId); }
+      if (p.bombKind) bombRegions.set(p.regionId, p.bombKind);
+    });
     for (let id = 0; id < GRID_SIZE * GRID_SIZE; id++) {
       sharedLaneControls.setCellHot(id, false, false); // V1716 C 사용자: 버튼 알림(아마추어 불빛·노말 주황 숫자) 모두 삭제
       sharedLaneControls.setBombIndicator(id, null); // V1717 C 사용자: 버튼판 폭탄 표시도 삭제(모든 모드)
@@ -2365,26 +2384,26 @@
   function syncPops() {
     const pops = state.scheduler.getActivePops();
     sharedPopElements.sync(pops);
-    if (state.order) return;
+    if (state.weapon !== 'hammer' || state.order) return;
 
     const targets = new Set();
-    if (!state.ended && !state.paused && !state.introActive && !state.feverTransitioning && !state.feverResultShown) {
+    if (!state.paused && !state.ended && !state.introActive && !state.feverTransitioning && !state.feverResultShown) {
       for (const pop of pops) {
-        if (pop.good || pop.bombKind || pop.dying || pop.killed || pop.sinkIn > 0 || pop.burstActive || pop.quakeAt) continue;
+        if (pop.good || pop.bombKind || pop.dying || pop.killed || pop.sinkIn > 0) continue;
         if (effectiveHitType(state.config, pop.type) === 'mole') targets.add(pop.regionId);
       }
     }
-    updateBoardHitTargets(targets);
+    setHammerTargetRims(targets);
   }
 
-  function updateBoardHitTargets(targets) {
-    state?.holeLayer?.setHitTargets(targets);
-    state?.feverHoles?.setHitTargets(targets);
+  function setHammerTargetRims(targets) {
+    state?.holeLayer?.setTargetRims?.(targets);
+    state?.feverHoles?.setTargetRims?.(targets);
   }
 
   // 모든 구멍 버튼의 hot 하이라이트를 끈다 (라운드 시작/시작 화면 복귀 시).
   function resetHot() {
-    updateBoardHitTargets(new Set());
+    setHammerTargetRims(new Set());
     if (!sharedLaneControls) return;
     for (let id = 0; id < GRID_SIZE * GRID_SIZE; id++) {
       sharedLaneControls.setCellHot(id, false);

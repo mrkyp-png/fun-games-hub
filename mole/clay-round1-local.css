@@ -98,31 +98,14 @@
   -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
   -webkit-mask-size:100% 100%; mask-size:100% 100%;
 }
-#game-screen.clay-round-one:not(.is-start):not(.gs-order) #mole-board.mole-board--soft-floor {
-  background:transparent;
-}
-#game-screen.clay-round-one:not(.is-start):not(.gs-order) #mole-board.mole-board--soft-floor .checkerboard-cell {
-  background-color:color-mix(in srgb,var(--checker-rim) 50%,transparent);
-}
-#game-screen.clay-round-one:not(.is-start):not(.gs-order) .checkerboard-cell.is-hit-target {
-  --hit-target-color:#ffdc59;
-}
-#game-screen.clay-round-one:not(.is-start):not(.gs-order):not(.gs-alipunch) .checkerboard-cell.is-hit-target::before {
-  content:''; position:absolute; pointer-events:none; z-index:2;
-}
-/* Standard hammer: light the tile frame, leaving the floor and opening alone. */
-#game-screen.clay-round-one:not(.is-start):not(.gs-order):not(.gs-laneskill) .checkerboard-cell.is-hit-target::before {
-  inset:0; border-radius:inherit;
-  box-shadow:inset 0 0 0 clamp(2px,.5vmin,4px) var(--hit-target-color);
-}
-/* Mjolnir and cannon: follow the opening in the perspective hole artwork. */
-#game-screen.clay-round-one:not(.is-start):not(.gs-order).gs-laneskill:not(.gs-alipunch) .checkerboard-cell.is-hit-target::before {
-  inset:52.5% 17.5% 19.5%; border-radius:50%;
-  box-shadow:0 0 0 clamp(2px,.5vmin,4px) var(--hit-target-color);
-}
-#game-screen.clay-round-one:not(.is-start):not(.gs-order).gs-alipunch .checkerboard-cell.is-hit-target {
-  --hit-target-fill:color-mix(in srgb,var(--hit-target-color) 34%,transparent);
-  background-image:linear-gradient(var(--hit-target-fill),var(--hit-target-fill));
+/* Tint the sculpted rim, preserving the dark opening and the tile outside it. */
+#game-screen.clay-round-one:not(.is-start):not(.gs-order):not(.gs-laneskill) .checkerboard-cell.is-hammer-target::before {
+  content:''; position:absolute; inset:0; pointer-events:none; z-index:2;
+  background:linear-gradient(#ffd02b 41%,#e1a500 72%,#b87f00 91%);
+  opacity:.88;
+  mask-image:radial-gradient(ellipse 44% 25% at 50% 66.5%,#000 95%,transparent 100%),
+    radial-gradient(ellipse 32.2% 14% at 50% 66.5%,#000 98%,transparent 100%);
+  mask-composite:exclude;
 }
 /* Keep existing cap artwork, palette and feedback. Only each cell frame matches the board. */
 #game-screen#game-screen.clay-round-one:not(.is-start) :is(.checkerboard-cell,.lane-button) { --checker-rim:#f3f3f3; border-radius:var(--cell-radius); }
