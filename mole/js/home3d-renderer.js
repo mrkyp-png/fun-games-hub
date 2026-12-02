@@ -386,12 +386,13 @@ vec3 plazaFarSea(vec3 ray){
 
  // Intersect the camera ray with the water plane, so crests stay in the world as the camera moves.
  vec2 surface=uEye.xz+ray.xz*(max(.05,uEye.y)/max(.002,down));
- float broad=farSeaRipple(dot(surface,vec2(.065,.11))-uTime*.8);
- float detail=farSeaRipple(dot(surface,vec2(-.17,.26))-uTime*1.35);
- float ripples=.67*broad+.33*detail;
- float detailFade=smoothstep(.0015,.018,down);
+ float rippleA=farSeaRipple(dot(surface,vec2(.19,.28))-uTime*.56);
+ float rippleB=farSeaRipple(dot(surface,vec2(-.38,.22))-uTime*.74);
+ float rippleC=farSeaRipple(dot(surface,vec2(.57,-.31))-uTime*.91);
+ float ripples=.38*rippleA+.34*rippleB+.28*rippleC;
+ float detailFade=smoothstep(.002,.032,down);
  vec3 rippleColor=mix(vec3(.34,.49,.62),vec3(.19,.29,.45),night);
- water+=ripples*rippleColor*(.13+.12*(1.-haze))*detailFade;
+ water+=ripples*rippleColor*.075*detailFade;
 
  vec2 towardSun=normalize(uSun.xz+vec2(.00001));
  vec2 heading=normalize(ray.xz+vec2(.00001));
@@ -401,7 +402,7 @@ vec3 plazaFarSea(vec3 ray){
  float reach=mix(.025,.28,sunSize);
  float lengthFade=1.-smoothstep(reach*.45,reach,down);
  float glints=smoothstep(-.35,.7,ripples);
- water+=vec3(1.,.32,.13)*reflection*redSunReflection()*(.065+.24*glints)
+ water+=vec3(1.,.32,.13)*reflection*redSunReflection()*(.033+.105*glints)
   *smoothstep(.001,.011,down)*lengthFade;
  return clamp(water,0.,1.);
 }
