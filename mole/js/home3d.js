@@ -502,8 +502,9 @@
         const D = L.DISCO;
         const seatPitch = 0.11 + D.tilt * 0.35 * Math.cos(D.tiltDir - view.heading);
         const lookDown = discoPostRide ? 1 - Math.exp(-D.lift / 4.5) : 0;
+        const lean = discoPostRide ? 1 - Math.exp(-D.lift / 2.2) : 0;
         const eyeY = seatY + 1.47 - (discoPostRide ? 0 : D.lift * 0.25);
-        cv = { ...cv, rideCamera: { eyeY, pitch: seatPitch + (1.45 - seatPitch) * lookDown } };
+        cv = { ...cv, rideCamera: { eyeY, pitch: seatPitch + (1.35 - seatPitch) * lookDown, lean } };
       }
       rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO' })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
       if (revealFrame && rd.active()) { revealFrame = false; ui.frameReady(); }

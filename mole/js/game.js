@@ -2381,15 +2381,19 @@
     }
   }
 
+  const hammerRimImpacts = new WeakMap();
+
   function syncPops() {
     const pops = state.scheduler.getActivePops();
     sharedPopElements.sync(pops);
     if (state.weapon !== 'hammer' || state.order) return;
 
     const targets = new Set();
+    const impacted = hammerRimImpacts.get(state.scheduler);
     if (!state.paused && !state.ended && !state.introActive && !state.feverTransitioning && !state.feverResultShown) {
       for (const pop of pops) {
-        if (pop.good || pop.bombKind || pop.dying || pop.killed || pop.sinkIn > 0) continue;
+        // Hit resolution happens before the swing starts. Keep accepted hits lit until contact.
+        if (pop.good || pop.bombKind || (pop.dying && !pop.killed) || impacted?.has(pop.id)) continue;
         if (effectiveHitType(state.config, pop.type) === 'mole') targets.add(pop.regionId);
       }
     }
@@ -2738,6 +2742,14 @@
       if (r.ignored) return; // 연타 쿨다운 중 타격 — 점수·연출·콤보 변화 없음 (헛방도 아님)
       // V1703 C: 일반 두더지(good)는 언제나 때리면 안 되는 방해물(색깔 두더지와 같은 처리: 하트-1, 콤보 리셋)
       const effType = r.good ? 'animal' : effectiveHitType(cfg, r.type);
+      if (state.weapon === 'hammer' && effType === 'mole' && !r.bombKind && typeof r.done === 'boolean') {
+        let impacted = hammerRimImpacts.get(state.scheduler);
+        if (!impacted) {
+          impacted = new Set();
+          hammerRimImpacts.set(state.scheduler, impacted);
+        }
+        impacted.add(r.popId);
+      }
       // 폭탄(bombKind)은 항상 이 분기로 — V1430 C 사용자: 6라운드(reverseTarget)는 폭탄을 동물이 듦(두더지는 안 듦).
       if (effType === 'mole' || r.bombKind) {
         if (r.juggle) {

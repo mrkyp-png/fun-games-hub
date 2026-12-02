@@ -22,11 +22,15 @@
   }
 
   // ---------- 순수 계산(검사 가능) ----------
+  const DISCO_SEAT_RADIUS = 0.14;
+  const DISCO_OUTSIDE_RADIUS = 0.50;
   function camera(view, w, h) {
     if (view.rideCamera) {
-      const { eyeY, pitch } = view.rideCamera;
+      const { eyeY, pitch, lean = 0 } = view.rideCamera;
       const x = Math.sin(view.heading), z = Math.cos(view.heading);
-      const eye = [view.x + x * .15, eyeY, view.z + z * .15];
+      const edge = (DISCO_OUTSIDE_RADIUS - DISCO_SEAT_RADIUS) * root.MoleGame.Home3DLayout.DISCO.topS;
+      const lead = 0.15 + (edge - 0.15) * lean;
+      const eye = [view.x + x * lead, eyeY, view.z + z * lead];
       const focus = [eye[0] + x * Math.cos(pitch), eye[1] - Math.sin(pitch), eye[2] + z * Math.cos(pitch)];
       const projection = R.perspective(Math.PI / 3, w / h, .12, 170);
       return { eye, focus, vp: R.multiply(projection, R.lookAt(eye, focus)) };
@@ -966,7 +970,12 @@ void main(){
       buildSigns(lang, sites, t) { if (signs) signs.build(lang, sites, t); },
       // 탄 두더지 자리: 디스코 = 원판 가장자리(바깥을 봄), 바이킹 = 배 갑판(옆을 봄)
       seat(id) {
-        if (id === 'disco') { const M = discoTopMatrix(), p = R.point(M, [0.14, 0.07, 0]), c = R.point(M, [-0.2, 0.07, 0]); /* V1665 C 사용자: 꼬리·몸이 그릇 밖으로 안 나오게 안쪽(0.3 → 0.14) */ return { x: p[0], y: p[1], z: p[2], heading: Math.atan2(c[0] - p[0], c[2] - p[2]) }; } /* V1660 C: 상판 안쪽 가장자리, 가운데를 봄 */
+        if (id === 'disco') {
+          const matrix = discoTopMatrix();
+          const seat = R.point(matrix, [DISCO_SEAT_RADIUS, 0.07, 0]);
+          const outside = R.point(matrix, [DISCO_OUTSIDE_RADIUS, 0.07, 0]);
+          return { x: seat[0], y: seat[1], z: seat[2], heading: Math.atan2(outside[0] - seat[0], outside[2] - seat[2]) };
+        }
         const rd = rides.find((x) => x.id === id); if (!rd) return null;
         const M = rideMatrix(rd, performance.now() / 1000), loc = id === 'disco' ? [1.35, 0.2, 0] : [0.9, -2.5, 0], dir = id === 'disco' ? [1, 0, 0] : [0, 0, 1];
         const p = R.point(M, loc), q = R.point(M, [loc[0] + dir[0], loc[1] + dir[1], loc[2] + dir[2]]);
