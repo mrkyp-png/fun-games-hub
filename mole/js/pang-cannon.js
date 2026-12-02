@@ -257,7 +257,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    night.pulse=Math.max(0,night.pulse-dt*1.6);const lit=Math.max(night.pulse,clock<(night.flareUntil||0)?.75:0);night.el.style.setProperty('--lit',lit.toFixed(3));MG.PangCannonNightFx={on:1,lit,cx:c[0]/w,cy:c[1]/h};night.el.style.setProperty('--sweep',Math.sin(clock*.5).toFixed(3));
    const F=MG.PangCannonFleet;let n=0;for(let i=0;i<F.count;i++){if(s.sunk[i])continue;const b=F.sample(i,s.fleetSeconds||0,s.round);if(!b.visible)continue;const p=at([b.x,b.waterY+b.scale*.55,b.z]),e=at([b.x+b.scale*.5,b.waterY+b.scale*.55,b.z]);let l=night.lights[n];if(!l){l=document.createElement('i');l.className='ppc-lantern';night.el.appendChild(l);night.lights.push(l);}l.hidden=false;const size=Math.max(5,Math.min(30,Math.abs(e[0]-p[0])*1.1));l.style.left=p[0]+'px';l.style.top=p[1]+'px';l.style.width=l.style.height=size+'px';l.style.opacity=(.65+.35*Math.sin(clock*6+i*1.7)).toFixed(2);n++;}for(let k=n;k<night.lights.length;k++)night.lights[k].hidden=true;}
   function aimWeapon(aim,weapon){
-   if(!weapon.alive||weapon.age<weapon.launchSeconds)return null;
+   if(!weapon.alive||weapon.age<(weapon.targetableAt??weapon.launchSeconds))return null;
    if(weapon.kind==='ship'&&viewer.aimAtShip)return viewer.aimAtShip(aim,weapon,clock);
    const [u,v]=viewer.projectWorld(weapon.pos);
    const dx=(u-aim.u)*host.clientWidth,dy=(v-aim.v)*host.clientHeight;
@@ -468,7 +468,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    updateHUD();
   }
   function pause(){if(!game||!game.pause())return;countdownVoice.pause();count.hidden=true;reticle.hidden=true;accum=0;last=0;controls.reset();pauseMenu();audio();}
-  function pauseMenu(){lastPhase='PAUSED';modal(t('일시정지','PAUSED'),'',[[t('게임 재개','Resume'),()=>{if(game.resume()){accum=0;last=0;hide();lastPhase='';updatePhase();audio();}}],[t('광장 복귀','Back to plaza'),()=>modal(t('게임을 그만할까요?','Leave this game?'),t('진행 중인 게임의 보상은 지급되지 않아요.','An unfinished game will not receive a reward.'),[[t('나가기','Leave'),close],[t('취소','Cancel'),pauseMenu]])]]);}
+  function pauseMenu(){lastPhase='PAUSED';modal(t('일시정지','PAUSED'),'',[[t('▶ 계속하기','▶ Continue'),()=>{if(game.resume()){accum=0;last=0;hide();lastPhase='';updatePhase();audio();}}],[t('광장 복귀','Back to plaza'),()=>modal(t('게임을 그만할까요?','Leave this game?'),t('진행 중인 게임의 보상은 지급되지 않아요.','An unfinished game will not receive a reward.'),[[t('나가기','Leave'),close],[t('취소','Cancel'),pauseMenu]])]]);}
   let celebration=null;
   function clearCelebration(){
    celebration?.remove();

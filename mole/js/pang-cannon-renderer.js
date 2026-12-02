@@ -443,7 +443,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
    function aimAt(reticle,state,time=0,camera=currentCamera()){
     const ray=aimRay(reticle,camera);
     if(!state)return ray.to;
-    const hit=P.first(state.enemyShots.filter(p=>p.alive&&p.age>=p.launchSeconds).map(p=>({
+    const hit=P.first(state.enemyShots.filter(p=>p.alive&&p.age>=(p.targetableAt??p.launchSeconds)).map(p=>({
      t:p.kind==='ship'?hitFlyingShip(p,ray.from,ray.end,0,time):P.sphere(ray.from,ray.end,p.pos,p.radius)
     })));
     return hit?P.lerp(ray.from,ray.end,hit.t):shotPoint(reticle,null,camera);
