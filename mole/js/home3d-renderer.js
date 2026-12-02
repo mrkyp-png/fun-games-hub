@@ -23,6 +23,14 @@
 
   // ---------- 순수 계산(검사 가능) ----------
   function camera(view, w, h) {
+    if (view.rideCamera) {
+      const { eyeY, pitch } = view.rideCamera;
+      const x = Math.sin(view.heading), z = Math.cos(view.heading);
+      const eye = [view.x + x * .15, eyeY, view.z + z * .15];
+      const focus = [eye[0] + x * Math.cos(pitch), eye[1] - Math.sin(pitch), eye[2] + z * Math.cos(pitch)];
+      const projection = R.perspective(Math.PI / 3, w / h, .12, 170);
+      return { eye, focus, vp: R.multiply(projection, R.lookAt(eye, focus)) };
+    }
     const dist = (view.dist || 7.5) * (w < h ? 1 : 6.5 / 7.5), focus = [view.cx ?? view.x, view.fy || 1.35, view.cz ?? view.z]; /* cx·cz = 카메라만(두더지 위치와 따로) */ // dist·fy = 게임기 화면용(없으면 기본)
     const eye = [focus[0] + Math.sin(view.yaw) * Math.cos(view.pitch) * dist, focus[1] + Math.sin(view.pitch) * dist,
       focus[2] + Math.cos(view.yaw) * Math.cos(view.pitch) * dist];
@@ -863,7 +871,8 @@ void main(){
             { const keepLift = hatLiftN, keepShade = hatShadeK; hatLiftN = 0; hatShadeK = 1; /* V1864 C 사용자: 게임기 안착 두더지 = 모자 쓴 채(모히칸 안 나옴) */ for (const m of actor) draw(m, R.multiply(i2, w2[m.node]), R.palette(rig, w2, m.node), true); hatLiftN = keepLift; hatShadeK = keepShade; }
           }
         }
-        drawMole(); drawClouds();
+        if (!view.rideCamera) drawMole();
+        drawClouds();
         // Physical guide lights share the doorway depth; the original flat membrane is no longer drawn.
         gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);
         const nearGate=root.MoleGame.RhythmTunnel.approach(view,pose.y||0)>.78;if(nearGate&&!gateNear)gateEntryAt=now;gateNear=nearGate;
