@@ -3,6 +3,7 @@
    화면은 #game-screen 안 z-index 30(기존 홈 버튼판 위, 기능 화면 아래)에 깔린다. */
 (function (root) {
   'use strict';
+  const DISCO_HEART_CHANCE = .03;
   const PLAZA_GLB = 'assets/home3d/plaza.glb?v=1807-C'; // review/build-home-plaza.py (V1807 C: 뿅망치 빨간 머리 면 수 0.15→0.6, 만든 뒤 아래 후처리 다시 적용) (V1790 C: review/flatten-shop-lintel-v1790.cjs 로 상점 문 위 턱 평평하게)
   const MOLE_GLB = 'assets/characters-v1692/mole-clay-v47-smile.glb'; /* V1671 C: + Flap 동작·겨털 위치 */ /* V1670 C 사용자 확정: v44 손 다듬기(손가락 가늘게·손등 90%·손 133%·손가락 바깥으로·가운데 120%·앞 손가락 107%, review/slim-mole-thumb.py) */ // /* V1656 C 사용자: 기존 두더지로 되돌림(신규 Tripo 두더지는 노이즈·배 없음) — 기존 두더지를 다듬기로 */
   const PLAZA_COSTUME_GLB = 'assets/home3d/mole-arcade-repair.glb';
@@ -373,7 +374,13 @@
           if (riding === 'disco') { grip -= Math.max(0, discoSpin - 2) ** 2 * 3 * dt; if (discoSpin < 1) grip = Math.min(100, grip + 15 * dt); if (landed) grip -= discoSpin * 5; } /* 빨리 돌수록 힘 빠짐, 천천히면 다시 참, 돌며 튀었다 내려앉으면 크게 빠짐 */
           if (ui && ui.setTimer) ui.setTimer(riding === 'disco' && left > 0 ? [Math.ceil(left), Math.max(0, Math.round(grip)), spinLeft, bounceLeft] : null);
           /* V1662 C 사용자: 잘 안 떨어지게 — 거의 최고 속도로 돌거나, 빠르게 돌면서 튀었다 내려앉을 때 가끔 */
-          if (riding === 'disco' && grip <= 0) { if (left > 0 && MG.Economy) { MG.Economy.addHearts(1); refreshHud(); if (ui.toast) ui.toast(root.FGH.I18N.lang === 'ko' ? '하트 +1!' : 'Heart +1!'); } /* V1667 C: 버티는 힘 0 = 떨어짐(운 없음), 20초 안이면 하트 +1 */
+          if (riding === 'disco' && grip <= 0) {
+            // Roll once when this ride ends.
+            if (left > 0 && MG.Economy && Math.random() < DISCO_HEART_CHANCE) {
+              MG.Economy.addHearts(1);
+              refreshHud();
+              if (ui.toast) ui.toast(root.FGH.I18N.lang === 'ko' ? '하트 +1!' : 'Heart +1!');
+            }
             const se = rd.seat('disco'), ox = se.x - D.x, oz = se.z - D.z, ol = Math.hypot(ox, oz) || 1, sp = 3.2 + discoSpin * 0.6;
             riding = null; view.x = se.x; view.z = se.z; air = { y: se.y, vy: 3.5, vx: ox / ol * sp, vz: oz / ol * sp, flapAt: -9 }; discoSpin *= 0.4; ui.input.reset(); }
           if (ui && ui.setDiscoRide) ui.setDiscoRide(riding === 'disco'); }
