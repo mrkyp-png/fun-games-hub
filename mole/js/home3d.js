@@ -366,8 +366,8 @@
           const D = L.DISCO; discoSpin *= Math.exp(-dt * 0.5); D.yaw += (0.6 + discoSpin) * dt;
           D.glowSpin = riding === 'disco' ? Math.max(0, (discoSpin - 0.3) / 1.5) : 0; D.glowBounce = Math.max(0, (D.glowBounce || 0) - dt * 1.6); /* V1666 C: 불빛 세기(돌기·튀기) */
           D.tiltDir = time * 1.1; D.tilt = (0.05 + 0.025 * Math.min(1, discoSpin / 3)) * (0.7 + 0.3 * Math.sin(time * 2.3));
-          if (riding === 'disco') { const se = rd.seat('disco'); view.x = se.x; view.z = se.z; view.heading = se.heading; seatY = se.y + 0.02; } /* V1665 C 사용자: 튈 때 발이 바닥에 박히지 않게 — 상판을 옮긴 뒤 같은 프레임에 자리 다시 잡음 */
           let landed = false; if (D.lift > 0 || discoLiftV > 0) { discoLiftV -= 9.5 * dt; D.lift = Math.max(0, D.lift + discoLiftV * dt); if (D.lift === 0) { discoLiftV = 0; landed = true; } }
+          if (riding === 'disco') { const se = rd.seat('disco'); view.x = se.x; view.z = se.z; view.heading = se.heading; seatY = se.y + 0.02; } /* V1665 C 사용자: 튈 때 발이 바닥에 박히지 않게 — 상판을 옮긴 뒤 같은 프레임에 자리 다시 잡음 */
           /* V1661 C 사용자: 떨어뜨리기 놀이 — 아주 빨리 돌면(원심력) 또는 돌면서 튀었다 내려앉으면 두더지가 밖으로 튕겨 나감 */
           if (riding === 'disco' && discoT0 < 0) { discoT0 = time; grip = 100; spinLeft = 12; bounceLeft = 3; } if (riding !== 'disco' && !air) discoT0 = -1; /* V1667 C 사용자: 버티는 힘 100, 20초 동안 회전 12번·점프 3번 */
           const left = riding === 'disco' ? Math.max(0, 20 - (time - discoT0)) : 0;
@@ -433,6 +433,13 @@
         camGround += (gy - camGround) * Math.min(1, dt * 5); if (camGround > 0.02) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camGround });
       }
       if (camLift > 0.05) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camLift, dist: (cv.dist || 7.5) + camLift * 0.9, pitch: Math.min(1.3, cv.pitch + camLift * 0.015), far: 80 + camLift * 4 });
+      if (riding === 'disco') {
+        const D = L.DISCO;
+        cv = { ...cv, rideCamera: {
+          eyeY: seatY + 1.47 - D.lift * .25,
+          pitch: .11 + D.tilt * .35 * Math.cos(D.tiltDir - view.heading)
+        } };
+      }
       rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO' })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
       if (revealFrame && rd.active()) { revealFrame = false; ui.frameReady(); }
       if (ui && ui.setBoardHand) { /* 게시판 손: 카메라가 다 붙었을 때 가운데 칸 아래 */
@@ -473,7 +480,7 @@
 
     if (opts.host && typeof document !== 'undefined') {
       ui = MG.Home3DUI.create(opts.host, {
-        onLook(d) { view.yaw += d.dyaw; view.pitch = Math.max(0.25, Math.min(0.95, view.pitch + d.dpitch)); },
+        onLook(d) { if (riding === 'disco') return; view.yaw += d.dyaw; view.pitch = Math.max(0.25, Math.min(0.95, view.pitch + d.dpitch)); },
         onTap(px, py, w, h) {
           if (doorEntry) { doorEntry=null;walking=false; }
           if (!st.inputEnabled() || !rd.vp() || riding) return;
