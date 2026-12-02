@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const DISCO_HEART_CHANCE = .03;
-  const DISCO_FLIGHT_HEIGHT = 24;
+  const DISCO_FLIGHT_HEIGHT = 100;
   const DISCO_DURATION_SECONDS = 20;
 
   function discoFlightStep(height, velocity, pressing, dt) {
@@ -492,7 +492,9 @@
         boardAim = aimB; boardCam += (aimB - boardCam) * Math.min(1, dt * 3);
         if (boardCam > 0.001) { const a = boardCam * boardCam * (3 - 2 * boardCam), dyw = Math.atan2(Math.sin(bs.faceYaw - cv.yaw), Math.cos(bs.faceYaw - cv.yaw)), d0 = cv.dist || 7.5, f0 = cv.fy || 1.35, x0 = cv.cx ?? cv.x, z0 = cv.cz ?? cv.z;
           cv = Object.assign({}, cv, { cx: x0 + (bs.x - x0) * a, cz: z0 + (bs.z - z0) * a, yaw: cv.yaw + dyw * a, pitch: cv.pitch + (0.1 - cv.pitch) * a, dist: d0 + (7.0 - d0) * a, fy: f0 + (L.BOARD.Y * L.BOARD.S - f0) * a }); } }
-      camLift += ((air ? air.y : 0) - camLift) * Math.min(1, dt * 4); ui.setHeight(air ? air.y : 0); /* V1635 C 사용자: 높이 오를수록 카메라도 올라가고 멀어져 아래 건물이 작게 보임 */
+      const airHeight = air ? air.y : 0;
+      camLift += (airHeight - camLift) * Math.min(1, dt * 4);
+      ui.setHeight(riding === 'disco' && discoPostRide ? L.DISCO.lift : airHeight);
       { /* V1708 C 사용자: 화산 꼭대기·섬 언덕에 서 있으면 카메라도 그 높이(두더지를 비춤) */
         const gy = air || onBoat ? 0 : slip ? slip.y : Math.max(0, L.groundHeight(view.x, view.z));
         camGround += (gy - camGround) * Math.min(1, dt * 5); if (camGround > 0.02) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camGround });

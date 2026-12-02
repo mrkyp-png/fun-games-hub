@@ -692,6 +692,16 @@
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-modal', 'true');
     overlay.setAttribute('aria-label', ko ? '두더지팡' : 'Mole Pang');
+    overlay.tabIndex = -1;
+    const loadingPanel = document.createElement('div');
+    loadingPanel.className = 'ppc-dialog ppc-dialog--loading';
+    const loadingTitle = document.createElement('h2');
+    loadingTitle.textContent = ko ? '로딩 중' : 'Loading';
+    const loadingBar = document.createElement('div');
+    loadingBar.className = 'ppc-loading-bar';
+    loadingBar.setAttribute('role', 'progressbar');
+    loadingBar.setAttribute('aria-label', ko ? '두더지팡 로딩 중' : 'Loading Mole Pang');
+    loadingPanel.append(loadingTitle, loadingBar);
     const panel = document.createElement('div');
     const status = document.createElement('p');
     status.setAttribute('role', 'status');
@@ -703,28 +713,27 @@
     back.textContent = ko ? '광장 복귀' : 'Back to plaza';
     back.addEventListener('click', () => showStartScreenNow());
     panel.append(status, retry, back);
-    overlay.append(panel);
-    const entry = { overlay, timer: 0 };
+    const entry = { overlay };
     moleEntry = entry;
-    document.body.append(overlay);
-    back.focus();
 
     async function prepare() {
-      retry.hidden = true;
-      status.textContent = ko ? '두더지팡 준비 중…' : 'Preparing Mole Pang…';
+      overlay.classList.add('ppc-overlay');
+      overlay.replaceChildren(loadingPanel);
+      if (!overlay.isConnected) document.body.append(overlay);
+      overlay.focus();
+      let stage = '3D assets';
       try {
-        await Promise.race([
-          Promise.all([MG.ClayRoundOne.prepare(), MG.MoleSprites.preloadAll()]),
-          new Promise((_, reject) => {
-            entry.timer = setTimeout(() => reject(new Error('Mole Pang loading timed out')), 30000);
-          })
-        ]);
+        await MG.ClayRoundOne.prepare();
         if (moleEntry !== entry) return;
+        stage = 'round setup';
         start();
         closeMoleEntry();
+        Promise.resolve().then(() => MG.MoleSprites.preloadAll()).catch((error) => {
+          console.warn('Mole Pang background sprite preload', error);
+        });
       } catch (error) {
         if (moleEntry !== entry) return;
-        console.error('Mole Pang preparation', error);
+        console.error('Mole Pang preparation (' + stage + ')', error);
         MG.ClayRoundOne.dispose();
         MG.MoleSprites.releasePreload();
         setNavLock(true);
@@ -732,10 +741,9 @@
         stopBgm();
         MG.HitFx.endMoleAudio();
         status.textContent = ko ? '두더지팡을 준비하지 못했습니다.' : 'Could not prepare Mole Pang.';
-        retry.hidden = false;
+        overlay.classList.remove('ppc-overlay');
+        overlay.replaceChildren(panel);
         retry.focus();
-      } finally {
-        clearTimeout(entry.timer);
       }
     }
     retry.addEventListener('click', () => {
@@ -745,9 +753,13 @@
     });
     overlay.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') back.click();
-      if (event.key === 'Tab' && (retry.hidden || (event.shiftKey ? document.activeElement === retry : document.activeElement === back))) {
+      if (overlay.classList.contains('ppc-overlay')) {
+        if (event.key === 'Tab') event.preventDefault();
+        return;
+      }
+      if (event.key === 'Tab' && (event.shiftKey ? document.activeElement === retry : document.activeElement === back)) {
         event.preventDefault();
-        (event.shiftKey || retry.hidden ? back : retry).focus();
+        (event.shiftKey ? back : retry).focus();
       }
     });
     prepare();
@@ -755,7 +767,6 @@
 
   function closeMoleEntry() {
     if (!moleEntry) return;
-    clearTimeout(moleEntry.timer);
     moleEntry.overlay.remove();
     moleEntry = null;
   }

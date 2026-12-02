@@ -732,6 +732,9 @@
   position: fixed;
   inset: 0;
   z-index: 10002;
+}
+
+#mole-entry-loading:not(.ppc-overlay) {
   display: grid;
   place-items: center;
   padding: 24px;
@@ -740,7 +743,7 @@
   text-align: center;
 }
 
-#mole-entry-loading > div {
+#mole-entry-loading:not(.ppc-overlay) > div {
   display: grid;
   gap: 12px;
   width: min(100%, 300px);
@@ -750,9 +753,9 @@
   background: #172d47;
 }
 
-#mole-entry-loading p { margin: 0 0 4px; font-weight: 700; }
+#mole-entry-loading:not(.ppc-overlay) p { margin: 0 0 4px; font-weight: 700; }
 
-#mole-entry-loading button:not([hidden]) {
+#mole-entry-loading:not(.ppc-overlay) button:not([hidden]) {
   display: flex;
   align-items: center;
   justify-content: center;

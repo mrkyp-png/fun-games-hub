@@ -104,9 +104,11 @@
 @media (orientation:landscape) and (max-height:520px) and (pointer:coarse){#rhythm-screen:not([hidden])::after,.pang-cannon-screen::after{content:'\1F4F1  \C138\B85C\B85C  \B3CC\B824  \C8FC\C138\C694';position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#0b1530;color:#fff;font:900 22px/1.4 'Jua',sans-serif;}}
 
 /* Compact preparation dialog; the renderer does not expose a percentage. */
-.pang-cannon .ppc-dialog--loading {
+.ppc-dialog.ppc-dialog--loading {
   padding-block: 12px;
   gap: 9px;
+  color: #214838;
+  font-family: Jua,system-ui,sans-serif;
 }
 .ppc-dialog--loading h2 {
   font-size: 19px;
