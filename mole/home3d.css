@@ -138,7 +138,8 @@
 #home3d .h3-deep img{animation:none!important;width:168px;transform-origin:50% 50%}
 #home3d .h3-deep img[hidden]{display:none!important}
 /* V1662 C 사용자: 디스코 팡팡 20초 안에 떨어뜨리면 하트 +1 — 위 가운데 시계, 알림 */
-#home3d .h3-timer{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 58px);translate:-50% 0;padding:8px 16px;border-radius:16px;background:#fffaf0e6;box-shadow:0 3px 0 #c9b79a;color:#5b3d26;font:900 22px Jua,system-ui,sans-serif;pointer-events:none}
+#home3d .h3-timer{position:absolute;left:50%;top:calc(max(12px,env(safe-area-inset-top)) + 46px);translate:-50% 0;padding:6px 12px;border-radius:16px;background:#fffaf0e6;box-shadow:0 3px 0 #c9b79a;color:#5b3d26;font:900 clamp(15px,4vw,20px) Jua,system-ui,sans-serif;pointer-events:none}
+@media (min-width:880px){#home3d .h3-timer{top:max(12px,env(safe-area-inset-top));min-height:34px;box-sizing:border-box;align-items:center}}
 #home3d .h3-timer[hidden],#home3d .h3-toast[hidden]{display:none!important}
 #home3d .h3-toast{position:absolute;left:50%;top:38%;translate:-50% 0;padding:12px 22px;border-radius:18px;background:#fffaf0;box-shadow:0 4px 0 #dc9393,0 8px 16px #0003;color:#e2536f;font:900 26px Jua,system-ui,sans-serif;pointer-events:none}
 #home3d .h3-toast.is-on{animation:h3-toast-pop 1.8s ease-out both}
@@ -146,7 +147,7 @@
 /* V1665 C 사용자: 회전 아이콘(💫)은 안쪽 틈(선)이 보이게 — 통째 칠하지 않고 흑백·밝게 해서 발바닥 색 느낌 */
 #home3d .h3-spin .h3-oar-ico{color:initial;text-shadow:none;filter:grayscale(1) sepia(.35) brightness(1.55) contrast(.9) drop-shadow(0 3px 4px #30281955)}
 /* V1668 C 사용자: 남은 점프 아이콘 = 버튼과 같은 방향(💨 위로), 회전 아이콘 = 버튼과 같은 색 */
-#home3d .h3-timer{display:flex;gap:14px;white-space:nowrap}
+#home3d .h3-timer{display:flex;gap:clamp(6px,2vw,14px);white-space:nowrap}
 #home3d .h3-timer i{font-style:normal;display:inline-block}
 #home3d .h3-timer .h3-t-spin{filter:grayscale(1) sepia(.35) brightness(1.1) contrast(.9)}
 /* V1734 C 사용자: 광장 재화 막대의 티켓 그림 키움 — 하트와 같은 비율(티켓 그림은 여백이 많아 1.8배가 하트 크기) */
