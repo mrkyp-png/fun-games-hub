@@ -346,6 +346,15 @@ vec2 plazaWaveSlope(vec2 surface,bool distant){
  }
  return slope;
 }
+vec3 plazaWaveNormal(vec2 slope){
+ return normalize(vec3(-slope.x,1.,-slope.y));
+}
+vec3 plazaWaveLight(vec3 ray,vec3 normal,vec3 body){
+ float skyHeight=clamp(reflect(ray,normal).y,0.,1.);
+ vec3 sky=mix(vec3(.65,.83,.98),vec3(.36,.66,.94),skyHeight);
+ float fresnel=.06+.94*pow(1.-max(0.,dot(normal,-ray)),5.);
+ return mix(body,sky,fresnel);
+}
 void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용자: 뒤통수는 짧게 보이되(대머리 X) 모자 챙 아래로 내려가는 맨 아래 부분(높이 2.42 아래)만 뺌 — 모자 쓴 높이에서 밖으로 나오는 점 5개 이하 *//* V1873 C 사용자: 모자가 높이 떴다 내려올 때 뒤통수로 삐져나옴 → 머리 아래쪽(뒤통수) 모히칸은 모자가 거의 다 떴을 때만 *//* V1867 C 사용자: 그래도 뒤에 조금 나옴 → 모자가 충분히 뜨기 전엔 모히칸을 아예 안 그림 *//* V1867 C: 모자가 덜 떴을 때 모자 아랫선(+뜬 높이) 아래 머리카락은 안 그림 *//* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 *//* V1862 C 사용자: 모자 아래 뒤통수로 삐져나오던 모히칸 덩어리만 지움(이마 쪽은 남김) */if(uGlass){
  if(vWorld.y<.144)discard;
  vec3 normal=normalize(vNormal),eye=normalize(uEye-vWorld);
@@ -360,7 +369,7 @@ void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용
  vec3 frame=frameBase*(.60+.35*max(0.,dot(normal,uSun)))+vec3(.06)*reflection;
  frag=vec4(mix(glass,frame,trim),mix(mix(.085+fresnel*.18,.48,edge),1.,trim));return;
 }if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a);return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;float shadow=1.;
-if(uSea){vec2 p=vWorld.xz;float t=uTime;vec3 V=normalize(uEye-vWorld),Ls=uSun;vec2 g=plazaWaveSlope(p,false);vec3 n=normalize(vec3(-g.x,1.,-g.y));float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 sky=mix(vec3(.65,.83,.98),vec3(.36,.66,.94),clamp(reflect(-V,n).y,0.,1.));float fres=.06+.94*pow(1.-max(0.,dot(n,V)),5.);vec3 c=mix(body,sky,fres);float sunSize=visibleSun(),warmth=redSunReflection();
+if(uSea){vec2 p=vWorld.xz;float t=uTime;vec3 V=normalize(uEye-vWorld),Ls=uSun;vec2 g=plazaWaveSlope(p,false);vec3 n=plazaWaveNormal(g);float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 c=plazaWaveLight(-V,n,body);float sunSize=visibleSun(),warmth=redSunReflection();
 float warmSpread=mix(230.,65.,sunSize);
 float reflection=sunSize*pow(max(0.,dot(reflect(-Ls,n),V)),mix(180.,warmSpread,warmth));
 c+=mix(vec3(1.,.97,.9),vec3(1.,.37,.16),warmth)*reflection*1.6;float foam=smoothstep(.9,0.,d)*(.6+.4*sin(d*6.-t*1.8+g.x*8.));c=mix(c,vec3(.96,.98,1.),clamp(foam,0.,1.)*.7);frag=vec4(clamp(c,0.,1.),1.);return;}
@@ -403,10 +412,12 @@ vec3 plazaFarSea(vec3 ray){
 
  vec2 surface=plazaWaterPoint(ray);
  vec2 heading=normalize(ray.xz+vec2(.00001));
- float ripples=clamp(dot(plazaWaveSlope(surface,true),heading)*3.,-1.,1.);
+ vec2 slope=plazaWaveSlope(surface,true);
+ vec3 normal=plazaWaveNormal(slope);
+ vec3 flat=plazaWaveLight(ray,vec3(0.,1.,0.),deep);
+ vec3 waveDetail=plazaWaveLight(ray,normal,deep)-flat;
  float detailFade=smoothstep(.002,.032,down);
- vec3 rippleColor=mix(vec3(.34,.49,.62),vec3(.19,.29,.45),night);
- water+=ripples*rippleColor*.075*detailFade;
+ water+=waveDetail*mix(.24,.13,night)*detailFade;
 
  vec2 towardSun=normalize(uSun.xz+vec2(.00001));
  float sunSize=visibleSun();
@@ -414,7 +425,7 @@ vec3 plazaFarSea(vec3 ray){
  float reflection=pow(max(0.,dot(towardSun,heading)),spread);
  float reach=mix(.025,.28,sunSize);
  float lengthFade=1.-smoothstep(reach*.45,reach,down);
- float glints=smoothstep(-.35,.7,ripples);
+ float glints=smoothstep(-.35,.7,dot(slope,heading)*3.);
  water+=vec3(1.,.32,.13)*reflection*redSunReflection()*(.033+.105*glints)
   *smoothstep(.001,.011,down)*lengthFade;
  return clamp(water,0.,1.);
