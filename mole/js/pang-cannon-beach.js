@@ -23,7 +23,7 @@ float searchlight(vec2 pixel,vec2 origin,vec2 size,float angle){
  float lengthPx=.56*size.y;
  float width=mix(.009*size.x,.26*size.x,clamp(along/lengthPx,0.,1.));
  float across=abs(dot(offset,vec2(direction.y,-direction.x)));
- float sides=1.-smoothstep(width*.42,width,across);
+ float sides=1.-smoothstep(width*.94,width,across);
  float t=clamp(along/lengthPx,0.,1.);
  float alpha=t<.18?mix(225.,145.,t/.18):t<.6
   ?mix(145.,62.,(t-.18)/.42):mix(62.,0.,(t-.6)/.4);
