@@ -493,6 +493,7 @@ void main(){
     const rhythmDistance = Math.hypot(rhythmSite.x, rhythmSite.z);
     const rhythmFrontX = -rhythmSite.x / rhythmDistance, rhythmFrontZ = -rhythmSite.z / rhythmDistance;
     let rhythmWaveEmitters = [];
+    const rhythmRingColors = [[.34, .76, 1], [1, .44, .78]];
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
@@ -826,22 +827,32 @@ void main(){
             const yaw = Math.atan2(fx, fz);
             const rotation = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
             const phase = (now * 0.6) % 1;
-            const growth = .30 + .70 * phase;
-            const ring = waveRings[Math.min(7, Math.floor(phase * 8))];
-            gl.uniform1f(U.RhythmWaveOpacityLoss, 1 - opacity);
+            const dusk = Math.max(0, Math.min(1, (.02 - sun[1]) / .16));
+            const nightOpacity = dusk * dusk * (3 - 2 * dusk);
+            const ringCount = nightOpacity > .01 ? 1 + rhythmRingColors.length : 1;
             gl.uniform1i(U.Glow, 1);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
-            for (const { center: [x, y, z], face, radius } of rhythmWaveEmitters) {
-              const front = face * rhythmSpeakerScale + .008;
-              const size = radius * rhythmSpeakerScale * growth;
-              draw(ring, R.transform({
-                translation: [x + fx * front, y, z + fz * front],
-                rotation,
-                scale: [size, size, 1]
-              }), null);
+            for (let layer = 0; layer < ringCount; layer++) {
+              const progress = (phase + layer / (1 + rhythmRingColors.length)) % 1;
+              const growth = .30 + .70 * progress;
+              const ring = waveRings[Math.min(7, Math.floor(progress * 8))];
+              const color = rhythmRingColors[layer - 1];
+              gl.uniform1i(U.ExtraNote, !!color);
+              if (color) gl.uniform3f(U.ExtraNoteColor, ...color);
+              gl.uniform1f(U.RhythmWaveOpacityLoss, 1 - opacity * (color ? nightOpacity : 1));
+              for (const { center: [x, y, z], face, radius } of rhythmWaveEmitters) {
+                const front = face * rhythmSpeakerScale + .008;
+                const size = radius * rhythmSpeakerScale * growth;
+                draw(ring, R.transform({
+                  translation: [x + fx * front, y, z + fz * front],
+                  rotation,
+                  scale: [size, size, 1]
+                }), null);
+              }
             }
+            gl.uniform1i(U.ExtraNote, 0);
             gl.depthMask(true);
             gl.disable(gl.BLEND);
             gl.uniform1i(U.Glow, 0);
