@@ -20,7 +20,7 @@ if(hurtMouth>0.){
  float mouthMask=(1.-smoothstep(.205,.28,edge))*(1.-smoothstep(.55,.67,local.y));
  local.y+=hurtMouth*mouthMask*(.024-.13*smoothstep(.03,.22,edge));
  local.x*=1.-.13*hurtMouth*mouthMask;
-}if(sceneSurface==5)local.y=0.;/* V1787 C: 크라켄 다리 꿈틀·말림은 뼈대(skin)로 옮김 */if(sceneSurface==8){float u=uv.x;/* 깃발 그림 가로 = 돛대(0)→끝(1) */local.z+=.035*u*sin(u*5.6-sceneTime*6.);local.y+=.008*u*sin(u*4.-sceneTime*5.);}vec3 normalLocal=normal;if(muzzleSqueeze>0.){float t=clamp((local.y-.92)/.42,0.,1.),weight=t*t*(3.-2.*t),slope=6.*t*(1.-t)/.42;float spread=1.+.27*muzzleSqueeze*weight;float axial=1.-.17*muzzleSqueeze*slope;normalLocal.y=(normal.y-.27*muzzleSqueeze*slope*dot(local.xz,normal.xz)/spread)/axial;normalLocal.xz/=spread;local.xz*=spread;local.y-=.17*muzzleSqueeze*weight;}vec4 world=model*skin*vec4(local,1.);W=world.xyz;shipLocal=paletteRole==8?(mossModel*vec4(position,1.)).xyz:vec3(0.);gl_Position=sceneSurface==4?vec4(position,1.):vp*world;N=normalMatrix*mat3(skin)*normalLocal;C=color;UV=uv;}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+}if(sceneSurface==5)local.y=0.;/* V1787 C: 크라켄 다리 꿈틀·말림은 뼈대(skin)로 옮김 */if(sceneSurface==8){float u=uv.x;/* 깃발 그림 가로 = 돛대(0)→끝(1) */local.z+=.035*u*sin(u*5.6-sceneTime*6.);local.y+=.008*u*sin(u*4.-sceneTime*5.);}vec3 normalLocal=normal;if(muzzleSqueeze>0.){float t=clamp((local.y-.92)/.42,0.,1.),weight=t*t*(3.-2.*t),slope=6.*t*(1.-t)/.42;float spread=1.+.27*muzzleSqueeze*weight;float axial=1.-.17*muzzleSqueeze*slope;normalLocal.y=(normal.y-.27*muzzleSqueeze*slope*dot(local.xz,normal.xz)/spread)/axial;normalLocal.xz/=spread;local.xz*=spread;local.y-=.17*muzzleSqueeze*weight;}vec4 world=model*skin*vec4(local,1.);W=world.xyz;shipLocal=paletteRole>=8?(mossModel*vec4(position,1.)).xyz:vec3(0.);gl_Position=sceneSurface==4?vec4(position,1.):vp*world;N=normalMatrix*mat3(skin)*normalLocal;C=color;UV=uv;}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;precision highp int;in vec3 N;in vec4 C;in vec2 UV;in vec3 W,shipLocal;uniform vec4 material,groundPlane;uniform bool textured;uniform sampler2D image;uniform vec3 eyePosition;out vec4 frag;${FX.fragment}
 ${Beach.fragment}
 vec4 moonColor(vec2 uv){vec2 q=(uv-.5)*3.;float r=length(q),aa=fwidth(r);float t=clamp(distance(q,vec2(-.12))/.62,0.,1.);vec3 c=t<.6?mix(vec3(1.,.992,.941),vec3(.953,.906,.722),t/.6):mix(vec3(.953,.906,.722),vec3(.89,.831,.604),(t-.6)/.4);float disc=1.-smoothstep(.5-aa,.5+aa,r);float g=.33*exp(-pow(max(0.,r-.5)/.32,2.));vec4 glow=vec4(1.,.965,.784,g);return vec4(mix(glow.rgb,c,disc),max(disc,glow.a));}
@@ -32,12 +32,18 @@ vec3 submarinePaint(vec3 texel){
  return mix(texel,paint*shade,red);
 }
 vec3 hullMoss(vec3 texel){
- float grain=sceneNoise(shipLocal.xz*13.+shipLocal.yy*8.);
- float coarseGrain=sceneNoise(shipLocal.xz*4.5+shipLocal.yy*3.);
- float bottom=1.-smoothstep(-.43,-.10,shipLocal.y);
- float cover=bottom*smoothstep(.39,.71,.62*coarseGrain+.38*grain);
- vec3 moss=mix(vec3(.13,.20,.11),vec3(.31,.37,.16),grain);
- return mix(texel,moss,.78*cover);
+ float x=clamp(abs(shipLocal.x),0.,1.);
+ // The small hull curves up at the ends; the boss hull has a nearly straight lower edge.
+ float edge=paletteRole==9?-.62+.46*x*x:-.57+.018*x*x*x*x;
+ float offset=paletteRole==10?1.73:paletteRole==9?3.41:0.;
+ vec2 uv=shipLocal.xz+vec2(offset,-offset*.57);
+ float patches=.66*sceneNoise(uv*4.7)+.34*sceneNoise(uv*10.3+3.8);
+ float grain=sceneNoise(uv*19.+shipLocal.yy*7.);
+ float height=shipLocal.y-edge+(patches-.5)*.017;
+ float line=smoothstep(.010,.035,height)*(1.-smoothstep(.052,.085,height));
+ float cover=line*smoothstep(.22,.69,patches)*(.32+.10*grain);
+ vec3 veil=mix(vec3(.63,.66,.60),vec3(.75,.77,.71),grain);
+ return mix(texel,veil,cover);
 }
 vec3 weaponGloss(vec3 n){
  vec3 viewDir=normalize(eyePosition-W);
@@ -53,7 +59,7 @@ if(sceneSurface==12){
  vec3 detail=texture(image,UV,-.45).rgb;
  float luma=dot(detail,vec3(.2126,.7152,.0722));
  tex.rgb=clamp(mix(vec3(luma),detail,1.12),0.,1.);
-}/* V1787 C 사용자: 야광 미사일배 = 진한 파랑(모든 라운드) */if(sceneSurface==10&&tex.g>.8&&tex.r<.7&&tex.b<.5)tex.rgb=vec3(.05,.14,.48);if(sceneSurface==13||sceneSurface==14)tex.rgb=submarinePaint(tex.rgb);if(paletteRole==8)tex.rgb=hullMoss(tex.rgb);if(tex.a*material.a<.03)discard;vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;if(paletteRole==6){vec3 sun=vec3(.819152,.573576,0.);float key=max(0.,(dot(n,sun)+.4)/1.4),fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=pow(tex.rgb,vec3(1.35))*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1.);frag.rgb+=nightRim(n);return;}float light=.45+.55*max(0.,dot(n,normalize(vec3(-.4,.9,-.5))));frag=vec4(pow(max(sceneAlbedo(C.rgb)*material.rgb*pow(tex.rgb,vec3(2.2))*light,vec3(0.)),vec3(1./2.2)),C.a*material.a*tex.a);if(paletteRole==7||paletteRole==8)frag.rgb=min(vec3(1.),frag.rgb+weaponGloss(n)*(paletteRole==8?.72:1.));frag.rgb+=nightRim(n);}
+}/* V1787 C 사용자: 야광 미사일배 = 진한 파랑(모든 라운드) */if(sceneSurface==10&&tex.g>.8&&tex.r<.7&&tex.b<.5)tex.rgb=vec3(.05,.14,.48);if(sceneSurface==13||sceneSurface==14)tex.rgb=submarinePaint(tex.rgb);if(paletteRole>=8)tex.rgb=hullMoss(tex.rgb);if(tex.a*material.a<.03)discard;vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;if(paletteRole==6){vec3 sun=vec3(.819152,.573576,0.);float key=max(0.,(dot(n,sun)+.4)/1.4),fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=pow(tex.rgb,vec3(1.35))*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1.);frag.rgb+=nightRim(n);return;}float light=.45+.55*max(0.,dot(n,normalize(vec3(-.4,.9,-.5))));frag=vec4(pow(max(sceneAlbedo(C.rgb)*material.rgb*pow(tex.rgb,vec3(2.2))*light,vec3(0.)),vec3(1./2.2)),C.a*material.a*tex.a);if(paletteRole>=7)frag.rgb=min(vec3(1.),frag.rgb+weaponGloss(n)*(paletteRole>=8?.72:1.));frag.rgb+=nightRim(n);}
 uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&sceneSurface!=11)frag=nightPost(frag,sceneSurface==4||sceneSurface==5);/* V1788 C 사용자: 보스 맞으면 번쩍 */frag.rgb=mix(frag.rgb,vec3(1.,.98,.86),hitFlash);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','nightGlow','nightEye','sunDirection','eyePosition','nightA','hitFlash','muzzleSqueeze','hurtMouth'].map(n=>[n,gl.getUniformLocation(program,n)]));
    function buffer(a,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,a,gl.STATIC_DRAW);return b;}
    function mesh(data){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);const count=data.positions.length/3;for(const [location,array,width]of [[0,data.positions,3],[1,data.normals,3],[2,data.colors||new Float32Array(count*4).fill(1),data.colorWidth||4],[3,data.joints||new Float32Array(count*4),4],[4,data.weights||new Float32Array(count*4),4],[5,data.uv||new Float32Array(count*2),2]]){buffer(array);gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,0,0);}if(data.indices)buffer(data.indices,gl.ELEMENT_ARRAY_BUFFER);return{vao,count:data.indices?data.indices.length:count,indexed:!!data.indices};}
@@ -320,7 +326,7 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
    }
    function projectile(kind,pos,radius,time,flight=null,hitAge=Infinity){if(kind==='player'){const a=time*9,clearance=Math.min(1,(flight?.age??.025)/.025),scale=radius*(MG.PangCannonConfig.visual.playerCannonScale+(1-MG.PangCannonConfig.visual.playerCannonScale)*clearance),world=R.transform({translation:pos,rotation:[Math.sin(a/2),0,0,Math.cos(a/2)],scale:[scale,scale,scale]});for(const p of ballParts)draw(p.mesh,R.multiply(world,p.world),p.color,null,p.texture);return;}const parts=kind==='ship'?shipVariants[flight?.variant??0]:weaponParts[kind];if(!parts)return;const spin=flight?time*(kind==='rocket'?.5:1.6):0,angle=kind==='rocket'&&flight?(flight.age<flight.launchSeconds?-.35:Math.PI+.2):.12,heading=kind==='rocket'&&flight&&flight.age>=flight.launchSeconds&&flight.previous?rocketHeading(flight):null,world=R.transform({translation:pos,rotation:flight?.rot/* V1792 C: 크라켄이 쥔 배 = 고리 축 방향 고정 */||heading||(kind==='ship'?shipRotation(time):[Math.sin(angle/2)*Math.cos(spin/2),Math.cos(angle/2)*Math.sin(spin/2),-Math.sin(angle/2)*Math.sin(spin/2),Math.cos(angle/2)*Math.cos(spin/2)]),scale:kind==='rocket'?[radius*1.1,radius*1.1,radius*1.1]:[radius,radius,radius]});const flashing=kind==='ship'&&hitAge>=0&&hitAge<.1;if(flashing)flash(1-hitAge/.1);for(const p of parts){let local=p.world;if(kind==='rocket'&&/flame/i.test(p.materialName)){const pulse=.88+.18*Math.sin(time*31)+.08*Math.sin(time*47);local=R.multiply(R.transform({translation:[0,-.6,0]}),R.multiply(R.transform({scale:[1,pulse,1]}),R.multiply(R.transform({translation:[0,.6,0]}),local)));}const variant=flight?.variant??0;
     const moss=kind==='ship'&&!submarineSurface(variant)&&(variant===0||p.materialName==='boss_hull');
-    const role=moss?8:/flame/i.test(p.materialName)?0:7;
+    const role=moss?(variant===0?9:variant===4?10:8):/flame/i.test(p.materialName)?0:7;
     draw(p.mesh,R.multiply(world,local),p.color,null,p.texture,role,kind==='ship'?submarineSurface(variant):0,moss?p.world:null);}if(flashing)flash(0);}
    const handNode=mole.json.nodes.findIndex(n=>n.name==='Hand.R');
    function throwPose(index,time,age=null,after=false){const style=['mohawk','spiky','curly','forelock','bald'][index%5],clip=age===null?'Idle':Throw.clip,t=age===null?time:after?Math.min(Throw.duration,Throw.release+age):Math.min(Throw.release,age),worlds=AP.pose(runtime,clip,t,age===null,AP.face(runtime),time,style),placement=Fleet.sample(index,time,fleetRound).mole;return{style,worlds,placement,origin:R.point(R.multiply(placement,worlds[handNode]),[0,.1,0])};}

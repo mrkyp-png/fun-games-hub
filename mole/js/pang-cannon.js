@@ -275,16 +275,17 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    return Math.hypot((u-aim.u)*w,(v-aim.v)*h)<=reach?viewer.shotPoint(aim,boat.z):null;
   }
   function autoFire(aim){
-   if(!ready||blocked||!game||game.state.victoryCinematic||!COMBAT.has(game.state.phase))return;
+   if(!ready||blocked||!game||game.state.victoryCinematic||!COMBAT.has(game.state.phase))return false;
    for(const weapon of game.state.enemyShots){
     const target=aimWeapon(aim,weapon);
-    if(target){queueShot(target,{targetId:weapon.id});return;}
+    if(target){queueShot(target,{targetId:weapon.id});return true;}
    }
    // Enemy boats can still be aimed at when the reticle has no flying weapon.
    for(let i=0;i<MG.PangCannonFleet.count;i++){
     const target=aimBoat(aim,i);
-    if(target){queueShot(target,{boat:i});return;}
+    if(target){queueShot(target,{boat:i});return true;}
    }
+   return false;
   }
   // V1767 C: explosion sounds (existing cannon-boom1~8, Pixabay) at varied volume/pitch.
   function boom(vol=.6,rate=1){if(!Settings.get('sound')||document.hidden)return;const s=new Audio('audio/cannon-boom'+(1+Math.floor(rnd(0,8)))+'.mp3');s.volume=Math.min(1,vol);s.playbackRate=rate;s.preservesPitch=false;s.play().catch(()=>{});}
@@ -339,7 +340,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   };
   function adAvailable(){try{return !!provider&&typeof provider.available==='function'&&provider.available()===true&&typeof provider.show==='function';}catch(e){return false;}}
   function hide(){screenToken++;clearCelebration();overlay.hidden=true;dialog.innerHTML='';last=0;if(ready&&!closed&&!raf)raf=requestAnimationFrame(frame);}
-  function modal(title,description,buttons=[],extra=null){const token=++screenToken;clearCelebration();overlay.hidden=false;if(raf){cancelAnimationFrame(raf);raf=0;}last=0;accum=0;dialog.classList.remove('ppc-dialog--loading','ppc-dialog--ice-clear','ppc-dialog--defeat');dialog.innerHTML='';if(title){const h=document.createElement('h2');h.textContent=title;dialog.appendChild(h);}if(description){const p=document.createElement('p');p.textContent=description;dialog.appendChild(p);}if(extra)dialog.appendChild(extra);const actions=document.createElement('div');actions.className='ppc-actions';for(const [label,fn,disabled,style]of buttons){const b=document.createElement('button');b.className='ppc-action';if(style)b.classList.add(style);if(typeof label==='string')b.textContent=label;else b.append(label);b.disabled=!!disabled;b.addEventListener('click',()=>{if(closed||b.disabled||token!==screenToken)return;try{fn();}catch(e){error(e,fn);}});actions.appendChild(b);}if(buttons.length)dialog.appendChild(actions);controls.setEnabled(false);controls.reset();}
+  function modal(title,description,buttons=[],extra=null){const token=++screenToken;clearCelebration();overlay.hidden=false;if(raf){cancelAnimationFrame(raf);raf=0;}last=0;accum=0;dialog.classList.remove('ppc-dialog--loading','ppc-dialog--ice-clear','ppc-dialog--defeat','ppc-dialog--entry');dialog.innerHTML='';if(title){const h=document.createElement('h2');h.textContent=title;dialog.appendChild(h);}if(description){const p=document.createElement('p');p.textContent=description;dialog.appendChild(p);}if(extra)dialog.appendChild(extra);const actions=document.createElement('div');actions.className='ppc-actions';for(const [label,fn,disabled,style]of buttons){const b=document.createElement('button');b.className='ppc-action';if(style)b.classList.add(style);if(typeof label==='string')b.textContent=label;else b.append(label);b.disabled=!!disabled;b.addEventListener('click',()=>{if(closed||b.disabled||token!==screenToken)return;try{fn();}catch(e){error(e,fn);}});actions.appendChild(b);}if(buttons.length)dialog.appendChild(actions);controls.setEnabled(false);controls.reset();}
   function error(e,retry){console.error('PANG PANG CANNON',e);blocked=true;audio();modal(t('저장을 마치지 못했어요','Could not complete this action'),t('진행 상태를 유지했습니다. 다시 시도해 주세요.','Your session has been preserved. Please retry.'),[[t('다시 시도','Retry'),()=>{blocked=false;retry();}],[t('광장 복귀','Back to plaza'),close]]);}
   function notify(text,seconds=1){$('.ppc-notice').textContent=text;noticeUntil=clock+seconds;}
   async function showRewardedAd(){
@@ -404,6 +405,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
     [t('광장 복귀','Back to plaza'),close],
     [entryHeartLabel(),claimEntryHeart,!adAvailable()]
    ]);
+   dialog.classList.add('ppc-dialog--entry');
    audio();
   }
   let pickRound=1,pickBoss=false;/* V1785 C 사용자 임시: 라운드 선택(크라켄 시험용, 출시 전 삭제) */function roundPicker(){modal(t('라운드 선택 (임시)','Pick round (temp)'),t('시험용입니다. 출시 전에 없앱니다.','For testing only.'),[1,2,3,4,5,6,7,8].map(r=>[(r===8?t('8 크라켄','8 Kraken'):r)+'',()=>{pickRound=r;newGame();}]).concat([[t('크라켄 바로','Kraken now'),()=>{pickRound=8;pickBoss=true;newGame();}],[t('뒤로','Back'),preGame]]));}function newGame(){
@@ -554,7 +556,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    showResultArtwork(title,extra,buttons,'ppc-dialog--defeat',defeatArtUrl(failureArt));
   }
   function canOfferContinue(state){
-   return state.phase==='GAME_OVER'&&!state.timeOver&&!state.continued&&state.hearts<=0&&adAvailable();
+   return state.phase==='GAME_OVER'&&!state.timeOver&&state.hearts<=0&&adAvailable();
   }
   function settleResult(){
    if(!settled){
@@ -568,12 +570,12 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    action();
   }
   function continueButtonLabel(){
-   const label=document.createElement('span'),icon=document.createElement('i');
+   const label=document.createElement('span'),icon=document.createElement('img');
    label.className='ppc-continue-label';
    label.setAttribute('role','img');
    label.setAttribute('aria-label',t('광고 보고 이어가기','Watch ad and continue'));
-   icon.className='ppc-video-icon';
-   icon.setAttribute('aria-hidden','true');
+   icon.src='assets/ui-approved-v1476/ad-icon.webp';
+   icon.alt='';
    label.append(icon,t('이어가기','Continue'));
    return label;
   }
@@ -678,7 +680,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    if(dt>1&&active()){pause();return;}
    const aim=controls.update(Math.min(dt,.1));
    paintReticle(aim);
-   autoFire(aim);
+   reticle.classList.toggle('is-locked',autoFire(aim));
    if(active()){
     clock+=dt;
     accum+=Math.min(dt,.5)*(clock<slowUntil?.3:1);
