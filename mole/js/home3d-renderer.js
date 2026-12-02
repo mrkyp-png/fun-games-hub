@@ -414,8 +414,8 @@ vec3 plazaFarSea(vec3 ray){
  vec2 heading=normalize(ray.xz+vec2(.00001));
  vec2 slope=plazaWaveSlope(surface,true);
  vec3 normal=plazaWaveNormal(slope);
- vec3 flat=plazaWaveLight(ray,vec3(0.,1.,0.),deep);
- vec3 waveDetail=plazaWaveLight(ray,normal,deep)-flat;
+ vec3 flatWater=plazaWaveLight(ray,vec3(0.,1.,0.),deep);
+ vec3 waveDetail=plazaWaveLight(ray,normal,deep)-flatWater;
  float detailFade=smoothstep(.002,.032,down);
  water+=waveDetail*mix(.24,.13,night)*detailFade;
 
