@@ -460,7 +460,6 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    labels.innerHTML='';
    badges.clear();
    pickRound=1;
-   pickBoss=false;
    hide();
    lastPhase='';
    audio();
