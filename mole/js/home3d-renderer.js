@@ -643,13 +643,17 @@ void main(){
           const world = labelWorld(plaza,i);
           if (i.name.startsWith('RhythmSpeaker')) {
             const positions = R.accessor(plaza, i.primitive.attributes.POSITION);
-            let face = 0;
+            const center = [world[12], world[13], world[14]];
+            let face = 0, halfWidth = 0, halfHeight = 0;
             for (let p = 0; p < positions.length; p += 3) {
               const vertex = R.point(world, [positions[p], positions[p + 1], positions[p + 2]]);
-              face = Math.max(face, (vertex[0] - world[12]) * rhythmFrontX + (vertex[2] - world[14]) * rhythmFrontZ);
+              const dx = vertex[0] - center[0], dz = vertex[2] - center[2];
+              face = Math.max(face, dx * rhythmFrontX + dz * rhythmFrontZ);
+              halfWidth = Math.max(halfWidth, Math.abs(dx * rhythmFrontZ - dz * rhythmFrontX));
+              halfHeight = Math.max(halfHeight, Math.abs(vertex[1] - center[1]));
             }
-            const front = face * 1.05 + .015; // Clear the front even at the peak of the speaker pulse.
-            rhythmWaveEmitters.push([world[12] + rhythmFrontX * front, world[13], world[14] + rhythmFrontZ * front]);
+            const radius = .72 * Math.min(halfWidth, halfHeight);
+            if (radius > 0) rhythmWaveEmitters.push({ center, face, radius });
           }
           return Object.assign(mesh(plaza, i.primitive), { world, gateGlow: i.name.startsWith('GateGlow') || i.name === 'RhythmBars batch', rhythmBars: i.name === 'RhythmBars batch', speaker: i.name.startsWith('RhythmSpeaker'), energy: i.name === 'Energy_rhythm', shopDoor: i.name === 'Door_shop', sign: i.name.startsWith('Sign_') ? i.name.slice(5) : null, screen: i.name.startsWith('Screen_'), tex: null, texPrim: i.name.startsWith('Tex_') ? i.primitive : null });
         });
@@ -771,6 +775,8 @@ void main(){
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowS.tex); gl.uniform1i(U.ShadowS, 1);
         gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowM.tex); gl.uniform1i(U.ShadowM, 2);
         gl.activeTexture(gl.TEXTURE0);
+        const rhythmPulse = Math.max(0, Math.sin(now * Math.PI * 1.2));
+        const rhythmSpeakerScale = 1 + .05 * rhythmPulse * rhythmPulse;
         for (const m of environment) {
           if(m.energy) continue;
           gl.uniform1i(U.Island, m.island ? 1 : 0); /* V1704 C: 먼 섬은 안개를 멀리·약하게 */
@@ -778,7 +784,9 @@ void main(){
           if (m.puff !== undefined) { const ph = (now / 7 + m.puff / 6) % 1, s = (0.6 + 1.7 * ph) * Math.min(1, ph * 6, (1 - ph) * 3); world = R.transform({ translation: [-48 + ph * 3 + Math.sin(ph * 6 + m.puff) * 0.4, 10.7 + ph * 7, Math.cos(ph * 5 + m.puff) * 0.4], scale: [s, s, s] }); }
           if (m.gateGlow) {gl.uniform1i(U.Glow, 1);gl.uniform1i(U.Notes,!m.rhythmBars);
             const site=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),d=Math.hypot(site.x,site.z);gl.uniform4f(U.NoteGate,site.x,site.z,site.z/d,-site.x/d);}
-          if (m.speaker) { const b = Math.max(0, Math.sin(now * Math.PI * 1.2)), k = 1 + 0.05 * b * b; /* V1733 C: 쿵쿵도 느리고 작게(음파와 같은 박자) */ world = R.multiply(world, R.transform({ scale: [k, k, k] })); } /* V1732 C 사용자: 리듬팡 스피커 쿵쿵(1초에 2번 커졌다 작아짐) */
+          if (m.speaker) world = R.multiply(world, R.transform({
+            scale: [rhythmSpeakerScale, rhythmSpeakerScale, rhythmSpeakerScale]
+          }));
           if(m.rhythmBars){gl.uniform1i(U.RhythmBars,1);gl.uniform1f(U.BarBase,m.world[13]);}
           draw(m, world, null);
           if(m.rhythmBars)gl.uniform1i(U.RhythmBars,0);
@@ -815,21 +823,23 @@ void main(){
           if (facing > 0) {
             const sideFade = Math.min(1, facing / .30);
             const opacity = sideFade * sideFade * (3 - 2 * sideFade);
-             const yaw = Math.atan2(fx, fz);
+            const yaw = Math.atan2(fx, fz);
             const rotation = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
             const phase = (now * 0.6) % 1;
-            const offset = phase * 1.15, radius = .24 + phase * 1.56;
+            const growth = .30 + .70 * phase;
             const ring = waveRings[Math.min(7, Math.floor(phase * 8))];
             gl.uniform1f(U.RhythmWaveOpacityLoss, 1 - opacity);
             gl.uniform1i(U.Glow, 1);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
-            for (const [x, y, z] of rhythmWaveEmitters) {
+            for (const { center: [x, y, z], face, radius } of rhythmWaveEmitters) {
+              const front = face * rhythmSpeakerScale + .008;
+              const size = radius * rhythmSpeakerScale * growth;
               draw(ring, R.transform({
-                translation: [x + fx * offset, y, z + fz * offset],
+                translation: [x + fx * front, y, z + fz * front],
                 rotation,
-                scale: [radius, radius, 1]
+                scale: [size, size, 1]
               }), null);
             }
             gl.depthMask(true);
