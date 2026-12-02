@@ -298,6 +298,7 @@ if(uNotes){float side=dot(p.xz-uNoteGate.xy,uNoteGate.zw);if(abs(side)>1.25&&p.y
 vWorld=p.xyz;vNormal=normalize(uNormal*mat3(skin)*aNormal);if(uSea){float e=.2;p.y+=seaH(p.xz,uTime);float hx=seaH(p.xz+vec2(e,0.),uTime)-seaH(p.xz-vec2(e,0.),uTime),hz=seaH(p.xz+vec2(0.,e),uTime)-seaH(p.xz-vec2(0.,e),uTime);vNormal=normalize(vec3(-hx/(2.*e),1.,-hz/(2.*e)));vWorld=p.xyz;}vColor=animatedColor;vUV=aUV;gl_Position=uVP*p;}`;
   const FS = `#version 300 es
 precision highp float;
+uniform float uRhythmWaveOpacityLoss;
 uniform bool uCandySign,uGlintOnly;uniform vec2 uCandyBand;uniform bool uEnergy,uRhythmSign,uTunnel,uGlass,uExtraNote;uniform vec3 uExtraNoteColor;uniform float uGateAge,uGlassOpen;
 vec3 doorTint(float layer,float time){
  float phase=mod(layer+time/3.,3.);
@@ -368,7 +369,7 @@ void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용
  vec3 frameBase=vec3(.94,.86,.69);
  vec3 frame=frameBase*(.60+.35*max(0.,dot(normal,uSun)))+vec3(.06)*reflection;
  frag=vec4(mix(glass,frame,trim),mix(mix(.085+fresnel*.18,.48,edge),1.,trim));return;
-}if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a);return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;float shadow=1.;
+}if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a*(1.-uRhythmWaveOpacityLoss));return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;float shadow=1.;
 if(uSea){vec2 p=vWorld.xz;float t=uTime;vec3 V=normalize(uEye-vWorld),Ls=uSun;vec2 g=plazaWaveSlope(p,false);vec3 n=plazaWaveNormal(g);float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 c=plazaWaveLight(-V,n,body);float sunSize=visibleSun(),warmth=redSunReflection();
 float warmSpread=mix(230.,65.,sunSize);
 float reflection=sunSize*pow(max(0.,dot(reflect(-Ls,n),V)),mix(180.,warmSpread,warmth));
@@ -512,7 +513,7 @@ void main(){
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
-      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'Clouds', 'FogK', 'Glow', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
+      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
       A = {}; for (const k of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'UV']) A[k] = gl.getAttribLocation(program, 'a' + k);
       gl.enable(gl.DEPTH_TEST);
       // 해 쪽에서 본 깊이 지도: 섬·건물(1초마다 1024) / 두더지·구름(매 프레임 512) — 저사양 대비
@@ -786,14 +787,17 @@ void main(){
           const fx = -site.x / distance, fz = -site.z / distance;
           const dx = cam.eye[0] - site.x, dz = cam.eye[2] - site.z;
           // The overlay bypasses depth, so restrict it to a frontal view of the building.
-          const frontView = dx * fx + dz * fz > Math.hypot(dx, dz) * Math.cos(Math.PI / 6);
-          if (frontView) {
+          const facing = (dx * fx + dz * fz) / Math.max(.001, Math.hypot(dx, dz));
+          if (facing > 0) {
+            const sideFade = Math.min(1, facing / .30);
+            const opacity = sideFade * sideFade * (3 - 2 * sideFade);
             const speakers = environment.filter(m => m.speaker);
             const yaw = Math.atan2(fx, fz);
             const rotation = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
             const phase = (now * 0.6) % 1;
             const offset = 0.42 + phase * 0.9, radius = 0.7 + phase * 1.1;
             const ring = waveRings[Math.min(7, Math.floor(phase * 8))];
+            gl.uniform1f(U.RhythmWaveOpacityLoss, 1 - opacity);
             gl.uniform1i(U.Glow, 1);
             gl.disable(gl.DEPTH_TEST);
             gl.enable(gl.BLEND);
@@ -810,6 +814,7 @@ void main(){
             gl.disable(gl.BLEND);
             gl.enable(gl.DEPTH_TEST);
             gl.uniform1i(U.Glow, 0);
+            gl.uniform1f(U.RhythmWaveOpacityLoss, 0);
           }
         }
         if (arcade) {
