@@ -205,7 +205,7 @@
    if(!success){phase('GAME_OVER');return false;}
    state.hearts=heartBalance?heartBalance.addHearts(1):1;
    state.continued=true;
-   state.hurtRemaining=C.rules.hurtImmunity;
+   state.hurtRemaining=Math.max(C.rules.hurtImmunity,3);
    rescueCannon();
    countdownReturn=defeatPhase||'NORMAL_COMBAT';
    state.countdown=C.countdown.duration;
