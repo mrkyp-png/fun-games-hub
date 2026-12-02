@@ -267,6 +267,7 @@
 .ppc-action:has(.ppc-continue-label) { padding-block: 0; }
 .ppc-ad-active > .ad-overlay { z-index: 100001; }
 /* The larger reward icons determine the shared height of the entry buttons. */
+.ppc-enhancement { color: #815b1b; font-weight: 900; text-shadow: 0 1px #fff; }
 .ppc-dialog--entry .ppc-actions { grid-auto-rows: 1fr; }
 .ppc-dialog--entry .ppc-action { padding-block: 3px; }
 .ppc-heart-reward { display: inline-flex; align-items: center; justify-content: center; gap: 2px; vertical-align: middle; white-space: nowrap; }

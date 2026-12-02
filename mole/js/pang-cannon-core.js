@@ -7,7 +7,7 @@
  function create(options={}){const random=options.random||Math.random,range=(a,b)=>a+(b-a)*random();let sequence=0,shipSequence=0,countdownReturn=null,defeatPhase=null;
   const shipHits=[5,12,15,11,12];
   const heartBalance=options.heartBalance;
-  const state={phase:'PRE_GAME',round:1,score:0,hearts:heartBalance?.getHearts()??C.rules.initialHearts,combo:0,maxCombo:0,kills:0,bossKills:0,intercepts:0,misses:0,combatSeconds:0,continued:false,roundStartScore:0,hurtRemaining:0,fireRemaining:0,countdown:0,spawnRemaining:0,spawned:0,processed:0,roundInterceptions:0,roundMisses:0,actors:[],bonusMoles:[],bonusHits:0,bonusMisses:0,bonusRemaining:4,dodges:0,cannon:[...(options.cannonStart||M.anchor())],boss:null,pendingThrow:null,throwers:Array.from({length:Fleet.count},(_,index)=>({index,appearance:['mohawk','spiky','curly','forelock','bald'][index%5],lastRelease:-Infinity})),obstacles:[],holes:[],slamHoles:[],playerShots:[],enemyShots:[],skills:[],events:[],serial:0,finalResult:null,settlementComplete:false};
+  const state={phase:'PRE_GAME',round:1,score:0,hearts:heartBalance?.getHearts()??C.rules.initialHearts,cannonEnhancementLevel:Math.max(0,Math.min(5,Math.floor(options.cannonEnhancementLevel||0))),cannonBurstChance:Math.max(0,Math.min(1,options.cannonBurstChance??.10)),combo:0,maxCombo:0,kills:0,bossKills:0,intercepts:0,misses:0,combatSeconds:0,continued:false,roundStartScore:0,hurtRemaining:0,fireRemaining:0,countdown:0,spawnRemaining:0,spawned:0,processed:0,roundInterceptions:0,roundMisses:0,actors:[],bonusMoles:[],bonusHits:0,bonusMisses:0,bonusRemaining:4,dodges:0,cannon:[...(options.cannonStart||M.anchor())],boss:null,pendingThrow:null,throwers:Array.from({length:Fleet.count},(_,index)=>({index,appearance:['mohawk','spiky','curly','forelock','bald'][index%5],lastRelease:-Infinity})),obstacles:[],holes:[],slamHoles:[],playerShots:[],enemyShots:[],skills:[],events:[],serial:0,finalResult:null,settlementComplete:false};
   const cfg=()=>C.rounds[state.round-1],live=()=>state.enemyShots.filter(p=>p.alive);
   function event(type,extra={}){state.events.push({type,...extra,serial:++state.serial});if(state.events.length>100)state.events.shift();}
   function phase(next){if(state.phase===next)return;const before=state.phase;if(next==='GAME_OVER'&&COMBAT.has(before))defeatPhase=before;state.phase=next;event('phase',{before,phase:next});}
@@ -106,7 +106,11 @@
       state.score+=10;
       event('shipHit',{id:p.id,pos:[...shot.pos],hp:p.hp});
      }else finishWeapon(p,true,shot.pos);
-    }else if(shot.boat==null||!boatHit(shot.boat,shot.pos)){
+    }else if(shot.boat==null){
+     event('shotMiss',{pos:[...shot.pos]});
+    }else if(boatHit(shot.boat,shot.pos)){
+     if(state.boatHp[shot.boat]>0&&random()<state.cannonBurstChance&&boatHit(shot.boat,shot.pos))event('cannonBurst',{boat:shot.boat,pos:[...shot.pos],chance:state.cannonBurstChance});
+    }else{
      event('shotMiss',{pos:[...shot.pos]});
     }
    }

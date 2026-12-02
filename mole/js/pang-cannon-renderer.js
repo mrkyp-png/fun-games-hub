@@ -478,7 +478,7 @@ uniform float hitFlash;void main(){main0();if(sceneSurface!=7&&sceneSurface!=9&&
     // Draw the flash first so the recoiling barrel and its lip can cover it.
     if(shotEffect?.flashAge>=0)muzzleFx(muzzleWorld,camera,w,h,shotEffect.flashAge);
     if(drop)gl.uniform4fv(U.groundPlane,[0,1,0,-((cannonOrigin||cannonStart())[1]-.05)]);
-    glow(1);
+    gl.uniform1f(U.nightGlow,Math.min(1,nightG+Math.max(0,Math.min(5,state?.cannonEnhancementLevel||0))*.08));
     for(const d of cannonParts){
      if(d.muzzle){
       gl.uniform1f(U.muzzleSqueeze,shotEffect?.squeeze||0);
