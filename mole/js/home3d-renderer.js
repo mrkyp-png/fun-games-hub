@@ -385,15 +385,15 @@ vec3 plazaSky(vec3 ray){
   vec3 starDirection=vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));
   float pixelAngle=max(length(dFdx(ray)),length(dFdy(ray)));
   float screenRadius=length(normalize(ray)-starDirection)/max(pixelAngle,1e-6);
-  float fade=smoothstep(.015,.16,y)*smoothstep(.07,.9,night);
+  float fade=smoothstep(.008,.12,y)*smoothstep(.015,.58,night);
   float pulse=.5+.5*sin(uTime*(1.5+key*1.7)+key*91.4);
   float occasional=step(.94,key);
-  float radius=.5+occasional*(.25+.85*pulse);
-  float star=1.-smoothstep(radius-.38,radius+.3,screenRadius);
-  float twinkle=mix(.72+.28*pulse,.3+.7*pulse,occasional);
-  vec3 color=mix(vec3(.64,.76,1.),vec3(1.,.91,.76),key);
-  float halo=occasional*exp(-screenRadius/2.6)*pulse*.13;
-  sky+=color*(star*twinkle+halo)*fade*mix(.35,.95,pow(key,2.));
+  float radius=.72+occasional*(.35+1.15*pulse);
+  float star=1.-smoothstep(radius-.42,radius+.38,screenRadius);
+  float twinkle=mix(.78+.22*pulse,.32+.68*pulse,occasional);
+  vec3 color=mix(vec3(.72,.83,1.),vec3(1.,.94,.82),key);
+  float halo=occasional*exp(-screenRadius/2.8)*pulse*.2;
+  sky+=color*(star*twinkle+halo)*fade*mix(.62,1.25,pow(key,2.));
  }
  float dotSun=dot(ray,uSun);
  float disc=smoothstep(.99894,.99915,dotSun)*smoothstep(-.002,.002,ray.y);
@@ -699,11 +699,7 @@ void main(){
           if (m.gateGlow) {gl.uniform1i(U.Glow, 0);gl.uniform1i(U.Notes,0);}
         }
         gl.uniform1i(U.Island, 0);
-        { const sps = environment.filter((m) => m.speaker); /* V1732 C 사용자: 스피커에서 음파가 나감 — 쿵(1초에 2번)마다 고리가 생겨 커지며 옅어짐 */
-          if (sps.length && waveRings.length) { const site = root.MoleGame.Home3DLayout.SITES.find((s) => s.id === 'rhythm'), d = Math.hypot(site.x, site.z), fx = -site.x / d, fz = -site.z / d, yaw = Math.atan2(fx, fz), q = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
-            gl.uniform1i(U.Glow, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-            for (const sp of sps) for (let j = 0; j < 1; j++) { const ph = (now * 0.6) % 1, out = 0.42 + ph * 0.9, rad = 0.7 + ph * 1.1; /* V1733 C 사용자: 정신없음 → 음파 한 번에 1개, 약 1.7초마다 천천히 */ draw(waveRings[Math.min(7, Math.floor(ph * 8))], R.transform({ translation: [sp.world[12] + fx * out, sp.world[13], sp.world[14] + fz * out], rotation: q, scale: [rad, rad, 1] }), null); }
-            gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1i(U.Glow, 0); } }
+
         if(extraNotes){
           const site=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),d=Math.hypot(site.x,site.z),front=[-site.x/d,-site.z/d],right=[-front[1],front[0]],palette=[[.45,1.,.82],[1.,.56,.77],[1.,.91,.45]];
           gl.uniform1i(U.Glow,1);gl.uniform1i(U.ExtraNote,1);
@@ -725,6 +721,11 @@ void main(){
             else draw(pm, W, null); } }
         for (const bp of boardPanels) if (boardTex[bp.kind]) { bp.mesh.tex = boardTex[bp.kind]; draw(bp.mesh, bp.world, null); } /* 게시판 칸(V1650 C) */
         if (boat.length) { const bm = boatMatrix(now); for (const b of boat) if (b.texBase) draw(b, R.multiply(bm, b.world), null); } /* 바다 배 */
+        { const sps = environment.filter((m) => m.speaker); /* V1732 C 사용자: 스피커에서 음파가 나감 — 쿵(1초에 2번)마다 고리가 생겨 커지며 옅어짐 */
+          if (sps.length && waveRings.length) { const site = root.MoleGame.Home3DLayout.SITES.find((s) => s.id === 'rhythm'), d = Math.hypot(site.x, site.z), fx = -site.x / d, fz = -site.z / d, yaw = Math.atan2(fx, fz), q = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+            gl.uniform1i(U.Glow, 1); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+            for (const sp of sps) for (let j = 0; j < 1; j++) { const ph = (now * 0.6) % 1, out = 0.42 + ph * 0.9, rad = 0.7 + ph * 1.1; /* V1733 C 사용자: 정신없음 → 음파 한 번에 1개, 약 1.7초마다 천천히 */ draw(waveRings[Math.min(7, Math.floor(ph * 8))], R.transform({ translation: [sp.world[12] + fx * out, sp.world[13], sp.world[14] + fz * out], rotation: q, scale: [rad, rad, 1] }), null); }
+            gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.uniform1i(U.Glow, 0); } }
         if (arcade) {
           gl.uniform1i(U.Glow, 1);
           for (const h of arcade.holes) if (h.glow >= 0 && glowDisc[h.glow]) draw(glowDisc[h.glow], R.transform({ translation: [h.x, h.y - 0.30, h.z], scale: [h.r * 0.97, 1, h.r * 0.97] }), null);
