@@ -313,9 +313,17 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    night.el=layer;
    night.mode=mode;
   }
+  // Each band lands in a different part of the scene and is drawn back to front.
+  const weatherBands=[
+   {size:.52,speed:.62,alpha:.48},
+   {size:.76,speed:.82,alpha:.73},
+   {size:1,speed:1,alpha:1}
+  ];
   function newWeatherParticle(snow,initial=false){
-   return {x:rnd(-.08,1.14),y:initial?rnd(-.1,1):rnd(-.28,-.02),
-    speed:snow?rnd(.11,.24):rnd(.85,1.4),phase:rnd(0,Math.PI*2),size:rnd(.65,1.5)};
+   const roll=Math.random(),depth=roll<.34?0:roll<.78?1:2;
+   return {x:rnd(-.08,1.14),y:rnd(-.28,-.02),depth,initial,landing:rnd(0,1),
+    speed:snow?rnd(.11,.24):rnd(.85,1.4),phase:rnd(0,Math.PI*2),size:rnd(.65,1.5),
+    canHit:depth===2&&Math.random()<.55};
   }
   function weatherHit(x,y,nx,ny,shapes){
    let first=Infinity;
@@ -335,55 +343,74 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   }
   function paintWeather(dt){
    if(!night.weather)return;
-   const {surface,context,snow,particles}=night.weather;
-   const ratio=Math.min(1,480/Math.max(1,host.clientWidth));
-   const w=Math.round(host.clientWidth*ratio),h=Math.round(host.clientHeight*ratio);
+   const weather=night.weather;
+   const {surface,context,snow,particles}=weather;
+   const width=host.clientWidth,height=host.clientHeight;
+   const ratio=Math.min(1,480/Math.max(1,width));
+   const w=Math.round(width*ratio),h=Math.round(height*ratio);
    if(!w||!h)return;
    if(surface.width!==w||surface.height!==h){surface.width=w;surface.height=h;}
+   if(weather.aspect!==width/height){
+    weather.aspect=width/height;
+    const beach=MG.PangCannonViewMath.camera(weather.aspect).beach;
+    const horizon=beach.horizon/beach.height,shore=beach.shore/beach.height;
+    const waterDepth=shore-horizon;
+    weather.landingBands=[
+     [horizon+waterDepth*.04,horizon+waterDepth*.38],
+     [horizon+waterDepth*.38,shore],
+     [.94,1.06]
+    ];
+   }
    const shapes=viewer.weatherColliders();
-   context.clearRect(0,0,w,h);
-   context.beginPath();
    const step=Math.min(dt,.05);
-   const drawParticle=p=>{
+   const recycle=[];
+   context.clearRect(0,0,w,h);
+   for(let depth=0;depth<weatherBands.length;depth++){
+    const band=weatherBands[depth];
+    const [start,end]=weather.landingBands[depth];
+    context.beginPath();
+    for(let i=0;i<particles.length;i++){
+     const p=particles[i];
+     if(p.depth!==depth)continue;
+     const stop=start+(end-start)*p.landing;
+     if(p.initial){
+      p.y=rnd(-.12,stop);
+      p.initial=false;
+     }
+     if(p.hold>0){
+      p.hold-=step;
+      if(p.hold<=0){recycle.push(i);continue;}
+     }else{
+      const wind=snow?-.015+.024*Math.sin(clock*2+p.phase):-.135;
+      const x=p.x+wind*band.speed*step;
+      const y=p.y+p.speed*band.speed*step;
+      if(y>=stop){recycle.push(i);continue;}
+      const contact=p.canHit?weatherHit(p.x,p.y,x,y,shapes):null;
+      p.x+=(x-p.x)*(contact??1);
+      p.y+=(y-p.y)*(contact??1);
+      if(contact!==null)p.hold=snow?.95:.55;
+     }
+     const fade=p.hold>0?1:Math.min(1,(stop-p.y)/(snow?.028:.06));
+     const size=p.size*band.size*fade;
+     if(snow){
+      const radius=size*1.45*ratio;
+      context.moveTo(p.x*w+radius,p.y*h);
+      context.arc(p.x*w,p.y*h,radius,0,2*Math.PI);
+     }else{
+      context.moveTo((p.x+.0045*size)*w,(p.y-.018*size)*h);
+      context.lineTo(p.x*w,p.y*h);
+     }
+    }
     if(snow){
-     const radius=p.size*1.45*ratio;
-     context.moveTo(p.x*w+radius,p.y*h);
-     context.arc(p.x*w,p.y*h,radius,0,2*Math.PI);
+     context.fillStyle='rgba(228,242,255,'+(.68*band.alpha)+')';
+     context.fill();
     }else{
-     context.moveTo((p.x+.0045*p.size)*w,(p.y-.018*p.size)*h);
-     context.lineTo(p.x*w,p.y*h);
+     context.strokeStyle='rgba(171,211,250,'+(.47*band.alpha)+')';
+     context.lineWidth=Math.max(.45,ratio*band.size);
+     context.stroke();
     }
-   };
-   for(let i=0;i<particles.length;i++){
-    const p=particles[i];
-    if(p.hold>0){
-     p.hold=Math.max(0,p.hold-step);
-     if(p.hold>0)drawParticle(p);
-     else particles[i]=newWeatherParticle(snow);
-     continue;
-    }
-    const x=p.x+(snow?-.015+.024*Math.sin(clock*2+p.phase):-.135)*step;
-    const y=p.y+p.speed*step;
-    if(y>1.06){particles[i]=newWeatherParticle(snow);continue;}
-    const contact=weatherHit(p.x,p.y,x,y,shapes);
-    if(contact!==null){
-     p.x+=(x-p.x)*contact;
-     p.y+=(y-p.y)*contact;
-     p.hold=snow?.95:.55;
-    }else{
-     p.x=x;
-     p.y=y;
-    }
-    drawParticle(p);
    }
-   if(snow){
-    context.fillStyle='rgba(228,242,255,.68)';
-    context.fill();
-   }else{
-    context.strokeStyle='rgba(171,211,250,.47)';
-    context.lineWidth=Math.max(.65,ratio);
-    context.stroke();
-   }
+   for(const i of recycle)particles[i]=newWeatherParticle(snow);
   }
   function clearNight(){
    MG.PangCannonNightFx=null;
