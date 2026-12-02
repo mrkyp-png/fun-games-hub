@@ -481,6 +481,10 @@ void main(){
 `;
 
   function create(canvas) {
+    const rhythmSite = root.MoleGame.Home3DLayout.SITES.find(s => s.id === 'rhythm');
+    const rhythmDistance = Math.hypot(rhythmSite.x, rhythmSite.z);
+    const rhythmFrontX = -rhythmSite.x / rhythmDistance, rhythmFrontZ = -rhythmSite.z / rhythmDistance;
+    let rhythmWaveEmitters = [];
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
@@ -626,7 +630,21 @@ void main(){
         for (const pr of propList || []) load(pr.url).then((mdl) => { if (!active()) return; const ins = R.instances(mdl); for (const i of ins) { const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, look: pr.look, sign: pr.signNode===i.name?pr.action:null, texBase: null }); glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; }); props.push(m); } }).catch(() => {}); /* plain = 그림 없는 모델(재질 색) */
         if (boatModel) { boat = R.instances(boatModel).map((i) => Object.assign(mesh(boatModel, i.primitive), { world: i.world, texBase: null })); for (const b of boat) glbTexture(boatModel, R.instances(boatModel)[0].primitive).then((t) => { b.texBase = t; }).catch(() => {}); }
         // Sign_<action> 판 = 간판 글자 텍스처 자리
-        environment = R.instances(plaza).map((i) => Object.assign(mesh(plaza, i.primitive), { world: labelWorld(plaza,i), gateGlow: i.name.startsWith('GateGlow') || i.name === 'RhythmBars batch', rhythmBars: i.name === 'RhythmBars batch', speaker: i.name.startsWith('RhythmSpeaker'), energy: i.name === 'Energy_rhythm', shopDoor: i.name === 'Door_shop', sign: i.name.startsWith('Sign_') ? i.name.slice(5) : null, screen: i.name.startsWith('Screen_'), tex: null, texPrim: i.name.startsWith('Tex_') ? i.primitive : null }));
+        rhythmWaveEmitters = [];
+        environment = R.instances(plaza).map((i) => {
+          const world = labelWorld(plaza,i);
+          if (i.name.startsWith('RhythmSpeaker')) {
+            const positions = R.accessor(plaza, i.primitive.attributes.POSITION);
+            let face = 0;
+            for (let p = 0; p < positions.length; p += 3) {
+              const vertex = R.point(world, [positions[p], positions[p + 1], positions[p + 2]]);
+              face = Math.max(face, (vertex[0] - world[12]) * rhythmFrontX + (vertex[2] - world[14]) * rhythmFrontZ);
+            }
+            const front = face * 1.05 + .015; // Clear the front even at the peak of the speaker pulse.
+            rhythmWaveEmitters.push([world[12] + rhythmFrontX * front, world[13], world[14] + rhythmFrontZ * front]);
+          }
+          return Object.assign(mesh(plaza, i.primitive), { world, gateGlow: i.name.startsWith('GateGlow') || i.name === 'RhythmBars batch', rhythmBars: i.name === 'RhythmBars batch', speaker: i.name.startsWith('RhythmSpeaker'), energy: i.name === 'Energy_rhythm', shopDoor: i.name === 'Door_shop', sign: i.name.startsWith('Sign_') ? i.name.slice(5) : null, screen: i.name.startsWith('Screen_'), tex: null, texPrim: i.name.startsWith('Tex_') ? i.primitive : null });
+        });
         {const tunnel=root.MoleGame.RhythmTunnel.geometry();rhythmTunnel=rawMesh(tunnel.positions,tunnel.normals,tunnel.indices,{},tunnel.colors,tunnel.uvs);rhythmField=rawMesh(tunnel.field.positions,tunnel.field.normals,tunnel.field.indices,{},tunnel.field.colors,tunnel.field.uvs);const ng=root.MoleGame.RhythmTunnel.noteGeometry();extraNotes=rawMesh(ng.positions,ng.normals,ng.indices,{});gateEntryAt=-Infinity;gateNear=false;glassOpen=0;glassAt=null;const site=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),d=Math.hypot(site.x,site.z);for(const m of environment)if(m.rhythmBars)m.world=R.multiply(R.transform({translation:[-site.x/d*.30,0,-site.z/d*.30]}),m.world);}
         // Tex_* = GLB 안 그림을 입힌 부품(뿅망치 야구공). 그림이 준비되면 입힘(그 전엔 정점색)
         for (const m of environment) if (m.texPrim) glbTexture(plaza, m.texPrim).then((t) => { m.tex = t; }).catch(() => {});
@@ -781,38 +799,33 @@ void main(){
             else draw(pm, W, null); } }
         for (const bp of boardPanels) if (boardTex[bp.kind]) { bp.mesh.tex = boardTex[bp.kind]; draw(bp.mesh, bp.world, null); } /* 게시판 칸(V1650 C) */
         if (boat.length) { const bm = boatMatrix(now); for (const b of boat) if (b.texBase) draw(b, R.multiply(bm, b.world), null); } /* 바다 배 */
-        if (waveRings.length) {
-          const site = root.MoleGame.Home3DLayout.SITES.find(s => s.id === 'rhythm');
-          const distance = Math.hypot(site.x, site.z);
-          const fx = -site.x / distance, fz = -site.z / distance;
-          const dx = cam.eye[0] - site.x, dz = cam.eye[2] - site.z;
-          // The overlay bypasses depth, so restrict it to a frontal view of the building.
+        if (waveRings.length && rhythmWaveEmitters.length) {
+          const fx = rhythmFrontX, fz = rhythmFrontZ;
+          const dx = cam.eye[0] - rhythmSite.x, dz = cam.eye[2] - rhythmSite.z;
+          // No sound rings are visible from the back of the building.
           const facing = (dx * fx + dz * fz) / Math.max(.001, Math.hypot(dx, dz));
           if (facing > 0) {
             const sideFade = Math.min(1, facing / .30);
             const opacity = sideFade * sideFade * (3 - 2 * sideFade);
-            const speakers = environment.filter(m => m.speaker);
-            const yaw = Math.atan2(fx, fz);
+             const yaw = Math.atan2(fx, fz);
             const rotation = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
             const phase = (now * 0.6) % 1;
-            const offset = 0.42 + phase * 0.9, radius = 0.7 + phase * 1.1;
+            const offset = phase * 1.15, radius = .24 + phase * 1.56;
             const ring = waveRings[Math.min(7, Math.floor(phase * 8))];
             gl.uniform1f(U.RhythmWaveOpacityLoss, 1 - opacity);
             gl.uniform1i(U.Glow, 1);
-            gl.disable(gl.DEPTH_TEST);
             gl.enable(gl.BLEND);
             gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
             gl.depthMask(false);
-            for (const speaker of speakers) {
+            for (const [x, y, z] of rhythmWaveEmitters) {
               draw(ring, R.transform({
-                translation: [speaker.world[12] + fx * offset, speaker.world[13], speaker.world[14] + fz * offset],
+                translation: [x + fx * offset, y, z + fz * offset],
                 rotation,
                 scale: [radius, radius, 1]
               }), null);
             }
             gl.depthMask(true);
             gl.disable(gl.BLEND);
-            gl.enable(gl.DEPTH_TEST);
             gl.uniform1i(U.Glow, 0);
             gl.uniform1f(U.RhythmWaveOpacityLoss, 0);
           }
