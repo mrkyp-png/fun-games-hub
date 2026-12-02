@@ -436,7 +436,46 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    const hz=cam.beach.horizon/cam.beach.height*h,c=at([s.cannon[0],s.cannon[1]+1,s.cannon[2]]);
    if(clock>=night.flareAt&&COMBAT.has(s.phase)){if(night.flareAt){const f=document.createElement('i');f.className='ppc-flare';f.style.left=rnd(.2,.8)*w+'px';f.style.top=hz+'px';f.addEventListener('animationend',()=>f.remove(),{once:true});night.el.appendChild(f);const layer=night.el;setTimeout(()=>{if(night.el!==layer)return;night.pulse=Math.max(night.pulse,.8);night.flareUntil=clock+4;},900);}night.flareAt=clock+rnd(15,25);}
    night.pulse=Math.max(0,night.pulse-dt*1.6);const lit=Math.max(night.pulse,clock<(night.flareUntil||0)?.75:0);MG.PangCannonNightFx={mode,lit,cx:c[0]/w,cy:c[1]/h};
-   const F=MG.PangCannonFleet;let n=0;for(let i=0;i<F.count;i++){if(s.sunk[i])continue;const b=F.sample(i,s.fleetSeconds||0,s.round);if(!b.visible)continue;const p=at([b.x,b.waterY+b.scale*.55,b.z]),e=at([b.x+b.scale*.5,b.waterY+b.scale*.55,b.z]);let l=night.lights[n];if(!l){l=document.createElement('i');l.className='ppc-lantern';night.el.appendChild(l);night.lights.push(l);}l.hidden=false;const size=Math.max(5,Math.min(30,Math.abs(e[0]-p[0])*1.1));l.style.left=p[0]+'px';l.style.top=p[1]+'px';l.style.width=l.style.height=size+'px';l.style.opacity=(.65+.35*Math.sin(clock*6+i*1.7)).toFixed(2);n++;}for(let k=n;k<night.lights.length;k++)night.lights[k].hidden=true;}
+  }
+  function paintNightLanterns(){
+   if(!night.el)return;
+   const state=game.state,F=MG.PangCannonFleet;
+   const w=host.clientWidth,h=host.clientHeight;
+   let count=0;
+   for(let i=0;i<F.count;i++){
+    if(state.sunk[i])continue;
+    const boat=F.sample(i,state.fleetSeconds||0,state.round);
+    if(!boat.visible)continue;
+    const kind=F.bossKind(i,state.round);
+    let x,y,span;
+    if(F.isMid(i)||kind==='midsub'||kind==='bigsub'){
+     const mast=viewer.submarineLantern(i);
+     if(!mast)continue;
+     x=mast.u*w;
+     y=mast.v*h;
+     span=mast.width*w;
+    }else{
+     const lightY=boat.waterY+boat.scale*.55;
+     [x,y]=at([boat.x,lightY,boat.z]);
+     span=Math.abs(at([boat.x+boat.scale*.5,lightY,boat.z])[0]-x);
+    }
+    let light=night.lights[count];
+    if(!light){
+     light=document.createElement('i');
+     light.className='ppc-lantern';
+     night.el.appendChild(light);
+     night.lights.push(light);
+    }
+    light.hidden=false;
+    const size=Math.max(5,Math.min(30,span*1.1));
+    light.style.left=x+'px';
+    light.style.top=y+'px';
+    light.style.width=light.style.height=size+'px';
+    light.style.opacity=(.65+.35*Math.sin(clock*6+i*1.7)).toFixed(2);
+    count++;
+   }
+   for(let i=count;i<night.lights.length;i++)night.lights[i].hidden=true;
+  }
   function aimWeapon(aim,weapon){
    if(!weapon.alive||weapon.age<(weapon.targetableAt??weapon.launchSeconds))return null;
    if(weapon.kind==='ship'&&viewer.aimAtShip)return viewer.aimAtShip(aim,weapon,clock);
@@ -902,6 +941,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
     const target=pendingShot?.target||(clock<shotUntil?shotTarget:null);
     const squeeze=pendingShot?Math.min(1,(clock-pendingShot.started)/chargeSeconds):0;
     viewer.render(aim,clock,game?.state||null,target,{squeeze,flashAge:clock-shotFlashAt});
+    paintNightLanterns();
     renderKey=key;
    }
    warTick();bossHud();skillFire(dt);paintWeather(dt);musicTick(dt);updateHUD();
