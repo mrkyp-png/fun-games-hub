@@ -21,12 +21,12 @@ float searchlight(vec2 pixel,vec2 origin,vec2 size,float angle){
  vec2 offset=pixel-origin;
  float along=dot(offset,direction);
  float lengthPx=.56*size.y;
- float width=mix(.009*size.x,.30*size.x,clamp(along/lengthPx,0.,1.));
+ float width=mix(.009*size.x,.26*size.x,clamp(along/lengthPx,0.,1.));
  float across=abs(dot(offset,vec2(direction.y,-direction.x)));
  float sides=1.-smoothstep(width*.42,width,across);
  float t=clamp(along/lengthPx,0.,1.);
- float alpha=t<.18?mix(170.,85.,t/.18):t<.6
-  ?mix(85.,34.,(t-.18)/.42):mix(34.,0.,(t-.6)/.4);
+ float alpha=t<.18?mix(225.,145.,t/.18):t<.6
+  ?mix(145.,62.,(t-.18)/.42):mix(62.,0.,(t-.6)/.4);
  return sides*(alpha/255.)*smoothstep(-.006*size.y,.012*size.y,along);
 }
 vec3 plazaSearchlights(vec2 pixel,vec2 size){
@@ -36,7 +36,7 @@ vec3 plazaSearchlights(vec2 pixel,vec2 size){
  float angle=radians(18.+sin(sceneTime*.5)*22.);
  float left=searchlight(pixel,vec2(.07*size.x,towerY),size,angle);
  float right=searchlight(pixel,vec2(.93*size.x,towerY),size,-angle);
- float opacity=.75-clamp(nightA.y,0.,1.)*.5;
+ float opacity=.92-clamp(nightA.y,0.,1.)*.35;
  return vec3(1.,247./255.,208./255.)*(1.-(1.-left*opacity)*(1.-right*opacity));
 }
 vec4 nightPost(vec4 frag,bool sky){

@@ -354,7 +354,7 @@ if(!uActor&&!uFloor&&!uTexBase){
 displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V1864 C 사용자: 모자가 뜰수록 그림자가 위로 줄고 옅어짐(uHatShade 1=얹힘) *//* V1860 C 사용자: 밀짚모자 챙 아래 얼굴 그림자 */float fog=smoothstep(30.,150.,length(uEye-vWorld)/uFogK)*.3;frag=vec4(mix(displayColor,vec3(.45,.72,.94),fog),uColor.a*vColor.a);}
 float plazaNight(){return 1.-smoothstep(-.14,.06,uSun.y);}
 float plazaDusk(){return smoothstep(-.16,-.025,uSun.y)*(1.-smoothstep(.025,.23,uSun.y));}
-float starHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float starHash(vec2 p){p.x=mod(p.x,264.);return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 vec3 skyGradient(vec3 ray){
  float y=clamp(ray.y,0.,1.);
  vec3 day=mix(vec3(.71,.85,.98),vec3(.29,.57,.88),smoothstep(0.,.72,y));
@@ -380,11 +380,20 @@ vec3 plazaSky(vec3 ray){
   vec2 cell=floor(grid);
   float key=starHash(cell);
   vec2 center=.18+.64*vec2(starHash(cell+5.34),starHash(cell+13.82));
-  float radius=mix(.048,.148,pow(key,2.5));
-  float star=1.-smoothstep(max(0.,radius-pixel*.55),radius+pixel*.55,length(fract(grid)-center));
+  float lon=((cell.x+center.x)/264.-.5)*6.2831853;
+  float lat=((cell.y+center.y)/150.)*1.5707963;
+  vec3 starDirection=vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));
+  float pixelAngle=max(length(dFdx(ray)),length(dFdy(ray)));
+  float screenRadius=length(normalize(ray)-starDirection)/max(pixelAngle,1e-6);
   float fade=smoothstep(.015,.16,y)*smoothstep(.07,.9,night);
-  float twinkle=.82+.18*sin(uTime*(.62+key)+key*91.4);
-  sky+=mix(vec3(.64,.76,1.),vec3(1.,.91,.76),key)*star*fade*twinkle*mix(.24,.92,pow(key,2.));
+  float pulse=.5+.5*sin(uTime*(1.5+key*1.7)+key*91.4);
+  float occasional=step(.94,key);
+  float radius=.5+occasional*(.25+.85*pulse);
+  float star=1.-smoothstep(radius-.38,radius+.3,screenRadius);
+  float twinkle=mix(.72+.28*pulse,.3+.7*pulse,occasional);
+  vec3 color=mix(vec3(.64,.76,1.),vec3(1.,.91,.76),key);
+  float halo=occasional*exp(-screenRadius/2.6)*pulse*.13;
+  sky+=color*(star*twinkle+halo)*fade*mix(.35,.95,pow(key,2.));
  }
  float dotSun=dot(ray,uSun);
  float disc=smoothstep(.99894,.99915,dotSun)*smoothstep(-.002,.002,ray.y);
@@ -693,7 +702,7 @@ void main(){
         { const sps = environment.filter((m) => m.speaker); /* V1732 C 사용자: 스피커에서 음파가 나감 — 쿵(1초에 2번)마다 고리가 생겨 커지며 옅어짐 */
           if (sps.length && waveRings.length) { const site = root.MoleGame.Home3DLayout.SITES.find((s) => s.id === 'rhythm'), d = Math.hypot(site.x, site.z), fx = -site.x / d, fz = -site.z / d, yaw = Math.atan2(fx, fz), q = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
             gl.uniform1i(U.Glow, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-            for (const sp of sps) for (let j = 0; j < 1; j++) { const ph = (now * 0.6) % 1, out = 0.15 + ph * 0.9, rad = 0.7 + ph * 1.1; /* V1733 C 사용자: 정신없음 → 음파 한 번에 1개, 약 1.7초마다 천천히 */ draw(waveRings[Math.min(7, Math.floor(ph * 8))], R.transform({ translation: [sp.world[12] + fx * out, sp.world[13], sp.world[14] + fz * out], rotation: q, scale: [rad, rad, 1] }), null); }
+            for (const sp of sps) for (let j = 0; j < 1; j++) { const ph = (now * 0.6) % 1, out = 0.42 + ph * 0.9, rad = 0.7 + ph * 1.1; /* V1733 C 사용자: 정신없음 → 음파 한 번에 1개, 약 1.7초마다 천천히 */ draw(waveRings[Math.min(7, Math.floor(ph * 8))], R.transform({ translation: [sp.world[12] + fx * out, sp.world[13], sp.world[14] + fz * out], rotation: q, scale: [rad, rad, 1] }), null); }
             gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1i(U.Glow, 0); } }
         if(extraNotes){
           const site=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),d=Math.hypot(site.x,site.z),front=[-site.x/d,-site.z/d],right=[-front[1],front[0]],palette=[[.45,1.,.82],[1.,.56,.77],[1.,.91,.45]];

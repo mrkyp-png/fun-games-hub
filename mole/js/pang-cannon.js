@@ -318,19 +318,20 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
     speed:snow?rnd(.11,.24):rnd(.85,1.4),phase:rnd(0,Math.PI*2),size:rnd(.65,1.5)};
   }
   function weatherHit(x,y,nx,ny,shapes){
+   let first=Infinity;
    for(const {cx,cy,rx,ry} of shapes){
     if(Math.max(x,nx)<cx-rx||Math.min(x,nx)>cx+rx||ny<cy-ry||y>cy+ry)continue;
     const px=(x-cx)/rx,py=(y-cy)/ry,dx=(nx-x)/rx,dy=(ny-y)/ry;
     const c=px*px+py*py-1;
-    if(c<=0)return true;
+    if(c<=0)return 0;
     const a=dx*dx+dy*dy,b=px*dx+py*dy;
     const discriminant=b*b-a*c;
     if(a>0&&discriminant>=0){
      const contact=(-b-Math.sqrt(discriminant))/a;
-     if(contact>=0&&contact<=1)return true;
+     if(contact>=0&&contact<=1)first=Math.min(first,contact);
     }
    }
-   return false;
+   return Number.isFinite(first)?first:null;
   }
   function paintWeather(dt){
    if(!night.weather)return;
@@ -343,23 +344,37 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    context.clearRect(0,0,w,h);
    context.beginPath();
    const step=Math.min(dt,.05);
-   for(let i=0;i<particles.length;i++){
-    const p=particles[i];
-    const x=p.x+(snow?-.015+.024*Math.sin(clock*2+p.phase):-.135)*step;
-    const y=p.y+p.speed*step;
-    if(y>1.06||x<-.1||weatherHit(p.x,p.y,x,y,shapes)){
-     particles[i]=newWeatherParticle(snow);
-     continue;
-    }
-    p.x=x;p.y=y;
+   const drawParticle=p=>{
     if(snow){
      const radius=p.size*1.45*ratio;
-     context.moveTo(x*w+radius,y*h);
-     context.arc(x*w,y*h,radius,0,2*Math.PI);
+     context.moveTo(p.x*w+radius,p.y*h);
+     context.arc(p.x*w,p.y*h,radius,0,2*Math.PI);
     }else{
-     context.moveTo((x+.0045*p.size)*w,(y-.018*p.size)*h);
-     context.lineTo(x*w,y*h);
+     context.moveTo((p.x+.0045*p.size)*w,(p.y-.018*p.size)*h);
+     context.lineTo(p.x*w,p.y*h);
     }
+   };
+   for(let i=0;i<particles.length;i++){
+    const p=particles[i];
+    if(p.hold>0){
+     p.hold=Math.max(0,p.hold-step);
+     if(p.hold>0)drawParticle(p);
+     else particles[i]=newWeatherParticle(snow);
+     continue;
+    }
+    const x=p.x+(snow?-.015+.024*Math.sin(clock*2+p.phase):-.135)*step;
+    const y=p.y+p.speed*step;
+    if(y>1.06){particles[i]=newWeatherParticle(snow);continue;}
+    const contact=weatherHit(p.x,p.y,x,y,shapes);
+    if(contact!==null){
+     p.x+=(x-p.x)*contact;
+     p.y+=(y-p.y)*contact;
+     p.hold=snow?.95:.55;
+    }else{
+     p.x=x;
+     p.y=y;
+    }
+    drawParticle(p);
    }
    if(snow){
     context.fillStyle='rgba(228,242,255,.68)';
