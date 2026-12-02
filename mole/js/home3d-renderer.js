@@ -331,8 +331,11 @@ vec2 plazaWaveSlope(vec2 surface){
  const vec3 waves[6]=vec3[6](vec3(.90,.42,.45),vec3(-.55,.83,.62),
   vec3(.20,-.98,.85),vec3(-.94,-.33,1.4),vec3(.70,.71,2.1),vec3(-.15,.99,3.0));
  vec2 slope=vec2(0.);
+ const float waveAngle=.20943951; // 12 degrees in the water plane.
+ float c=cos(waveAngle),s=sin(waveAngle);
+ mat2 waveRotation=mat2(c,s,-s,c);
  for(int i=0;i<6;i++){
-  vec2 direction=normalize(waves[i].xy);
+  vec2 direction=waveRotation*normalize(waves[i].xy);
   float frequency=waves[i].z;
   float phase=dot(direction,surface)*frequency*1.3+uTime*sqrt(9.8*frequency)*.55+float(i)*1.7;
   float coverage=1.-smoothstep(.75,3.14,fwidth(phase));
