@@ -326,16 +326,18 @@ float visibleSun(){
 float redSunReflection(){
  return visibleSun()*(1.-smoothstep(.045,.20,uSun.y));
 }
-// Both water passes sample the same phases in world coordinates.
+// Use one water plane for the wave projection in both passes.
+vec2 plazaWaterPoint(vec3 ray){
+ const float wavePlaneY=.12;
+ float down=max(.002,-ray.y);
+ return uEye.xz+ray.xz*(max(.05,uEye.y-wavePlaneY)/down);
+}
 vec2 plazaWaveSlope(vec2 surface){
  const vec3 waves[6]=vec3[6](vec3(.90,.42,.45),vec3(-.55,.83,.62),
   vec3(.20,-.98,.85),vec3(-.94,-.33,1.4),vec3(.70,.71,2.1),vec3(-.15,.99,3.0));
  vec2 slope=vec2(0.);
- const float waveAngle=.20943951; // 12 degrees in the water plane.
- float c=cos(waveAngle),s=sin(waveAngle);
- mat2 waveRotation=mat2(c,s,-s,c);
  for(int i=0;i<6;i++){
-  vec2 direction=waveRotation*normalize(waves[i].xy);
+  vec2 direction=normalize(waves[i].xy);
   float frequency=waves[i].z;
   float phase=dot(direction,surface)*frequency*1.3+uTime*sqrt(9.8*frequency)*.55+float(i)*1.7;
   float coverage=1.-smoothstep(.75,3.14,fwidth(phase));
@@ -357,7 +359,7 @@ void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용
  vec3 frame=frameBase*(.60+.35*max(0.,dot(normal,uSun)))+vec3(.06)*reflection;
  frag=vec4(mix(glass,frame,trim),mix(mix(.085+fresnel*.18,.48,edge),1.,trim));return;
 }if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a);return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;float shadow=1.;
-if(uSea){vec2 p=vWorld.xz;float t=uTime;vec2 g=plazaWaveSlope(p);vec3 n=normalize(vec3(-g.x,1.,-g.y));vec3 V=normalize(uEye-vWorld),Ls=uSun;float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 sky=mix(vec3(.65,.83,.98),vec3(.36,.66,.94),clamp(reflect(-V,n).y,0.,1.));float fres=.06+.94*pow(1.-max(0.,dot(n,V)),5.);vec3 c=mix(body,sky,fres);float sunSize=visibleSun(),warmth=redSunReflection();
+if(uSea){vec2 p=vWorld.xz;float t=uTime;vec3 V=normalize(uEye-vWorld),Ls=uSun;vec2 g=plazaWaveSlope(plazaWaterPoint(-V));vec3 n=normalize(vec3(-g.x,1.,-g.y));float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 sky=mix(vec3(.65,.83,.98),vec3(.36,.66,.94),clamp(reflect(-V,n).y,0.,1.));float fres=.06+.94*pow(1.-max(0.,dot(n,V)),5.);vec3 c=mix(body,sky,fres);float sunSize=visibleSun(),warmth=redSunReflection();
 float warmSpread=mix(230.,65.,sunSize);
 float reflection=sunSize*pow(max(0.,dot(reflect(-Ls,n),V)),mix(180.,warmSpread,warmth));
 c+=mix(vec3(1.,.97,.9),vec3(1.,.37,.16),warmth)*reflection*1.6;float foam=smoothstep(.9,0.,d)*(.6+.4*sin(d*6.-t*1.8+g.x*8.));c=mix(c,vec3(.96,.98,1.),clamp(foam,0.,1.)*.7);frag=vec4(clamp(c,0.,1.),1.);return;}
@@ -398,8 +400,7 @@ vec3 plazaFarSea(vec3 ray){
  float atmosphere=mix(.12,.90,haze);
  vec3 water=mix(deep,horizon,atmosphere);
 
- // Intersect the camera ray with the water plane, so crests stay in the world as the camera moves.
- vec2 surface=uEye.xz+ray.xz*(max(.05,uEye.y)/max(.002,down));
+ vec2 surface=plazaWaterPoint(ray);
  vec2 heading=normalize(ray.xz+vec2(.00001));
  float ripples=clamp(dot(plazaWaveSlope(surface),heading)*3.,-1.,1.);
  float detailFade=smoothstep(.002,.032,down);
