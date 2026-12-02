@@ -319,6 +319,13 @@ float vis(highp sampler2DShadow m,vec3 q,float px){float v=0.;for(int i=-1;i<=1;
 vec3 lproj(mat4 M,vec3 p){vec4 sp=M*vec4(p,1.);return sp.xyz/sp.w*.5+.5;}
 bool inside(vec3 q){return q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.;}
 float cloudVis(vec3 p){float v=1.;for(int i=0;i<5;i++){vec4 c=uClouds[i];float t=(c.y-p.y)/max(uSun.y,.2);vec2 q=p.xz+uSun.xz*t;float d=length((q-c.xz)/vec2(4.8,3.2))/c.w;v*=mix(.72,1.,smoothstep(.55,1.05,d));}return v;}
+// Roughly the angular radius of the sun disc used by plazaSky.
+float visibleSun(){
+ return smoothstep(-.045,.045,uSun.y);
+}
+float redSunReflection(){
+ return visibleSun()*(1.-smoothstep(.045,.20,uSun.y));
+}
 void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용자: 뒤통수는 짧게 보이되(대머리 X) 모자 챙 아래로 내려가는 맨 아래 부분(높이 2.42 아래)만 뺌 — 모자 쓴 높이에서 밖으로 나오는 점 5개 이하 *//* V1873 C 사용자: 모자가 높이 떴다 내려올 때 뒤통수로 삐져나옴 → 머리 아래쪽(뒤통수) 모히칸은 모자가 거의 다 떴을 때만 *//* V1867 C 사용자: 그래도 뒤에 조금 나옴 → 모자가 충분히 뜨기 전엔 모히칸을 아예 안 그림 *//* V1867 C: 모자가 덜 떴을 때 모자 아랫선(+뜬 높이) 아래 머리카락은 안 그림 *//* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 *//* V1862 C 사용자: 모자 아래 뒤통수로 삐져나오던 모히칸 덩어리만 지움(이마 쪽은 남김) */if(uGlass){
  if(vWorld.y<.144)discard;
  vec3 normal=normalize(vNormal),eye=normalize(uEye-vWorld);
@@ -333,8 +340,9 @@ void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용
  vec3 frame=frameBase*(.60+.35*max(0.,dot(normal,uSun)))+vec3(.06)*reflection;
  frag=vec4(mix(glass,frame,trim),mix(mix(.085+fresnel*.18,.48,edge),1.,trim));return;
 }if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a);return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;float shadow=1.;
-if(uSea){vec2 p=vWorld.xz;float t=uTime;vec2 g=vec2(0.);const vec3 W[6]=vec3[6](vec3(.90,.42,.45),vec3(-.55,.83,.62),vec3(.20,-.98,.85),vec3(-.94,-.33,1.4),vec3(.70,.71,2.1),vec3(-.15,.99,3.0));for(int i=0;i<6;i++){vec2 dir=normalize(W[i].xy);float k=W[i].z,amp=.09/k;float ph=dot(dir,p)*k*1.3+t*sqrt(9.8*k)*.55+float(i)*1.7;g+=dir*cos(ph)*amp*k*1.3;}vec3 n=normalize(vec3(-g.x,1.,-g.y));vec3 V=normalize(uEye-vWorld),Ls=uSun;float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 sky=mix(vec3(.65,.83,.98),vec3(.36,.66,.94),clamp(reflect(-V,n).y,0.,1.));float fres=.06+.94*pow(1.-max(0.,dot(n,V)),5.);vec3 c=mix(body,sky,fres);float warmth=1.-smoothstep(.04,.28,uSun.y);
-float reflection=smoothstep(-.014,.025,uSun.y)*pow(max(0.,dot(reflect(-Ls,n),V)),mix(180.,65.,warmth));
+if(uSea){vec2 p=vWorld.xz;float t=uTime;vec2 g=vec2(0.);const vec3 W[6]=vec3[6](vec3(.90,.42,.45),vec3(-.55,.83,.62),vec3(.20,-.98,.85),vec3(-.94,-.33,1.4),vec3(.70,.71,2.1),vec3(-.15,.99,3.0));for(int i=0;i<6;i++){vec2 dir=normalize(W[i].xy);float k=W[i].z,amp=.09/k;float ph=dot(dir,p)*k*1.3+t*sqrt(9.8*k)*.55+float(i)*1.7;g+=dir*cos(ph)*amp*k*1.3;}vec3 n=normalize(vec3(-g.x,1.,-g.y));vec3 V=normalize(uEye-vWorld),Ls=uSun;float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 sky=mix(vec3(.65,.83,.98),vec3(.36,.66,.94),clamp(reflect(-V,n).y,0.,1.));float fres=.06+.94*pow(1.-max(0.,dot(n,V)),5.);vec3 c=mix(body,sky,fres);float sunSize=visibleSun(),warmth=redSunReflection();
+float warmSpread=mix(230.,65.,sunSize);
+float reflection=sunSize*pow(max(0.,dot(reflect(-Ls,n),V)),mix(180.,warmSpread,warmth));
 c+=mix(vec3(1.,.97,.9),vec3(1.,.37,.16),warmth)*reflection*1.6;float foam=smoothstep(.9,0.,d)*(.6+.4*sin(d*6.-t*1.8+g.x*8.));c=mix(c,vec3(.96,.98,1.),clamp(foam,0.,1.)*.7);frag=vec4(clamp(c,0.,1.),1.);return;}
 if(uSign){if(dot(n,uEye-vWorld)<0.)discard;vec4 signPixel=texture(uTex,vUV);if(signPixel.a<.5)discard;vec3 c=signPixel.rgb;
 if(uRhythmSign){float mask=1.;
@@ -387,12 +395,14 @@ vec3 plazaFarSea(vec3 ray){
 
  vec2 towardSun=normalize(uSun.xz+vec2(.00001));
  vec2 heading=normalize(ray.xz+vec2(.00001));
- float spread=mix(105.,28.,smoothstep(.004,.19,down));
+ float sunSize=visibleSun();
+ float spread=mix(230.,105.,sunSize)*mix(1.,.27,smoothstep(.004,.19,down));
  float reflection=pow(max(0.,dot(towardSun,heading)),spread);
- float lowSun=smoothstep(-.025,.015,uSun.y)*(1.-smoothstep(.045,.20,uSun.y));
+ float reach=mix(.025,.28,sunSize);
+ float lengthFade=1.-smoothstep(reach*.45,reach,down);
  float glints=smoothstep(-.35,.7,ripples);
- water+=vec3(1.,.32,.13)*reflection*lowSun*(.065+.24*glints)
-  *smoothstep(.001,.011,down);
+ water+=vec3(1.,.32,.13)*reflection*redSunReflection()*(.065+.24*glints)
+  *smoothstep(.001,.011,down)*lengthFade;
  return clamp(water,0.,1.);
 }
 vec3 plazaSky(vec3 ray){
