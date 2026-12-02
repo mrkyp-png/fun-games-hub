@@ -27,11 +27,14 @@ vec4 nightPost(vec4 frag,bool sky){
  }else{
   bool rainy=nightA.x<2.5;
   vec2 uv=vec2(p.x/size.x,p.y/max(beachFrame.z,1.));
-  vec2 drift=uv*vec2(3.6,2.1)+vec2(sceneTime*.018,0.);
-  float clouds=smoothstep(.23,.72,.73*sceneNoise(drift)+.27*sceneNoise(drift*2.7+4.));
+  float wind=sceneTime*(rainy?.072:.038);
+  vec2 broad=uv*vec2(3.6,2.1)+vec2(wind,wind*.14);
+  vec2 wisps=uv*vec2(9.7,5.7)+vec2(wind*3.65,-wind*.33)+4.;
+  float clouds=smoothstep(.23,.72,.69*sceneNoise(broad)+.31*sceneNoise(wisps));
   vec3 base=rainy?vec3(.045,.065,.11):vec3(.10,.13,.19);
   vec3 light=rainy?vec3(.15,.18,.25):vec3(.27,.33,.41);
-  frag.rgb=mix(frag.rgb,mix(base,light,clouds),rainy?.89:.72);
+  float horizonFade=1.-smoothstep(mix(.69,.79,clouds),1.,uv.y);
+  frag.rgb=mix(frag.rgb,mix(base,light,clouds),(rainy?.89:.72)*horizonFade);
  }
  return frag;
 }
