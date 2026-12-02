@@ -48,12 +48,12 @@
 <script>/* V1820 C 사용자: 모양(css) 파일이 받아지지 않으면(빠지면 몇 달 전 버튼이 보임) 바로 한 번 더 받음 */document.addEventListener("error",function(e){var l=e.target;if(l&&l.tagName==="IMG"){var s=l.currentSrc||l.src;if(!s||l.dataset.retry||/^(data|blob):/.test(s))return;l.dataset.retry="1";setTimeout(function(){l.src=s+(s.indexOf("?")<0?"?":"&")+"r="+Date.now();},500);return;}if(!l||l.tagName!=="LINK"||l.rel!=="stylesheet"||l.dataset.retry)return;var n=l.cloneNode();n.dataset.retry="1";n.href=l.href+(l.href.indexOf("?")<0?"?":"&")+"r="+Date.now();l.parentNode.insertBefore(n,l.nextSibling);},true);/* V1822 C 사용자: 깨진 그림(IMG)도 0.5초 뒤 한 번 더 받음 */</script>
 <link rel="stylesheet" href="../cosmic-theme.css">
 <link rel="stylesheet" href="../common/settings.css">
-<link rel="stylesheet" href="style.css?v=1910-G">
+<link rel="stylesheet" href="style.css?v=1921-G">
 <link rel="stylesheet" href="clay-round1-local.css?v=1910-G">
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=1910-G">
 <link rel="stylesheet" href="neon-snake.css?v=1910-G">
-<link rel="stylesheet" href="pang-cannon.css?v=1919-G">
+<link rel="stylesheet" href="pang-cannon.css?v=1921-G">
 <link rel="stylesheet" href="rhythm-buttons-v1568.css?v=1910-G">
 <link rel="stylesheet" href="rhythm-type-lighting-v1569.css?v=1910-G">
 <style>
@@ -321,7 +321,7 @@
 /* Extend only the original rope strips above the unchanged sign. */
 </style>
 <link rel="stylesheet" href="workshop-enhance.css?v=1910-G">
-<link rel="stylesheet" href="home3d.css?v=1910-G">
+<link rel="stylesheet" href="home3d.css?v=1921-G">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
@@ -878,7 +878,7 @@
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 1920 G</div>
+        <div id="build-tag" aria-hidden="true">V 1921 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1060,13 +1060,13 @@ window.FGH.rollOut = function (el, done) {
 <script src="js/home3d-layout.js?v=1910-G"></script>
 <script src="js/home3d-state.js?v=1910-G"></script>
 <script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
-<script src="js/home3d-renderer.js?v=1910-G"></script>
+<script src="js/home3d-renderer.js?v=1921-G"></script>
 <script src="js/home3d-ui.js?v=1910-G"></script>
 <script src="js/home3d-signs.js?v=1912-G?v=1910-G"></script>
 <script src="js/home3d-intro.js?v=1910-G"></script>
 <script src="js/home3d-text.js?v=1910-G"></script>
 <script src="js/home3d-board.js?v=1910-G"></script>
-<script src="js/home3d.js?v=1910-G"></script>
+<script src="js/home3d.js?v=1921-G"></script>
 <script src="js/order-game.js?v=1910-G"></script>
 <script src="js/golden-rewards.js?v=1910-G"></script>
 <script src="js/guide-actors.js?v=1910-G"></script>
@@ -1085,9 +1085,9 @@ window.FGH.rollOut = function (el, done) {
 
 <script src="js/pang-cannon-shapes.js?v=1910-G"></script>
 <script src="js/pang-cannon-controls.js?v=1910-G"></script>
-<script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=1916-G"></script>
-<script src="js/pang-cannon.js?v=1920-G"></script>
-<script src="js/game.js?v=1910-G"></script>
+<script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=1921-G"></script>
+<script src="js/pang-cannon.js?v=1921-G"></script>
+<script src="js/game.js?v=1921-G"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=1910-G"></script>
 <script>
@@ -1357,14 +1357,13 @@ window.FGH.rollOut = function (el, done) {
   // 띠로 막고 요소 전체화면을 요청해도 안 풀어줬음(v725 실기기 확인). 브라우저 탭은 이 방식으로 꽉 참.
   (function () {
     var el = document.documentElement;
-    if (!el.requestFullscreen) return;
     document.addEventListener('pointerup', function () {
-      if (document.fullscreenElement) return;
+      if (document.fullscreenElement || !el.requestFullscreen) return;
       // 세로 고정(사용자 지정: 가로로 돌리면 늘어나 보임) — 방향 잠금은 전체화면일 때만 허용돼서 전환 직후에 건다.
       el.requestFullscreen({ navigationUI: 'hide' }).then(function () { lastLock = null; applyLock(); }).catch(function () {});
     }, true);
     /* V1878 C 사용자: 세로만 — 가로는 광장(돌아다니는 중, 창 안 열림)과 두더지 잡기 게임만. 화면이 바뀌면 0.4초 안에 맞춤 */
-    var lastLock = null;
+    var lastLock = null, pendingLock = null;
     function orderMode() { var g = document.getElementById('game-screen'); return !!(g && g.classList.contains('gs-order')); } /* '순서대로 잡아라' = 세로만(사용자) */
     function wantLock() {
       var MG = window.MoleGame || {}, clay = MG.ClayRoundOne, h3 = MG.Home3DLive;
@@ -1379,8 +1378,62 @@ window.FGH.rollOut = function (el, done) {
     function applyLock() {
       var o = screen.orientation; if (!o || !o.lock) return;
       var want = wantLock(); if (want === lastLock && !(orderMode() || window.MoleGame?.ClayRoundOne?.isActive?.())) return; /* 두더지 게임 중엔 게임 쪽 잠금(clay applyOrientation)과 엇갈리지 않게 매번 확인 */
-      o.lock(want).then(function () { lastLock = want; }).catch(function () {});
+      if (pendingLock) return;
+      try {
+        pendingLock = o.lock(want).then(function () {
+          lastLock = want;
+          pendingLock = null;
+          if (wantLock() !== want) applyLock();
+        }, function () { pendingLock = null; });
+      } catch (_) { pendingLock = null; }
     }
+    function portraitSize() {
+      var viewport = window.visualViewport;
+      var width = el.clientWidth, height = el.clientHeight;
+      if (!width || !height || width >= height || window.innerWidth >= window.innerHeight) return '';
+      if (viewport && viewport.width >= viewport.height) return '';
+      return width + ':' + height + (viewport ? ':' + Math.round(viewport.width) + ':' + Math.round(viewport.height) : '');
+    }
+    window.MoleGame = window.MoleGame || {};
+    window.MoleGame.PlazaPortraitEntry = function (enter, onCancel) {
+      if (portraitSize()) { applyLock(); return null; }
+      var ko = window.FGH?.I18N?.lang !== 'en';
+      var cover = document.createElement('div');
+      cover.className = 'plaza-rotation-cover';
+      cover.setAttribute('role', 'dialog');
+      cover.setAttribute('aria-modal', 'true');
+      cover.setAttribute('aria-label', ko ? '세로 화면 전환' : 'Switch to portrait');
+      var message = document.createElement('p');
+      message.textContent = ko ? '휴대폰을 세로로 돌려 주세요.' : 'Turn your phone upright.';
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = ko ? '광장으로 돌아가기' : 'Back to plaza';
+      cover.append(message, cancel);
+      document.body.appendChild(cover);
+      cancel.focus({ preventScroll: true });
+      var frame = 0, closed = false, size = '', stableSince = 0;
+      function cleanup() {
+        if (closed) return;
+        closed = true;
+        cancelAnimationFrame(frame);
+        cover.remove();
+      }
+      cancel.addEventListener('click', function () { cleanup(); onCancel(); applyLock(); }, { once: true });
+      function waitForLayout(now) {
+        if (closed) return;
+        var next = portraitSize();
+        if (next !== size) { size = next; stableSince = now; }
+        if (size && now - stableSince >= 100) {
+          cleanup();
+          enter();
+          return;
+        }
+        frame = requestAnimationFrame(waitForLayout);
+      }
+      applyLock();
+      frame = requestAnimationFrame(waitForLayout);
+      return cleanup;
+    };
     setInterval(applyLock, 400);
   })();
 </script>

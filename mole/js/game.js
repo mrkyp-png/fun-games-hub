@@ -1227,6 +1227,7 @@
   const CLOUD_TINT = { 'shop-screen': 'pink', 'inventory-screen': 'green', 'quest-screen': 'orange', 'daily-screen': 'sky', 'rhythm-screen': 'purple',
     'workshop-screen': 'pink', 'score-screen': 'red', 'mailbox-screen': 'teal', 'settings-screen': 'blue' };
   // 전환 중 연타 잠금. 이미지 준비가 끝나면 해제하고, 예외 시에도 최대 5초 뒤 덮개와 잠금을 정리한다.
+  const FULL_SCREEN_BOARD_PANELS = new Set(['score-screen', 'daily-screen', 'quest-screen']);
   let coverBusy = 0;
   function coverOpen(scr, tint, open) {
     if (!scr || !Element.prototype.animate) { open(); return; }
@@ -1320,7 +1321,7 @@
     const navOf = { 'shop-screen': 'shop', 'mailbox-screen': 'mail', 'settings-screen': 'settings', 'inventory-screen': 'inventory' }[sub];
     if (navOf && sharedLaneControls) sharedLaneControls.setActiveNav(navOf);
     openMoreNow(sub); // more-menu 내용 준비(hidden=false 는 flipSwap 이 처리)
-    flipSwap(outEl, document.getElementById('more-menu'));
+    if (!FULL_SCREEN_BOARD_PANELS.has(sub)) flipSwap(outEl, document.getElementById('more-menu'));
     // #mole-board(aspect-ratio 로 고정폭 유지) 가 빈 채로 자기 자리를 계속 차지해 more-menu 가
     // 그 아래로 밀려나고 다이얼패드가 화면 밖으로 밀려나는 버그가 생김. #mole-board 자체도
     // 같이 숨겨 그 자리를 비운다(홈 화면 진입 때만 — 실제 플레이 중 더보기는 게임판을 유지).

@@ -93,6 +93,25 @@
     const a = (t % SUN_PERIOD) / SUN_PERIOD * 2 * Math.PI, el = (35 + 10 * Math.sin(a * 2)) * Math.PI / 180; // 25~45°: 그림자가 길게 보이게
     return [Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)];
   }
+  const PLAZA_CYCLE_MS = 8 * 3600000;
+  function plazaLightAt(now) {
+    // Dawn at 06:00, 14:00 and 22:00 Korea time.
+    const phase = ((now + 3 * 3600000) % PLAZA_CYCLE_MS) / PLAZA_CYCLE_MS;
+    const orbit = phase * 2 * Math.PI;
+    const elevation = Math.sin(orbit) * .92;
+    const x = Math.cos(.72 + orbit), z = Math.sin(.72 + orbit);
+    const direction = angle => [x * Math.cos(angle), Math.sin(angle), z * Math.cos(angle)];
+    return { sun: direction(elevation), shadowSun: direction(Math.max(.105,elevation)) };
+  }
+  function skyRayBasis(cam, aspect) {
+    const forward = cam.focus.map((v,i)=>v-cam.eye[i]);
+    const length = Math.hypot(...forward);
+    const [x,y,z] = forward.map(v=>v/length);
+    const horizontal = Math.hypot(x,z) || 1;
+    const rx = -z/horizontal, rz = x/horizontal;
+    const spread = Math.tan(Math.PI/6);
+    return [rx*spread*aspect,0,rz*spread*aspect,-rz*y*spread,horizontal*spread,rx*y*spread,x,y,z];
+  }
   function ortho(l, rt, b, t, n, fa) {
     return new Float32Array([2 / (rt - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (fa - n), 0, -(rt + l) / (rt - l), -(t + b) / (t - b), -(fa + n) / (fa - n), 1]);
   }
@@ -247,9 +266,17 @@ function discoTopMatrix() { const D = root.MoleGame.Home3DLayout.DISCO, s = D.to
 precision highp float;
 in vec3 aPosition;in vec3 aNormal;in vec4 aColor;in vec4 aJoints;in vec4 aWeights;in vec2 aUV;
 uniform mat4 uVP,uModel,uBones[48];uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate,uCloth,uHem;uniform bool uShrink;uniform float uLift,uHatShade;
+uniform bool uSkyPass;uniform mat3 uSkyRay;
 out vec3 vWorld,vNormal;out vec4 vColor;out vec2 vUV;out float vRestY;
 float seaH(vec2 p,float t){return .06*sin(.55*p.x+1.1*t)+.04*sin(.8*p.y-.9*t+1.3)+.02*sin(.37*(p.x+p.y)+1.7*t);}
-void main(){vRestY=aPosition.y;mat4 skin=mat4(1.);if(uSkin)skin=uBones[int(aJoints.x)]*aWeights.x+uBones[int(aJoints.y)]*aWeights.y+uBones[int(aJoints.z)]*aWeights.z+uBones[int(aJoints.w)]*aWeights.w;vec3 P0=aPosition;
+void main(){
+if(uSkyPass){
+ vec2 corner=gl_VertexID==0?vec2(-1.,-1.):gl_VertexID==1?vec2(3.,-1.):vec2(-1.,3.);
+ vWorld=uSkyRay*vec3(corner,1.);
+ gl_Position=vec4(corner,1.,1.);
+ return;
+}
+vRestY=aPosition.y;mat4 skin=mat4(1.);if(uSkin)skin=uBones[int(aJoints.x)]*aWeights.x+uBones[int(aJoints.y)]*aWeights.y+uBones[int(aJoints.z)]*aWeights.z+uBones[int(aJoints.w)]*aWeights.w;vec3 P0=aPosition;
 if(uHatShade>.65){
  // Clear the narrow rear overlap under the band while the hat is seated.
  float rear=1.-smoothstep(-.86,-.74,P0.z);
@@ -287,12 +314,12 @@ vec4 portalColor(vec2 uv,float t){
   vec3 mint=vec3(.53,.96,.85),ivory=vec3(.94,1.,.97);
   return vec4(mix(mint,ivory,max(flow,entry)*.78),strength);
 }
-in vec3 vWorld,vNormal;in vec4 vColor;in vec2 vUV;in float vRestY;uniform float uHatShade,uLift;uniform bool uShrink;uniform vec4 uColor;uniform bool uIsland,uFloor,uSign,uSea,uShadowPass,uSunDisc,uCloud,uActor,uGlow,uTexBase;uniform float uTime;uniform vec3 uSun;uniform mat4 uShadowVP,uShadowVPM;uniform highp sampler2DShadow uShadowS,uShadowM;uniform vec4 uClouds[5];uniform sampler2D uTex;uniform vec3 uEye;uniform vec2 uPlayer;uniform float uFogK;out vec4 frag;
+in vec3 vWorld,vNormal;in vec4 vColor;in vec2 vUV;in float vRestY;uniform float uHatShade,uLift;uniform bool uShrink;uniform vec4 uColor;uniform bool uIsland,uFloor,uSign,uSea,uShadowPass,uSkyPass,uCloud,uActor,uGlow,uTexBase;uniform float uTime;uniform vec3 uSun;uniform mat4 uShadowVP,uShadowVPM;uniform highp sampler2DShadow uShadowS,uShadowM;uniform vec4 uClouds[5];uniform sampler2D uTex;uniform vec3 uEye;uniform vec2 uPlayer;uniform float uFogK;out vec4 frag;
 float vis(highp sampler2DShadow m,vec3 q,float px){float v=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(m,vec3(q.xy+vec2(i,j)*px,q.z-.004));return v/9.;}
 vec3 lproj(mat4 M,vec3 p){vec4 sp=M*vec4(p,1.);return sp.xyz/sp.w*.5+.5;}
 bool inside(vec3 q){return q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.;}
 float cloudVis(vec3 p){float v=1.;for(int i=0;i<5;i++){vec4 c=uClouds[i];float t=(c.y-p.y)/max(uSun.y,.2);vec2 q=p.xz+uSun.xz*t;float d=length((q-c.xz)/vec2(4.8,3.2))/c.w;v*=mix(.72,1.,smoothstep(.55,1.05,d));}return v;}
-void main(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용자: 뒤통수는 짧게 보이되(대머리 X) 모자 챙 아래로 내려가는 맨 아래 부분(높이 2.42 아래)만 뺌 — 모자 쓴 높이에서 밖으로 나오는 점 5개 이하 *//* V1873 C 사용자: 모자가 높이 떴다 내려올 때 뒤통수로 삐져나옴 → 머리 아래쪽(뒤통수) 모히칸은 모자가 거의 다 떴을 때만 *//* V1867 C 사용자: 그래도 뒤에 조금 나옴 → 모자가 충분히 뜨기 전엔 모히칸을 아예 안 그림 *//* V1867 C: 모자가 덜 떴을 때 모자 아랫선(+뜬 높이) 아래 머리카락은 안 그림 *//* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 *//* V1862 C 사용자: 모자 아래 뒤통수로 삐져나오던 모히칸 덩어리만 지움(이마 쪽은 남김) */if(uGlass){
+void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용자: 뒤통수는 짧게 보이되(대머리 X) 모자 챙 아래로 내려가는 맨 아래 부분(높이 2.42 아래)만 뺌 — 모자 쓴 높이에서 밖으로 나오는 점 5개 이하 *//* V1873 C 사용자: 모자가 높이 떴다 내려올 때 뒤통수로 삐져나옴 → 머리 아래쪽(뒤통수) 모히칸은 모자가 거의 다 떴을 때만 *//* V1867 C 사용자: 그래도 뒤에 조금 나옴 → 모자가 충분히 뜨기 전엔 모히칸을 아예 안 그림 *//* V1867 C: 모자가 덜 떴을 때 모자 아랫선(+뜬 높이) 아래 머리카락은 안 그림 *//* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 *//* V1862 C 사용자: 모자 아래 뒤통수로 삐져나오던 모히칸 덩어리만 지움(이마 쪽은 남김) */if(uGlass){
  if(vWorld.y<.144)discard;
  vec3 normal=normalize(vNormal),eye=normalize(uEye-vWorld);
  float fresnel=pow(1.-abs(dot(normal,eye)),4.);
@@ -305,8 +332,10 @@ void main(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용자: �
  vec3 frameBase=vec3(.94,.86,.69);
  vec3 frame=frameBase*(.60+.35*max(0.,dot(normal,uSun)))+vec3(.06)*reflection;
  frag=vec4(mix(glass,frame,trim),mix(mix(.085+fresnel*.18,.48,edge),1.,trim));return;
-}if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a);return;}if(uSunDisc){float rr=length(vUV-.5)*2.;if(rr>1.)discard;frag=vec4(mix(vec3(1.,.98,.88),vec3(1.,.92,.66),rr*rr),1.);return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;float shadow=1.;
-if(uSea){vec2 p=vWorld.xz;float t=uTime;vec2 g=vec2(0.);const vec3 W[6]=vec3[6](vec3(.90,.42,.45),vec3(-.55,.83,.62),vec3(.20,-.98,.85),vec3(-.94,-.33,1.4),vec3(.70,.71,2.1),vec3(-.15,.99,3.0));for(int i=0;i<6;i++){vec2 dir=normalize(W[i].xy);float k=W[i].z,amp=.09/k;float ph=dot(dir,p)*k*1.3+t*sqrt(9.8*k)*.55+float(i)*1.7;g+=dir*cos(ph)*amp*k*1.3;}vec3 n=normalize(vec3(-g.x,1.,-g.y));vec3 V=normalize(uEye-vWorld),Ls=uSun;float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 sky=mix(vec3(.65,.83,.98),vec3(.36,.66,.94),clamp(reflect(-V,n).y,0.,1.));float fres=.06+.94*pow(1.-max(0.,dot(n,V)),5.);vec3 c=mix(body,sky,fres);c+=vec3(1.,.97,.9)*pow(max(0.,dot(reflect(-Ls,n),V)),180.)*1.6;float foam=smoothstep(.9,0.,d)*(.6+.4*sin(d*6.-t*1.8+g.x*8.));c=mix(c,vec3(.96,.98,1.),clamp(foam,0.,1.)*.7);float fog=smoothstep(26.,62.,length(uEye-vWorld)/uFogK);frag=vec4(mix(clamp(c,0.,1.),vec3(.45,.72,.94),fog),1.);return;}
+}if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a);return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;float shadow=1.;
+if(uSea){vec2 p=vWorld.xz;float t=uTime;vec2 g=vec2(0.);const vec3 W[6]=vec3[6](vec3(.90,.42,.45),vec3(-.55,.83,.62),vec3(.20,-.98,.85),vec3(-.94,-.33,1.4),vec3(.70,.71,2.1),vec3(-.15,.99,3.0));for(int i=0;i<6;i++){vec2 dir=normalize(W[i].xy);float k=W[i].z,amp=.09/k;float ph=dot(dir,p)*k*1.3+t*sqrt(9.8*k)*.55+float(i)*1.7;g+=dir*cos(ph)*amp*k*1.3;}vec3 n=normalize(vec3(-g.x,1.,-g.y));vec3 V=normalize(uEye-vWorld),Ls=uSun;float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 sky=mix(vec3(.65,.83,.98),vec3(.36,.66,.94),clamp(reflect(-V,n).y,0.,1.));float fres=.06+.94*pow(1.-max(0.,dot(n,V)),5.);vec3 c=mix(body,sky,fres);float warmth=1.-smoothstep(.04,.28,uSun.y);
+float reflection=smoothstep(-.014,.025,uSun.y)*pow(max(0.,dot(reflect(-Ls,n),V)),mix(180.,65.,warmth));
+c+=mix(vec3(1.,.97,.9),vec3(1.,.53,.24),warmth)*reflection*1.6;float foam=smoothstep(.9,0.,d)*(.6+.4*sin(d*6.-t*1.8+g.x*8.));c=mix(c,vec3(.96,.98,1.),clamp(foam,0.,1.)*.7);float fog=smoothstep(26.,62.,length(uEye-vWorld)/uFogK);frag=vec4(mix(clamp(c,0.,1.),vec3(.45,.72,.94),fog),1.);return;}
 if(uSign){if(dot(n,uEye-vWorld)<0.)discard;vec4 signPixel=texture(uTex,vUV);if(signPixel.a<.5)discard;vec3 c=signPixel.rgb;
 if(uRhythmSign){float mask=1.;
 vec3 rainbow=.65+.35*cos(vec3(0.,2.1,4.2)+uTime*2.6+vUV.x*7.);float pulse=.85+.15*sin(uTime*4.+vUV.x*12.);
@@ -314,7 +343,7 @@ float shimmer=pow(max(0.,1.-abs(fract(vUV.x-uTime*.45)*2.-1.)),14.);c=mix(c,clam
 if(uCandySign&&vUV.y>uCandyBand.x&&vUV.y<uCandyBand.y){float mx=max(c.r,max(c.g,c.b)),sat=mx-min(c.r,min(c.g,c.b));float mask=smoothstep(.22,.38,sat)*smoothstep(.5,.65,mx);/* V1731 C 사용자: 상점·두더지팡 = 리듬팡처럼 무지개 반짝, 게시판 제목 = 하얀 빛줄기가 지나감. 갈색 외곽선·흰 안선(채도 낮음)은 그대로 */
 if(uGlintOnly){float gx=fract(uTime*.3)*1.8-.4,gl=smoothstep(.1,0.,abs(vUV.x+(vUV.y-uCandyBand.x)*.5-gx));c=mix(c,vec3(1.),mask*gl*.8);}else{
 vec3 rainbow=.65+.35*cos(vec3(0.,2.1,4.2)+uTime*2.6+vUV.x*7.);float pulse=.85+.15*sin(uTime*4.+vUV.x*12.);float shimmer=pow(max(0.,1.-abs(fract(vUV.x-uTime*.45)*2.-1.)),14.);c=mix(c,clamp(rainbow*pulse+shimmer*.22,0.,1.),mask*.9);}}
-float k=max(0.,(dot(n,uSun)+.4)/1.4);frag=vec4(c*(.86+.14*k),1.);return;}if(uFloor){float tile=mod(floor(vWorld.x/1.5)+floor(vWorld.z/1.5),2.);base=mix(vec3(.99,.83,.56),vec3(.17,.23,.36),tile);}float key=max(0.,(dot(n,uSun)+.4)/1.4);float fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=base*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));vec3 h=normalize(normalize(uEye-vWorld)+uSun);lit+=vec3(.04)*pow(max(0.,dot(n,h)),14.);vec3 pw=vWorld+n*(uIsland?.2:.14);/* V1811 C 사용자: 시작 구멍 안쪽 물결(자기 그림자 줄무늬) 제거 .06→.14 */vec3 q=lproj(uShadowVP,pw);if(inside(q))shadow=vis(uShadowS,q,1./1024.);if(!uActor){vec3 qm=lproj(uShadowVPM,pw);if(inside(qm))shadow=min(shadow,vis(uShadowM,qm,1./512.));}lit*=mix(.62,1.,shadow)*cloudVis(vWorld);vec3 displayColor=pow(clamp(lit,0.,1.),vec3(1./2.2));
+float k=max(0.,(dot(n,uSun)+.4)/1.4);frag=vec4(c*(.86+.14*k),1.);return;}if(uFloor){float tile=mod(floor(vWorld.x/1.5)+floor(vWorld.z/1.5),2.);base=mix(vec3(.99,.83,.56),vec3(.17,.23,.36),tile);}float key=max(0.,(dot(n,uSun)+.4)/1.4);float fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=base*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));vec3 h=normalize(normalize(uEye-vWorld)+uSun);lit+=vec3(.04)*pow(max(0.,dot(n,h)),14.);vec3 pw=vWorld+n*(uIsland?.2:.14);/* V1811 C 사용자: 시작 구멍 안쪽 물결(자기 그림자 줄무늬) 제거 .06→.14 */vec3 q=lproj(uShadowVP,pw);if(inside(q))shadow=vis(uShadowS,q,1./1024.);if(!uActor){vec3 qm=lproj(uShadowVPM,pw);if(inside(qm))shadow=min(shadow,vis(uShadowM,qm,1./512.));}lit*=mix(1.,mix(.62,1.,shadow)*cloudVis(vWorld),smoothstep(0.,.13,uSun.y));vec3 displayColor=pow(clamp(lit,0.,1.),vec3(1./2.2));
 if(!uActor&&!uFloor&&!uTexBase){
   // Score palette: clearer accent colors and warm cream in the highlights.
   float luminance=dot(displayColor,vec3(.2126,.7152,.0722));
@@ -322,12 +351,64 @@ if(!uActor&&!uFloor&&!uTexBase){
   vec3 accents=mix(vec3(luminance),displayColor,1.27);
   displayColor=clamp(accents+vec3(.10,.067,.018)*warmth,0.,1.);
 }
-displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V1864 C 사용자: 모자가 뜰수록 그림자가 위로 줄고 옅어짐(uHatShade 1=얹힘) *//* V1860 C 사용자: 밀짚모자 챙 아래 얼굴 그림자 */float fog=smoothstep(30.,150.,length(uEye-vWorld)/uFogK)*.3;frag=vec4(mix(displayColor,vec3(.45,.72,.94),fog),uColor.a*vColor.a);}`;
+displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V1864 C 사용자: 모자가 뜰수록 그림자가 위로 줄고 옅어짐(uHatShade 1=얹힘) *//* V1860 C 사용자: 밀짚모자 챙 아래 얼굴 그림자 */float fog=smoothstep(30.,150.,length(uEye-vWorld)/uFogK)*.3;frag=vec4(mix(displayColor,vec3(.45,.72,.94),fog),uColor.a*vColor.a);}
+float plazaNight(){return 1.-smoothstep(-.14,.06,uSun.y);}
+float plazaDusk(){return smoothstep(-.16,-.025,uSun.y)*(1.-smoothstep(.025,.23,uSun.y));}
+float starHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+vec3 skyGradient(vec3 ray){
+ float y=clamp(ray.y,0.,1.);
+ vec3 day=mix(vec3(.71,.85,.98),vec3(.29,.57,.88),smoothstep(0.,.72,y));
+ vec3 night=mix(vec3(.105,.15,.29),vec3(.022,.037,.11),smoothstep(0.,.68,y));
+ vec3 amber=mix(vec3(1.,.53,.28),vec3(.61,.36,.60),smoothstep(0.,.31,y));
+ float toward=.35+.65*pow(max(0.,dot(normalize(vec3(ray.x,.001,ray.z)),normalize(vec3(uSun.x,.001,uSun.z)))),2.);
+ return mix(mix(day,night,plazaNight()),amber,plazaDusk()*toward*(1.-smoothstep(.03,.48,y)));
+}
+vec3 plazaSky(vec3 ray){
+ vec3 sky=skyGradient(ray);
+ float night=plazaNight();
+ float y=clamp(ray.y,0.,1.);
+ vec2 grid=vec2((atan(ray.z,ray.x)/6.2831853+.5)*264.,asin(y)*150.);
+ float pixel=max(length(dFdx(grid)),length(dFdy(grid)));
+ if(night>.03&&y>.01){
+  vec2 cell=floor(grid);
+  float key=starHash(cell);
+  vec2 center=.18+.64*vec2(starHash(cell+5.34),starHash(cell+13.82));
+  float radius=mix(.048,.148,pow(key,2.5));
+  float star=1.-smoothstep(max(0.,radius-pixel*.55),radius+pixel*.55,length(fract(grid)-center));
+  float fade=smoothstep(.015,.16,y)*smoothstep(.07,.9,night);
+  float twinkle=.82+.18*sin(uTime*(.62+key)+key*91.4);
+  sky+=mix(vec3(.64,.76,1.),vec3(1.,.91,.76),key)*star*fade*twinkle*mix(.24,.92,pow(key,2.));
+ }
+ float dotSun=dot(ray,uSun);
+ float disc=smoothstep(.99894,.99915,dotSun)*smoothstep(-.002,.002,ray.y);
+ float halo=smoothstep(.977,.999,dotSun)*smoothstep(-.055,.04,uSun.y);
+ vec3 light=mix(vec3(1.,.63,.30),vec3(1.,.965,.81),smoothstep(.03,.26,uSun.y));
+ return clamp(mix(sky,light,disc)+light*halo*(.1+.19*plazaDusk()),0.,1.);
+}
+void main(){
+ if(uSkyPass){frag=vec4(plazaSky(normalize(vWorld)),1.);return;}
+ plazaColor();
+ if(uShadowPass||uGlow||uEnergy)return;
+ float night=plazaNight();
+ if(uSign){frag.rgb=mix(frag.rgb,min(vec3(1.),frag.rgb*1.19+vec3(.035)),night);return;}
+ vec3 color=frag.rgb;
+ vec3 dark=color*vec3(.34,.44,.68)+vec3(.018,.028,.056);
+ if(uSea){
+  vec3 ray=normalize(vWorld-uEye);
+  vec3 horizon=skyGradient(normalize(vec3(ray.x,.001,ray.z)));
+  float fog=smoothstep(40.,100.,length(uEye-vWorld)/uFogK);
+  dark=mix(dark,horizon,fog);
+  color=mix(color,horizon,fog*plazaDusk()*.8);
+ }
+ frag.rgb=mix(color,dark,night);
+ frag.rgb=mix(frag.rgb,frag.rgb*vec3(1.12,.98,.89),plazaDusk()*(1.-night*.45));
+}
+`;
 
   function create(canvas) {
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
-    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, sunQuad = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
+    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
     let retired = false, lastView, lastPose;
     const resetSize = () => { size = null; };
     /* V1877 C 사용자: 광장이 흐림(1.25배 고정) → 2배부터 그리고 fps 가 50 아래면 0.25씩 낮춤, 여유(57+)가 길게 이어지면 다시 올림. 낮춘 단계 위로는 30초 동안 안 올림 */
@@ -357,7 +438,7 @@ displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V18
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
-      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SunDisc', 'Cloud', 'Actor', 'ShadowVPM', 'Clouds', 'FogK', 'Glow', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
+      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'Clouds', 'FogK', 'Glow', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
       A = {}; for (const k of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'UV']) A[k] = gl.getAttribLocation(program, 'a' + k);
       gl.enable(gl.DEPTH_TEST);
       // 해 쪽에서 본 깊이 지도: 섬·건물(1초마다 1024) / 두더지·구름(매 프레임 512) — 저사양 대비
@@ -510,15 +591,6 @@ displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V18
         for (const k of ['east', 'west', 'south', 'north']) load('assets/home3d/islands/island_' + k + '.glb?v=1784').then((mdl) => { if (!active()) return; for (const i of R.instances(mdl)) environment.push(Object.assign(mesh(mdl, i.primitive), { world: i.world, tex: null, texPrim: null, island: k })); }).catch(() => {});
           /* V1706 C 사용자: 화산 연기 움직임 — 연기 한 덩이를 6번 그림(분화구에서 올라가며 커졌다 사라짐) */
           load('assets/home3d/islands/smoke_puff.glb').then((mdl) => { if (!active()) return; const i = R.instances(mdl)[0]; for (let k = 0; k < 6; k++) environment.push(Object.assign(mesh(mdl, i.primitive), { world: i.world, tex: null, texPrim: null, island: 'west', puff: k })); }).catch(() => {});
-        {
-          const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
-          const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(18), gl.DYNAMIC_DRAW);
-          gl.enableVertexAttribArray(A.Position); gl.vertexAttribPointer(A.Position, 3, gl.FLOAT, false, 0, 0);
-          const ub = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, ub); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), gl.STATIC_DRAW);
-          gl.enableVertexAttribArray(A.UV); gl.vertexAttribPointer(A.UV, 2, gl.FLOAT, false, 0, 0);
-          for (const [k, v] of [['Normal', [0, 1, 0, 0]], ['Color', [1, 1, 1, 1]], ['Joints', [0, 0, 0, 0]], ['Weights', [0, 0, 0, 0]]]) if (A[k] >= 0) { gl.disableVertexAttribArray(A[k]); gl.vertexAttrib4f(A[k], ...v); }
-          sunQuad = { vao, pb, count: 6, indexed: false, color: [1, 1, 1, 1], floor: false, sign: null, sea: false };
-        }
         clouds = CLOUDS.map((_, i) => { const c = cloudMesh(i + 1); return rawMesh(c.positions, c.normals, c.indices, { cloud: true }); });
         const mk = (g) => rawMesh(new Float32Array(g.p), new Float32Array(g.n), new Uint32Array(g.i), {}, new Float32Array(g.c));
         rides = root.MoleGame.Home3DLayout.RIDES.map((rd) => { const pr = rideParts(rd.id), yaw = Math.atan2(-rd.x, -rd.z); return { id: rd.id, base: mk(pr.base), mov: mk(pr.mov), pivot: pr.pivot, world: R.transform({ translation: [rd.x, 0, rd.z], rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] }) }; });
@@ -556,10 +628,19 @@ displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V18
         const cam = camera(view, w, h); vp = cam.vp;
         gl.clearColor(0.45, 0.72, 0.94, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(program); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniform3fv(U.Eye, cam.eye); gl.uniform2f(U.Player, view.x, view.z);
-        const now = performance.now() / 1000, sun = sunDir(now);
+        const now = performance.now() / 1000;
+        const { sun, shadowSun } = plazaLightAt(Date.now());
+        gl.uniform1f(U.Time, now % 10000);
+        gl.uniform3fv(U.Sun, sun);
+        gl.uniformMatrix3fv(U.SkyRay, false, skyRayBasis(cam, w / h));
+        gl.uniform1i(U.SkyPass, 1);
+        gl.bindVertexArray(null);
+        gl.disable(gl.DEPTH_TEST);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.enable(gl.DEPTH_TEST);
+        gl.uniform1i(U.SkyPass, 0);
         doorOpen=shopDoorStep(doorOpen,shopDoorTarget(view,pose.y),doorAt===null ? 0 : Math.min(.1,now-doorAt));doorAt=now;
         gl.uniform1f(U.FogK, Math.max(1, (view.far || 80) / 80)); /* 높이 날면 안개 거리도 멀리(V1635 C) */
-        gl.uniform1f(U.Time, now % 10000); gl.uniform3fv(U.Sun, sun);
         const worlds = root.MoleGame.MoleAppearances.pose(rig, pose.clip, pose.t, pose.loop, smileFace, now);
         const inst = R.transform({ translation: [view.x, pose.y || 0, view.z], rotation: [0, Math.sin(view.heading / 2), 0, Math.cos(view.heading / 2)], scale: [0.65 * (pose.s ?? 1), 0.65 * (pose.s ?? 1), 0.65 * (pose.s ?? 1)] }); // pose.s = 크기(동전 구멍으로 빨려 듦)
         let playerClothLag = null;
@@ -577,11 +658,11 @@ displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V18
           staticAt = now;
           /* V1707 C 사용자: 섬 그림자 — 두더지가 바깥 섬 근처면 그림자 범위를 그 섬으로 옮김(1장 그대로, 폰 부담 같음) */
           const ISL = { east: [48, 0], west: [-48, 0], south: [0, 48], north: [0, -48] }, nearIsl = Object.keys(ISL).find((k) => Math.hypot(view.x - ISL[k][0], view.z - ISL[k][1]) < 24) || null, sc = nearIsl ? [ISL[nearIsl][0], 0, ISL[nearIsl][1]] : [0, 0, 0];
-          staticVP = R.multiply(ortho(-21, 21, -21, 21, 1, 80), R.lookAt([sc[0] + sun[0] * 40, sun[1] * 40, sc[2] + sun[2] * 40], sc));
+          staticVP = R.multiply(ortho(-21, 21, -21, 21, 1, 80), R.lookAt([sc[0] + shadowSun[0] * 40, shadowSun[1] * 40, sc[2] + shadowSun[2] * 40], sc));
           shadowPass(shadowS, staticVP, () => { for (const m of environment) if (!m.sign && !m.texPrim && !m.screen && !m.gateGlow && !m.energy && !m.shopDoor && (!m.island || (m.island === nearIsl && m.puff === undefined))) draw(m, m.world, null); for (const rd of rides) draw(rd.base, rd.world, null); for (const pm of props) if ((pm.texBase || pm.plain) && pm.dyn !== 'discoTop') draw(pm, pm.world, null); }); /* V1665 C 사용자: 소품 그림자(움직이는 디스코 상판은 아래 두더지 그림자에서) */
         }
         const mc = [view.x, (pose.y || 0) + 0.8, view.z];
-        const moleVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([mc[0] + sun[0] * 30, mc[1] + sun[1] * 30, mc[2] + sun[2] * 30], mc));
+        const moleVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([mc[0] + shadowSun[0] * 30, mc[1] + shadowSun[1] * 30, mc[2] + shadowSun[2] * 30], mc));
         { const D = root.MoleGame.Home3DLayout.DISCO, nearD = Math.hypot(mc[0] - D.x, mc[2] - D.z) < 5;
           shadowPass(shadowM, moleVP, () => { drawMole(); if (nearD) for (const pm of props) if (pm.dyn === 'discoTop' && (pm.texBase || pm.plain)) draw(pm, R.multiply(discoTopMatrix(), pm.local), null); }); } /* 디스코 상판 그림자 = 매 프레임(돌고 튐) */
         gl.viewport(0, 0, w, h); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniformMatrix4fv(U.ShadowVP, false, staticVP); gl.uniformMatrix4fv(U.ShadowVPM, false, moleVP);
@@ -690,15 +771,6 @@ displayColor*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V18
           gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
           draw(boss, R.transform({ translation: [fin.x, fin.y - 0.12, fin.z], rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], scale: [sc, sc * 0.65, sc] }), null);
           gl.depthMask(true); gl.disable(gl.BLEND);
-        }
-        // 하늘의 해: 카메라를 향한 사각형(원 밖은 버림), 카메라에서 해 방향 60 거리
-        if (sunQuad) {
-          const c = [cam.eye[0] + sun[0] * 60, cam.eye[1] + sun[1] * 60, cam.eye[2] + sun[2] * 60];
-          const fx = cam.focus[0] - cam.eye[0], fz = cam.focus[2] - cam.eye[2], fl = Math.hypot(fx, fz) || 1, S = 3.2;
-          const ux = [fz / fl * S, 0, -fx / fl * S], up = [0, S, 0];
-          const P = (a, b) => [c[0] + ux[0] * a + up[0] * b, c[1] + ux[1] * a + up[1] * b, c[2] + ux[2] * a + up[2] * b];
-          gl.bindBuffer(gl.ARRAY_BUFFER, sunQuad.pb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, new Float32Array([P(-1, -1), P(1, -1), P(1, 1), P(-1, -1), P(1, 1), P(-1, 1)].flat()));
-          gl.uniform1i(U.SunDisc, 1); gl.disable(gl.CULL_FACE); draw(sunQuad, R.identity(), null); gl.uniform1i(U.SunDisc, 0);
         }
       },
       // 두더지팡 게임기 상태: holes=[{x,y,z,r,glow(라운드 색 번호, -1=빛 없음)}], mole={x,y,z}|null, buttons=[{x,y,z,r,unlocked,active,pressed}], flash=[구멍 번호…]

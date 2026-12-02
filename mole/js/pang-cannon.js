@@ -15,11 +15,56 @@
   const $=s=>rootEl.querySelector(s),host=$('main'),canvas=$('canvas'),overlay=$('.ppc-overlay'),dialog=$('.ppc-dialog'),reticle=$('.ppc-reticle'),count=$('.ppc-count'),labels=$('.ppc-labels'),abort=new AbortController();let viewer=null,game=null,runId=null,closed=false,ready=false,blocked=false,raf=0,last=0,accum=0,clock=0,seen=0,lastPhase='',screenToken=0,settled=null,shotTarget=null,shotUntil=0,noticeUntil=0,adBusy=false,lastManualFire=-Infinity,renderKey='';const badges=new Map();
   const heartBadge=$('.ppc-hearts'),heartCount=$('.ppc-heart-count');
   const scoreValue=$('.ppc-score-value'),roundLabel=$('.ppc-round-label'),roundDetail=$('.ppc-round-detail');
+  const roundProgress=$('.ppc-progress');
+  const sinkNumber=document.createElement('span');
+  sinkNumber.className='ppc-sink-number';
+  const sinkSuffix=document.createTextNode('');
+  let counterState=null,counterRound=null,lastSinks=0;
+  let sinkPulse=null,halfwaySweep=null;
   function updateHudText(state){
    scoreValue.textContent=state?.score??0;
    roundLabel.textContent=state?'ROUND '+state.round:'ROUND';
    const target=state?.sinkTarget||0;
-   roundDetail.textContent=state?(state.bossPhase?'BOSS':t('격침 ','SUNK ')+Math.min(state.roundSinks||0,target)+'/'+target):'1–'+C.rounds.length;
+   const sinks=Math.min(state?.roundSinks||0,target);
+   if(counterState!==state||counterRound!==state?.round){
+    counterState=state;
+    counterRound=state?.round;
+    lastSinks=sinks;
+    sinkPulse?.cancel();
+    halfwaySweep?.cancel();
+   }
+   if(!state||state.bossPhase){
+    const label=state?'BOSS':'1–'+C.rounds.length;
+    if(roundDetail.textContent!==label)roundDetail.textContent=label;
+    sinkPulse?.cancel();
+    halfwaySweep?.cancel();
+    return;
+   }
+   if(sinkNumber.parentNode!==roundDetail){
+    roundDetail.replaceChildren(t('격침 ','SUNK '),sinkNumber,sinkSuffix);
+   }
+   if(sinkNumber.textContent!==String(sinks))sinkNumber.textContent=String(sinks);
+   if(sinkSuffix.data!=='/'+target)sinkSuffix.data='/'+target;
+   const previous=lastSinks;
+   lastSinks=sinks;
+   if(sinks<=previous||!sinkNumber.animate||root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return;
+   const lastShip=sinks===target-1;
+   sinkPulse?.cancel();
+   sinkPulse=sinkNumber.animate([
+    {transform:'scale(1)'},
+    {transform:lastShip?'scale(1.2)':'scale(1.12)',color:lastShip?'#ffd36a':'inherit',offset:.3},
+    {transform:'scale(1)'}
+   ],{duration:lastShip?340:200,easing:'ease-out'});
+   const halfway=Math.ceil(target/2);
+   if(previous<halfway&&sinks>=halfway){
+    halfwaySweep?.cancel();
+    const sweep=document.createElement('span');
+    sweep.className='ppc-sink-sweep';
+    sweep.setAttribute('aria-hidden','true');
+    roundProgress.prepend(sweep);
+    halfwaySweep=sweep.animate([{transform:'translateX(-100%)'},{transform:'translateX(100%)'}],{duration:580,easing:'ease-out'});
+    halfwaySweep.finished.then(()=>sweep.remove(),()=>sweep.remove());
+   }
   }
   let displayedHearts;
   function updateHearts(amount){
@@ -466,7 +511,18 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    updatePhase();
    updateHUD();
   }
-  function pause(){if(!game||!game.pause())return;countdownVoice.pause();count.hidden=true;reticle.hidden=true;accum=0;last=0;controls.reset();pauseMenu();audio();}
+  function pause(){
+   if(!game||!game.pause())return;
+   host.classList.remove('ppc-danger');
+   countdownVoice.pause();
+   count.hidden=true;
+   reticle.hidden=true;
+   accum=0;
+   last=0;
+   controls.reset();
+   pauseMenu();
+   audio();
+  }
   function pauseMenu(){lastPhase='PAUSED';modal(t('일시정지','PAUSED'),'',[[t('▶ 계속하기','▶ Continue'),()=>{if(game.resume()){accum=0;last=0;hide();lastPhase='';updatePhase();audio();}}],[t('그만하기','Quit'),close]]);}
   let celebration=null;
   function clearCelebration(){

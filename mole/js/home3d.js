@@ -22,6 +22,7 @@
     let doorEntry = null;
     let riding = null, seatY = 0, nearRide = null; // 놀이기구에 탄 동안: 타는 놀이기구 id // rise: 등장 경과 / hop: 구멍 밖 착지 {from,to,t} / jumpAt: 점프 시작 time
 
+    let cancelPortraitEntry = null;
     const api = {
       state: () => st.state,
       introDone() { const ok = st.introDone(); if (ok) wake(); return ok; },
@@ -29,17 +30,27 @@
         if (doorEntry) return false;
         st.saveView(returnView || view);
         if (!st.openFeature(action)) return false;
-        if (ready && (action === 'shop' || action === 'inventory')) {
-          ui.capture(target => rd.snapshot(target));
-          revealFrame = true;
-        }
         stop();
-        if (ui) ui.setFeature(true, root.FGH.I18N.lang === 'ko' ? '닫기' : 'Close', action);
-        // 기존 경로가 거절하면(전환 중 연타 등) 광장으로 되돌림
-        if (opts.homeAction(action) === false) { st.homeShown(); if (ui) ui.setFeature(false); wake(); return false; }
-        return true;
+        const enter = () => {
+          cancelPortraitEntry = null;
+          if (ready && (action === 'shop' || action === 'inventory')) {
+            ui.capture(target => rd.snapshot(target));
+            revealFrame = true;
+          }
+          if (ui) ui.setFeature(true, root.FGH.I18N.lang === 'ko' ? '닫기' : 'Close', action);
+          if (opts.homeAction(action) === false) { api.homeShown(); return false; }
+          return true;
+        };
+        // The Mole Pang game also supports landscape. Plaza menus and the other games use portrait.
+        if (action !== 'lightMode') {
+          cancelPortraitEntry = MG.PlazaPortraitEntry?.(enter, () => api.homeShown()) || null;
+          if (cancelPortraitEntry) return true;
+        }
+        return enter();
       },
       homeShown() {
+        cancelPortraitEntry?.();
+        cancelPortraitEntry = null;
         opts.host.classList.remove('game-entry-pending');
         const fromGame = st.state === 'GAMEPLAY';
         const ok = st.homeShown();
