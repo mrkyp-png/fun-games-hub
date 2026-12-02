@@ -24,8 +24,10 @@ float searchlight(vec2 pixel,vec2 origin,vec2 size,float angle){
  float width=mix(.009*size.x,.30*size.x,clamp(along/lengthPx,0.,1.));
  float across=abs(dot(offset,vec2(direction.y,-direction.x)));
  float sides=1.-smoothstep(width*.42,width,across);
- float reach=1.-smoothstep(0.,lengthPx,along);
- return sides*reach*reach*smoothstep(-.006*size.y,.012*size.y,along);
+ float t=clamp(along/lengthPx,0.,1.);
+ float alpha=t<.18?mix(170.,85.,t/.18):t<.6
+  ?mix(85.,34.,(t-.18)/.42):mix(34.,0.,(t-.6)/.4);
+ return sides*(alpha/255.)*smoothstep(-.006*size.y,.012*size.y,along);
 }
 vec3 plazaSearchlights(vec2 pixel,vec2 size){
  float wallHeight=size.x*1.02*(279./1170.);
@@ -34,7 +36,8 @@ vec3 plazaSearchlights(vec2 pixel,vec2 size){
  float angle=radians(18.+sin(sceneTime*.5)*22.);
  float left=searchlight(pixel,vec2(.07*size.x,towerY),size,angle);
  float right=searchlight(pixel,vec2(.93*size.x,towerY),size,-angle);
- return vec3(.32,.30,.21)*(left+right);
+ float opacity=.75-clamp(nightA.y,0.,1.)*.5;
+ return vec3(1.,247./255.,208./255.)*(1.-(1.-left*opacity)*(1.-right*opacity));
 }
 vec4 nightPost(vec4 frag,bool sky){
  if(nightA.x<.5)return frag;
@@ -44,24 +47,30 @@ vec4 nightPost(vec4 frag,bool sky){
  if(!sky)return frag;
  if(p.y<beachFrame.z&&nightA.x<1.5){
   frag.rgb+=nightStars(p,size,beachFrame.z)*(1.-nightA.y*.6);
- }else if(p.y<beachFrame.z){
-  bool rainy=nightA.x<2.5;
-  vec2 uv=vec2(p.x/size.x,p.y/max(beachFrame.z,1.));
-  float wind=sceneTime*(rainy?.072:.038);
-  vec2 broad=uv*vec2(3.6,2.1)+vec2(wind,wind*.14);
-  vec2 wisps=uv*vec2(9.7,5.7)+vec2(wind*3.65,-wind*.33)+4.;
-  float clouds=smoothstep(.23,.72,.69*sceneNoise(broad)+.31*sceneNoise(wisps));
-  vec3 base=rainy?vec3(.045,.065,.11):vec3(.10,.13,.19);
-  vec3 light=rainy?vec3(.15,.18,.25):vec3(.27,.33,.41);
-  float horizonFade=1.-smoothstep(mix(.69,.79,clouds),1.,uv.y);
-  frag.rgb=mix(frag.rgb,mix(base,light,clouds),(rainy?.89:.72)*horizonFade);
  }
- frag.rgb+=plazaSearchlights(p,size)*(1.-nightA.y*.55);
+ frag.rgb=mix(frag.rgb,vec3(1.),plazaSearchlights(p,size));
  return frag;
 }
 uniform vec4 holes[32];uniform vec4 holeShape[32];float iceHole=0.;
 vec4 cannonIce(vec2 p,vec2 size,float shore){iceHole=0.;float t=(p.y-shore)/(size.y-shore),v=${Config.scene.iceEdgeV.toFixed(6)}+(1.-${Config.scene.iceEdgeV.toFixed(6)})*t;vec4 ice=texture(image,vec2(p.x/size.x,clamp(v,0.,1.)));float a=smoothstep(0.,.97,ice.a),rim=0.,soot=0.;for(int i=0;i<32;i++){vec4 h=holes[i];if(h.z<.5)continue;vec4 s=holeShape[i];vec2 q=(p-h.xy)/h.zw;q=mat2(cos(s.z),-sin(s.z),sin(s.z),cos(s.z))*q;q.x/=s.w;float an=atan(q.y,q.x),d=length(q)+s.y*sin(an*s.x+h.x)+s.y*.5*sin(an*(s.x*2.+1.)+h.y);a*=smoothstep(.92,1.,d);iceHole=max(iceHole,1.-smoothstep(.6,1.,d));rim=max(rim,(1.-smoothstep(1.,1.22,d))*smoothstep(.92,1.,d));soot=max(soot,(1.-smoothstep(1.15,2.1,d))*smoothstep(1.,1.25,d)*(.65+.35*sin(an*13.+h.y*.1)));}vec3 c=mix(ice.rgb,vec3(.97,.99,1.),rim*.85);c=mix(c,vec3(.2,.22,.27),soot*.55);return vec4(c,a);}
-vec4 cannonBeachColor(){vec2 size=beachFrame.xy,p=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);float horizon=beachFrame.z,shore=beachFrame.w;if(p.y<horizon){vec3 sky=mix(vec3(92.,165.,237.)/255.,vec3(166.,206.,239.)/255.,p.y/max(horizon,1.));vec2 sunScreen=vec2(size.x*(.73+.22*sunDirection.x),horizon*(.25-.34*sunDirection.y));float sun=.85*clamp(1.-length(p-sunScreen)/(size.x*.18),0.,1.);return vec4(mix(sky,vec3(1.,253./255.,233./255.),sun),1.);}vec4 water=beachOcean(vec2(p.x/size.x,clamp((p.y-horizon)/(shore-horizon),0.,1.)),vec2(size.x,shore-horizon),sceneTime,sunDirection);vec3 waterColor=mix(vec3(166.,206.,239.)/255.,water.rgb,smoothstep(0.,5.,p.y-horizon));vec4 ice=cannonIce(p,size,shore);waterColor=mix(waterColor,waterColor*vec3(.32,.5,.78)+vec3(0.,.03,.08)*(.5+.5*sin(sceneTime*2.4+p.x*.05+p.y*.08)),iceHole*step(shore,p.y));return vec4(mix(waterColor,ice.rgb,ice.a),1.);}
+// Color the full sky in one pass. A continuous cloud field has no tile or layer edges.
+vec3 stormSky(vec3 sky,vec2 pixel,vec2 size,float horizon){
+ bool rainy=nightA.x<2.5;
+ vec2 uv=vec2(pixel.x/size.x,pixel.y/max(1.,horizon));
+ float wind=sceneTime*(rainy?.8:.42);
+ vec2 broad=uv*vec2(10.4,5.7)+vec2(wind,-wind*.11);
+ float warp=sin(broad.x*.56+broad.y*.82+wind*.17);
+ float billows=.5+.18*sin(broad.x+broad.y*.92+.85*warp)
+  +.15*sin(broad.x*.69-broad.y*1.43-wind*.31)
+  +.105*sin(broad.x*1.73+broad.y*.48+wind*.68)
+  +.065*cos(broad.x*2.47-broad.y*2.17+wind*1.26);
+ float cover=smoothstep(.25,.76,billows);
+ vec3 dark=rainy?vec3(.20,.245,.33):vec3(.30,.37,.49);
+ vec3 bright=rainy?vec3(.38,.42,.51):vec3(.49,.57,.68);
+ float dissolve=1.-smoothstep(.60,1.,uv.y);
+ return mix(sky,mix(dark,bright,cover),dissolve*(rainy?.91:.73));
+}
+vec4 cannonBeachColor(){vec2 size=beachFrame.xy,p=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);float horizon=beachFrame.z,shore=beachFrame.w;if(p.y<horizon){vec3 sky=mix(vec3(92.,165.,237.)/255.,vec3(166.,206.,239.)/255.,p.y/max(horizon,1.));vec2 sunScreen=vec2(size.x*(.73+.22*sunDirection.x),horizon*(.25-.34*sunDirection.y));float sun=.85*clamp(1.-length(p-sunScreen)/(size.x*.18),0.,1.);vec3 base=mix(sky,vec3(1.,253./255.,233./255.),sun);if(nightA.x>1.5)base=stormSky(base,p,size,horizon);return vec4(base,1.);}vec4 water=beachOcean(vec2(p.x/size.x,clamp((p.y-horizon)/(shore-horizon),0.,1.)),vec2(size.x,shore-horizon),sceneTime,sunDirection);vec3 waterColor=mix(vec3(166.,206.,239.)/255.,water.rgb,smoothstep(0.,5.,p.y-horizon));vec4 ice=cannonIce(p,size,shore);waterColor=mix(waterColor,waterColor*vec3(.32,.5,.78)+vec3(0.,.03,.08)*(.5+.5*sin(sceneTime*2.4+p.x*.05+p.y*.08)),iceHole*step(shore,p.y));return vec4(mix(waterColor,ice.rgb,ice.a),1.);}
 
 `;
  const api={frame,layout,fragment,defenseV:Config.scene.impactV};if(node)module.exports=api;else root.MoleGame.PangCannonBeach=api;
