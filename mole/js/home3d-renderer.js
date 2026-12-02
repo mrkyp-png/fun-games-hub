@@ -363,12 +363,34 @@ vec3 skyGradient(vec3 ray){
  float toward=.35+.65*pow(max(0.,dot(normalize(vec3(ray.x,.001,ray.z)),normalize(vec3(uSun.x,.001,uSun.z)))),2.);
  return mix(mix(day,night,plazaNight()),amber,plazaDusk()*toward*(1.-smoothstep(.03,.48,y)));
 }
+// The sky pass and the outer edge of the sea mesh share this moving surface.
+float farSeaRipple(float phase){
+ return sin(phase)*(1.-smoothstep(.8,3.14,fwidth(phase)));
+}
 vec3 plazaFarSea(vec3 ray){
+ float down=max(0.,-ray.y);
  vec3 horizon=skyGradient(normalize(vec3(ray.x,.001,ray.z)));
- vec3 deep=mix(vec3(.055,.31,.57),vec3(.027,.070,.145),plazaNight());
- float haze=1.-smoothstep(0.,.14,abs(ray.y));
- float atmosphere=mix(.075+.12*plazaDusk(),1.,haze);
- return mix(deep,horizon,atmosphere);
+ float night=plazaNight();
+ vec3 deep=mix(vec3(.055,.31,.57),vec3(.027,.070,.145),night);
+ float haze=1.-smoothstep(0.,.19,down);
+ float atmosphere=mix(.12,.90,haze);
+ vec3 water=mix(deep,horizon,atmosphere);
+
+ // Intersect the camera ray with the water plane, so crests stay in the world as the camera moves.
+ vec2 surface=uEye.xz+ray.xz*(max(.05,uEye.y)/max(.002,down));
+ float broad=farSeaRipple(dot(surface,vec2(.065,.11))-uTime*.8);
+ float detail=farSeaRipple(dot(surface,vec2(-.17,.26))-uTime*1.35);
+ float ripples=.67*broad+.33*detail;
+ float detailFade=smoothstep(.0015,.018,down);
+ vec3 rippleColor=mix(vec3(.34,.49,.62),vec3(.19,.29,.45),night);
+ water+=ripples*rippleColor*(.13+.12*(1.-haze))*detailFade;
+
+ vec2 towardSun=normalize(uSun.xz+vec2(.00001));
+ vec2 heading=normalize(ray.xz+vec2(.00001));
+ float reflection=pow(max(0.,dot(towardSun,heading)),36.);
+ float lowSun=smoothstep(-.018,.015,uSun.y)*(1.-smoothstep(.04,.20,uSun.y));
+ water+=vec3(1.,.53,.20)*reflection*lowSun*(.018+.11*max(0.,ripples))*detailFade;
+ return clamp(water,0.,1.);
 }
 vec3 plazaSky(vec3 ray){
  vec3 sky=skyGradient(ray);
