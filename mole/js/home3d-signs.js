@@ -14,6 +14,7 @@
     if(site.action==='pangCannon') return lang==='ko'?'팡팡캐논':'PANG PANG CANNON';
     if(site.action==='neonSnake') return 'NEON SNAKE';
     const text=t(site.labelKey).replace(/\n/g, ' ');
+    if(lang==='ko'&&(site.action==='lightMode'||site.action==='rhythm'))return text.replace(/([가-힣])(?=[가-힣])/g,'$1 ');
     return site.action==='shop' && lang==='ko' ? text.replace('상점','상 점') : text;
   }
 
