@@ -297,7 +297,6 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   function nightBuild(mode){
    const layer=document.createElement('div');
    layer.className='ppc-night';
-   layer.innerHTML='<div class="ppc-beams"><i class="ppc-beam ppc-beam-l"></i><i class="ppc-beam ppc-beam-r"></i></div>';
    if(mode>1&&!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
     const surface=document.createElement('canvas');
     surface.className='ppc-weather';
@@ -391,9 +390,10 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    }
    if(night.mode!==mode){clearNight();nightBuild(mode);}
    host.classList.add('is-night');
-   const w=host.clientWidth,h=host.clientHeight,cam=MG.PangCannonViewMath.camera(w/h),hz=cam.beach.horizon/cam.beach.height*h,c=at([s.cannon[0],s.cannon[1]+1,s.cannon[2]]);night.el.style.setProperty('--hz',hz+'px');night.el.style.setProperty('--cx',c[0]+'px');night.el.style.setProperty('--cy',c[1]+'px');{const wallH=1.02*w*(279/1170),wallTop=cam.beach.shore/cam.beach.height*h+h*.045-.82*wallH;night.el.style.setProperty('--tower',(h-(wallTop+.6*wallH))+'px');{const bm=night.el.querySelector('.ppc-beams'),s=1.02*w/1170,x0=-.01*w,fw=72*s*1.25,fh=72*145/256*s*1.25,fy=wallTop+6.5*s-.1*fh,fx=l=>(x0+l*s+36*s-fw/2)+'px '+fy+'px',size='100% 100%,'+fw+'px '+fh+'px,'+fw+'px '+fh+'px,'+(1.02*w)+'px auto',pos='0 0,'+fx(79)+','+fx(1086)+','+x0+'px '+wallTop+'px';if(bm&&bm.dataset.k!==pos){bm.dataset.k=pos;bm.style.webkitMaskSize=bm.style.maskSize=size;bm.style.webkitMaskPosition=bm.style.maskPosition=pos;}}}
+   const w=host.clientWidth,h=host.clientHeight,cam=MG.PangCannonViewMath.camera(w/h);
+   const hz=cam.beach.horizon/cam.beach.height*h,c=at([s.cannon[0],s.cannon[1]+1,s.cannon[2]]);
    if(clock>=night.flareAt&&COMBAT.has(s.phase)){if(night.flareAt){const f=document.createElement('i');f.className='ppc-flare';f.style.left=rnd(.2,.8)*w+'px';f.style.top=hz+'px';f.addEventListener('animationend',()=>f.remove(),{once:true});night.el.appendChild(f);const layer=night.el;setTimeout(()=>{if(night.el!==layer)return;night.pulse=Math.max(night.pulse,.8);night.flareUntil=clock+4;},900);}night.flareAt=clock+rnd(15,25);}
-   night.pulse=Math.max(0,night.pulse-dt*1.6);const lit=Math.max(night.pulse,clock<(night.flareUntil||0)?.75:0);night.el.style.setProperty('--lit',lit.toFixed(3));MG.PangCannonNightFx={mode,lit,cx:c[0]/w,cy:c[1]/h};night.el.style.setProperty('--sweep',Math.sin(clock*.5).toFixed(3));
+   night.pulse=Math.max(0,night.pulse-dt*1.6);const lit=Math.max(night.pulse,clock<(night.flareUntil||0)?.75:0);MG.PangCannonNightFx={mode,lit,cx:c[0]/w,cy:c[1]/h};
    const F=MG.PangCannonFleet;let n=0;for(let i=0;i<F.count;i++){if(s.sunk[i])continue;const b=F.sample(i,s.fleetSeconds||0,s.round);if(!b.visible)continue;const p=at([b.x,b.waterY+b.scale*.55,b.z]),e=at([b.x+b.scale*.5,b.waterY+b.scale*.55,b.z]);let l=night.lights[n];if(!l){l=document.createElement('i');l.className='ppc-lantern';night.el.appendChild(l);night.lights.push(l);}l.hidden=false;const size=Math.max(5,Math.min(30,Math.abs(e[0]-p[0])*1.1));l.style.left=p[0]+'px';l.style.top=p[1]+'px';l.style.width=l.style.height=size+'px';l.style.opacity=(.65+.35*Math.sin(clock*6+i*1.7)).toFixed(2);n++;}for(let k=n;k<night.lights.length;k++)night.lights[k].hidden=true;}
   function aimWeapon(aim,weapon){
    if(!weapon.alive||weapon.age<(weapon.targetableAt??weapon.launchSeconds))return null;

@@ -363,6 +363,11 @@ vec3 skyGradient(vec3 ray){
  float toward=.35+.65*pow(max(0.,dot(normalize(vec3(ray.x,.001,ray.z)),normalize(vec3(uSun.x,.001,uSun.z)))),2.);
  return mix(mix(day,night,plazaNight()),amber,plazaDusk()*toward*(1.-smoothstep(.03,.48,y)));
 }
+vec3 plazaFarSea(vec3 ray){
+ vec3 horizon=skyGradient(normalize(vec3(ray.x,.001,ray.z)));
+ vec3 tint=mix(vec3(.86,.94,1.),vec3(.67,.78,.96),plazaNight());
+ return horizon*tint;
+}
 vec3 plazaSky(vec3 ray){
  vec3 sky=skyGradient(ray);
  float night=plazaNight();
@@ -383,7 +388,8 @@ vec3 plazaSky(vec3 ray){
  float disc=smoothstep(.99894,.99915,dotSun)*smoothstep(-.002,.002,ray.y);
  float halo=smoothstep(.977,.999,dotSun)*smoothstep(-.055,.04,uSun.y);
  vec3 light=mix(vec3(1.,.63,.30),vec3(1.,.965,.81),smoothstep(.03,.26,uSun.y));
- return clamp(mix(sky,light,disc)+light*halo*(.1+.19*plazaDusk()),0.,1.);
+ sky=clamp(mix(sky,light,disc)+light*halo*(.1+.19*plazaDusk()),0.,1.);
+ return mix(plazaFarSea(ray),sky,smoothstep(-.001,.001,ray.y));
 }
 void main(){
  if(uSkyPass){frag=vec4(plazaSky(normalize(vWorld)),1.);return;}
@@ -393,15 +399,13 @@ void main(){
  if(uSign){frag.rgb=mix(frag.rgb,min(vec3(1.),frag.rgb*1.19+vec3(.035)),night);return;}
  vec3 color=frag.rgb;
  vec3 dark=color*vec3(.34,.44,.68)+vec3(.018,.028,.056);
- if(uSea){
-  vec3 ray=normalize(vWorld-uEye);
-  vec3 horizon=skyGradient(normalize(vec3(ray.x,.001,ray.z)));
-  float fog=smoothstep(40.,100.,length(uEye-vWorld)/uFogK);
-  dark=mix(dark,horizon,fog);
-  color=mix(color,horizon,fog*plazaDusk()*.8);
- }
  frag.rgb=mix(color,dark,night);
  frag.rgb=mix(frag.rgb,frag.rgb*vec3(1.12,.98,.89),plazaDusk()*(1.-night*.45));
+ if(uSea){
+  vec3 ray=normalize(vWorld-uEye);
+  float fog=smoothstep(29.,48.,length((vWorld-uEye).xz)/uFogK);
+  frag.rgb=mix(frag.rgb,plazaFarSea(ray),fog);
+ }
 }
 `;
 

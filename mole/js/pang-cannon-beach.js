@@ -16,15 +16,35 @@ vec4 nightLayer(vec2 p,vec2 size,float hz){float ty=p.y/size.y,th=hz/size.y;vec4
  float A=rad.a+lin.a*(1.-rad.a);vec3 col=(rad.rgb*rad.a+lin.rgb*lin.a*(1.-rad.a))/max(A,.001);return vec4(col,A*(1.-nightA.y*.85));}
 vec3 nightStars(vec2 p,vec2 size,float hz){float cs=size.x/14.,dpr=size.x/390.;vec3 acc=vec3(0.);vec2 g=floor(p/cs);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 cell=g+vec2(i,j);float h=nHash(cell);if(h>.62)continue;vec2 sp=(cell+vec2(nHash(cell+3.1),nHash(cell+7.7)))*cs;if(sp.y>hz*.96)continue;float s=mix(.5,1.4,nHash(cell+1.3))*dpr,tw=.3+.7*(.5+.5*sin(sceneTime*(2.4+nHash(cell+9.)*1.6)+h*40.)),r=length(p-sp);
   float core=smoothstep(1.6*s,.4*s,r),glow=exp(-r/(4.5*s))*.55;vec3 c=core*vec3(1.,.98,.9)+glow*vec3(1.,.95,.8);if(nHash(cell+5.5)<.2){vec2 q=abs(p-sp);float k=.5+.5*sin(sceneTime*2.9+h*30.);c+=vec3(1.,.97,.88)*k*(exp(-q.y/(.7*dpr))*smoothstep(9.*s,0.,q.x)+exp(-q.x/(.7*dpr))*smoothstep(9.*s,0.,q.y))*.9;}acc+=c*tw;}return acc;}
+float searchlight(vec2 pixel,vec2 origin,vec2 size,float angle){
+ vec2 direction=vec2(sin(angle),-cos(angle));
+ vec2 offset=pixel-origin;
+ float along=dot(offset,direction);
+ float lengthPx=.56*size.y;
+ float width=mix(.009*size.x,.30*size.x,clamp(along/lengthPx,0.,1.));
+ float across=abs(dot(offset,vec2(direction.y,-direction.x)));
+ float sides=1.-smoothstep(width*.42,width,across);
+ float reach=1.-smoothstep(0.,lengthPx,along);
+ return sides*reach*reach*smoothstep(-.006*size.y,.012*size.y,along);
+}
+vec3 plazaSearchlights(vec2 pixel,vec2 size){
+ float wallHeight=size.x*1.02*(279./1170.);
+ float towerY=beachFrame.w+.045*size.y-.22*wallHeight;
+ if(pixel.y>towerY+.006*size.y)return vec3(0.);
+ float angle=radians(18.+sin(sceneTime*.5)*22.);
+ float left=searchlight(pixel,vec2(.07*size.x,towerY),size,angle);
+ float right=searchlight(pixel,vec2(.93*size.x,towerY),size,-angle);
+ return vec3(.32,.30,.21)*(left+right);
+}
 vec4 nightPost(vec4 frag,bool sky){
  if(nightA.x<.5)return frag;
  vec2 size=beachFrame.xy,p=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
  vec4 L=nightLayer(p,size,beachFrame.z);
  frag.rgb=mix(frag.rgb,L.rgb,L.a);
- if(!sky||p.y>=beachFrame.z)return frag;
- if(nightA.x<1.5){
+ if(!sky)return frag;
+ if(p.y<beachFrame.z&&nightA.x<1.5){
   frag.rgb+=nightStars(p,size,beachFrame.z)*(1.-nightA.y*.6);
- }else{
+ }else if(p.y<beachFrame.z){
   bool rainy=nightA.x<2.5;
   vec2 uv=vec2(p.x/size.x,p.y/max(beachFrame.z,1.));
   float wind=sceneTime*(rainy?.072:.038);
@@ -36,6 +56,7 @@ vec4 nightPost(vec4 frag,bool sky){
   float horizonFade=1.-smoothstep(mix(.69,.79,clouds),1.,uv.y);
   frag.rgb=mix(frag.rgb,mix(base,light,clouds),(rainy?.89:.72)*horizonFade);
  }
+ frag.rgb+=plazaSearchlights(p,size)*(1.-nightA.y*.55);
  return frag;
 }
 uniform vec4 holes[32];uniform vec4 holeShape[32];float iceHole=0.;
