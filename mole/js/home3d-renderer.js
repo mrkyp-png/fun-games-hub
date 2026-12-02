@@ -780,11 +780,38 @@ void main(){
             else draw(pm, W, null); } }
         for (const bp of boardPanels) if (boardTex[bp.kind]) { bp.mesh.tex = boardTex[bp.kind]; draw(bp.mesh, bp.world, null); } /* 게시판 칸(V1650 C) */
         if (boat.length) { const bm = boatMatrix(now); for (const b of boat) if (b.texBase) draw(b, R.multiply(bm, b.world), null); } /* 바다 배 */
-        { const sps = environment.filter((m) => m.speaker); /* V1732 C 사용자: 스피커에서 음파가 나감 — 쿵(1초에 2번)마다 고리가 생겨 커지며 옅어짐 */
-          if (sps.length && waveRings.length) { const site = root.MoleGame.Home3DLayout.SITES.find((s) => s.id === 'rhythm'), d = Math.hypot(site.x, site.z), fx = -site.x / d, fz = -site.z / d, yaw = Math.atan2(fx, fz), q = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
-            gl.uniform1i(U.Glow, 1); gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-            for (const sp of sps) for (let j = 0; j < 1; j++) { const ph = (now * 0.6) % 1, out = 0.42 + ph * 0.9, rad = 0.7 + ph * 1.1; /* V1733 C 사용자: 정신없음 → 음파 한 번에 1개, 약 1.7초마다 천천히 */ draw(waveRings[Math.min(7, Math.floor(ph * 8))], R.transform({ translation: [sp.world[12] + fx * out, sp.world[13], sp.world[14] + fz * out], rotation: q, scale: [rad, rad, 1] }), null); }
-            gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.uniform1i(U.Glow, 0); } }
+        if (waveRings.length) {
+          const site = root.MoleGame.Home3DLayout.SITES.find(s => s.id === 'rhythm');
+          const distance = Math.hypot(site.x, site.z);
+          const fx = -site.x / distance, fz = -site.z / distance;
+          const dx = cam.eye[0] - site.x, dz = cam.eye[2] - site.z;
+          // The overlay bypasses depth, so restrict it to a frontal view of the building.
+          const frontView = dx * fx + dz * fz > Math.hypot(dx, dz) * Math.cos(Math.PI / 6);
+          if (frontView) {
+            const speakers = environment.filter(m => m.speaker);
+            const yaw = Math.atan2(fx, fz);
+            const rotation = [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
+            const phase = (now * 0.6) % 1;
+            const offset = 0.42 + phase * 0.9, radius = 0.7 + phase * 1.1;
+            const ring = waveRings[Math.min(7, Math.floor(phase * 8))];
+            gl.uniform1i(U.Glow, 1);
+            gl.disable(gl.DEPTH_TEST);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+            gl.depthMask(false);
+            for (const speaker of speakers) {
+              draw(ring, R.transform({
+                translation: [speaker.world[12] + fx * offset, speaker.world[13], speaker.world[14] + fz * offset],
+                rotation,
+                scale: [radius, radius, 1]
+              }), null);
+            }
+            gl.depthMask(true);
+            gl.disable(gl.BLEND);
+            gl.enable(gl.DEPTH_TEST);
+            gl.uniform1i(U.Glow, 0);
+          }
+        }
         if (arcade) {
           gl.uniform1i(U.Glow, 1);
           for (const h of arcade.holes) if (h.glow >= 0 && glowDisc[h.glow]) draw(glowDisc[h.glow], R.transform({ translation: [h.x, h.y - 0.30, h.z], scale: [h.r * 0.97, 1, h.r * 0.97] }), null);
