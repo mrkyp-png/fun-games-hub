@@ -374,8 +374,8 @@ vec3 plazaSky(vec3 ray){
  vec3 sky=skyGradient(ray);
  float night=plazaNight();
  float y=clamp(ray.y,0.,1.);
- vec2 grid=vec2((atan(ray.z,ray.x)/6.2831853+.5)*264.,asin(y)*150.);
- float pixel=max(length(dFdx(grid)),length(dFdy(grid)));
+ vec2 grid=vec2((atan(ray.z,ray.x)/6.2831853+.5)*264.,asin(y)/1.5707963*150.);
+ float pixelAngle=max(length(dFdx(ray)),length(dFdy(ray)));
  if(night>.03&&y>.01){
   vec2 cell=floor(grid);
   float key=starHash(cell);
@@ -383,7 +383,6 @@ vec3 plazaSky(vec3 ray){
   float lon=((cell.x+center.x)/264.-.5)*6.2831853;
   float lat=((cell.y+center.y)/150.)*1.5707963;
   vec3 starDirection=vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));
-  float pixelAngle=max(length(dFdx(ray)),length(dFdy(ray)));
   float screenRadius=length(normalize(ray)-starDirection)/max(pixelAngle,1e-6);
   float fade=smoothstep(.008,.12,y)*smoothstep(.015,.58,night);
   float pulse=.5+.5*sin(uTime*(1.5+key*1.7)+key*91.4);
