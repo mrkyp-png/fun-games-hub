@@ -428,7 +428,7 @@ float starHash(vec2 p){p.x=mod(p.x,264.);return fract(sin(dot(p,vec2(127.1,311.7
 vec3 skyGradient(vec3 ray){
  float y=clamp(ray.y,0.,1.);
  vec3 day=mix(vec3(.71,.85,.98),vec3(.29,.57,.88),smoothstep(0.,.72,y));
- vec3 night=mix(vec3(.105,.15,.29),vec3(.022,.037,.11),smoothstep(0.,.68,y));
+ vec3 night=mix(vec3(.059,.083,.165),vec3(.022,.037,.11),smoothstep(0.,.52,y));
  vec3 amber=mix(vec3(1.,.53,.28),vec3(.61,.36,.60),smoothstep(0.,.31,y));
  float toward=.35+.65*pow(max(0.,dot(normalize(vec3(ray.x,.001,ray.z)),normalize(vec3(uSun.x,.001,uSun.z)))),2.);
  return mix(mix(day,night,plazaNight()),amber,plazaDusk()*toward*(1.-smoothstep(.03,.48,y)));
@@ -440,7 +440,7 @@ vec3 plazaFarSea(vec3 ray){
  float night=plazaNight();
  vec3 deep=mix(vec3(.055,.31,.57),vec3(.027,.070,.145),night);
  float haze=1.-smoothstep(0.,.19,down);
- float atmosphere=mix(.12,.90,haze);
+ float atmosphere=mix(.12,mix(.90,1.,night),haze);
  vec3 water=mix(deep,horizon,atmosphere);
 
  vec2 surface=plazaWaterPoint(ray);
@@ -480,12 +480,14 @@ vec3 plazaSky(vec3 ray){
   float fade=smoothstep(.008,.12,y)*smoothstep(.015,.58,night);
   float visible=step(.3625,starHash(cell+vec2(45.71,28.31)));
   float pulse=.5+.5*sin(uTime*mix(.37,.69,key)+key*91.4);
-  float glint=step(.97,key)*pulse*pulse;
-  float radius=mix(.47,.65,key)+.37*glint;
+  float brightStar=step(.97,key);
+  float glint=brightStar*pulse*pulse;
+  float radius=mix(.47,.65,key)+.55*glint;
   float star=1.-smoothstep(radius-.32,radius+.27,screenRadius);
-  float brightness=mix(.31,.81,pow(key,1.6))*(.86+.14*pulse)+.19*glint;
+  float brightness=mix(mix(.31,.81,pow(key,1.6))*(.86+.14*pulse),.42+.68*glint,brightStar);
+  float halo=(1.-smoothstep(.55,2.65,screenRadius))*.22*glint;
   vec3 color=mix(vec3(.81,.90,1.),vec3(1.,.96,.88),key);
-  sky+=color*star*brightness*fade*visible;
+  sky+=color*(star*brightness+halo)*fade*visible;
  }
  float dotSun=dot(ray,uSun);
  float disc=smoothstep(.99894,.99915,dotSun)*smoothstep(-.002,.002,ray.y);
@@ -518,6 +520,13 @@ void main(){
  vec3 dark=color*vec3(.34,.44,.68)+vec3(.018,.028,.056);
  frag.rgb=mix(color,dark,night);
  frag.rgb=mix(frag.rgb,frag.rgb*vec3(1.12,.98,.89),plazaDusk()*(1.-night*.45));
+ if(uCloud&&night>.001){
+  vec3 ray=normalize(vWorld-uEye);
+  float heightFade=smoothstep(.035,.28,ray.y);
+  float cloudLight=smoothstep(.45,.95,color.r);
+  vec3 cloudNight=skyGradient(ray)+vec3(.013,.017,.028)*cloudLight*mix(.25,1.,heightFade);
+  frag.rgb=mix(frag.rgb,cloudNight,night*mix(1.,.80,heightFade));
+ }
  if(uObservatoryMaterial==1&&night>.001){
   float light=observatoryLight(normalize(vNormal))*night;
   frag.rgb=clamp(frag.rgb+vec3(1.,.82,.56)*(.10+.56*color)*light,0.,1.);

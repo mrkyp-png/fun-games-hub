@@ -76,7 +76,7 @@
         vSeed = fract(dot(aPosition, vec3(83.7, 211.8, 59.3)));
         vBrightness = clamp((5.8 - aMagnitude) / 4.5, 0.0, 1.0);
         // Give even the dim stars along a constellation's outline a visible core.
-        gl_PointSize = mix(3.3, 4.3, vBrightness) * uPixelRatio;
+        gl_PointSize = (mix(3.3, 4.3, vBrightness) + 0.7 * smoothstep(0.45, 0.80, vBrightness)) * uPixelRatio;
       }`);
       compile(gl.FRAGMENT_SHADER, `#version 300 es
       precision highp float;
@@ -87,12 +87,13 @@
         if (vHeight <= 0.0) discard;
         float distanceFromCenter = length(gl_PointCoord - vec2(0.5)) * 2.0;
         float pulse = 0.5 + 0.5 * sin(uSeconds * mix(0.37, 0.69, vSeed) + 59.0 * vSeed);
-        float glint = step(0.86, vSeed) * smoothstep(0.25, 0.75, vBrightness) * pulse * pulse;
-        float radius = 0.48 + 0.07 * vBrightness + 0.09 * glint;
+        float brightStar = smoothstep(0.45, 0.80, vBrightness);
+        float glint = brightStar * pulse * pulse;
+        float radius = 0.48 + 0.07 * vBrightness + 0.19 * glint;
         float core = 1.0 - smoothstep(radius - 0.16, radius + 0.24, distanceFromCenter);
-        float halo = (1.0 - smoothstep(0.20, 0.85, distanceFromCenter)) * glint * 0.12;
-        float intensity = mix(0.52, 0.85, vBrightness) * mix(0.91, 1.0, pulse);
-        float alpha = (core * (intensity + 0.18 * glint) + halo) * uNight;
+        float halo = (1.0 - smoothstep(0.20, 0.92, distanceFromCenter)) * glint * 0.25;
+        float intensity = mix(0.52, 0.85, vBrightness) * mix(0.91, 1.0, pulse) * mix(1.0, 0.64, brightStar);
+        float alpha = (core * (intensity + 0.44 * glint) + halo) * uNight;
         alpha *= smoothstep(0.015, 0.14, vHeight);
         color = vec4(mix(vec3(0.80, 0.88, 1.0), vec3(1.0, 0.95, 0.87), vSeed), alpha);
       }`);
