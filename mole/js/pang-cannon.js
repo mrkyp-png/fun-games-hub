@@ -560,7 +560,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   };
   function adAvailable(){try{return !!provider&&typeof provider.available==='function'&&provider.available()===true&&typeof provider.show==='function';}catch(e){return false;}}
   function hide(){screenToken++;clearCelebration();overlay.hidden=true;dialog.innerHTML='';last=0;if(ready&&!closed&&!raf)raf=requestAnimationFrame(frame);}
-  function modal(title,description,buttons=[],extra=null){const token=++screenToken;clearCelebration();overlay.hidden=false;if(raf){cancelAnimationFrame(raf);raf=0;}last=0;accum=0;dialog.classList.remove('ppc-dialog--loading','ppc-dialog--ice-clear','ppc-dialog--defeat','ppc-dialog--entry');dialog.innerHTML='';if(title){const h=document.createElement('h2');h.textContent=title;dialog.appendChild(h);}if(description){const p=document.createElement('p');p.textContent=description;dialog.appendChild(p);}if(extra)dialog.appendChild(extra);const actions=document.createElement('div');actions.className='ppc-actions';for(const [label,fn,disabled,style]of buttons){const b=document.createElement('button');b.className='ppc-action';if(style)b.classList.add(style);if(typeof label==='string')b.textContent=label;else b.append(label);b.disabled=!!disabled;b.addEventListener('click',()=>{if(closed||b.disabled||token!==screenToken)return;try{fn();}catch(e){error(e,fn);}});actions.appendChild(b);}if(buttons.length)dialog.appendChild(actions);controls.setEnabled(false);controls.reset();}
+  function modal(title,description,buttons=[],extra=null){const token=++screenToken;clearCelebration();overlay.hidden=false;if(raf){cancelAnimationFrame(raf);raf=0;}last=0;accum=0;dialog.classList.remove('ppc-dialog--loading','ppc-dialog--ice-clear','ppc-dialog--defeat','ppc-dialog--entry');dialog.innerHTML='';if(title){const h=document.createElement('h2');h.textContent=title;dialog.appendChild(h);}if(description){const p=document.createElement('p');p.textContent=description;dialog.appendChild(p);}if(extra)dialog.appendChild(extra);const actions=document.createElement('div');actions.className='ppc-actions';for(const [label,fn,disabled,buttonClass]of buttons){const b=document.createElement('button');b.className=buttonClass||'ppc-action';if(typeof label==='string')b.textContent=label;else b.append(label);b.disabled=!!disabled;b.addEventListener('click',()=>{if(closed||b.disabled||token!==screenToken)return;try{fn();}catch(e){error(e,fn);}});actions.appendChild(b);}if(buttons.length)dialog.appendChild(actions);controls.setEnabled(false);controls.reset();}
   function error(e,retry){console.error('PANG PANG CANNON',e);blocked=true;audio();modal(t('저장을 마치지 못했어요','Could not complete this action'),t('진행 상태를 유지했습니다. 다시 시도해 주세요.','Your session has been preserved. Please retry.'),[[t('다시 시도','Retry'),()=>{blocked=false;retry();}],[t('광장 복귀','Back to plaza'),close]]);}
   function notify(text,seconds=1){$('.ppc-notice').textContent=text;noticeUntil=clock+seconds;}
   async function showRewardedAd(){
@@ -634,7 +634,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    dialog.classList.add('ppc-dialog--entry');
    audio();
   }
-  let pickRound=1;function roundPicker(){const choices=Array.from({length:8},(_,i)=>{const r=i+1;return['ROUND '+r,()=>{pickRound=r;newGame();}];});choices.push([t('뒤로','Back'),preGame,false,'ppc-action--center']);modal(t('라운드 선택','Select round'),'',choices);}function newGame(){
+  let pickRound=1;function roundPicker(){const choices=Array.from({length:8},(_,i)=>{const r=i+1;return['ROUND '+r,()=>{pickRound=r;newGame();}];});choices.push([t('뒤로','Back'),preGame,false,'ppc-round-back ws-action-frame']);modal(t('라운드 선택','Select round'),'',choices);}function newGame(){
    if(!ready)return;
    const next=MG.PangCannonCore.create({
     heartBalance:MG.Economy,
@@ -842,7 +842,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    else if(allClear)buttons.push([t('다시 도전','Retry'),newGame]);
    else if(s.hearts>0)buttons.push([t('처음부터 다시','Restart'),newGame]);
    buttons.push([t('광장 복귀','Back to plaza'),offer?()=>finishFailure(close):close,false,
-    buttons.length===0?'ppc-back-only':null]);
+    buttons.length===0?'ppc-action ppc-back-only':null]);
    if(allClear){
     showResultArtwork('ALL CLEAR!',extra,buttons,'ppc-dialog--ice-clear','assets/pang-cannon/alerts/all-clear-ice.webp');
     celebrateClear();

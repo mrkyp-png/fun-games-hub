@@ -300,13 +300,37 @@
       if (dt <= 0) return; // 흐른 시간 0인 프레임은 걷기 판단을 바꾸지 않음
       const len = Math.hypot(v.x, v.z), s = SPEED * dt / Math.max(1, len);
       if (slip) { /* V1706 C 사용자: 섬 소품(화산·나무·이글루) 위에 떨어지면 비탈 따라 쭉 미끄러져 내려옴 */
-        const e = 0.3, T = (x, z) => Math.max(L.islandTop(x, z), L.groundHeight(x, z));
-        let gx = T(view.x - e, view.z) - T(view.x + e, view.z), gz = T(view.x, view.z - e) - T(view.x, view.z + e), gl = Math.hypot(gx, gz);
-        const isl = L.islandAt(view.x, view.z);
-        if (gl < 0.02 && isl) { gx = view.x - isl.cx; gz = view.z - isl.cz; gl = Math.hypot(gx, gz) || 1; } /* 평평한 꼭대기 = 섬 바깥쪽으로 */
-        slip.v = Math.min(9, slip.v + dt * 10); view.x += gx / gl * slip.v * dt; view.z += gz / gl * slip.v * dt; view.heading = Math.atan2(gx, gz);
-        slip.y = T(view.x, view.z); walking = false;
-        if (L.allowed(view.x, view.z) || !isl) { slip = null; if (!L.allowed(view.x, view.z)) { air = { y: Math.max(0, L.groundHeight(view.x, view.z)), vy: 0, flapAt: -9, jumpAt: -9 }; } }
+        const surface = (x, z) => Math.max(L.islandTop(x, z), L.groundHeight(x, z));
+        const island = L.islandAt(view.x, view.z);
+        if (island && surface(view.x, view.z) > .05) {
+          const sample = .3;
+          let gx = surface(view.x - sample, view.z) - surface(view.x + sample, view.z);
+          let gz = surface(view.x, view.z - sample) - surface(view.x, view.z + sample);
+          let slope = Math.hypot(gx, gz);
+          if (slope < .02) {
+            gx = view.x - island.cx; gz = view.z - island.cz;
+            slope = Math.hypot(gx, gz);
+          }
+          if (slope < .02) {
+            gx = Math.sin(view.heading); gz = Math.cos(view.heading);
+            slope = 1;
+          }
+          slip.v = Math.min(9, slip.v + dt * 10);
+          view.x += gx / slope * slip.v * dt;
+          view.z += gz / slope * slip.v * dt;
+          view.heading = Math.atan2(gx, gz);
+        }
+        const nextHeight = surface(view.x, view.z);
+        if (L.allowed(view.x, view.z)) {
+          slip = null;
+        } else if (nextHeight <= .05) {
+          // Movement may cross the last supported point in a single frame.
+          air = { y: slip.y, vy: 0, flapAt: -9, jumpAt: -9 };
+          slip = null;
+        } else {
+          slip.y = nextHeight;
+        }
+        walking = false;
         return;
       }
       if (air) { /* 공중: 막힘 없이 이동(섬 둘레 30 안), 떨어지다 땅·갑판·바다에 닿음 */

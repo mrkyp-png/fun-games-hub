@@ -438,10 +438,12 @@ vec3 plazaFarSea(vec3 ray){
  float down=max(0.,-ray.y);
  vec3 horizon=skyGradient(normalize(vec3(ray.x,.001,ray.z)));
  float night=plazaNight();
+ // Preserve the water silhouette while the sky above it keeps its smooth gradient.
+ vec3 waterHorizon=horizon-vec3(.021,.014,.020)*night;
  vec3 deep=mix(vec3(.055,.31,.57),vec3(.027,.070,.145),night);
  float haze=1.-smoothstep(0.,.19,down);
  float atmosphere=mix(.12,mix(.90,1.,night),haze);
- vec3 water=mix(deep,horizon,atmosphere);
+ vec3 water=mix(deep,waterHorizon,atmosphere);
 
  vec2 surface=plazaWaterPoint(ray);
  vec2 heading=normalize(ray.xz+vec2(.00001));
