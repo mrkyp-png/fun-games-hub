@@ -2,8 +2,8 @@
    INTRO(땅속 첫 장면) / EXPLORE(광장) / FEATURE(기존 기능 화면·라운드 지도) / GAMEPLAY(게임). */
 (function (root) {
   'use strict';
-  // 광장 건물·사물 9개 + 톱니바퀴(settings)
-  const ACTIONS = ['lightMode', 'rhythm', 'neonSnake', 'pangCannon', 'shop', 'locker', 'inventory', 'score', 'mail', 'daily', 'quest', 'settings'];
+  // Features opened from the plaza's buildings and controls.
+  const ACTIONS = ['lightMode', 'rhythm', 'neonSnake', 'pangCannon', 'starObservatory', 'shop', 'locker', 'inventory', 'score', 'mail', 'daily', 'quest', 'settings'];
 
   function create(opts) {
     const o = opts || {};

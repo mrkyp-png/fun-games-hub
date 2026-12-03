@@ -6,18 +6,22 @@
   const SPAWN = { x: 0, z: 0 };
   // body = 막히는 몸체 반지름, enter = 진입 지점에서 진입이 잡히는 반지름
   const B = { kind: 'building', body: 1.8, enter: 0.6 }, P = { kind: 'prop', body: 0.5, enter: 0.55 }; // enter: 몸체 가장자리에서 이 거리 안 = 건물에 닿음
+  const OBSERVATORY_SCALE = 6;
   const SITES = [
     { id: 'mole', action: 'lightMode', labelKey: 'mole.pad.gameMole', x: 0, z: -9, ...B, body: 3.2 },
     { id: 'rhythm', action: 'rhythm', labelKey: 'mole.pad.gameRhythm', x: -8, z: 2.5, ...B, body:2.32, scale:1.6, depthScale:.8, doorDepth:.72, halfWidth:2.08,halfDepth:.88 },
     { id: 'shop', action: 'shop', labelKey: 'mole.more.shop', x: -7, z: -5, ...B, body:2.4, scale:1.6, depthScale:.8, doorDepth:.88, halfWidth:2.08,halfDepth:.88 },
     /* V1650 C 사용자: 스코어 탑·선물상자·퀘스트 판 → 게시판 하나(스코어 탑 자리). 칸을 누르면 그 화면, 닿아서 발바닥 = 스코어 */
     { id: 'board', action: 'score', labelKey: 'mole.pad.lblScore', x: 7, z: -5, ...B, body: 2.0, noSign: true },
+    { ...B, id: 'cheomseongdae', action: 'starObservatory', x: 48, z: 0, groundY: 1.06, island: 'east',
+      scale: OBSERVATORY_SCALE, body: 0.332 * OBSERVATORY_SCALE * Math.SQRT2, enter: 1, faceYaw: Math.PI / 2,
+      scopeYaw: Math.PI / 8, scopePitch: 32 * Math.PI / 180 },
     // User-assigned south island, on its existing central pad.
     { id: 'neonSnake', action: 'neonSnake', labelKey: '', x: 0, z: 48, groundY: 1.48, island: 'south', ...B, body: .95 },
     { id: 'pangCannon', action: 'pangCannon', labelKey: '', x: 0, z: -48, groundY: 1, island: 'north', ...B, body: 2.2 },
     /* V1776 C 사용자: 팡팡캐논 옆 스코어 게시판(칸 하나, home3d.js SCORE_BOARD2 와 같은 자리) — 닿으면 스코어 */
     { id: 'board2', action: 'score', labelKey: 'mole.pad.lblScore', x: -5.0, z: -46.7, groundY: 1, island: 'north', ...B, body: .8, noSign: true }
-  ].map((s) => Object.assign(s, { faceYaw: Math.atan2(-s.x, -s.z) })); // 섬 중심을 바라봄
+  ].map((s) => Object.assign(s, { faceYaw: s.faceYaw ?? Math.atan2(-s.x, -s.z) })); // 섬 중심을 바라봄
 
   // 놀이기구(장식, 들어갈 수 없음 — 나중에 미니게임 입구로 바꿀 수 있게 자리만): 디스코 팡팡·바이킹
   const RIDES = []; /* V1633 C: 코드로 만든 디스코 팡팡도 삭제 → Tripo 디스코 팡팡(DISCO, 배치만) / 바이킹 = 바다 배(BOAT) */
@@ -107,7 +111,7 @@
     return !SITES.some(s => siteBlocks(s,x,z)) && !RIDES.some((s) => Math.hypot(x - s.x, z - s.z) < s.body + MOLE_R) && Math.hypot(x - DISCO.x, z - DISCO.z) >= DISCO.body + MOLE_R;
   }
   /* V1875 C 사용자: 날아서 내려올 때 건물·기구를 통과함 → 하늘에서도 건물은 꼭대기 높이까지 꽉 찬 덩어리. 높이 = plaza.glb 등 모델에서 잰 값(+여유) */
-  const SOLID_TOP = { mole: 5.5, rhythm: 5.4, shop: 4.95, board: 4.05, neonSnake: 4.05, pangCannon: 3.6, board2: 5.0 };
+  const SOLID_TOP = { mole: 5.5, rhythm: 5.4, shop: 4.95, board: 4.05, neonSnake: 4.05, pangCannon: 3.6, board2: 5.0, cheomseongdae: 1.06 + OBSERVATORY_SCALE };
   function solidAt(x, z) {
     let best = null;
     for (const s of SITES) {

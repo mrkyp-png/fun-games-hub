@@ -851,6 +851,9 @@
     if (action === 'home') { showStartScreen(); return; }
     if (action === 'profile') { editProfileAvatar(); return; }
     if (action === 'rhythm') { openRhythm(); return; } // 리듬팡(v807)
+    if (action === 'starObservatory') {
+      return MG.StarObservatory?.open({ lang: I18N.lang, onClose: () => home3d?.homeShown() }) ?? false;
+    }
     if (action === 'pangCannon') {
       if(!MG.PangCannon) return false;
       stopBgm();

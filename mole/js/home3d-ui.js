@@ -5,22 +5,46 @@
 
   // ---------- 입력 모델(순수, 검사 가능) ----------
   function createInput() {
-    let stickId = null, look = null, enabled = true;
+    let stickId = null, look = null, pinch = null, enabled = true;
     const inp = { joy: { x: 0, y: 0 } };
     function setJoy(dx, dy, r) { const d = Math.max(1, Math.hypot(dx, dy) / r); inp.joy = { x: dx / d / r, y: dy / d / r }; }
     inp.stickDown = (id, dx, dy, r) => { if (!enabled || stickId !== null) return false; stickId = id; setJoy(dx, dy, r); return true; };
     inp.stickMove = (id, dx, dy, r) => { if (id === stickId) setJoy(dx, dy, r); };
     inp.stickUp = (id) => { if (id === stickId) { stickId = null; inp.joy = { x: 0, y: 0 }; } };
-    inp.lookDown = (id, x, y) => { if (!enabled || look) return false; look = { id, x, y, sx: x, sy: y, moved: false }; return true; };
+    inp.lookDown = (id, x, y, type) => {
+      if (!enabled) return false;
+      if (!look) { look = { id, x, y, sx: x, sy: y, moved: false, type }; return true; }
+      if (pinch || look.id === id || look.type !== 'touch' || type !== 'touch') return false;
+      look.moved = true;
+      pinch = { id, x, y, type, moved: true };
+      return true;
+    };
     inp.lookMove = (id, x, y) => {
+      if (pinch && (id === look.id || id === pinch.id)) {
+        const previous = Math.max(12, Math.hypot(look.x - pinch.x, look.y - pinch.y));
+        const point = id === look.id ? look : pinch;
+        point.x = x; point.y = y;
+        const current = Math.max(12, Math.hypot(look.x - pinch.x, look.y - pinch.y));
+        return { zoom: Math.log(previous / current) };
+      }
       if (!look || look.id !== id) return { dyaw: 0, dpitch: 0 };
       if (Math.hypot(x - look.sx, y - look.sy) > 8) look.moved = true;
       const out = look.moved ? { dyaw: -(x - look.x) * 0.006, dpitch: (y - look.y) * 0.004 } : { dyaw: 0, dpitch: 0 };
       look.x = x; look.y = y;
       return out;
     };
-    inp.lookUp = (id, x, y) => { if (!look || look.id !== id) return null; const tap = !look.moved; look = null; return tap ? { x, y } : null; };
-    inp.reset = () => { stickId = null; look = null; inp.joy = { x: 0, y: 0 }; };
+    inp.lookUp = (id, x, y) => {
+      if (pinch && (id === look.id || id === pinch.id)) {
+        if (id === look.id) look = pinch;
+        pinch = null;
+        look.sx = look.x; look.sy = look.y;
+        return null;
+      }
+      if (!look || look.id !== id) return null;
+      const tap = !look.moved; look = null;
+      return tap ? { x, y } : null;
+    };
+    inp.reset = () => { stickId = null; look = null; pinch = null; inp.joy = { x: 0, y: 0 }; };
     inp.setEnabled = (on) => { enabled = !!on; if (!enabled) inp.reset(); };
     inp.stickActive = () => stickId !== null;
     return inp;
@@ -36,6 +60,8 @@
     const input = createInput();
     const wrap = el('section', 'h3-home', host); wrap.id = 'home3d'; wrap.hidden = true;
     let canvas = el('canvas', 'h3-canvas', wrap), still = null;
+    const windowFade = el('div', 'h3-window-fade', wrap);
+    windowFade.setAttribute('aria-hidden', 'true');
     /* V1658 C 사용자: 1000m 고래·2000m 메갈로돈 — 바다 아래 실루엣이 화면 모서리에서 헤엄쳐 지나감 */
     /* V1660 C 사용자: 섬 둘레를 10분에 한 바퀴 — 화면 자리는 home3d.js 가 매 프레임 계산 */
     const deep = el('div', 'h3-deep', wrap); const deepImg = {};
@@ -140,10 +166,18 @@
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) stick.addEventListener(t, (e) => { input.stickUp(e.pointerId); drawKnob(); });
 
     function bindCanvas(target) {
-      target.addEventListener('pointerdown', (e) => { if (input.lookDown(e.pointerId, e.clientX, e.clientY)) target.setPointerCapture(e.pointerId); });
-      target.addEventListener('pointermove', (e) => { const d = input.lookMove(e.pointerId, e.clientX, e.clientY); if (d.dyaw || d.dpitch) opts.onLook(d); });
+      target.addEventListener('pointerdown', (e) => { if (input.lookDown(e.pointerId, e.clientX, e.clientY, e.pointerType)) target.setPointerCapture(e.pointerId); });
+      target.addEventListener('pointermove', (e) => {
+        const d = input.lookMove(e.pointerId, e.clientX, e.clientY);
+        if (d.zoom) opts.onZoom?.(d.zoom);
+        else if (d.dyaw || d.dpitch) opts.onLook(d);
+      });
       target.addEventListener('pointerup', (e) => { const tap = input.lookUp(e.pointerId, e.clientX, e.clientY); if (tap) { const b = target.getBoundingClientRect(); opts.onTap(tap.x - b.left, tap.y - b.top, b.width, b.height); } });
       for (const t of ['pointercancel', 'lostpointercapture']) target.addEventListener(t, (e) => input.lookUp(e.pointerId, 0, 0));
+      target.addEventListener('wheel', (e) => {
+        const scale = e.deltaMode === 1 ? .025 : e.deltaMode === 2 ? .30 : .0016;
+        if (opts.onZoom?.(Math.max(-.25, Math.min(.25, e.deltaY * scale)))) e.preventDefault();
+      }, { passive: false });
     }
     bindCanvas(canvas);
     function resetAll() { input.reset(); drawKnob(); }
@@ -162,7 +196,7 @@
     offerNo.addEventListener('click', () => { const c = offerCb; offer.hidden = true; offerCb = null; if (c) c(false); });
     exitBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (opts.onExit) opts.onExit(); });
     // 점프: 누르는 순간 바로(스틱과 동시에 누를 수 있게 pointerdown)
-    jumpBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); opts.onJump(); });
+    jumpBtn.addEventListener('pointerdown', (e) => { if (!jumpBtn.disabled) { e.preventDefault(); opts.onJump(); } });
 
     return {
       get canvas() { return canvas; }, input,
@@ -193,7 +227,7 @@
       setRetry(label, callback) { retry.hidden = !callback; retry.textContent = label || ''; retry.onclick = callback || null; },
       show(on) { wrap.hidden = !on; host.classList.toggle('home3d-on', !!on); if (!on) resetAll(); },
       setFeature(on, label, feature) {
-        const hasOwnClose = ['score', 'daily', 'quest', 'inventory', 'shop', 'rhythm', 'neonSnake', 'pangCannon'].includes(feature);
+        const hasOwnClose = ['score', 'daily', 'quest', 'inventory', 'shop', 'rhythm', 'neonSnake', 'pangCannon', 'starObservatory'].includes(feature);
         if (on && hasOwnClose) close.remove();
         else if (close.parentNode !== wrap) wrap.appendChild(close);
         close.hidden = !on || hasOwnClose;
@@ -201,7 +235,13 @@
         for (const e of [hud, stick, jumpBtn, mailBtn, inventoryBtn]) e.hidden = !!on;
         if (on) for (const k in dots) dots[k].hidden = true;
       },
-      setJumpMode(label) { jumpBtn.classList.toggle('is-enter', !!label); if (enterLbl.textContent !== (label || '')) enterLbl.textContent = label || ''; },
+      setJumpMode(label, disabled = false) {
+        jumpBtn.classList.toggle('is-enter', !!label);
+        if (jumpBtn.disabled !== disabled) jumpBtn.disabled = disabled;
+        if (enterLbl.textContent !== (label || '')) enterLbl.textContent = label || '';
+      },
+      setObservatoryMode(on) { wrap.classList.toggle('h3-at-observatory', on); if (!on) windowFade.style.opacity = '0'; },
+      setWindowFade(value) { windowFade.style.opacity = value.toFixed(3); },
       setEnabled(on) { if (!on) releaseBounce(); input.setEnabled(on); drawKnob(); },
       setLoading(text) { loading.hidden = !text; loading.textContent = text || ''; },
       setMailDot(on) { mailDot.hidden = !on; },

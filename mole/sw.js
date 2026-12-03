@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v1938-G';
+const CACHE = 'mole-game-v1939-G';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -311,6 +311,11 @@ const SHELL = [
   './assets/characters-v1694/behavior-phone.glb',
   './assets/characters-v1694/behavior-thief.glb',
   './assets/home3d/islands/island_east.glb',
+  './js/star-observatory.js',
+  './assets/home3d/cheomseongdae.glb',
+  './assets/home3d/observatory-telescope.glb',
+  './assets/home3d/observatory-sky.json',
+  './assets/home3d/observatory-sky.LICENSE.txt',
   './assets/home3d/islands/island_west.glb',
   './assets/home3d/islands/island_south.glb',
   './assets/home3d/islands/island_north.glb',

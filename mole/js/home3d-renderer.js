@@ -35,10 +35,11 @@
       const projection = R.perspective(Math.PI / 3, w / h, .12, 170);
       return { eye, focus, vp: R.multiply(projection, R.lookAt(eye, focus)) };
     }
+    const fieldOfView = view.fieldOfView || Math.PI / 3;
     const dist = (view.dist || 7.5) * (w < h ? 1 : 6.5 / 7.5), focus = [view.cx ?? view.x, view.fy || 1.35, view.cz ?? view.z]; /* cx·cz = 카메라만(두더지 위치와 따로) */ // dist·fy = 게임기 화면용(없으면 기본)
     const eye = [focus[0] + Math.sin(view.yaw) * Math.cos(view.pitch) * dist, focus[1] + Math.sin(view.pitch) * dist,
       focus[2] + Math.cos(view.yaw) * Math.cos(view.pitch) * dist];
-    return { eye, focus, vp: R.multiply(R.perspective(Math.PI / 3, w / h, 0.15, Math.max(170, view.far || 0)) /* V1709 C: 다른 섬에서 반대편 섬(약 100)까지 보이게 */, R.lookAt(eye, focus)) };
+    return { eye, focus, fieldOfView, vp: R.multiply(R.perspective(fieldOfView, w / h, 0.15, Math.max(170, view.far || 0)) /* V1709 C: 다른 섬에서 반대편 섬(약 100)까지 보이게 */, R.lookAt(eye, focus)) };
   }
   function project(m, p) {
     const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
@@ -99,7 +100,6 @@
     return { positions: new Float32Array(positions), indices: new Uint32Array(indices) };
   }
 
-  // 해: 1시간(3600초)에 하늘을 한 바퀴, 높이 25~45° — 항상 낮(노을·밤 없음)
   const SUN_PERIOD = 3600; // 1시간에 한 바퀴(사용자: 아주 천천히)
   function sunDir(t) {
     const a = (t % SUN_PERIOD) / SUN_PERIOD * 2 * Math.PI, el = (35 + 10 * Math.sin(a * 2)) * Math.PI / 180; // 25~45°: 그림자가 길게 보이게
@@ -115,13 +115,33 @@
     const direction = angle => [x * Math.cos(angle), Math.sin(angle), z * Math.cos(angle)];
     return { sun: direction(elevation), shadowSun: direction(Math.max(.105,elevation)) };
   }
+  function plazaNightForSun(height) {
+    const dark = Math.max(0, Math.min(1, (-height - .065) / .23));
+    return dark * dark * (3 - 2 * dark);
+  }
+  function plazaNightAt(now) { return plazaNightForSun(plazaLightAt(now).sun[1]); }
+  function observatoryLights(site) {
+    const corner = 2.45;
+    return [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([sx, sz]) => {
+      const base = [site.x + sx * corner, site.groundY, site.z + sz * corner];
+      const head = [base[0], base[1] + .19, base[2]];
+      const dx = -sx * corner, dy = site.scale * .48 - .19, dz = -sz * corner;
+      const length = Math.hypot(dx, dy, dz);
+      const direction = [dx / length, dy / length, dz / length];
+      const [x, y, z] = direction;
+      const half = Math.sqrt(2 * (1 + y));
+      const rotation = [z / half, 0, -x / half, half / 2];
+      const origin = head.map((value, axis) => value + .108 * direction[axis]);
+      return { base, head, direction, rotation, origin };
+    });
+  }
   function skyRayBasis(cam, aspect) {
     const forward = cam.focus.map((v,i)=>v-cam.eye[i]);
     const length = Math.hypot(...forward);
     const [x,y,z] = forward.map(v=>v/length);
     const horizontal = Math.hypot(x,z) || 1;
     const rx = -z/horizontal, rz = x/horizontal;
-    const spread = Math.tan(Math.PI/6);
+    const spread = Math.tan((cam.fieldOfView || Math.PI / 3) / 2);
     return [rx*spread*aspect,0,rz*spread*aspect,-rz*y*spread,horizontal*spread,rx*y*spread,x,y,z];
   }
   function ortho(l, rt, b, t, n, fa) {
@@ -458,14 +478,14 @@ vec3 plazaSky(vec3 ray){
   vec3 starDirection=vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));
   float screenRadius=length(normalize(ray)-starDirection)/max(pixelAngle,1e-6);
   float fade=smoothstep(.008,.12,y)*smoothstep(.015,.58,night);
-  float pulse=.5+.5*sin(uTime*(1.5+key*1.7)+key*91.4);
-  float occasional=step(.94,key);
-  float radius=.72+occasional*(.35+1.15*pulse);
-  float star=1.-smoothstep(radius-.42,radius+.38,screenRadius);
-  float twinkle=mix(.78+.22*pulse,.32+.68*pulse,occasional);
-  vec3 color=mix(vec3(.72,.83,1.),vec3(1.,.94,.82),key);
-  float halo=occasional*exp(-screenRadius/2.8)*pulse*.2;
-  sky+=color*(star*twinkle+halo)*fade*mix(.62,1.25,pow(key,2.));
+  float visible=step(.3625,starHash(cell+vec2(45.71,28.31)));
+  float pulse=.5+.5*sin(uTime*mix(.37,.69,key)+key*91.4);
+  float glint=step(.97,key)*pulse*pulse;
+  float radius=mix(.47,.65,key)+.37*glint;
+  float star=1.-smoothstep(radius-.32,radius+.27,screenRadius);
+  float brightness=mix(.31,.81,pow(key,1.6))*(.86+.14*pulse)+.19*glint;
+  vec3 color=mix(vec3(.81,.90,1.),vec3(1.,.96,.88),key);
+  sky+=color*star*brightness*fade*visible;
  }
  float dotSun=dot(ray,uSun);
  float disc=smoothstep(.99894,.99915,dotSun)*smoothstep(-.002,.002,ray.y);
@@ -473,6 +493,20 @@ vec3 plazaSky(vec3 ray){
  vec3 light=mix(vec3(1.,.63,.30),vec3(1.,.965,.81),smoothstep(.03,.26,uSun.y));
  sky=clamp(mix(sky,light,disc)+light*halo*(.1+.19*plazaDusk()),0.,1.);
  return mix(plazaFarSea(ray),sky,smoothstep(-.001,.001,ray.y));
+}
+uniform int uObservatoryMaterial;
+uniform vec3 uObservatoryOrigins[4], uObservatoryDirections[4];
+float observatoryLight(vec3 normal) {
+ float light=0.;
+ for(int i=0;i<4;i++){
+  vec3 ray=vWorld-uObservatoryOrigins[i];
+  float distanceSquared=max(dot(ray,ray),.01);
+  vec3 direction=ray*inversesqrt(distanceSquared);
+  float cone=smoothstep(.78,.96,dot(direction,uObservatoryDirections[i]));
+  float facing=max(0.,dot(normal,-direction));
+  light+=cone*facing*2.7/(1.+.14*distanceSquared);
+ }
+ return min(light,1.);
 }
 void main(){
  if(uSkyPass){frag=vec4(plazaSky(normalize(vWorld)),1.);return;}
@@ -484,6 +518,11 @@ void main(){
  vec3 dark=color*vec3(.34,.44,.68)+vec3(.018,.028,.056);
  frag.rgb=mix(color,dark,night);
  frag.rgb=mix(frag.rgb,frag.rgb*vec3(1.12,.98,.89),plazaDusk()*(1.-night*.45));
+ if(uObservatoryMaterial==1&&night>.001){
+  float light=observatoryLight(normalize(vNormal))*night;
+  frag.rgb=clamp(frag.rgb+vec3(1.,.82,.56)*(.10+.56*color)*light,0.,1.);
+ }
+ if(uObservatoryMaterial==2) frag.rgb=mix(frag.rgb,vec3(1.,.84,.56),night*.94);
  if(uSea){
   vec3 ray=normalize(vWorld-uEye);
   float fog=smoothstep(29.,48.,length((vWorld-uEye).xz)/uFogK);
@@ -501,7 +540,14 @@ void main(){
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
-    let retired = false, lastView, lastPose;
+    let retired = false, lastView, lastPose, plazaStars = null;
+    const observatorySite = root.MoleGame.Home3DLayout.SITES.find((site) => site.id === 'cheomseongdae');
+    const cornerLights = observatoryLights(observatorySite);
+    const lightPlacements = cornerLights.map((light) => ({
+      base: R.transform({ translation: light.base }),
+      head: R.transform({ translation: light.head, rotation: light.rotation })
+    }));
+    let lightBase, lightHead, lightLens;
     const resetSize = () => { size = null; };
     /* V1877 C 사용자: 광장이 흐림(1.25배 고정) → 2배부터 그리고 fps 가 50 아래면 0.25씩 낮춤, 여유(57+)가 길게 이어지면 다시 올림. 낮춘 단계 위로는 30초 동안 안 올림 */
     const RES = { cap: 2, min: 1.25, max: 2, last: 0, frames: 0, time: 0, good: 0, blockAbove: 9, blockUntil: 0 };
@@ -532,6 +578,9 @@ void main(){
       gl.useProgram(program);
       U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
       A = {}; for (const k of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'UV']) A[k] = gl.getAttribLocation(program, 'a' + k);
+      U.ObservatoryMaterial = gl.getUniformLocation(program, 'uObservatoryMaterial');
+      gl.uniform3fv(gl.getUniformLocation(program, 'uObservatoryOrigins[0]'), new Float32Array(cornerLights.flatMap((light) => light.origin)));
+      gl.uniform3fv(gl.getUniformLocation(program, 'uObservatoryDirections[0]'), new Float32Array(cornerLights.flatMap((light) => light.direction)));
       gl.enable(gl.DEPTH_TEST);
       // 해 쪽에서 본 깊이 지도: 섬·건물(1초마다 1024) / 두더지·구름(매 프레임 512) — 저사양 대비
       const depthMap = (n) => {
@@ -640,7 +689,11 @@ void main(){
         mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
         const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat');
         /* 고정 소품(Tripo, 그림 질감): [{url, world}] — 디스코 팡팡 상판·받침 */
-        for (const pr of propList || []) load(pr.url).then((mdl) => { if (!active()) return; const ins = R.instances(mdl); for (const i of ins) { const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, look: pr.look, sign: pr.signNode===i.name?pr.action:null, texBase: null }); glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; }); props.push(m); } }).catch(() => {}); /* plain = 그림 없는 모델(재질 색) */
+        for (const pr of propList || []) load(pr.url).then((mdl) => { if (!active()) return; const ins = R.instances(mdl); for (const i of ins) { const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, look: pr.look, sign: pr.signNode===i.name?pr.action:null, observatoryStone: pr.observatoryStone, texBase: null }); glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; }); props.push(m); } }).catch(() => {}); /* plain = 그림 없는 모델(재질 색) */
+        root.MoleGame.StarObservatory?.createPlazaStars(gl).then((layer) => {
+          if (active()) plazaStars = layer;
+          else layer?.dispose();
+        }).catch((error) => console.warn('Plaza sky catalog', error));
         if (boatModel) { boat = R.instances(boatModel).map((i) => Object.assign(mesh(boatModel, i.primitive), { world: i.world, texBase: null })); for (const b of boat) glbTexture(boatModel, R.instances(boatModel)[0].primitive).then((t) => { b.texBase = t; }).catch(() => {}); }
         // Sign_<action> 판 = 간판 글자 텍스처 자리
         rhythmWaveEmitters = [];
@@ -703,6 +756,12 @@ void main(){
           load('assets/home3d/islands/smoke_puff.glb').then((mdl) => { if (!active()) return; const i = R.instances(mdl)[0]; for (let k = 0; k < 6; k++) environment.push(Object.assign(mesh(mdl, i.primitive), { world: i.world, tex: null, texPrim: null, island: 'west', puff: k })); }).catch(() => {});
         clouds = CLOUDS.map((_, i) => { const c = cloudMesh(i + 1); return rawMesh(c.positions, c.normals, c.indices, { cloud: true }); });
         const mk = (g) => rawMesh(new Float32Array(g.p), new Float32Array(g.n), new Uint32Array(g.i), {}, new Float32Array(g.c));
+        lightBase = mk(new Geo()
+          .lathe([[0, 0], [.19, 0], [.19, .045], [.16, .075], [.08, .075]], [.30, .32, .35, 1], 16)
+          .cyl(0, .105, 0, .066, .10, [.26, .29, .33, 1], 12));
+        lightHead = mk(new Geo().lathe([[0, -.08], [.095, -.08], [.145, -.035], [.145, .085],
+          [.132, .108], [.111, .108], [.111, .090]], [.31, .33, .36, 1], 20));
+        lightLens = mk(new Geo().cyl(0, .096, 0, .11, .012, [.64, .57, .44, 1], 20));
         rides = root.MoleGame.Home3DLayout.RIDES.map((rd) => { const pr = rideParts(rd.id), yaw = Math.atan2(-rd.x, -rd.z); return { id: rd.id, base: mk(pr.base), mov: mk(pr.mov), pivot: pr.pivot, world: R.transform({ translation: [rd.x, 0, rd.z], rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] }) }; });
         rig = R.prepare(mole); actor = [];
         const smile = rig.animations.find((clip) => clip.name === 'Smile');
@@ -738,8 +797,8 @@ void main(){
         const cam = camera(view, w, h); vp = cam.vp;
         gl.clearColor(0.45, 0.72, 0.94, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(program); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniform3fv(U.Eye, cam.eye); gl.uniform2f(U.Player, view.x, view.z);
-        const now = performance.now() / 1000;
-        const { sun, shadowSun } = plazaLightAt(Date.now());
+        const now = performance.now() / 1000, epoch = Date.now();
+        const { sun, shadowSun } = plazaLightAt(epoch);
         gl.uniform1f(U.Time, now % 10000);
         gl.uniform3fv(U.Sun, sun);
         gl.uniformMatrix3fv(U.SkyRay, false, skyRayBasis(cam, w / h));
@@ -747,6 +806,15 @@ void main(){
         gl.bindVertexArray(null);
         gl.disable(gl.DEPTH_TEST);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (plazaStars && sun[1] < -.065) {
+          const skyProjection = R.multiply(vp, R.transform({ translation: cam.eye }));
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          plazaStars.draw(skyProjection, epoch, plazaNightForSun(sun[1]), w / Math.max(1, size.cw), now);
+          gl.disable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          gl.useProgram(program);
+        }
         gl.enable(gl.DEPTH_TEST);
         gl.uniform1i(U.SkyPass, 0);
         doorOpen=shopDoorStep(doorOpen,shopDoorTarget(view,pose.y),doorAt===null ? 0 : Math.min(.1,now-doorAt));doorAt=now;
@@ -800,12 +868,18 @@ void main(){
         gl.uniform1i(U.Island, 0);
 
         if(extraNotes){
-          const site=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),d=Math.hypot(site.x,site.z),front=[-site.x/d,-site.z/d],right=[-front[1],front[0]],palette=[[.45,1.,.82],[1.,.56,.77],[1.,.91,.45]];
+          const front=[rhythmFrontX,rhythmFrontZ],right=[-front[1],front[0]],palette=[[.45,1.,.82],[1.,.56,.77],[1.,.91,.45]];
+          const yaw=Math.atan2(front[0],front[1]);
           gl.uniform1i(U.Glow,1);gl.uniform1i(U.ExtraNote,1);
-          for(const [side,y]of [[-1.40,3.16],[1.40,3.16],[-1.70,1.85],[1.70,1.85]]){
+          for(const {center,face,radius} of rhythmWaveEmitters){
+            const side=(center[0]-rhythmSite.x)*right[0]+(center[2]-rhythmSite.z)*right[1];
+            const depth=face+.13;
             const phase=now*3.4+(side>0?1.25:0),pulse=1.+.16*Math.sin(phase)+.035*Math.sin(phase*2.),hue=((now/2.8+(side>0?1:0))%3+3)%3,i=Math.floor(hue),f=hue-i,blend=f*f*(3-2*f),a=palette[i],b=palette[(i+1)%3];
             gl.uniform3f(U.ExtraNoteColor,...a.map((v,k)=>v+(b[k]-v)*blend));
-            draw(extraNotes,R.transform({translation:[site.x+front[0]*.82+right[0]*side,y,site.z+front[1]*.82+right[1]*side],rotation:[0,Math.sin(Math.atan2(front[0],front[1])/2),0,Math.cos(Math.atan2(front[0],front[1])/2)],scale:[pulse,pulse,pulse]}),null);
+            draw(extraNotes,R.transform({
+              translation:[center[0]+front[0]*depth,center[1]+radius*.42,center[2]+front[1]*depth],
+              rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],scale:[pulse,pulse,pulse]
+            }),null);
           }gl.uniform1i(U.ExtraNote,0);gl.uniform1i(U.Glow,0);
         }
         if (seaMesh) { /* V1635 C: 바다가 카메라를 따라감(끝없는 바다), 높이 오를수록 넓게 — 격자 칸(2.5) 단위로 옮겨 물결 안 흔들림 */
@@ -814,10 +888,21 @@ void main(){
         { /* V1666 C 사용자: 디스코 팡팡 불빛 — 돌 때 위 금색 공, 튈 때 아래 노란 전구가 색색으로 빛남 */
           const D = root.MoleGame.Home3DLayout.DISCO, gs = Math.min(1, D.glowSpin || 0), gb = Math.min(1, D.glowBounce || 0), RB = [[1, .35, .5], [1, .7, .2], [1, .95, .3], [.4, 1, .5], [.35, .8, 1], [.75, .5, 1]];
           for (const pm of props) { if (!(pm.texBase || pm.plain)) continue; const W = pm.dyn === 'discoTop' ? R.multiply(discoTopMatrix(), pm.local) : pm.dyn === 'cannonLook' ? R.multiply(cannonLookMatrix(pm.look), pm.local) : pm.world;
+            if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 1);
             const st = /^(stud|bulb)([0-9]+)/.exec(pm.matName || ''), g = st ? (st[1] === 'stud' ? gs : gb) : 0;
             if (g > 0.02) { const n = +st[2], c = RB[(n + Math.floor(now * 6)) % RB.length], b = pm.color0 || (pm.color0 = pm.color.slice());
               gl.vertexAttrib4f(A.Color, b[0] + (c[0] - b[0]) * g, b[1] + (c[1] - b[1]) * g, b[2] + (c[2] - b[2]) * g, 1); gl.uniform1i(U.Glow, 1); draw(pm, W, null); gl.uniform1i(U.Glow, 0); gl.vertexAttrib4f(A.Color, 1, 1, 1, 1); }
-            else draw(pm, W, null); } }
+            else draw(pm, W, null);
+            if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 0);
+          }
+        }
+        for (const light of lightPlacements) {
+          draw(lightBase, light.base, null);
+          draw(lightHead, light.head, null);
+        }
+        gl.uniform1i(U.ObservatoryMaterial, 2);
+        for (const light of lightPlacements) draw(lightLens, light.head, null);
+        gl.uniform1i(U.ObservatoryMaterial, 0);
         for (const bp of boardPanels) if (boardTex[bp.kind]) { bp.mesh.tex = boardTex[bp.kind]; draw(bp.mesh, bp.world, null); } /* 게시판 칸(V1650 C) */
         if (boat.length) { const bm = boatMatrix(now); for (const b of boat) if (b.texBase) draw(b, R.multiply(bm, b.world), null); } /* 바다 배 */
         if (waveRings.length && rhythmWaveEmitters.length) {
@@ -998,12 +1083,14 @@ void main(){
       retire(release = false) {
         retired = true;
         if (observer) observer.disconnect(); else root.removeEventListener('resize', resetSize);
+        plazaStars?.dispose();
+        plazaStars = null;
         if (release && gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
       }
     };
   }
 
-  const api = { create, boatMatrix, camera, project, rayFloor, rayPlane, pickSite, seaHeight, seaGrid, sunDir, SUN_PERIOD, cloudMesh, cloudPos, rideParts, rideMotion, shopDoorTarget, shopDoorStep, shopDoorMatrix, gateBarHeight, arcadeButtonBrightness, arcadeSelectionRingGeometry, roundNumberGeometry };
+  const api = { create, boatMatrix, camera, project, rayFloor, rayPlane, pickSite, seaHeight, seaGrid, sunDir, plazaNightAt, SUN_PERIOD, cloudMesh, cloudPos, rideParts, rideMotion, shopDoorTarget, shopDoorStep, shopDoorMatrix, gateBarHeight, arcadeButtonBrightness, arcadeSelectionRingGeometry, roundNumberGeometry, observatoryLights };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MoleGame = root.MoleGame || {};
   root.MoleGame.Home3DRenderer = api;

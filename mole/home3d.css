@@ -34,6 +34,7 @@
 #home3d .h3-jump.is-enter .h3-enter-lbl{color:#fff;text-shadow:0 2px 0 rgba(150,70,0,.6)}
 #home3d .h3-jump.is-enter .h3-paw{display:none}
 #home3d .h3-jump.is-enter .h3-enter-lbl{display:flex}
+#home3d .h3-jump.is-enter:disabled{opacity:.55;filter:saturate(.35)}
 /* 3D 홈이 보이는 동안 뒤에 가려진 구형 홈 버튼판·홈 그림의 애니메이션·그리기 중지(버벅임 원인) */
 #game-screen.is-start :is(#lane-button-bar,#mole-board){visibility:hidden}
 #game-screen.is-start :is(#lane-button-bar,#mole-board) *{visibility:hidden!important}
@@ -83,6 +84,63 @@
 #home3d .h3-alt{position:absolute;right:14px;top:42%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 10px;border-radius:16px;background:#fffaf0e6;box-shadow:0 3px 0 #c9b79a;color:#5b3d26;font:900 18px system-ui,sans-serif;pointer-events:none}
 #home3d .h3-alt[hidden]{display:none!important}
 #home3d .h3-alt i{font-style:normal;font-size:12px;color:#f0821c;order:-1}
+
+.star-observatory {
+  box-sizing:border-box; position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none;
+  margin:0; border:0; padding:calc(env(safe-area-inset-top) + 14px) max(16px,env(safe-area-inset-right))
+    calc(env(safe-area-inset-bottom) + 12px) max(16px,env(safe-area-inset-left));
+  color:#f3edda; background:radial-gradient(ellipse at 50% 40%,#18213a,#090c19 72%);
+  font-family:Jua,system-ui,sans-serif; overflow:auto;
+}
+.star-observatory[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto auto; gap:10px; }
+.star-observatory__header,.star-observatory__controls { width:min(100%,640px); justify-self:center; display:flex; align-items:center; gap:8px; }
+.star-observatory__header { justify-content:space-between; }
+.star-observatory__header h2 { margin:0; font-size:clamp(18px,4vw,26px); }
+.star-observatory__stage { min-height:0; display:grid; place-items:center; }
+.star-observatory__lens {
+  position:relative; width:min(100%,67dvh,620px); aspect-ratio:1; border:6px solid #887252;
+  box-sizing:border-box; border-radius:50%; overflow:hidden; background:#0b162e;
+  box-shadow:0 0 0 3px #302737,0 9px 44px #02030bf2;
+  animation:star-observatory-reveal .4s ease-out both;
+}
+.star-observatory__sky { display:block; width:100%; height:100%; touch-action:none; cursor:grab; outline-offset:-7px; }
+.star-observatory__sky:active { cursor:grabbing; }
+.star-observatory__glints { position:absolute; inset:0; pointer-events:none; }
+.star-observatory__glint {
+  --glint-min:.25; --glint-max:.68;
+  position:absolute; width:10px; height:10px; border-radius:50%; opacity:var(--glint-max); transform:translate(-50%,-50%);
+  background:radial-gradient(circle,#fffdf1 0 10%,#c7f3ff 17%,#80b7ff81 34%,#8f9fff00 70%);
+  animation:star-observatory-glimmer var(--glint-duration) ease-in-out var(--glint-delay) infinite alternate;
+}
+.star-observatory__glint--selected { --glint-min:.36; --glint-max:1; width:14px; height:14px; }
+.star-observatory__glint--faint { --glint-min:.12; --glint-max:.4; width:6px; height:6px; }
+.star-observatory__glint--faint::before,.star-observatory__glint--faint::after { content:none; }
+.star-observatory__glint--ray::before,.star-observatory__glint--ray::after {
+  content:''; position:absolute; top:50%; left:50%; width:12px; height:1px;
+  background:linear-gradient(90deg,transparent,#d5f4ffb8,transparent); transform:translate(-50%,-50%);
+}
+.star-observatory__glint--ray::after { transform:translate(-50%,-50%) rotate(90deg); }
+.star-observatory__message { position:absolute; inset:0; align-content:center; margin:0; padding:18px; text-align:center; pointer-events:none; }
+.star-observatory__controls { justify-content:center; flex-wrap:wrap; }
+.star-observatory__controls[hidden],.star-observatory__message[hidden] { display:none; }
+.star-observatory button,.star-observatory select {
+  min-height:40px; border-radius:12px; border:1px solid #9e8863; padding:6px 12px;
+  background:#262e46; color:inherit; font:inherit;
+}
+.star-observatory button[aria-pressed='true'] { color:#fff6d9; background:#4e3e31; }
+.star-observatory__controls select { min-width:7em; max-width:100%; }
+.star-observatory__zoom { display:flex; gap:4px; }
+.star-observatory__hint { margin:0; text-align:center; color:#d5dcf0; font-size:13px; }
+#home3d.h3-at-observatory .h3-stick { display:none; }
+#home3d .h3-window-fade { position:absolute; inset:0; z-index:6; background:#090e1c; opacity:0; pointer-events:none; }
+@keyframes star-observatory-reveal { from { opacity:0; transform:translateY(14px) scale(.96); } to { opacity:1; transform:none; } }
+@keyframes star-observatory-glimmer { from { opacity:var(--glint-min); transform:translate(-50%,-50%) scale(.72); } to { opacity:var(--glint-max); transform:translate(-50%,-50%) scale(1.12); } }
+@media (orientation:landscape) and (max-height:480px) {
+  .star-observatory__lens { width:min(100%,53dvh); }
+  .star-observatory[open] { gap:5px; }
+  .star-observatory button,.star-observatory select { min-height:34px; }
+}
+@media (prefers-reduced-motion:reduce) { .star-observatory__lens,.star-observatory__glint { animation:none; } }
 /* V1637 C 사용자: 설정 창 닫기 버튼 = 팝업 바로 아래 */
 #game-screen:has(#settings-screen:not([hidden])) #home3d .h3-close{bottom:auto;top:calc(50% + var(--sqh) / 2 + 18px)}
 #game-screen:has(:is(#inventory-screen,#score-screen,#daily-screen,#quest-screen,#shop-screen,#rhythm-screen):not([hidden])) #home3d .h3-close{display:none}

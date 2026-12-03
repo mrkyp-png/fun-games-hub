@@ -6,6 +6,8 @@
   const DISCO_HEART_CHANCE = .03;
   const DISCO_FLIGHT_HEIGHT = 100;
   const DISCO_DURATION_SECONDS = 20;
+  const CLOSE_FOV = Math.PI / 3;
+  const WIDE_FOV = CLOSE_FOV + .55;
 
   function discoFlightStep(height, velocity, pressing, dt) {
     velocity = pressing ? Math.min(9, velocity + 22 * dt) : Math.max(-23, velocity - 15 * dt);
@@ -13,6 +15,10 @@
     const next = Math.max(0, Math.min(DISCO_FLIGHT_HEIGHT, height + velocity * dt));
     if (next === 0 || next === DISCO_FLIGHT_HEIGHT) velocity = 0;
     return { height: next, velocity };
+  }
+
+  function plazaExploreCamera(view, night) {
+    return { ...view, pitch: Math.max(.09, view.pitch - .34 * night) };
   }
 
   const PLAZA_GLB = 'assets/home3d/plaza.glb?v=1807-C'; // review/build-home-plaza.py (V1807 C: 뿅망치 빨간 머리 면 수 0.15→0.6, 만든 뒤 아래 후처리 다시 적용) (V1790 C: review/flatten-shop-lintel-v1790.cjs 로 상점 문 위 턱 평평하게)
@@ -28,18 +34,77 @@
     st.boot(); // 앱 켤 때마다 첫 장면(INTRO = 구멍에서 뛰어올라 구멍 안에 안착, 점프로만 나옴)
     const IN = MG.Home3DIntro, HOLE_Y = -0.3, RISE_T = 0.8; // 구멍 안 높이, 등장 뛰어오르기 시간
     const view = { x: 0, z: 0, heading: 0, yaw: 0, pitch: 0.62 }; // 구멍 가운데, 정면(화면 쪽) — 뒤로 두더지팡 게임장
+    let plazaFov = WIDE_FOV;
     let ui = null, rd = null, ready = false, raf = 0, last = 0, time = 0, walking = false, route = null, near = null;
     let revealFrame = false;
     let rise = 0, hop = null, jumpAt = -1, readyAt = Infinity, badges = [], badgeAt = -9;
     let doorEntry = null;
     let riding = null, seatY = 0, nearRide = null; // 놀이기구에 탄 동안: 타는 놀이기구 id // rise: 등장 경과 / hop: 구멍 밖 착지 {from,to,t} / jumpAt: 점프 시작 time
+    const observatory = L.SITES.find((s) => s.id === 'cheomseongdae');
+    let lookout = null;
+    const canObserveAtNight = () => MG.Home3DRenderer.plazaNightAt(Date.now()) > 0;
+    function windowPoint(x, y, z) {
+      const { faceYaw: yaw, scale } = observatory;
+      const c = Math.cos(yaw), s = Math.sin(yaw);
+      return { x: observatory.x + (x * c + z * s) * scale, y: observatory.groundY + y * scale,
+        z: observatory.z + (-x * s + z * c) * scale };
+    }
+    // Keep the seated brim and belly behind the stone jamb and sill throughout Idle.
+    const windowMole = windowPoint(-.016, .408, .153);
+    const windowView = windowPoint(0, .525, .25);
+    const windowScope = windowPoint(.036, .474, .25);
+    const smooth = (n) => { const t = Math.max(0, Math.min(1, n)); return t * t * (3 - 2 * t); };
+    function climbToWindow() {
+      if (lookout || jumping() || riding || onBoat) return false;
+      const from = { ...view, y: L.groundHeight(view.x, view.z) };
+      lookout = { from, at: time, direction: 1, factor: 0, y: from.y, scale: 1, opacity: 1, resting: false };
+      route = null;
+      ui.input.reset();
+      ui.setObservatoryMode(true);
+      return true;
+    }
+    function descendFromWindow() {
+      if (!lookout?.resting) return;
+      lookout.at = time;
+      lookout.direction = -1;
+      lookout.resting = false;
+      ui.setExit(null);
+    }
+    function moveAtWindow() {
+      const stage = lookout;
+      if (stage.resting) return;
+      const elapsed = (time - stage.at) / 1.25;
+      const factor = Math.max(0, Math.min(1, stage.direction > 0 ? elapsed : 1 - elapsed));
+      const atWindow = factor >= .5;
+      const place = atWindow ? windowMole : stage.from;
+      view.x = place.x;
+      view.z = place.z;
+      view.heading = atWindow ? observatory.faceYaw : stage.from.heading;
+      stage.y = place.y;
+      stage.scale = atWindow ? .47 : 1;
+      stage.opacity = atWindow ? smooth((factor - .66) / .34) : 1 - smooth(factor / .28);
+      stage.factor = factor;
+      walking = false;
+      ui.setWindowFade(smooth(1 - Math.abs(factor - .5) / .23));
+      if (stage.direction > 0 && factor === 1) {
+        stage.resting = true;
+        ui.setExit(root.FGH.I18N.lang === 'ko' ? '내려가기' : 'Climb down');
+      } else if (stage.direction < 0 && factor === 0) {
+        const { x, z, heading } = stage.from;
+        Object.assign(view, { x, z, heading });
+        lookout = null;
+        walking = false;
+        ui.setObservatoryMode(false);
+      }
+    }
 
     let cancelPortraitEntry = null;
     const api = {
       state: () => st.state,
       introDone() { const ok = st.introDone(); if (ok) wake(); return ok; },
       open(action, returnView) {
-        if (doorEntry) return false;
+        if (doorEntry || drowning) return false;
+        if (action === 'starObservatory' && (!lookout?.resting || !canObserveAtNight())) return false;
         st.saveView(returnView || view);
         if (!st.openFeature(action)) return false;
         stop();
@@ -54,7 +119,7 @@
           return true;
         };
         // The Mole Pang game also supports landscape. Plaza menus and the other games use portrait.
-        if (action !== 'lightMode') {
+        if (action !== 'lightMode' && action !== 'starObservatory') {
           cancelPortraitEntry = MG.PlazaPortraitEntry?.(enter, () => api.homeShown()) || null;
           if (cancelPortraitEntry) return true;
         }
@@ -103,7 +168,11 @@
       return root.StudioRig.transform({ translation: [b.x, b.y, b.z], rotation: [0, Math.sin(y / 2), 0, Math.cos(y / 2)], scale: [S, S, S] }); }
     /* V1778 C 사용자: 팡팡캐논 게시판에서 열면 스코어 화면의 팡팡캐논 탭부터 */
     function openBoard(kind) { if (kind === 'pangScore') { MG.ScoreScreenStartTab = 'cannon'; kind = 'score'; } api.open(kind); }
-    function openSite(s) { if (s.id === 'board2') MG.ScoreScreenStartTab = 'cannon'; return api.open(s.action); }
+    function openSite(s) {
+      if (s === observatory) return climbToWindow();
+      if (s.id === 'board2') MG.ScoreScreenStartTab = 'cannon';
+      return api.open(s.action);
+    }
     function boardPanels() { const B = L.BOARD, bw = boardWorld(), out = [];
       for (const back of [false, true]) out.push({ kind: 'pangScore', back, world: root.StudioRig.multiply(board2World(), root.StudioRig.transform({ translation: [0, B.Y, back ? -B.FACE : B.FACE], rotation: back ? [0, 1, 0, 0] : [0, 0, 0, 1] })), w: B.PANEL_W, h: B.PANEL_H });
       for (const kind of ['score', 'daily', 'quest']) for (const back of [false, true]) {
@@ -155,18 +224,26 @@
     function inDeck(u, w) { const B = L.BOAT; return (u / B.U) ** 2 + (w / B.W) ** 2 <= 1; } /* 갑판 = 타원(V1636 C: 배 그림 밖에 서던 것) */
     function overDeck(x, z) { const d = toDeck(x, z); return inDeck(d.u, d.w) ? d : null; }
     function resetToStart() { /* 처음 시작 구멍(인트로)으로 */
-      st.boot(); Object.assign(view, { x: 0, z: 0, heading: 0, yaw: 0, pitch: 0.62 }); rise = 0; hop = null; jumpAt = -1; camK = 0; arcCam = 0; inside = null; wasNearArcade = false; walking = false; route = null;
-      air = null; slip = null; drowning = null; onBoat = null; boardAt = -1; offer = null; if (ui) { ui.input.reset(); ui.setExit(null); ui.hideOffer(); } if (rd) rd.setSmoke([]);
+      st.boot(); Object.assign(view, { x: 0, z: 0, heading: 0, yaw: 0, pitch: 0.62 }); rise = 0; hop = null; jumpAt = -1; camK = 0; camLift = 0; camGround = 0; boardCam = 0; arcCam = 0; inside = null; wasNearArcade = false; walking = false; route = null;
+      air = null; slip = null; drowning = null; onBoat = null; lookout = null; boardAt = -1; offer = null; if (ui) { ui.input.reset(); ui.setObservatoryMode(false); ui.setExit(null); ui.hideOffer(); } if (rd) rd.setSmoke([]);
     }
     function splash(x, z) { /* 수면 아래로 잠긴 뒤 광장 중앙으로 복귀. 기존 하트 -1 유지. */
       if (drowning) return;
+      splashAt = nowS();
+      const fall = drowning = { at: time, y: -.62 + MG.Home3DRenderer.seaHeight(x, z, splashAt) };
+      air = null; onBoat = null; dockIsland = null; boardAt = -1;
+      // Returning to the plaza must not depend on the next WebGL frame.
+      setTimeout(() => {
+        if (drowning !== fall) return;
+        resetToStart();
+        wake();
+      }, 1400);
       if (MG.Economy && MG.Economy.getHearts() > 0) MG.Economy.addHearts(-1);
-      refreshHud(); splashAt = nowS(); drowning={at:time,y:-.62+MG.Home3DRenderer.seaHeight(x,z,splashAt)}; air = null; onBoat = null; boardAt = -1;
+      refreshHud();
       const sp = []; for (let i = 0; i < 10; i++) { const a = i * 0.63; sp.push({ x: x + Math.cos(a) * 0.5, y: 0.2 + (i % 3) * 0.25, z: z + Math.sin(a) * 0.5, r: 0.25, a: 0.7 }); } rd.setSmoke(sp);
-      setTimeout(() => { if (rd) rd.setSmoke([]); }, 700);
+      setTimeout(() => { if (drowning === fall && rd) rd.setSmoke([]); }, 700);
       route = null; walking = false; if (ui) ui.input.reset();
     }
-    function updateDrowning() { if(drowning && time-drowning.at>=1.4) resetToStart(); }
     function show(on) { if (ui) ui.show(on); }
     function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; route = null; if (ui) ui.setEnabled(false); }
     function wake() {
@@ -305,6 +382,10 @@
         const k = Math.min(1, (time - inside.at) / SUCK_T), e = Math.pow(k, 2.2), sc = Math.max(0, 1 - e); // 사용자: 두더지가 쏙 빨려 들어감(처음 천천히 → 끝에 빨리, 작아짐)
         return { clip: 'Idle', t: inside.at, loop: true, y: (COIN.y - 0.6 * sc) * e, s: k >= 1 ? 0 : sc }; // 서 있던 자세 그대로(사용자)
       }
+      if (lookout) {
+        return { clip: 'Idle', t: time, loop: true, y: lookout.y,
+          s: lookout.opacity > 0 ? lookout.scale : 0, fade: 1 - lookout.opacity };
+      }
       if (air) return time - air.flapAt < 1.2 ? { clip: 'Flap', t: time - air.flapAt, loop: true, y: air.y } : air.jumpAt != null ? { clip: 'Jump', t: Math.min(time - air.jumpAt, 0.6), loop: false, y: air.y } : { clip: 'Jump', t: 0.3, loop: false, y: air.y }; /* V1672 C 사용자: 첫 점프 = 기존, 공중 연타 = Flap */ /* V1671 C 사용자: 날기 = 팔을 옆으로 벌려 파닥(Flap) */
       if (onBoat) return { clip: 'Idle', t: time, loop: true, y: deckWorld(onBoat.u, onBoat.w)[1] }; /* 갑판(가만히) */
       if (riding) return { clip: 'Idle', t: time, loop: true, y: seatY }; /* V1661 C 사용자: 팡팡에서도 가만히(원심력·튀기로 떨어지는 놀이) */
@@ -318,7 +399,6 @@
       raf = 0;
       if (!ready || !api.renderAllowed() || document.hidden) return;
       const dt = Math.min(0.04, last ? (stamp - last) / 1000 : 0); last = stamp; time += dt;
-      updateDrowning();
       if (st.state === 'INTRO') {
         // 첫 로딩 화면(GET NOW → 검은 화면)이 걷히고 가운데부터 열릴 때 등장 시작
         // 첫 로딩 화면(#splash)·검은 원 덮개(power-on-overlay, 열리기 전)가 있을 때만 대기. 준비 후 6초 지나면 무조건 시작(안전장치)
@@ -332,6 +412,7 @@
         }
       } else if (drowning) { walking=false; }
       else if (doorEntry) { if (walkThroughDoor(dt)) return; }
+      else if (lookout) moveAtWindow();
       else if (riding) { const se = rd.seat(riding); if (se) { view.x = se.x; view.z = se.z; view.heading = se.heading; seatY = se.y; } walking = false; }
       else if (inside) {
         walking = false;
@@ -482,16 +563,19 @@
       const aim = st.state === 'EXPLORE' && inside && inside.phase === 'in' ? 1 : 0; // 연기가 다 들어간 뒤 게임기로(사용자)
       arcCam += (aim - arcCam) * Math.min(1, dt / 0.6 * 3);
       let cv = camK >= 1 ? view : Object.assign({}, view, { pitch: INTRO_PITCH + (view.pitch - INTRO_PITCH) * ck });
+      cv = { ...cv, fieldOfView: CLOSE_FOV + (plazaFov - CLOSE_FOV) * ck };
+      const arcadeCamera = inside || arcCam > 0.001;
+      if (arcadeCamera) cv = plazaExploreCamera(cv, MG.Home3DRenderer.plazaNightAt(Date.now()));
       if (inside && inside.phase === 'out') cv = Object.assign({}, cv, { cx: 0, yaw: 0 }); /* 나오는 동안 게임기 좌우로 안 움직임(가운데 고정) */
       if (arcCam > 0.001) { const a = arcCam * arcCam * (3 - 2 * arcCam), dy = Math.atan2(Math.sin(0 - cv.yaw), Math.cos(0 - cv.yaw));
         const arc = Math.sin(Math.PI * a) * Math.min(1, Math.abs(dy) / 0.8); // 옮겨 가는 도중엔 높이 올라 게임기 위로 넘어감(사용자: 화면이 가려지며 지나감 — 카메라가 게임기 몸통을 뚫고 지나가던 것)
-        const fx0 = cv.cx ?? cv.x; cv = Object.assign({}, cv, { cx: fx0 + (0 - fx0) * a, cz: cv.z + (-8.4 - cv.z) * a, yaw: cv.yaw + dy * a, pitch: Math.min(1.35, cv.pitch + (0.8 - cv.pitch) * a + 0.55 * arc), dist: 7.5 - 0.3 * a + 3 * arc, fy: 1.35 + 0.9 * a + 1.5 * arc }); } // 게임기 더 아래로, 위 간판까지 보이게(사용자)
+        const fx0 = cv.cx ?? cv.x; cv = Object.assign({}, cv, { cx: fx0 + (0 - fx0) * a, cz: cv.z + (-8.4 - cv.z) * a, yaw: cv.yaw + dy * a, pitch: Math.min(1.35, cv.pitch + (0.8 - cv.pitch) * a + 0.55 * arc), dist: 7.5 - 0.3 * a + 3 * arc, fy: 1.35 + 0.9 * a + 1.5 * arc, fieldOfView: cv.fieldOfView + (CLOSE_FOV - cv.fieldOfView) * a }); } // 게임기 더 아래로, 위 간판까지 보이게(사용자)
       { /* V1653 C 사용자: 게시판 앞(정면 4.5 안)에 가면 카메라가 칸 3개 정면으로 붙음 */
         const bs = L.SITES.find((x) => x.id === 'board'), fx = Math.sin(bs.faceYaw), fz = Math.cos(bs.faceYaw), rx = view.x - bs.x, rz = view.z - bs.z;
         const aimB = st.state === 'EXPLORE' && !inside && !air && !onBoat && Math.hypot(rx, rz) < 3.2 && rx * fx + rz * fz > 0.5 ? 1 : 0; /* 사용자: 좀 더 다가갔을 때 커지게(4.5 → 3.2) */
         boardAim = aimB; boardCam += (aimB - boardCam) * Math.min(1, dt * 3);
         if (boardCam > 0.001) { const a = boardCam * boardCam * (3 - 2 * boardCam), dyw = Math.atan2(Math.sin(bs.faceYaw - cv.yaw), Math.cos(bs.faceYaw - cv.yaw)), d0 = cv.dist || 7.5, f0 = cv.fy || 1.35, x0 = cv.cx ?? cv.x, z0 = cv.cz ?? cv.z;
-          cv = Object.assign({}, cv, { cx: x0 + (bs.x - x0) * a, cz: z0 + (bs.z - z0) * a, yaw: cv.yaw + dyw * a, pitch: cv.pitch + (0.1 - cv.pitch) * a, dist: d0 + (7.0 - d0) * a, fy: f0 + (L.BOARD.Y * L.BOARD.S - f0) * a }); } }
+          cv = Object.assign({}, cv, { cx: x0 + (bs.x - x0) * a, cz: z0 + (bs.z - z0) * a, yaw: cv.yaw + dyw * a, pitch: cv.pitch + (0.1 - cv.pitch) * a, dist: d0 + (7.0 - d0) * a, fy: f0 + (L.BOARD.Y * L.BOARD.S - f0) * a, fieldOfView: cv.fieldOfView + (CLOSE_FOV - cv.fieldOfView) * a }); } }
       const airHeight = air ? air.y : 0;
       camLift += (airHeight - camLift) * Math.min(1, dt * 4);
       ui.setHeight(riding === 'disco' && discoPostRide ? L.DISCO.lift : airHeight);
@@ -500,6 +584,10 @@
         camGround += (gy - camGround) * Math.min(1, dt * 5); if (camGround > 0.02) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camGround });
       }
       if (camLift > 0.05) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camLift, dist: (cv.dist || 7.5) + camLift * 0.9, pitch: Math.min(1.3, cv.pitch + camLift * 0.015), far: 80 + camLift * 4 });
+      if (lookout?.factor >= .5) {
+        cv = { ...cv, cx: windowView.x, cz: windowView.z, fy: windowView.y,
+          yaw: observatory.faceYaw, pitch: .1, dist: 4.4, fieldOfView: CLOSE_FOV };
+      }
       if (riding === 'disco') {
         const D = L.DISCO;
         const seatPitch = 0.11 + D.tilt * 0.35 * Math.cos(D.tiltDir - view.heading);
@@ -507,6 +595,12 @@
         const lean = discoPostRide ? 1 - Math.exp(-D.lift / 2.2) : 0;
         const eyeY = seatY + 1.47 - (discoPostRide ? 0 : D.lift * 0.25);
         cv = { ...cv, rideCamera: { eyeY, pitch: seatPitch + (1.35 - seatPitch) * lookDown, lean } };
+      }
+      if (drowning) {
+        cv = { ...cv, fy: 0.85, pitch: Math.max(0.3, cv.pitch) };
+      } else if (st.state === 'EXPLORE' && !lookout && !riding && !arcadeCamera) {
+        const night = MG.Home3DRenderer.plazaNightAt(Date.now()) * (1 - Math.min(1, boardCam * 2));
+        cv = plazaExploreCamera(cv, night);
       }
       rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO' })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
       if (revealFrame && rd.active()) { revealFrame = false; ui.frameReady(); }
@@ -537,21 +631,35 @@
         }
       }
       if (riding) near = null;
+      if (near === observatory && route?.site === observatory) route = null;
       if (!doorEntry && near && route && route.site === near && st.inputEnabled()) { route = null; if (near.action === 'lightMode' && opts.startGame) return; if (near.doorDepth) enterDoor(near); else { openSite(near); return; } }
       if (!doorEntry && near && near.doorDepth && walking && st.inputEnabled() && !air && !jumping() && L.crossedDoor(near,view.x,view.z)) enterDoor(near,true);
       // 건물에 닿아 있으면 점프 버튼이 그 건물 터치 버튼으로(누르면 그 건물 화면). 스쳐 지나가도 자동 진입 없음
       nearRide = !riding && !near && st.inputEnabled() ? L.nearestRide(view.x, view.z) : null;
       const ko = root.FGH.I18N.lang === 'ko';
-      ui.setJumpMode(inside ? (inside.phase === 'in' ? (ko ? '시작' : 'Start') : null) : riding ? (ko ? '내리기' : 'Get off') : jumping() ? null : nearRide ? (ko ? '타기' : 'Ride') : near && st.inputEnabled() && near.action !== 'lightMode' ? (['rhythm','neonSnake','pangCannon'].includes(near.action) ? (ko ? '시작' : 'Start') /* V1621 C 사용자: 리듬팡도 시작 버튼 */ : MG.Home3DSigns.labelFor(near, root.FGH.I18N.lang, t)) : null);
+      ui.setJumpMode(lookout ? (lookout.resting ? (ko ? '보기' : 'View') : null)
+        : inside ? (inside.phase === 'in' ? (ko ? '시작' : 'Start') : null) : riding ? (ko ? '내리기' : 'Get off') : jumping() ? null : nearRide ? (ko ? '타기' : 'Ride') : near && st.inputEnabled() && near.action !== 'lightMode' ? (['rhythm','neonSnake','pangCannon'].includes(near.action) ? (ko ? '시작' : 'Start') /* V1621 C 사용자: 리듬팡도 시작 버튼 */ : MG.Home3DSigns.labelFor(near, root.FGH.I18N.lang, t)) : null,
+        !!lookout?.resting && !canObserveAtNight());
       if (!raf) raf = requestAnimationFrame(frame); // 프레임 안에서 wake() 가 이미 예약했으면 두 번째 반복을 만들지 않음(겹치면 걷기 동작이 멈춤)
     }
 
     if (opts.host && typeof document !== 'undefined') {
       ui = MG.Home3DUI.create(opts.host, {
-        onLook(d) { if (riding === 'disco') return; view.yaw += d.dyaw; view.pitch = Math.max(0.25, Math.min(0.95, view.pitch + d.dpitch)); },
+        onLook(d) {
+          if (riding === 'disco' || lookout) return;
+          view.yaw += d.dyaw;
+          const lowest = st.state === 'EXPLORE' && !riding && !inside && !air
+            ? .09 + .34 * MG.Home3DRenderer.plazaNightAt(Date.now()) : .25;
+          view.pitch = Math.max(lowest, Math.min(0.95, view.pitch + d.dpitch));
+        },
+        onZoom(delta) {
+          if (!st.inputEnabled() || inside || riding || lookout || drowning) return false;
+          plazaFov = Math.max(CLOSE_FOV, Math.min(WIDE_FOV, plazaFov + delta));
+          return true;
+        },
         onTap(px, py, w, h) {
           if (doorEntry) { doorEntry=null;walking=false; }
-          if (!st.inputEnabled() || !rd.vp() || riding) return;
+          if (!st.inputEnabled() || !rd.vp() || riding || lookout) return;
           const inArc = inside && inside.phase === 'in';
           if (inside && !inArc) return; // 빨려 드는 중
           if (inArc && arcadeState && opts.setMode && !press) {
@@ -584,7 +692,7 @@
         onMail() { if (!doorEntry && (st.state === 'INTRO' || st.inputEnabled())) { ui.input.reset(); ui.showMail(); } }, /* 대기 화면에서도 기존 CSS 메일 팝업 열기 */
         onMailChanged() { refreshHud(); badges = claimables(MG); ui.setMailDot(badges.includes('mail')); },
         onClose() { if (st.state === 'FEATURE') opts.homeAction('home'); },
-        onExit() { if (dockIsland && onBoat) disembark(); else exitArcade(); },
+        onExit() { if (lookout) descendFromWindow(); else if (dockIsland && onBoat) disembark(); else exitArcade(); },
         onSpin() { if (riding === 'disco' && !discoPostRide && spinLeft > 0) { spinLeft--; discoSpin = Math.min(6, discoSpin + 0.6); grip -= 2; } },
         onBounce() {
           if (riding !== 'disco') return;
@@ -604,6 +712,10 @@
         onRow() { if (onBoat && !air) { boatV = Math.min(4.2, boatV + 0.7); MG.Home3DLayout.BOAT.kick = (rowSide = -rowSide) * 0.08; } }, /* V1657 C: 노 한 번 = 속도 +0.7(최대 4.2), 좌우로 번갈아 기울기 */
         onJump() {
           if (doorEntry) return;
+          if (lookout) {
+            if (lookout.resting && st.inputEnabled()) api.open('starObservatory');
+            return;
+          }
           if (riding === 'disco') {
             if (discoPostRide && (L.DISCO.lift > 0 || discoLiftV > 0 || discoThrust)) return;
             discoPostRide = true;
@@ -624,6 +736,15 @@
       document.addEventListener('visibilitychange', wake);
       fetch('assets/home3d/islands/islands-walk.json?v=1784').then((r) => r.json()).then((j) => L.setIslands(j.islands)).catch(() => {}); /* V1705 C: 동서남북 섬 걷기 자료 */
       const props = [ /* V1633 C: 디스코 팡팡(배치만) */
+        { url: 'assets/home3d/cheomseongdae.glb', observatoryStone: true, world: root.StudioRig.transform({
+          translation: [observatory.x, observatory.groundY, observatory.z],
+          rotation: [0, Math.sin(observatory.faceYaw / 2), 0, Math.cos(observatory.faceYaw / 2)],
+          scale: [observatory.scale, observatory.scale, observatory.scale]
+        }) },
+        { url: 'assets/home3d/observatory-telescope.glb', world: root.StudioRig.transform({
+          translation: [windowScope.x, windowScope.y, windowScope.z],
+          rotation: [0, Math.sin(observatory.scopeYaw / 2), 0, Math.cos(observatory.scopeYaw / 2)], scale: [.44, .44, .44]
+        }) },
         /* V1776 C 사용자: 팡팡캐논 간판 삭제, 캐논 = 북쪽 바다를 보며 천천히 좌우 살핌(renderer cannonLook) */
         (()=>{const s=L.SITES.find(x=>x.id==='pangCannon');return {url:'assets/shop-models-v1509/cannon-v1-batched-v1509.glb',dyn:'cannonLook',look:{x:s.x,y:s.groundY,z:s.z,yaw:Math.PI},world:root.StudioRig.transform({translation:[s.x,s.groundY,s.z],rotation:[0,1,0,0]})};})(),
         (()=>{const s=L.SITES.find(x=>x.id==='neonSnake');return {url:'assets/home3d/neon-snake-cabinet.glb',action:s.action,signNode:'Sign_neonSnake',world:root.StudioRig.transform({translation:[s.x,s.groundY,s.z],rotation:[0,Math.sin(s.faceYaw/2),0,Math.cos(s.faceYaw/2)]})};})(),
