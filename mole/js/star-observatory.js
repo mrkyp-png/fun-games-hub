@@ -404,6 +404,15 @@
     function nextQuestion() {
       clearTimeout(hintTimer);
       if (!quizMode) return;
+      if (!game.remainingToday()) {
+        question = null;
+        solved = hint = false;
+        applySky(skyRotation(Date.now()));
+        problem.textContent = t('오늘의 별자리 퀴즈 2문제를 모두 풀었어요.', 'You solved both constellation questions for today.');
+        caption.textContent = t('하늘을 움직여 별자리를 계속 관측할 수 있어요.', 'Drag the sky to keep stargazing.');
+        render();
+        return;
+      }
       question = game.chooseQuestion(catalog, question);
       if (!question) return;
       const rotation = rotationForPattern(question, plazaSky);
@@ -421,7 +430,7 @@
 
     function answer(pattern) {
       if (book.isOpen()) return;
-      if (!quizMode) { aim(pattern); return; }
+      if (!quizMode || !question && !game.remainingToday()) { aim(pattern); return; }
       if (!question || solved) return;
       if (pattern !== question) {
         misses++;
@@ -434,6 +443,7 @@
         return;
       }
       clearTimeout(hintTimer);
+      if (!game.recordSolution()) { nextQuestion(); return; }
       solved = true;
       hint = false;
       const reward = game.award(pattern);

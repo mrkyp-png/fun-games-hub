@@ -2,12 +2,38 @@
   'use strict';
 
   const KEY = 'mole.observatory.cards.v1';
+  const DAILY_KEY = 'mole.observatory.daily.v1';
+  const DAILY_LIMIT = 2;
   const SEASONS = [['봄', 'Spring'], ['여름', 'Summer'], ['가을', 'Autumn'], ['겨울', 'Winter']];
   const COLORS = [[.31, .70, 1], [.23, .83, .91], [.55, .55, 1], [.59, .82, 1]];
   const RARES = new Set('And Aql Aur Boo CMa Cen Cyg Gem Leo Lyr Ori Peg Per Sco Tau UMa UMi Vir'.split(' '));
   const SUPER_RARES = new Set('Cas Cru Ori Sco UMa UMi'.split(' '));
   const REWARD_BY_RANK = { N: 1, R: 2, SR: 3 };
   let cards = readCards(), revision = 0;
+  let daily = { day: '', solved: 0 };
+
+  function readDaily() {
+    const now = new Date();
+    const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-');
+    if (daily.day !== day) daily = { day, solved: 0 };
+    try {
+      const saved = JSON.parse(root.localStorage.getItem(DAILY_KEY));
+      if (saved?.day === day && Number.isInteger(saved.solved)) {
+        daily.solved = Math.max(daily.solved, Math.min(DAILY_LIMIT, saved.solved));
+      }
+    } catch (_) {}
+    return daily;
+  }
+
+  function remainingToday() { return DAILY_LIMIT - readDaily().solved; }
+
+  function recordSolution() {
+    const progress = readDaily();
+    if (progress.solved >= DAILY_LIMIT) return false;
+    progress.solved++;
+    try { root.localStorage.setItem(DAILY_KEY, JSON.stringify(progress)); } catch (_) {}
+    return true;
+  }
 
   function readCards() {
     try {
@@ -387,7 +413,7 @@
           add('strong', '', item, '+' + amount);
         }
       }
-      button(actions, t('다음 문제', 'Next question'), dismiss);
+      button(actions, remainingToday() ? t('다음 문제', 'Next question') : t('관측으로 돌아가기', 'Return to stargazing'), dismiss);
       panel.focus();
     }
     return { open(opener) { restore = opener; show(); }, won, dismiss,
@@ -396,7 +422,7 @@
 
   root.MoleGame = root.MoleGame || {};
   root.MoleGame.ObservatoryGame = {
-    metadata, award, chooseQuestion, seasonLabel, createBook, closeButton,
+    metadata, award, chooseQuestion, remainingToday, recordSolution, seasonLabel, createBook, closeButton,
     seasonFor, seasonColor,
     owns: id => cards.has(id),
     collection: () => cards,
