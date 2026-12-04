@@ -370,11 +370,12 @@
       drawing.stroke();
       drawing.beginPath();
       const radius = canvas.width / 67;
-      for (const point of stars.values()) {
-        const [x, y] = locate(point);
+      const dots = [...stars.values()].map(locate);
+      for (const [x, y] of dots) {
         drawing.moveTo(x + radius, y); drawing.arc(x, y, radius, 0, Math.PI * 2);
       }
       drawing.fill();
+      return dots.map(([x, y]) => [x / canvas.width, y / canvas.height]);
     }
 
     function applySky(rotation) {

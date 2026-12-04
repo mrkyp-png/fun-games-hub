@@ -6,6 +6,7 @@
   const COLORS = [[.31, .70, 1], [.23, .83, .91], [.55, .55, 1], [.59, .82, 1]];
   const RARES = new Set('And Aql Aur Boo CMa Cen Cyg Gem Leo Lyr Ori Peg Per Sco Tau UMa UMi Vir'.split(' '));
   const SUPER_RARES = new Set('Cas Cru Ori Sco UMa UMi'.split(' '));
+  const REWARD_BY_RANK = { N: 1, R: 2, SR: 3 };
   let cards = readCards(), revision = 0;
 
   function readCards() {
@@ -36,24 +37,25 @@
   function award(pattern) {
     for (const id of readCards()) cards.add(id);
     const first = !cards.has(pattern.id);
-    const amount = first ? { N: 20, R: 35, SR: 60 }[pattern.rank] : 5;
+    const amount = REWARD_BY_RANK[pattern.rank] ?? 1;
     const economy = root.MoleGame.Economy;
-    let coins = 0, hearts = 0;
+    let tickets = 0, hearts = 0;
     if (first) {
       cards.add(pattern.id);
       revision++;
       try { root.localStorage.setItem(KEY, JSON.stringify([...cards])); } catch (_) {}
     }
     try {
-      if (first) {
-        if (economy?.awardCoinsOnce?.('observatory-' + pattern.id, amount)) coins = amount;
-        if (pattern.rank === 'SR' && economy?.addHearts) { economy.addHearts(1); hearts = 1; }
-      } else if (economy?.addCoins) {
-        economy.addCoins(amount);
-        coins = amount;
+      if (economy?.getTickets && economy.addTickets) {
+        const before = economy.getTickets();
+        tickets = Math.max(0, economy.addTickets(first ? amount : 1, first) - before);
+      }
+      if (first && economy?.addHearts) {
+        economy.addHearts(amount);
+        hearts = amount;
       }
     } catch (error) { console.warn('Observatory reward', error); }
-    return { first, coins, hearts };
+    return { first, tickets, hearts };
   }
 
   function seasonLabel(index, korean) { return SEASONS[index][korean ? 0 : 1]; }
@@ -98,6 +100,14 @@
     }
     const cardSize = new ResizeObserver(updateLayout);
     cardSize.observe(panel);
+    const visibleStars = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(entries => {
+        for (const entry of entries) entry.target.classList.toggle('is-visible', entry.isIntersecting);
+      }, { root: panel }) : null;
+    function clearPanel() {
+      visibleStars?.disconnect();
+      panel.replaceChildren();
+    }
     document.fonts?.ready.then(updateLayout);
     const add = (tag, className, parent, label) => {
       const item = document.createElement(tag);
@@ -124,7 +134,7 @@
     function dismiss() {
       redrawMap = undefined;
       panel.hidden = true;
-      panel.replaceChildren();
+      clearPanel();
       for (const item of modal.children) if (item !== panel) item.inert = false;
       restore?.focus();
       onResume();
@@ -173,7 +183,20 @@
       canvas.width = compact ? 142 : 384;
       canvas.height = Math.round(canvas.width * .8125);
       canvas.setAttribute('aria-label', t('별과 연결선', 'Stars and guide lines'));
-      drawPattern(pattern, canvas, rgb(pattern.season));
+      const dots = drawPattern(pattern, canvas, rgb(pattern.season));
+      if (dots?.length) {
+        const sparkles = add('span', 'star-card__sparkles', tile);
+        sparkles.setAttribute('aria-hidden', 'true');
+        for (const [index, [x, y]] of dots.entries()) {
+          const star = add('span', 'star-card__sparkle', sparkles);
+          star.style.left = x * 100 + '%';
+          star.style.top = y * 100 + '%';
+          star.style.setProperty('--twinkle-delay', -(index % 9) * .47 + 's');
+          star.style.setProperty('--twinkle-time', (2.8 + index % 5 * .31) + 's');
+        }
+        sparkles.classList.toggle('is-visible', !visibleStars);
+        visibleStars?.observe(sparkles);
+      }
       if (!compact) {
         const details = add('div', 'star-card__details', tile);
         const copy = add('div', 'star-card__copy', details);
@@ -298,7 +321,7 @@
       const patterns = catalog();
       panel.hidden = false;
       for (const item of modal.children) if (item !== panel) item.inert = true;
-      panel.replaceChildren();
+      clearPanel();
       header(t('별자리 도감', 'Constellation journal') + ' ' + patterns.filter(p => cards.has(p.id)).length + '/88', dismiss);
       const tabs = add('div', 'star-book__tabs', panel);
       for (const [id, name] of [['cards', t('카드 모음', 'Cards')], ['map', t('별자리 지도', 'Star map')]]) {
@@ -331,7 +354,7 @@
     }
     function detail(pattern) {
       panel.classList.add('star-book--card-detail');
-      panel.replaceChildren();
+      clearPanel();
       header(t('카드 상세', 'Card details'), show);
       card(pattern, panel);
       panel.focus();
@@ -341,19 +364,34 @@
       advance = next;
       panel.hidden = false;
       for (const item of modal.children) if (item !== panel) item.inert = true;
-      panel.replaceChildren();
+      clearPanel();
       header(t('정답!', 'Correct!'), dismiss);
       const output = add('div', 'star-book__reveal', panel);
       card(pattern, output, false, reward.first);
-      if (reward.coins || reward.hearts) {
-        add('p', 'star-book__reward', panel,
-          [reward.coins && t('코인 +', 'Coins +') + reward.coins, reward.hearts && t('하트 +', 'Hearts +') + reward.hearts].filter(Boolean).join(' · '));
+      const actions = add('div', 'star-book__reveal-actions', panel);
+      if (reward.tickets || reward.hearts) {
+        output.classList.add('star-book__reveal--rewarded');
+        const fireworks = add('div', 'star-book__fireworks', panel);
+        fireworks.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 3; i++) add('span', 'star-book__burst', fireworks);
+        const rewards = add('div', 'star-book__rewards', actions);
+        for (const [amount, iconPath, label] of [
+          [reward.hearts, 'assets/home2/ic-heart.png', t('하트', 'Hearts')],
+          [reward.tickets, 'assets/ui-approved-v1476/ticket-single.webp', t('티켓', 'Tickets')]
+        ]) {
+          if (!amount) continue;
+          const item = add('span', 'star-book__reward', rewards);
+          const icon = add('img', '', item);
+          icon.src = iconPath;
+          icon.alt = label;
+          add('strong', '', item, '+' + amount);
+        }
       }
-      button(panel, t('다음 문제', 'Next question'), dismiss);
+      button(actions, t('다음 문제', 'Next question'), dismiss);
       panel.focus();
     }
     return { open(opener) { restore = opener; show(); }, won, dismiss,
-      isOpen: () => !panel.hidden, dispose: () => cardSize.disconnect() };
+      isOpen: () => !panel.hidden, dispose() { cardSize.disconnect(); visibleStars?.disconnect(); } };
   }
 
   root.MoleGame = root.MoleGame || {};

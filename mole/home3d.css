@@ -151,7 +151,7 @@
     calc(16px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
   color:#fff3d6; background:radial-gradient(ellipse at 50% 32%,#29364f,#0b1428 74%);
 }
-.star-book--card-detail > .star-card {
+.star-book--card-detail > .star-card,.star-book__reveal {
   --card-clearance:calc(64px + max(env(safe-area-inset-top),env(safe-area-inset-bottom)));
   position:absolute;
   top:50%;
@@ -159,6 +159,10 @@
   transform:translate(-50%,-50%);
   width:min(80vw,300px,calc((100dvh - 2 * var(--card-clearance)) * 2 / 3));
 }
+.star-book:has(> .star-book__reveal) { grid-template-rows:auto minmax(0,1fr) auto; align-content:stretch; }
+.star-book > .star-book__reveal { --card-clearance:calc(108px + max(env(safe-area-inset-top),env(safe-area-inset-bottom))); }
+.star-book__reveal > .star-card { width:100%; }
+.star-book__reveal-actions { grid-row:3; display:grid; justify-items:center; gap:8px; }
 .star-book,.star-book__map-scroll,.star-book__grid-window {
   scrollbar-width:none;
   -ms-overflow-style:none;
@@ -183,7 +187,15 @@
 .star-book__grid > .star-book__slot { scroll-snap-align:start; }
 .star-book .star-book__slot { display:grid; place-items:center; padding:0; min-width:0; min-height:0; aspect-ratio:2/3; overflow:hidden; }
 .star-book .star-book__slot:disabled { color:#b8aad0; font-size:27px; background:radial-gradient(#28354e,#182238); border-color:#58637b; }
-.star-book__reward { margin:0; font-size:17px; color:#ffe2a0; }
+.star-book__rewards { display:flex; justify-content:center; gap:18px; }
+.star-book__reward { display:inline-flex; align-items:center; gap:5px; font-size:19px; color:#ffe2a0; animation:star-book-reward-pop .5s .4s both; }
+.star-book__reward:nth-child(2) { animation-delay:.52s; }
+.star-book__reward img { width:30px; height:30px; object-fit:contain; }
+@keyframes star-book-reward-pop {
+  from { opacity:0; transform:translateY(10px) scale(.65); }
+  65% { opacity:1; transform:translateY(-4px) scale(1.13); }
+  to { opacity:1; transform:none; }
+}
 .star-book__legend span { display:inline-flex; gap:6px; align-items:center; padding:3px 7px; font-size:13px; }
 .star-book__legend span::before { content:''; width:9px; height:9px; border-radius:50%; background:var(--atlas-mark); box-shadow:0 0 5px var(--atlas-mark); }
 .star-book__map-zoom { display:flex; align-items:center; justify-content:center; gap:8px; }
@@ -221,6 +233,15 @@
 .star-card[data-rank="R"] .star-card__stamps > b { color:#45250c; border-color:#ffe29a; background:linear-gradient(#fff0ab,#efad47); }
 .star-card[data-rank="SR"] .star-card__stamps > b { color:#222449; border-color:#d9f5ff; background:linear-gradient(120deg,#dbccff,#a3f1f5,#f1c5ef); }
 .star-card__pattern { position:absolute; inset:30.5% 14% auto; width:72%; height:39%; object-fit:contain; filter:drop-shadow(0 0 5px #3a8dca); }
+.star-card__sparkles { position:absolute; inset:30.5% 14% 30.5%; pointer-events:none; }
+.star-card__sparkle {
+  position:absolute; width:clamp(4px,3.1cqw,10px); aspect-ratio:1; border-radius:50%;
+  translate:-50% -50%; background:radial-gradient(circle,#fff 0%,#dbf5ff 22%,#91ccff85 48%,transparent 72%);
+  animation:star-card-twinkle var(--twinkle-time) var(--twinkle-delay) ease-in-out infinite alternate;
+  animation-play-state:paused;
+}
+.star-card__sparkles.is-visible .star-card__sparkle { animation-play-state:running; }
+@keyframes star-card-twinkle { from { opacity:.22; scale:.64; } to { opacity:1; scale:1.4; } }
 .star-card__details { position:absolute; inset:73.6% 15.5% 7.3%; display:flex; align-items:center; justify-content:center; overflow:hidden; }
 .star-card__copy { width:100%; font-size:clamp(9px,4.6cqw,14px); line-height:1.25; word-break:keep-all; }
 .star-card__copy p { margin:3px 0 0; }
@@ -229,8 +250,32 @@
 .star-card--compact .star-card__title { font-size:clamp(8px,9cqw,13px); }
 .star-card--compact .star-card__stamps { font-size:7px; gap:3px; }
 .star-card--compact .star-card__stamps > * { padding:1px 3px; }
-.star-book__reveal { perspective:850px; }
+.star-book__reveal { z-index:1; perspective:850px; }
 .star-book__reveal .star-card { animation:star-card-turn .56s ease-out both; }
+.star-book__reveal--rewarded { --card-glow:#89d6ff; }
+.star-book__reveal--rewarded:has(> [data-rank="R"]) { --card-glow:#ffcb73; }
+.star-book__reveal--rewarded:has(> [data-rank="SR"]) { --card-glow:#c9a5ff; }
+.star-book__reveal--rewarded::before {
+  content:''; position:absolute; inset:-3px; border-radius:18px; pointer-events:none;
+  box-shadow:0 0 0 2px var(--card-glow),0 0 20px 4px var(--card-glow);
+  animation:star-book-card-glow 2.6s .5s ease-in-out infinite both;
+}
+.star-book:has(> .star-book__fireworks) > :is(.star-book__header,.star-book__reveal-actions) { z-index:2; }
+.star-book__fireworks { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.star-book__burst {
+  position:absolute; top:28%; left:19%; width:4px; height:4px; border-radius:50%; color:#ffcc7e; background:currentColor;
+  box-shadow:0 -28px currentColor,20px -20px currentColor,28px 0 currentColor,20px 20px currentColor,
+    0 28px currentColor,-20px 20px currentColor,-28px 0 currentColor,-20px -20px currentColor;
+  animation:star-book-burst 3s .5s ease-out infinite both;
+}
+.star-book__burst:nth-child(2) { top:36%; left:82%; color:#9cdfff; animation-delay:1.5s; }
+.star-book__burst:nth-child(3) { top:69%; left:77%; color:#e3abff; animation-delay:2.5s; }
+@keyframes star-book-card-glow { 0%,100% { opacity:.25; } 45% { opacity:.8; } }
+@keyframes star-book-burst {
+  0% { opacity:0; transform:scale(.15); }
+  8% { opacity:1; }
+  34%,100% { opacity:0; transform:scale(1.6); }
+}
 @keyframes star-card-turn { from { opacity:0; transform:rotateY(-105deg) scale(.94); } to { opacity:1; transform:rotateY(0) scale(1); } }
 #home3d.h3-at-observatory .h3-stick { display:none; }
 #home3d .h3-window-fade { position:absolute; inset:0; z-index:6; background:#090e1c; opacity:0; pointer-events:none; }
@@ -243,7 +288,12 @@
   .star-observatory__problem { padding:6px 10px; font-size:18px; line-height:1.25; }
   .star-card { width:min(65dvh,270px); }
 }
-@media (prefers-reduced-motion:reduce) { .star-observatory__lens,.star-observatory__glint,.star-book__reveal .star-card { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .star-observatory__lens,.star-observatory__glint,.star-book__reveal .star-card,.star-book__reward { animation:none; } }
+@media (prefers-reduced-motion:reduce) {
+  .star-book__fireworks { display:none; }
+  .star-book__reveal--rewarded::before { animation:none; opacity:.35; }
+  .star-card__sparkle { animation:none; opacity:.55; }
+}
 /* V1637 C 사용자: 설정 창 닫기 버튼 = 팝업 바로 아래 */
 #game-screen:has(#settings-screen:not([hidden])) #home3d .h3-close{bottom:auto;top:calc(50% + var(--sqh) / 2 + 18px)}
 #game-screen:has(:is(#inventory-screen,#score-screen,#daily-screen,#quest-screen,#shop-screen,#rhythm-screen):not([hidden])) #home3d .h3-close{display:none}
