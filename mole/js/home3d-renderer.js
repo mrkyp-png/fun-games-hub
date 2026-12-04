@@ -41,14 +41,40 @@
       focus[2] + Math.cos(view.yaw) * Math.cos(view.pitch) * dist];
     return { eye, focus, fieldOfView, vp: R.multiply(R.perspective(fieldOfView, w / h, 0.15, Math.max(170, view.far || 0)) /* V1709 C: 다른 섬에서 반대편 섬(약 100)까지 보이게 */, R.lookAt(eye, focus)) };
   }
-  function project(m, p) {
+  function plazaLens(fieldOfView, aspect) {
+    const blend = Math.max(0, Math.min(1, (fieldOfView - Math.PI / 3) / .55));
+    const strength = .32 * blend * blend * (3 - 2 * blend);
+    const vertical = Math.tan(fieldOfView / 2), horizontal = vertical * aspect;
+    const edgeStrength = tangent => Math.min(.18, strength * tangent * tangent / (1 + tangent * tangent));
+    return [edgeStrength(horizontal), edgeStrength(vertical)];
+  }
+  // Map the displayed pixel back to the existing perspective image. The screen
+  // edges and the scale at the center stay fixed.
+  function lensSource(value, strength) {
+    const square = value * value;
+    return value - strength * value * square * (1 - square);
+  }
+  function lensDisplay(source, strength) {
+    if (Math.abs(source) >= 1 || !strength) return source;
+    let value = source;
+    for (let i = 0; i < 3; i++) {
+      const square = value * value;
+      value -= (lensSource(value, strength) - source) / (1 - strength * square * (3 - 5 * square));
+    }
+    return value;
+  }
+  function project(m, p, lens) {
     const w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15];
-    return w <= 0 ? null : [(m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w, (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w];
+    if (w <= 0) return null;
+    const x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w;
+    const y = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w;
+    return lens ? [lensDisplay(x, lens[0]), lensDisplay(y, lens[1])] : [x, y];
   }
   // 화면 점(NDC) → 바닥(y=0) 위 점
-  function rayFloor(inverse, x, y) { return rayPlane(inverse, x, y, 0); }
+  function rayFloor(inverse, x, y, lens) { return rayPlane(inverse, x, y, 0, lens); }
   // 화면 점(NDC) → 높이 h 수평면 위 점(게임기 구멍판 터치용)
-  function rayPlane(inverse, x, y, h) {
+  function rayPlane(inverse, x, y, h, lens) {
+    if (lens) { x = lensSource(x, lens[0]); y = lensSource(y, lens[1]); }
     function at(z) { const p = [x, y, z, 1], r = [0, 0, 0, 0]; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) r[i] += inverse[j * 4 + i] * p[j]; return r.slice(0, 3).map((v) => v / r[3]); }
     const a = at(-1), b = at(1), dy = b[1] - a[1];
     if (Math.abs(dy) < 1e-7) return null;
@@ -56,10 +82,10 @@
     return t < 0 || t > 1 ? null : { x: a[0] + t * (b[0] - a[0]), z: a[2] + t * (b[2] - a[2]) };
   }
   // 화면 픽셀 → 가장 가까운 건물/사물(건물 56px, 사물 40px 이내)
-  function pickSite(vp, sites, px, py, w, h) {
+  function pickSite(vp, sites, px, py, w, h, lens) {
     let best = null, bd = Infinity;
     for (const s of sites) {
-      const p = project(vp, [s.x, (s.kind === 'building' ? 1.5 : 0.6)+(s.groundY||0), s.z]);
+      const p = project(vp, [s.x, (s.kind === 'building' ? 1.5 : 0.6)+(s.groundY||0), s.z], lens);
       if (!p) continue;
       const d = Math.hypot((p[0] + 1) / 2 * w - px, (1 - p[1]) / 2 * h - py);
       if (d < (s.kind === 'building' ? 56 : 40) && d < bd) { best = s; bd = d; }
@@ -552,6 +578,7 @@ void main(){
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
     let retired = false, lastView, lastPose, plazaStars = null;
+    let lens = null, lensTarget = null, lensUnavailable = false;
     const observatorySite = root.MoleGame.Home3DLayout.SITES.find((site) => site.id === 'cheomseongdae');
     const cornerLights = observatoryLights(observatorySite);
     const lightPlacements = cornerLights.map((light) => ({
@@ -605,12 +632,94 @@ void main(){
       };
       shadowS = depthMap(1024); shadowM = depthMap(512);
     }
-    function shadowPass(map, lvp, draws) {
+    function releaseLensTarget() {
+      if (!lensTarget) return;
+      gl.deleteFramebuffer(lensTarget.framebuffer);
+      gl.deleteTexture(lensTarget.color);
+      gl.deleteRenderbuffer(lensTarget.depth);
+      gl.deleteProgram(lensTarget.program);
+      lensTarget = null;
+    }
+    function prepareLensTarget(width, height) {
+      if (lensUnavailable) return null;
+      if (lensTarget?.width === width && lensTarget.height === height) return lensTarget;
+      try {
+        if (!lensTarget) {
+          const program = gl.createProgram();
+          lensTarget = { program, framebuffer: gl.createFramebuffer(), color: gl.createTexture(), depth: gl.createRenderbuffer() };
+          const vertex = shader(gl.VERTEX_SHADER, `#version 300 es
+            out vec2 screenPosition;
+            void main() {
+              screenPosition = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2)) * 2.0 - 1.0;
+              gl_Position = vec4(screenPosition, 0.0, 1.0);
+            }`);
+          const fragment = shader(gl.FRAGMENT_SHADER, `#version 300 es
+            precision highp float;
+            in vec2 screenPosition;
+            uniform sampler2D uScene;
+            uniform vec2 uStrength;
+            out vec4 color;
+            void main() {
+              vec2 square = screenPosition * screenPosition;
+              vec2 source = screenPosition - uStrength * screenPosition * square * (1.0 - square);
+              color = vec4(texture(uScene, source * 0.5 + 0.5).rgb, 1.0);
+            }`);
+          gl.attachShader(program, vertex);
+          gl.attachShader(program, fragment);
+          gl.linkProgram(program);
+          gl.deleteShader(vertex);
+          gl.deleteShader(fragment);
+          if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+          lensTarget.scene = gl.getUniformLocation(program, 'uScene');
+          lensTarget.strength = gl.getUniformLocation(program, 'uStrength');
+        }
+        const { framebuffer, color, depth } = lensTarget;
+        if (!framebuffer || !color || !depth) throw Error('Lens buffer allocation failed');
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, color);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
+        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error('Incomplete lens framebuffer');
+        Object.assign(lensTarget, { width, height });
+        return lensTarget;
+      } catch (error) {
+        lensUnavailable = true;
+        releaseLensTarget();
+        console.warn('Plaza wide-angle correction', error);
+        return null;
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+      }
+    }
+    function presentLens(target) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.disable(gl.DEPTH_TEST);
+      gl.useProgram(target.program);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, target.color);
+      gl.uniform1i(target.scene, 0);
+      gl.uniform2fv(target.strength, lens);
+      gl.bindVertexArray(null);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.enable(gl.DEPTH_TEST);
+    }
+    function shadowPass(map, lvp, draws, sceneFramebuffer) {
       // 그리는 중인 깊이 지도를 동시에 읽으면(피드백) 브라우저가 그리기를 무시 → 먼저 연결 해제
       for (const u of [1, 2]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, map.fb); gl.viewport(0, 0, map.n, map.n); gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(U.VP, false, lvp); gl.uniform1i(U.ShadowPass, 1); draws(); gl.uniform1i(U.ShadowPass, 0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
     }
     // 놀이기구 움직이는 부분의 월드 행렬(그리기·탄 두더지 자리 공용)
     function rideMatrix(rd, t) {
@@ -806,6 +915,11 @@ void main(){
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         gl.viewport(0, 0, w, h);
         const cam = camera(view, w, h); vp = cam.vp;
+        const correction = plazaLens(cam.fieldOfView || Math.PI / 3, w / h);
+        const target = correction.some(strength => strength > .001) ? prepareLensTarget(w, h) : null;
+        lens = target ? correction : null;
+        const sceneFramebuffer = target?.framebuffer || null;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
         gl.clearColor(0.45, 0.72, 0.94, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(program); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniform3fv(U.Eye, cam.eye); gl.uniform2f(U.Player, view.x, view.z);
         const now = performance.now() / 1000, epoch = Date.now();
@@ -848,12 +962,12 @@ void main(){
           /* V1707 C 사용자: 섬 그림자 — 두더지가 바깥 섬 근처면 그림자 범위를 그 섬으로 옮김(1장 그대로, 폰 부담 같음) */
           const ISL = { east: [48, 0], west: [-48, 0], south: [0, 48], north: [0, -48] }, nearIsl = Object.keys(ISL).find((k) => Math.hypot(view.x - ISL[k][0], view.z - ISL[k][1]) < 24) || null, sc = nearIsl ? [ISL[nearIsl][0], 0, ISL[nearIsl][1]] : [0, 0, 0];
           staticVP = R.multiply(ortho(-21, 21, -21, 21, 1, 80), R.lookAt([sc[0] + shadowSun[0] * 40, shadowSun[1] * 40, sc[2] + shadowSun[2] * 40], sc));
-          shadowPass(shadowS, staticVP, () => { for (const m of environment) if (!m.sign && !m.texPrim && !m.screen && !m.gateGlow && !m.energy && !m.shopDoor && (!m.island || (m.island === nearIsl && m.puff === undefined))) draw(m, m.world, null); for (const rd of rides) draw(rd.base, rd.world, null); for (const pm of props) if ((pm.texBase || pm.plain) && pm.dyn !== 'discoTop') draw(pm, pm.world, null); }); /* V1665 C 사용자: 소품 그림자(움직이는 디스코 상판은 아래 두더지 그림자에서) */
+          shadowPass(shadowS, staticVP, () => { for (const m of environment) if (!m.sign && !m.texPrim && !m.screen && !m.gateGlow && !m.energy && !m.shopDoor && (!m.island || (m.island === nearIsl && m.puff === undefined))) draw(m, m.world, null); for (const rd of rides) draw(rd.base, rd.world, null); for (const pm of props) if ((pm.texBase || pm.plain) && pm.dyn !== 'discoTop') draw(pm, pm.world, null); }, sceneFramebuffer); /* V1665 C 사용자: 소품 그림자(움직이는 디스코 상판은 아래 두더지 그림자에서) */
         }
         const mc = [view.x, (pose.y || 0) + 0.8, view.z];
         const moleVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([mc[0] + shadowSun[0] * 30, mc[1] + shadowSun[1] * 30, mc[2] + shadowSun[2] * 30], mc));
         { const D = root.MoleGame.Home3DLayout.DISCO, nearD = Math.hypot(mc[0] - D.x, mc[2] - D.z) < 5;
-          shadowPass(shadowM, moleVP, () => { drawMole(); if (nearD) for (const pm of props) if (pm.dyn === 'discoTop' && (pm.texBase || pm.plain)) draw(pm, R.multiply(discoTopMatrix(), pm.local), null); }); } /* 디스코 상판 그림자 = 매 프레임(돌고 튐) */
+          shadowPass(shadowM, moleVP, () => { drawMole(); if (nearD) for (const pm of props) if (pm.dyn === 'discoTop' && (pm.texBase || pm.plain)) draw(pm, R.multiply(discoTopMatrix(), pm.local), null); }, sceneFramebuffer); } /* 디스코 상판 그림자 = 매 프레임(돌고 튐) */
         gl.viewport(0, 0, w, h); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniformMatrix4fv(U.ShadowVP, false, staticVP); gl.uniformMatrix4fv(U.ShadowVPM, false, moleVP);
         gl.uniform4fv(U.Clouds, new Float32Array(CLOUDS.map((_, i) => cloudPos(i, now)).flat()));
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowS.tex); gl.uniform1i(U.ShadowS, 1);
@@ -1022,6 +1136,7 @@ void main(){
           draw(boss, R.transform({ translation: [fin.x, fin.y - 0.12, fin.z], rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], scale: [sc, sc * 0.65, sc] }), null);
           gl.depthMask(true); gl.disable(gl.BLEND);
         }
+        if (target) presentLens(target);
       },
       // 두더지팡 게임기 상태: holes=[{x,y,z,r,glow(라운드 색 번호, -1=빛 없음)}], mole={x,y,z}|null, buttons=[{x,y,z,r,unlocked,active,pressed}], flash=[구멍 번호…]
       setArcade(a) { arcade = a; },
@@ -1078,6 +1193,7 @@ void main(){
         return { x: p[0], y: p[1], z: p[2], heading: Math.atan2(q[0] - p[0], q[2] - p[2]) };
       },
       vp: () => vp,
+      lens: () => lens,
       size: () => size, // {cw,ch} = CSS 픽셀 크기(터치·버튼 위치 계산용)
       snapshot(target) {
         const context = target.getContext('2d');
@@ -1096,12 +1212,13 @@ void main(){
         if (observer) observer.disconnect(); else root.removeEventListener('resize', resetSize);
         plazaStars?.dispose();
         plazaStars = null;
+        releaseLensTarget();
         if (release && gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
       }
     };
   }
 
-  const api = { create, boatMatrix, camera, project, rayFloor, rayPlane, pickSite, seaHeight, seaGrid, sunDir, plazaNightAt, SUN_PERIOD, cloudMesh, cloudPos, rideParts, rideMotion, shopDoorTarget, shopDoorStep, shopDoorMatrix, gateBarHeight, arcadeButtonBrightness, arcadeSelectionRingGeometry, roundNumberGeometry, observatoryLights };
+  const api = { create, boatMatrix, camera, project, rayFloor, rayPlane, pickSite, seaHeight, seaGrid, sunDir, plazaNightAt, SUN_PERIOD, cloudMesh, cloudPos, rideParts, rideMotion, shopDoorTarget, shopDoorStep, shopDoorMatrix, gateBarHeight, arcadeButtonBrightness, arcadeSelectionRingGeometry, roundNumberGeometry, observatoryLights, plazaLens };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MoleGame = root.MoleGame || {};
   root.MoleGame.Home3DRenderer = api;

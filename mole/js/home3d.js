@@ -36,6 +36,7 @@
     const view = { x: 0, z: 0, heading: 0, yaw: 0, pitch: 0.62 }; // 구멍 가운데, 정면(화면 쪽) — 뒤로 두더지팡 게임장
     let plazaFov = WIDE_FOV;
     let ui = null, rd = null, ready = false, raf = 0, last = 0, time = 0, walking = false, route = null, near = null;
+    const projectPlaza = point => MG.Home3DRenderer.project(rd.vp(), point, rd.lens?.());
     let revealFrame = false;
     let rise = 0, hop = null, jumpAt = -1, readyAt = Infinity, badges = [], badgeAt = -9;
     let doorEntry = null;
@@ -556,7 +557,7 @@
         }
         if (ui && ui.setDeep && rd && rd.vp()) { /* V1660 C 사용자: 1000m 고래·2000m 메갈로돈 — 아주 천천히 나타나 섬 둘레를 10분에 한 바퀴(시계 방향) 돌고 사라짐, 둘은 다른 둘레(겹침 없음) */
           const alt = air ? air.y : 0, c = document.querySelector('#home3d .h3-canvas'), cr = c && c.getBoundingClientRect();
-          const qi = MG.Home3DRenderer.project(rd.vp(), [0, -0.8, 0]); /* 섬 가운데 화면 자리 — 높이 날면 섬이 점이라 화면 기준 원(사용자: 섬과 겹치지 않게) */
+          const qi = projectPlaza([0, -0.8, 0]); /* 섬 가운데 화면 자리 — 높이 날면 섬이 점이라 화면 기준 원(사용자: 섬과 겹치지 않게) */
           /* V1680 C 사용자: 높이 따라 크기 — 카메라 높이(약 8.6 + 1.87×높이)에 반비례, 1000m 기준. 고래 168px·둘레 120, 메갈로돈 = 실제 고래의 2배(2000m 에서 168px)·둘레 350 */
           const eye = (h) => 8.6 + 1.87 * h, k1000 = eye(1000) / eye(Math.max(1, camLift));
           for (const [k, need, R1, len] of [['whale', 1000, 120, 168], ['megalodon', 2000, 350, 336]]) { const R0 = R1 * k1000;
@@ -629,11 +630,11 @@
       rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO' })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
       if (revealFrame && rd.active()) { revealFrame = false; ui.frameReady(); }
       if (ui && ui.setBoardHand) { /* 게시판 손: 카메라가 다 붙었을 때 가운데 칸 아래 */
-        let hp = null; if (boardAim && boardCam > 0.3 && rd.vp()) { const c = document.querySelector('#home3d .h3-canvas'), B = L.BOARD, pm = boardPanels().find((p) => p.kind === 'daily' && !p.back), q = c && pm && MG.Home3DRenderer.project(rd.vp(), root.StudioRig.point(pm.world, [0, -B.PANEL_H * 0.62, 0]));
+        let hp = null; if (boardAim && boardCam > 0.3 && rd.vp()) { const c = document.querySelector('#home3d .h3-canvas'), B = L.BOARD, pm = boardPanels().find((p) => p.kind === 'daily' && !p.back), q = c && pm && projectPlaza(root.StudioRig.point(pm.world, [0, -B.PANEL_H * 0.62, 0]));
           if (q) { const r = c.getBoundingClientRect(); hp = { x: (q[0] + 1) / 2 * r.width, y: (1 - q[1]) / 2 * r.height }; } }
         ui.setBoardHand(hp); }
       if (time - badgeAt > 1) { badgeAt = time; badges = claimables(MG); refreshArcade(); if (ready) refreshBoard(); ui.setMailDot(badges.includes('mail')); } // 1초마다 확인(뱃지·게임기 진행)
-      ui.setBadges(badges.map((a) => { const s = L.SITES.find((x) => x.action === a), q = s && MG.Home3DRenderer.project(rd.vp(), [s.x, s.kind === 'building' ? 3.4 : 1.9, s.z]), z = rd.size(); return q && z && { action: a, x: (q[0] + 1) / 2 * z.cw, y: (1 - q[1]) / 2 * z.ch, on: Math.abs(q[0]) < 1.1 && Math.abs(q[1]) < 1.1 }; }).filter(Boolean));
+      ui.setBadges(badges.map((a) => { const s = L.SITES.find((x) => x.action === a), q = s && projectPlaza([s.x, s.kind === 'building' ? 3.4 : 1.9, s.z]), z = rd.size(); return q && z && { action: a, x: (q[0] + 1) / 2 * z.cw, y: (1 - q[1]) / 2 * z.ch, on: Math.abs(q[0]) < 1.1 && Math.abs(q[1]) < 1.1 }; }).filter(Boolean));
       near = L.nearest(view.x, view.z);
       const nearArcade = !!(near && near.action === 'lightMode');
       const frontArc = nearArcade && Math.abs(view.x) < 1.4 && view.z > -9 + 2.2; // 게임기 정면(좌우 제외)
@@ -684,31 +685,32 @@
         onTap(px, py, w, h) {
           if (doorEntry) { doorEntry=null;walking=false; }
           if (!st.inputEnabled() || !rd.vp() || riding || lookout) return;
+          const lens = rd.lens?.();
           const inArc = inside && inside.phase === 'in';
           if (inside && !inArc) return; // 빨려 드는 중
           if (inArc && arcadeState && opts.setMode && !press) {
-            const z0 = rd.size(); let bk = -1, bd = 1e9;
-            arcadeState.buttons.forEach((b, k) => { const q = MG.Home3DRenderer.project(rd.vp(), [b.x, b.y, b.z]); if (!q) return; const d = Math.hypot((q[0] + 1) / 2 * w - px, (1 - q[1]) / 2 * h - py); if (d < bd) { bd = d; bk = k; } });
+            let bk = -1, bd = 1e9;
+            arcadeState.buttons.forEach((b, k) => { const q = projectPlaza([b.x, b.y, b.z]); if (!q) return; const d = Math.hypot((q[0] + 1) / 2 * w - px, (1 - q[1]) / 2 * h - py); if (d < bd) { bd = d; bk = k; } });
             if (bk >= 0 && bd < Math.max(26, w * 0.07)) { // 버튼 누르면 쑥 들어가고 모드 바뀜(안 열린 모드는 눌리기만 하고 그대로)
               const b = arcadeState.buttons[bk]; press = { k: bk, at: time, light: b.unlocked && !b.active ? b.light : null, done: !(b.unlocked && !b.active) };
               return; // 사용자: 두더지 팔이 구멍판까지 안 닿음 → 누르기 동작 없이 버튼만 쑥 들어감
             }
           }
           if (inArc && opts.selectRound) {
-            const hp = MG.Home3DRenderer.rayPlane(root.StudioRig.inverse(rd.vp()), px / w * 2 - 1, 1 - py / h * 2, L.ARCADE_HOLES[0].y), hole = hp && L.pickHole(hp.x, hp.z);
+            const hp = MG.Home3DRenderer.rayPlane(root.StudioRig.inverse(rd.vp()), px / w * 2 - 1, 1 - py / h * 2, L.ARCADE_HOLES[0].y, lens), hole = hp && L.pickHole(hp.x, hp.z);
             if (hole) { if (hole.n && opts.selectRound(hole.n)) refreshArcade(true); return; } // 파이널(0)·안 열린 구멍 = 무시
             return; // 게임기 안: 바닥 걷기 없음
           }
-          { /* V1650 C: 게시판 칸 누르면 그 화면(스코어·일일·퀘스트) */ const vp = rd.vp(), B = L.BOARD;
-            for (const p of boardPanels()) { const c = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => MG.Home3DRenderer.project(vp, root.StudioRig.point(p.world, [a * B.PANEL_W / 2, b * B.PANEL_H / 2, 0])));
+          { /* V1650 C: 게시판 칸 누르면 그 화면(스코어·일일·퀘스트) */ const B = L.BOARD;
+            for (const p of boardPanels()) { const c = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) => projectPlaza(root.StudioRig.point(p.world, [a * B.PANEL_W / 2, b * B.PANEL_H / 2, 0])));
               if (c.some((q) => !q)) continue; const xs = c.map((q) => (q[0] + 1) / 2 * w), ys = c.map((q) => (1 - q[1]) / 2 * h);
               const facing = (xs[1] - xs[0]) > 0; /* 앞면이 카메라 쪽일 때만 */
               if (facing && px >= Math.min(...xs) && px <= Math.max(...xs) && py >= Math.min(...ys) && py <= Math.max(...ys)) { /* 손이 그 칸으로 가서 누른 뒤 열림 */
                 const cx = xs.reduce((a, b) => a + b) / 4, cy = ys.reduce((a, b) => a + b) / 4; if (ui.pressBoardHand) ui.pressBoardHand({ x: cx, y: cy + (Math.max(...ys) - Math.min(...ys)) * 0.15 }, () => openBoard(p.kind)); else openBoard(p.kind); return; } } }
-          const site = MG.Home3DRenderer.pickSite(rd.vp(), L.SITES, px, py, w, h);
+          const site = MG.Home3DRenderer.pickSite(rd.vp(), L.SITES, px, py, w, h, lens);
           if (site && site === near) { if (site.action !== 'lightMode' || !opts.startGame) openSite(site); return; } // 게임기 몸통 터치 = 아무 일 없음(라운드 지도 안 씀) // 닿아 있는 건물을 터치 = 진입
           if (site) { const e = L.entryPoint(site); route = { x: e.x, z: e.z, site, via: L.pathVia(view, e) }; return; }
-          const p = MG.Home3DRenderer.rayFloor(root.StudioRig.inverse(rd.vp()), px / w * 2 - 1, 1 - py / h * 2);
+          const p = MG.Home3DRenderer.rayFloor(root.StudioRig.inverse(rd.vp()), px / w * 2 - 1, 1 - py / h * 2, lens);
           if (p && L.allowed(p.x, p.z)) route = { x: p.x, z: p.z, site: null, via: L.pathVia(view, p) };
         },
         onSettings() { if (!ui.mailOpen()) api.open('settings'); },
