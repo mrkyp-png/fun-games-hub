@@ -418,7 +418,7 @@
       }
       if (lookout) {
         return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? observatory.groundY + observatory.scale : lookout.y,
-          s: observatoryRoof ? 1 : lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? 0 : 1 - lookout.opacity };
+          s: lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? 0 : 1 - lookout.opacity };
       }
       if (air) return time - air.flapAt < 1.2 ? { clip: 'Flap', t: time - air.flapAt, loop: true, y: air.y } : air.jumpAt != null ? { clip: 'Jump', t: Math.min(time - air.jumpAt, 0.6), loop: false, y: air.y } : { clip: 'Jump', t: 0.3, loop: false, y: air.y }; /* V1672 C 사용자: 첫 점프 = 기존, 공중 연타 = Flap */ /* V1671 C 사용자: 날기 = 팔을 옆으로 벌려 파닥(Flap) */
       if (onBoat) return { clip: 'Idle', t: time, loop: true, y: deckWorld(onBoat.u, onBoat.w)[1] }; /* 갑판(가만히) */

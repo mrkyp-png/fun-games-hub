@@ -1046,6 +1046,10 @@ void main(){
         { /* V1666 C 사용자: 디스코 팡팡 불빛 — 돌 때 위 금색 공, 튈 때 아래 노란 전구가 색색으로 빛남 */
           const D = root.MoleGame.Home3DLayout.DISCO, gs = Math.min(1, D.glowSpin || 0), gb = Math.min(1, D.glowBounce || 0), RB = [[1, .35, .5], [1, .7, .2], [1, .95, .3], [.4, 1, .5], [.35, .8, 1], [.75, .5, 1]];
           for (const pm of props) { if (!(pm.texBase || pm.plain)) continue; const W = pm.dyn === 'discoTop' ? R.multiply(discoTopMatrix(), pm.local) : pm.dyn === 'cannonLook' ? R.multiply(cannonLookMatrix(pm.look), pm.local) : pm.world;
+            const roofFadeT = Math.max(0, Math.min(1, (cam.pitch + .72) / .84));
+            const roofFade = pm.observatoryStone ? 1 - roofFadeT * roofFadeT * (3 - 2 * roofFadeT) : 0;
+            const originalColor = pm.color;
+            if (roofFade > 0) { pm.color = [originalColor[0], originalColor[1], originalColor[2], originalColor[3] * (1 - roofFade)]; gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
             const upright = observatoryAxis && (pm.observatoryStone || pm.observatoryFixture);
             if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 1);
             if (upright) gl.uniform4fv(U.ObservatoryAxis, observatoryAxis);
@@ -1055,6 +1059,7 @@ void main(){
             else draw(pm, W, null);
             if (upright) gl.uniform4f(U.ObservatoryAxis, 0, 0, 0, 0);
             if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 0);
+            if (roofFade > 0) { pm.color = originalColor; gl.depthMask(true); gl.disable(gl.BLEND); }
           }
         }
         for (const light of lightPlacements) {
