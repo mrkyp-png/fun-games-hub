@@ -293,6 +293,7 @@
       draw();
     }
     function show() {
+      panel.classList.remove('star-book--card-detail');
       redrawMap = undefined;
       const patterns = catalog();
       panel.hidden = false;
@@ -326,6 +327,7 @@
       panel.focus();
     }
     function detail(pattern) {
+      panel.classList.add('star-book--card-detail');
       panel.replaceChildren();
       header(t('카드 상세', 'Card details'), show);
       card(pattern, panel);

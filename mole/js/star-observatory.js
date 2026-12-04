@@ -141,14 +141,14 @@
         }
         float visible = mix(horizon, smoothstep(0., .022, vHeight), vMark.y) * frameFade;
         float distanceFromCenter = length(gl_PointCoord - vec2(0.5)) * 2.0;
-        float pulse = 0.5 + 0.5 * sin(uSeconds * mix(0.37, 0.69, vSeed) + 59.0 * vSeed);
+        float pulse = 0.5 + 0.5 * sin(uSeconds * mix(0.72, 1.08, vSeed) + 59.0 * vSeed);
         float brightStar = smoothstep(0.45, 0.80, vBrightness);
-        float glint = brightStar * pulse * pulse;
-        float radius = 0.48 + 0.07 * vBrightness + 0.19 * glint;
+        float glint = max(brightStar, vMark.y * 0.82) * pulse * pulse;
+        float radius = 0.48 + 0.07 * vBrightness + 0.24 * glint;
         float core = 1.0 - smoothstep(radius - 0.16, radius + 0.24, distanceFromCenter);
-        float halo = (1.0 - smoothstep(0.20, 0.92, distanceFromCenter)) * glint * 0.25;
-        float intensity = mix(0.52, 0.85, vBrightness) * mix(0.91, 1.0, pulse) * mix(1.0, 0.64, brightStar);
-        float alpha = (core * (intensity + 0.44 * glint + .34 * vMark.y) + halo) * uNight * visible;
+        float halo = (1.0 - smoothstep(0.20, 0.92, distanceFromCenter)) * glint * mix(0.25, 0.52, vMark.y);
+        float intensity = mix(0.52, 0.85, vBrightness) * mix(0.88, 1.0, pulse) * mix(1.0, 0.64, brightStar);
+        float alpha = (core * (intensity + 0.52 * glint + .38 * vMark.y) + halo) * uNight * visible;
         alpha *= mix(.68, 1., vMark.x);
         vec3 natural=mix(vec3(0.80, 0.88, 1.0), vec3(1.0, 0.95, 0.87), vSeed);
         color = vec4(mix(natural,vTint,vMark.y), alpha);
