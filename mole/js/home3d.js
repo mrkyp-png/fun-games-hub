@@ -417,8 +417,8 @@
         return { clip: 'Idle', t: inside.at, loop: true, y: (COIN.y - 0.6 * sc) * e, s: k >= 1 ? 0 : sc }; // 서 있던 자세 그대로(사용자)
       }
       if (lookout) {
-        return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? observatory.groundY + observatory.scale : lookout.y,
-          s: lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? 0 : 1 - lookout.opacity };
+        return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? observatory.groundY + observatory.scale - .22 : lookout.y,
+          s: observatoryRoof ? lookout.scale * .8 : lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? 0 : 1 - lookout.opacity };
       }
       if (air) return time - air.flapAt < 1.2 ? { clip: 'Flap', t: time - air.flapAt, loop: true, y: air.y } : air.jumpAt != null ? { clip: 'Jump', t: Math.min(time - air.jumpAt, 0.6), loop: false, y: air.y } : { clip: 'Jump', t: 0.3, loop: false, y: air.y }; /* V1672 C 사용자: 첫 점프 = 기존, 공중 연타 = Flap */ /* V1671 C 사용자: 날기 = 팔을 옆으로 벌려 파닥(Flap) */
       if (onBoat) return { clip: 'Idle', t: time, loop: true, y: deckWorld(onBoat.u, onBoat.w)[1] }; /* 갑판(가만히) */
@@ -622,7 +622,7 @@
         cv = { ...cv, cx: windowView.x, cz: windowView.z, fy: windowView.y,
           yaw: observatory.faceYaw, pitch: .1, dist: 4.4, fieldOfView: CLOSE_FOV };
       }
-      if (observatoryRoof) cv = { ...cv, cx: observatory.x, cz: observatory.z, fy: observatory.groundY + observatory.scale + 0.75, yaw: view.yaw, pitch: view.pitch, dist: 4.4, fieldOfView: CLOSE_FOV };
+      if (observatoryRoof) cv = { ...cv, cx: observatory.x, cz: observatory.z, fy: observatory.groundY + observatory.scale + 1.35, yaw: view.yaw, pitch: view.pitch, dist: 4.4, fieldOfView: CLOSE_FOV };
       if (riding === 'disco') {
         const D = L.DISCO;
         const seatPitch = 0.11 + D.tilt * 0.35 * Math.cos(D.tiltDir - view.heading);
