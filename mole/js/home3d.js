@@ -94,7 +94,7 @@
       if (stage.direction > 0 && factor === 1) {
         stage.resting = true;
         ui.setExit(root.FGH.I18N.lang === 'ko' ? '내려가기' : 'Climb down');
-        ui.setObservatoryClimb('♧ 꼭대기로 올라가기');
+        ui.setObservatoryClimb('\u2667 \uaf2d\ub300\uae30\ub85c \uc62c\ub77c\uac00\uae30');
       } else if (stage.direction < 0 && factor === 0) {
         const { x, z, heading } = stage.from;
         Object.assign(view, { x, z, heading });
@@ -415,7 +415,7 @@
         return { clip: 'Idle', t: inside.at, loop: true, y: (COIN.y - 0.6 * sc) * e, s: k >= 1 ? 0 : sc }; // 서 있던 자세 그대로(사용자)
       }
       if (lookout) {
-        return { clip: 'Idle', t: time, loop: true, y: lookout.y,
+        return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? observatory.groundY + observatory.scale : lookout.y,
           s: lookout.opacity > 0 ? lookout.scale : 0, fade: 1 - lookout.opacity };
       }
       if (air) return time - air.flapAt < 1.2 ? { clip: 'Flap', t: time - air.flapAt, loop: true, y: air.y } : air.jumpAt != null ? { clip: 'Jump', t: Math.min(time - air.jumpAt, 0.6), loop: false, y: air.y } : { clip: 'Jump', t: 0.3, loop: false, y: air.y }; /* V1672 C 사용자: 첫 점프 = 기존, 공중 연타 = Flap */ /* V1671 C 사용자: 날기 = 팔을 옆으로 벌려 파닥(Flap) */
@@ -620,7 +620,7 @@
         cv = { ...cv, cx: windowView.x, cz: windowView.z, fy: windowView.y,
           yaw: observatory.faceYaw, pitch: .1, dist: 4.4, fieldOfView: CLOSE_FOV };
       }
-      if (observatoryRoof) cv = { ...cv, cx: observatory.x, cz: observatory.z, fy: observatory.groundY + observatory.scale * 2.2, yaw: view.yaw, pitch: -.72, dist: 2.8 };
+      if (observatoryRoof) cv = { ...cv, cx: observatory.x, cz: observatory.z, fy: observatory.groundY + observatory.scale + 0.75, yaw: view.yaw, pitch: view.pitch, dist: 4.4, fieldOfView: CLOSE_FOV };
       if (riding === 'disco') {
         const D = L.DISCO;
         const seatPitch = 0.11 + D.tilt * 0.35 * Math.cos(D.tiltDir - view.heading);
@@ -679,11 +679,11 @@
     if (opts.host && typeof document !== 'undefined') {
       ui = MG.Home3DUI.create(opts.host, {
         onLook(d) {
-          if (riding === 'disco' || lookout) return;
+          if (riding === 'disco' || (lookout && !observatoryRoof)) return;
           view.yaw += d.dyaw;
           const lowest = st.state === 'EXPLORE' && !riding && !inside && !air
             ? .09 + .34 * MG.Home3DRenderer.plazaNightAt(Date.now()) : .25;
-          view.pitch = Math.max(lowest, Math.min(0.95, view.pitch + d.dpitch));
+          view.pitch = Math.max(observatoryRoof ? -0.15 : lowest, Math.min(observatoryRoof ? 1.15 : 0.95, view.pitch + d.dpitch));
         },
         onZoom(delta) {
           if (!st.inputEnabled() || inside || riding || lookout || drowning) return false;
@@ -727,7 +727,7 @@
         onMailChanged() { refreshHud(); badges = claimables(MG); ui.setMailDot(badges.includes('mail')); },
         onClose() { if (st.state === 'FEATURE') opts.homeAction('home'); },
         onExit() { if (lookout) descendFromWindow(); else if (dockIsland && onBoat) disembark(); else exitArcade(); },
-        onObservatoryClimb() { if (!lookout?.resting) return; observatoryRoof = !observatoryRoof; ui.setObservatoryClimb(observatoryRoof ? '\u2667 \ub0b4\ub824\uc624\uae30' : '\u2667 \uaf2d\ub300\uae30\ub85c \uc62c\ub77c\uac00\uae30'); ui.setWindowFade(0); },
+        onObservatoryClimb() { if (!lookout?.resting) return; observatoryRoof = !observatoryRoof; if (observatoryRoof) { view.yaw = observatory.faceYaw; view.pitch = .3; } ui.setObservatoryClimb(observatoryRoof ? '\u2667 \ub0b4\ub824\uc624\uae30' : '\u2667 \uaf2d\ub300\uae30\ub85c \uc62c\ub77c\uac00\uae30'); ui.setWindowFade(0); },
         onSpin() { if (riding === 'disco' && !discoPostRide && spinLeft > 0) { spinLeft--; discoSpin = Math.min(6, discoSpin + 0.6); grip -= 2; } },
         onBounce() {
           if (riding !== 'disco') return;
