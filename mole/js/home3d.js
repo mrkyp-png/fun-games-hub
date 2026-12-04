@@ -54,7 +54,8 @@
     // Keep the seated brim and belly behind the stone jamb and sill throughout Idle.
     const windowMole = windowPoint(-.016, .408, .153);
     const windowView = windowPoint(0, .525, .25);
-    const windowScope = windowPoint(.036, .474, .25);
+    // The window sill is flat at y=.4543 behind the outer stone face.
+    const windowScope = windowPoint(.036, .4548, .15);
     // cheomseongdae.glb's central platform is at y=.97215, below the raised rim.
     const roofFloor = windowPoint(0, .973, 0);
     const smooth = (n) => { const t = Math.max(0, Math.min(1, n)); return t * t * (3 - 2 * t); };
