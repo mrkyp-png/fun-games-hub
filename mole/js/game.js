@@ -2335,7 +2335,19 @@
     (function watch() { // 두더지가 잡히거나 내려가면 바로 끔
       const live = d.isConnected && state === owner && owner.scheduler.getActivePops().some((q) => q.id === popId && !q.dying && !(q.sinkIn > 0));
       if (!live || performance.now() - t0 > 6000) { d.classList.add('is-out'); setTimeout(() => d.remove(), 250); return; }
-      setTimeout(watch, 120);
+      if (MG.ClayRoundOne?.isActive?.()) {
+        const face = MG.ClayRoundOne.goldenFace?.(p.regionId);
+        d.style.visibility = face ? '' : 'hidden';
+        if (face) {
+          d.style.left = face.x + 'px';
+          d.style.top = face.y + 'px';
+          d.style.width = (face.cellWidth * .72) + 'px';
+        }
+        requestAnimationFrame(watch);
+      } else {
+        d.style.visibility = '';
+        setTimeout(watch, 120);
+      }
     })();
     funTextAt(board, p.x, p.y - 0.12, '✨');
     if (MG.HitFx.hammerPop) MG.HitFx.hammerPop();

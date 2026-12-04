@@ -253,6 +253,7 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
  Promise.all(BEHAVIORS.map(async id=>{const r=await fetch(id==='drink'?'assets/characters-v1725/behavior-drink.glb':id==='smoke'?'assets/characters-v1729/behavior-smoke.glb' /* V1727 C 사용자: 담배 → 방귀 두더지 */:'assets/characters-v1694/behavior-'+id+'.glb',{signal}) /* V1724 C 사용자: 술 두더지 → 쥬스 두더지(주황 병·동그란 눈·연분홍 볼, 동작 그대로) */;if(!r.ok)throw Error('Behavior model '+id+' '+r.status);const raw=R.parseGLB(await r.arrayBuffer());raw.json.animations=raw.json.animations||[];const bm=AP.permHair(await AP.prepare(raw),perm),brt=R.prepare(bm),clip=brt.animations.find(c=>c.name==='Behavior');signal.throwIfAborted();const behaviorDraws=await makeDraws(bm,[]);signal.throwIfAborted();behaviorActors.set(id,{model:bm,runtime:brt,draws:behaviorDraws,rimFlags:flagsFor(brt,bm),clip:clip?'Behavior':null})})).catch(e=>{if(!signal.aborted)console.error('Behavior moles',e)});
  function bind(b,id,size){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(id);gl.vertexAttribPointer(id,size,gl.FLOAT,false,0,0)}
  const angle=Math.PI/6,eye=[0,1+10*Math.sin(angle),10*Math.cos(angle)];
+ const goldenEyes=['Eye.L','Eye.R'].map(name=>model.json.nodes.findIndex(node=>node.name===name));
  gl.uniform3fv(loc.uEye,eye);
  const render=()=>{
   syncBoardShake();
@@ -266,7 +267,8 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
   gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const span=10.2*gridSize/3;
   const projection=new Float32Array([2/span,0,0,0,0,2/span,0,0,0,0,-2/50,0,0,0,-1,1]);
-  gl.uniformMatrix4fv(loc.uVP,false,R.multiply(projection,R.lookAt(eye,[0,1,0])));
+  const viewProjection=R.multiply(projection,R.lookAt(eye,[0,1,0]));
+  gl.uniformMatrix4fv(loc.uVP,false,viewProjection);
   gl.uniform2f(loc.uViewportY,size/viewportHeight,(footroom-headroom)/viewportHeight);
   const boardAspect=board.clientWidth/Math.max(1,board.clientHeight);
   gl.activeTexture(gl.TEXTURE0+2);gl.bindTexture(gl.TEXTURE_2D,rimTexture);gl.uniform1f(loc.uRimWidth,size/gridSize);gl.uniform1f(loc.uRimHeight,494/418/gridSize*size*boardAspect);
@@ -283,12 +285,23 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
    const worlds=act===baseActor?poseFor(runtime,m,motion):AP.pose(runtime,act.clip,behaviorTime(m,clockTime),true,null,clockTime,m._appearance||'mohawk'),palettes=new Map(),withdraw=withdrawProgress(m),instance=R.multiply(R.transform({translation:motion.appearing?[0,1.1*Math.sin(Math.PI*motion.progress),0]:retreatTranslation(m)}),spinUp(m,motion));
    const cellOnly=boardShake&&boardShake.region!=null,mine=!cellOnly||m.regionId===boardShake.region; /* V1710 C: 칸 흔들림이면 그 칸 두더지만 */
    const sx=lower||!mine?0:shake[0],sy=lower||!mine?0:shake[1];
+   const offsetX=(x-.5)*2+sx/board.clientWidth*2;
+   const offsetY=(.5-y-Math.cos(angle)*.2/span)*2-sy/board.clientWidth*2;
+   if(m.golden&&goldenEyes.every(index=>worlds[index])){
+    const [left,right]=goldenEyes.map(index=>worlds[index]);
+    const face=[12,13,14].map(axis=>(left[axis]+right[axis])*.5);
+    const [faceX,faceY]=R.point(viewProjection,R.point(instance,face));
+    const rect=canvas.getBoundingClientRect();
+    m.goldenFace={x:rect.left+(ox+(faceX+offsetX+1)*size/2)*rect.width/width,
+      y:rect.top+(1-(oy+footroom+(faceY+offsetY+1)*size/2)/height)*rect.height,
+      cellWidth:size*rect.width/(width*gridSize)};
+   }
    function bindActor(){
     gl.viewport(ox,oy,size,viewportHeight);gl.enable(gl.SCISSOR_TEST);gl.scissor(ox,oy,size,viewportHeight);
     gl.uniform1i(loc.uWithdrawing,isBombCarrier(m)&&m.dying);
     gl.uniform1i(loc.uEntering,false);gl.uniform1i(loc.uForegroundProp,false);gl.uniform1i(loc.uJump,!!motion.appearing);gl.uniform1i(loc.uCarrying,!!isBombCarrier(m)||act!==baseActor);
     // The same pixel anchor is restored for the final foreground prop pass.
-    gl.uniform2f(loc.uOffset,(x-.5)*2+sx/board.clientWidth*2,(.5-y-Math.cos(angle)*.2/span)*2-sy/board.clientWidth*2);gl.uniform4f(loc.uHole,ox+x*size+sx*pixelScale,oy+footroom+(1-y)*size-sy*pixelScale,135/418/gridSize*size,58/418/gridSize*size*boardAspect);
+    gl.uniform2f(loc.uOffset,offsetX,offsetY);gl.uniform4f(loc.uHole,ox+x*size+sx*pixelScale,oy+footroom+(1-y)*size-sy*pixelScale,135/418/gridSize*size,58/418/gridSize*size*boardAspect);
     gl.uniform1f(loc.uFlash,Math.max(0,Math.min(1,((m._clayFlashUntil||0)-clockTime)/.09))*.8);
    }
    function drawMesh(d,outline=false,matrix=null,holeOnly=false,colorOverride=null){
@@ -461,5 +474,8 @@ function renderPop(m){
 function clock(now){if(lastClock)clockTime+=Math.min(.05,Math.max(0,(now-lastClock)/1000));lastClock=now}
 function clear(){stopBoardShake();entries.clear();lastClock=0;if(paint)paint()}
 function flash(m){if(active&&canRender(m))m._clayFlashUntil=clockTime+.09}
-MG.ClayRoundOne={prepare,dispose,setActive,setGridSize,setFeverField,getGridSize:()=>gridSize,renderPop,clock,clear,flash,animalVariant,canRender,clipFor,poseFor,sinkDepth,retreatTranslation,boardShakeOffset,shakeBoard,withdrawProgress,isActive:()=>active};
+function goldenFace(regionId){
+ for(const m of entries.values())if(m.regionId===regionId&&m.golden&&!m.dying)return m.goldenFace;
+}
+MG.ClayRoundOne={prepare,dispose,setActive,setGridSize,setFeverField,getGridSize:()=>gridSize,renderPop,clock,clear,flash,goldenFace,animalVariant,canRender,clipFor,poseFor,sinkDepth,retreatTranslation,boardShakeOffset,shakeBoard,withdrawProgress,isActive:()=>active};
 })(window);
