@@ -436,6 +436,16 @@ vec3 plazaWaveLight(vec3 ray,vec3 normal,vec3 body){
  float fresnel=.06+.94*pow(1.-max(0.,dot(normal,-ray)),5.);
  return mix(body,sky,fresnel);
 }
+uniform bool uEastTerrace;
+uniform vec2 uTerraceCenter;
+vec3 eastTerraceColor(vec3 ground) {
+ float radius=length(vWorld.xz-uTerraceCenter);
+ float edge=max(.004,.5*fwidth(radius));
+ vec3 beige=vec3(.896,.768,.479), brown=vec3(.485,.361,.195), grass=vec3(.114,.423,.076);
+ vec3 top=mix(beige,brown,smoothstep(3.05-edge,3.05+edge,radius));
+ vec3 outside=mix(grass,ground,smoothstep(3.65,4.1,radius));
+ return mix(top,outside,smoothstep(3.5-edge,3.5+edge,radius));
+}
 void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용자: 뒤통수는 짧게 보이되(대머리 X) 모자 챙 아래로 내려가는 맨 아래 부분(높이 2.42 아래)만 뺌 — 모자 쓴 높이에서 밖으로 나오는 점 5개 이하 *//* V1873 C 사용자: 모자가 높이 떴다 내려올 때 뒤통수로 삐져나옴 → 머리 아래쪽(뒤통수) 모히칸은 모자가 거의 다 떴을 때만 *//* V1867 C 사용자: 그래도 뒤에 조금 나옴 → 모자가 충분히 뜨기 전엔 모히칸을 아예 안 그림 *//* V1867 C: 모자가 덜 떴을 때 모자 아랫선(+뜬 높이) 아래 머리카락은 안 그림 *//* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 *//* V1862 C 사용자: 모자 아래 뒤통수로 삐져나오던 모히칸 덩어리만 지움(이마 쪽은 남김) */if(uGlass){
  if(vWorld.y<.144)discard;
  vec3 normal=normalize(vNormal),eye=normalize(uEye-vWorld);
@@ -449,7 +459,7 @@ void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용
  vec3 frameBase=vec3(.94,.86,.69);
  vec3 frame=frameBase*(.60+.35*max(0.,dot(normal,uSun)))+vec3(.06)*reflection;
  frag=vec4(mix(glass,frame,trim),mix(mix(.085+fresnel*.18,.48,edge),1.,trim));return;
-}if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a*(1.-uRhythmWaveOpacityLoss));return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;float shadow=1.;
+}if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a*(1.-uRhythmWaveOpacityLoss));return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;if(uEastTerrace)base=eastTerraceColor(base);float shadow=1.;
 if(uSea){vec2 p=vWorld.xz;float t=uTime;vec3 V=normalize(uEye-vWorld),Ls=uSun;vec2 g=plazaWaveSlope(p,false);vec3 n=plazaWaveNormal(g);float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 c=plazaWaveLight(-V,n,body);float sunSize=visibleSun(),warmth=redSunReflection();
 float warmSpread=mix(230.,65.,sunSize);
 float reflection=sunSize*pow(max(0.,dot(reflect(-Ls,n),V)),mix(180.,warmSpread,warmth));
@@ -665,6 +675,9 @@ void main(){
       U.ObservatoryMaterial = gl.getUniformLocation(program, 'uObservatoryMaterial');
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
       U.SkyViewport = gl.getUniformLocation(program, 'uSkyViewport');
+      U.EastTerrace = gl.getUniformLocation(program, 'uEastTerrace');
+      U.TerraceCenter = gl.getUniformLocation(program, 'uTerraceCenter');
+      gl.uniform2f(U.TerraceCenter, observatorySite.x, observatorySite.z);
       U.SkyLens = gl.getUniformLocation(program, 'uSkyLens');
       U.SunDisc = gl.getUniformLocation(program, 'uSunDisc');
       gl.uniform3fv(gl.getUniformLocation(program, 'uObservatoryOrigins[0]'), new Float32Array(cornerLights.flatMap((light) => light.origin)));
@@ -1052,6 +1065,7 @@ void main(){
         const rhythmSpeakerScale = 1 + .05 * rhythmPulse * rhythmPulse;
         for (const m of environment) {
           if(m.energy) continue;
+          gl.uniform1i(U.EastTerrace, m.island === 'east');
           gl.uniform1i(U.Island, m.island ? 1 : 0); /* V1704 C: 먼 섬은 안개를 멀리·약하게 */
           let world = m.shopDoor ? shopDoorMatrix(m.world,doorOpen) : m.world;
           if (m.gateGlow) {gl.uniform1i(U.Glow, 1);gl.uniform1i(U.Notes,!m.rhythmBars);
@@ -1065,6 +1079,7 @@ void main(){
           if (m.gateGlow) {gl.uniform1i(U.Glow, 0);gl.uniform1i(U.Notes,0);}
         }
         gl.uniform1i(U.Island, 0);
+        gl.uniform1i(U.EastTerrace, 0);
 
         if(extraNotes){
           const front=[rhythmFrontX,rhythmFrontZ],right=[-front[1],front[0]],palette=[[.45,1.,.82],[1.,.56,.77],[1.,.91,.45]];
