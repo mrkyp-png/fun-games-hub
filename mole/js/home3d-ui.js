@@ -274,6 +274,7 @@
       hideOffer() { offer.hidden = true; offerCb = null; },
       setExit(label, keepStick) { exitBtn.hidden = !label; exitBtn.textContent = label || ''; stick.hidden = !!label && !keepStick; if (label && !keepStick) resetAll(); }, /* V1705 C: keepStick = 배 '내리기'는 조이스틱 유지 */
       setObservatoryClimb(label) { climbBtn.hidden = !label; climbBtn.textContent = label || ''; climbBtn.setAttribute('aria-label', label || ''); },
+      setObservatoryRoof(on) { wrap.classList.toggle('h3-observatory-roof', !!on); if (on) climbBtn.hidden = true; },
       setHud(v) { for (const k in vals) vals[k].textContent = v[k]; },
       // 작은 지도: 위 = 앞(-z). 섬·건물/사물 점·두더지 화살표
       setBadges(list) {

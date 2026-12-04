@@ -65,10 +65,11 @@
       ui.setObservatoryMode(true);
       observatoryRoof = false;
       ui.setObservatoryClimb(null);
+      ui.setObservatoryRoof(false);
       return true;
     }
     function descendFromWindow() {
-      if (observatoryRoof) { observatoryRoof = false; ui.setObservatoryClimb('\u2667 \uaf2d\ub300\uae30\ub85c \uc62c\ub77c\uac00\uae30'); ui.setWindowFade(0); return; }
+      if (observatoryRoof) { observatoryRoof = false; ui.setObservatoryClimb('\uC62C\uB77C\uAC00\uAE30'); ui.setObservatoryRoof(false); ui.setWindowFade(0); lookout.at = time; lookout.direction = -1; lookout.resting = false; return; }
       if (!lookout?.resting) return;
       lookout.at = time;
       lookout.direction = -1;
@@ -94,13 +95,14 @@
       if (stage.direction > 0 && factor === 1) {
         stage.resting = true;
         ui.setExit(root.FGH.I18N.lang === 'ko' ? '내려가기' : 'Climb down');
-        ui.setObservatoryClimb('\u2667 \uaf2d\ub300\uae30\ub85c \uc62c\ub77c\uac00\uae30');
+        ui.setObservatoryClimb('\uC62C\uB77C\uAC00\uAE30');
       } else if (stage.direction < 0 && factor === 0) {
         const { x, z, heading } = stage.from;
         Object.assign(view, { x, z, heading });
         lookout = null;
         observatoryRoof = false;
         ui.setObservatoryClimb(null);
+        ui.setObservatoryRoof(false);
         walking = false;
         ui.setObservatoryMode(false);
       }
@@ -416,7 +418,7 @@
       }
       if (lookout) {
         return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? observatory.groundY + observatory.scale : lookout.y,
-          s: lookout.opacity > 0 ? lookout.scale : 0, fade: 1 - lookout.opacity };
+          s: observatoryRoof ? 1 : lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? 0 : 1 - lookout.opacity };
       }
       if (air) return time - air.flapAt < 1.2 ? { clip: 'Flap', t: time - air.flapAt, loop: true, y: air.y } : air.jumpAt != null ? { clip: 'Jump', t: Math.min(time - air.jumpAt, 0.6), loop: false, y: air.y } : { clip: 'Jump', t: 0.3, loop: false, y: air.y }; /* V1672 C 사용자: 첫 점프 = 기존, 공중 연타 = Flap */ /* V1671 C 사용자: 날기 = 팔을 옆으로 벌려 파닥(Flap) */
       if (onBoat) return { clip: 'Idle', t: time, loop: true, y: deckWorld(onBoat.u, onBoat.w)[1] }; /* 갑판(가만히) */
@@ -670,7 +672,7 @@
       // 건물에 닿아 있으면 점프 버튼이 그 건물 터치 버튼으로(누르면 그 건물 화면). 스쳐 지나가도 자동 진입 없음
       nearRide = !riding && !near && st.inputEnabled() ? L.nearestRide(view.x, view.z) : null;
       const ko = root.FGH.I18N.lang === 'ko';
-      ui.setJumpMode(lookout ? (lookout.resting ? (ko ? '보기' : 'View') : null)
+      ui.setJumpMode(lookout ? (!observatoryRoof && lookout.resting ? (ko ? '\ubcf4\uae30' : 'View') : null)
         : inside ? (inside.phase === 'in' ? (ko ? '시작' : 'Start') : null) : riding ? (ko ? '내리기' : 'Get off') : jumping() ? null : nearRide ? (ko ? '타기' : 'Ride') : near && st.inputEnabled() && near.action !== 'lightMode' ? (['rhythm','neonSnake','pangCannon'].includes(near.action) ? (ko ? '시작' : 'Start') /* V1621 C 사용자: 리듬팡도 시작 버튼 */ : MG.Home3DSigns.labelFor(near, root.FGH.I18N.lang, t)) : null,
         !!lookout?.resting && !canObserveAtNight());
       if (!raf) raf = requestAnimationFrame(frame); // 프레임 안에서 wake() 가 이미 예약했으면 두 번째 반복을 만들지 않음(겹치면 걷기 동작이 멈춤)
@@ -683,7 +685,7 @@
           view.yaw += d.dyaw;
           const lowest = st.state === 'EXPLORE' && !riding && !inside && !air
             ? .09 + .34 * MG.Home3DRenderer.plazaNightAt(Date.now()) : .25;
-          view.pitch = Math.max(observatoryRoof ? -0.15 : lowest, Math.min(observatoryRoof ? 1.15 : 0.95, view.pitch + d.dpitch));
+          view.pitch = Math.max(observatoryRoof ? -1.05 : lowest, Math.min(observatoryRoof ? 1.25 : 0.95, view.pitch + d.dpitch));
         },
         onZoom(delta) {
           if (!st.inputEnabled() || inside || riding || lookout || drowning) return false;
@@ -727,7 +729,7 @@
         onMailChanged() { refreshHud(); badges = claimables(MG); ui.setMailDot(badges.includes('mail')); },
         onClose() { if (st.state === 'FEATURE') opts.homeAction('home'); },
         onExit() { if (lookout) descendFromWindow(); else if (dockIsland && onBoat) disembark(); else exitArcade(); },
-        onObservatoryClimb() { if (!lookout?.resting) return; observatoryRoof = !observatoryRoof; if (observatoryRoof) { view.yaw = observatory.faceYaw; view.pitch = .3; } ui.setObservatoryClimb(observatoryRoof ? '\u2667 \ub0b4\ub824\uc624\uae30' : '\u2667 \uaf2d\ub300\uae30\ub85c \uc62c\ub77c\uac00\uae30'); ui.setWindowFade(0); },
+        onObservatoryClimb() { if (!lookout?.resting) return; observatoryRoof = !observatoryRoof; if (observatoryRoof) { view.x = observatory.x; view.z = observatory.z; view.heading = observatory.faceYaw; view.yaw = observatory.faceYaw; view.pitch = .3; } ui.setObservatoryClimb(observatoryRoof ? null : '\uC62C\uB77C\uAC00\uAE30'); ui.setObservatoryRoof(observatoryRoof); ui.setWindowFade(0); },
         onSpin() { if (riding === 'disco' && !discoPostRide && spinLeft > 0) { spinLeft--; discoSpin = Math.min(6, discoSpin + 0.6); grip -= 2; } },
         onBounce() {
           if (riding !== 'disco') return;
