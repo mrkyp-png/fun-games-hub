@@ -418,7 +418,7 @@
       }
       if (lookout) {
         return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? (L.solidAt(observatory.x, observatory.z)?.top ?? observatory.groundY + observatory.scale) : lookout.y,
-          s: observatoryRoof ? lookout.scale * .8 : lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? .94 * (1 - smooth((view.pitch + .35) / .65)) : 1 - lookout.opacity };
+          s: observatoryRoof ? lookout.scale : lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? .94 * (1 - smooth((view.pitch + .35) / .65)) : 1 - lookout.opacity };
       }
       if (air) return time - air.flapAt < 1.2 ? { clip: 'Flap', t: time - air.flapAt, loop: true, y: air.y } : air.jumpAt != null ? { clip: 'Jump', t: Math.min(time - air.jumpAt, 0.6), loop: false, y: air.y } : { clip: 'Jump', t: 0.3, loop: false, y: air.y }; /* V1672 C 사용자: 첫 점프 = 기존, 공중 연타 = Flap */ /* V1671 C 사용자: 날기 = 팔을 옆으로 벌려 파닥(Flap) */
       if (onBoat) return { clip: 'Idle', t: time, loop: true, y: deckWorld(onBoat.u, onBoat.w)[1] }; /* 갑판(가만히) */
@@ -622,7 +622,7 @@
         cv = { ...cv, cx: windowView.x, cz: windowView.z, fy: windowView.y,
           yaw: observatory.faceYaw, pitch: .1, dist: 4.4, fieldOfView: CLOSE_FOV };
       }
-      if (observatoryRoof) cv = { ...cv, cx: observatory.x, cz: observatory.z, fy: observatory.groundY + observatory.scale + 1.35, yaw: view.yaw, pitch: view.pitch, dist: 4.4, fieldOfView: CLOSE_FOV };
+      if (observatoryRoof) cv = { ...cv, cx: observatory.x, cz: observatory.z, fy: observatory.groundY + observatory.scale + 1.35, yaw: view.yaw, pitch: view.pitch, dist: 5.5, fieldOfView: CLOSE_FOV };
       if (riding === 'disco') {
         const D = L.DISCO;
         const seatPitch = 0.11 + D.tilt * 0.35 * Math.cos(D.tiltDir - view.heading);
