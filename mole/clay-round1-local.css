@@ -99,7 +99,7 @@
   -webkit-mask-size:100% 100%; mask-size:100% 100%;
 }
 /* These two contours follow the clay tile's rim and its asymmetrical opening. */
-#game-screen.clay-round-one:not(.is-start):not(.gs-order):not(.gs-laneskill) .checkerboard-cell.is-hammer-target::before {
+#game-screen.clay-round-one:not(.is-start):not(.gs-order) .checkerboard-cell.is-hammer-target::before {
   content:''; position:absolute; inset:0; pointer-events:none; z-index:2;
   background:linear-gradient(#ffe13a 41%,#ffd000 69%,#f5b800 91%);
   opacity:.94;

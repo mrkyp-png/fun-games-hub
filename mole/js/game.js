@@ -2395,18 +2395,27 @@
     }
   }
 
-  const hammerRimImpacts = new WeakMap();
+  const targetRimWeapons = {
+    easy: ['hammer'],
+    mid: ['cannon', 'goldhammer', 'alipunch'],
+    legend: ['goldhammer', 'alipunch']
+  };
+  const targetRimImpacts = new WeakMap();
+
+  function showsTargetRims() {
+    return !state.order && targetRimWeapons[currentLight()]?.includes(state.weapon);
+  }
 
   function syncPops() {
     const pops = state.scheduler.getActivePops();
     sharedPopElements.sync(pops);
-    if (state.weapon !== 'hammer' || state.order) return;
+    if (!showsTargetRims()) return;
 
     const targets = new Set();
-    const impacted = hammerRimImpacts.get(state.scheduler);
+    const impacted = targetRimImpacts.get(state.scheduler);
     if (!state.paused && !state.ended && !state.introActive && !state.feverTransitioning && !state.feverResultShown) {
       for (const pop of pops) {
-        // Hit resolution happens before the swing starts. Keep accepted hits lit until contact.
+        // Hit resolution can happen before the animation reaches the target.
         if (pop.good || pop.bombKind || (pop.dying && !pop.killed) || impacted?.has(pop.id)) continue;
         if (effectiveHitType(state.config, pop.type) === 'mole') targets.add(pop.regionId);
       }
@@ -2756,11 +2765,11 @@
       if (r.ignored) return; // 연타 쿨다운 중 타격 — 점수·연출·콤보 변화 없음 (헛방도 아님)
       // V1703 C: 일반 두더지(good)는 언제나 때리면 안 되는 방해물(색깔 두더지와 같은 처리: 하트-1, 콤보 리셋)
       const effType = r.good ? 'animal' : effectiveHitType(cfg, r.type);
-      if (state.weapon === 'hammer' && effType === 'mole' && !r.bombKind && typeof r.done === 'boolean') {
-        let impacted = hammerRimImpacts.get(state.scheduler);
+      if (showsTargetRims() && effType === 'mole' && !r.bombKind && typeof r.done === 'boolean') {
+        let impacted = targetRimImpacts.get(state.scheduler);
         if (!impacted) {
           impacted = new Set();
-          hammerRimImpacts.set(state.scheduler, impacted);
+          targetRimImpacts.set(state.scheduler, impacted);
         }
         impacted.add(r.popId);
       }

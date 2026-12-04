@@ -9,9 +9,11 @@
   const MOLE_MAX_SPAWN_GAP = 0.15;
 
   // 다타(多打) 두더지: 뽕망치로 여러 번 때려야 잡힌다 (사용자 확정).
-  // 등장 시 굴림 한 번으로 종류를 정한다: 5% 3히트 / 다음 15% 2히트 / 나머지 80% 1히트.
+  // Original roll bands also identify which spawns to replace with one-hit targets.
   const THREE_HIT_CHANCE = 0.05;
   const TWO_HIT_CHANCE = 0.20; // 누적: 0.05~0.20 구간이 2히트
+  const TARGET_THREE_HIT_CHANCE = 0.025;
+  const TARGET_TWO_HIT_CHANCE = 0.05;
   // 4타 두더지 (전신→빠끔1→빠끔2→모자): config.fourHit(챕터 5) 일 때만, 상위 3% 를 4타로.
   const FOUR_HIT_CHANCE = 0.03;
   // 대포 연사 스킬: 2·3타 두더지를 "전신 상태에서" 대포로 처음 맞히는 순간 10% 확률로 발동
@@ -107,7 +109,17 @@
       return spawnPoints.filter((sp) => !occupiedSpawnPointIds.has(sp.id));
     }
 
-    function rollMoleKind() {
+    function reducedHitCount(pop, roll, previousThree, previousTwoLimit) {
+      if (roll < TARGET_THREE_HIT_CHANCE) return 3;
+      if (roll >= previousThree && roll < previousThree + TARGET_TWO_HIT_CHANCE) return 2;
+      if (roll < previousTwoLimit) {
+        pop.good = false;
+        pop.originalDurationHits = roll < previousThree ? 3 : 2;
+      }
+      return 1;
+    }
+
+    function rollMoleKind(pop) {
       // 챕터1(§5 "등장 추가 요소: 없음"): 다타(빼꼼) 두더지 없음 — 전부 1방.
       if (config.multiHit === false) return 1;
       const r = rng.next();
@@ -118,14 +130,23 @@
         if (r < FOUR_HIT_CHANCE + TWO_HIT_CHANCE) return 2;
         return 1;
       }
-      return r < THREE_HIT_CHANCE ? 3 : r < TWO_HIT_CHANCE ? 2 : 1;
+      if (config.reverseTarget) return r < THREE_HIT_CHANCE ? 3 : r < TWO_HIT_CHANCE ? 2 : 1;
+      return reducedHitCount(pop, r, THREE_HIT_CHANCE, TWO_HIT_CHANCE);
     }
 
     // 동물 다타(챕터8 — 동물이 타겟으로 뒤집히는 챕터라 두더지처럼 다타 도입, 사용자 지정).
-    function rollAnimalKind() {
+    function rollAnimalKind(pop) {
       if (!config.animalMultiHit) return 1;
-      const r = rng.next();
-      return r < ANIMAL_THREE_HIT_CHANCE ? 3 : r < ANIMAL_TWO_HIT_CHANCE ? 2 : 1;
+      return reducedHitCount(pop, rng.next(), ANIMAL_THREE_HIT_CHANCE, ANIMAL_TWO_HIT_CHANCE);
+    }
+
+    function rollCarriedBomb(roll, normal, strong) {
+      // Fit the existing curves to 3–10%, keeping the old total as the replacement cutoff.
+      const normalChance = normal > 0 ? .03 + (normal - .05) * .5 : 0;
+      const strongChance = strong > 0 ? .03 + (strong - .05) * 7 / 6 : 0;
+      if (roll < strongChance) return 'strong';
+      if (roll < strongChance + normalChance) return 'normal';
+      return roll < normal + strong ? 'one-hit-target' : null;
     }
 
     function trySpawn(type, relay) {
@@ -145,42 +166,49 @@
         // V1430 C 사용자: 6라운드(reverseTarget)는 두더지가 폭탄을 안 듦(동물이 듦, 아래).
         const strongChance = config.reverseTarget ? 0 : (config.strongBombChance || 0);
         const bombChance = config.reverseTarget ? 0 : (config.bombChance || 0);
-        pop.bombKind = bombRoll < strongChance ? 'strong' : bombRoll < strongChance + bombChance ? 'normal' : null;
-        if (pop.bombKind) {
+        const carried = rollCarriedBomb(bombRoll, bombChance, strongChance);
+        pop.bombKind = carried === 'one-hit-target' ? null : carried;
+        if (carried === 'one-hit-target') {
+          pop.hitsRequired = 1;
+          pop.good = false;
+          pop.poseIndex = Math.floor(Math.random() * (config.molePoseCount || 8));
+        } else if (pop.bombKind) {
           pop.hitsRequired = 1;
           pop.poseIndex = 7; // mole8.png — 폭탄(원래 보석) 든 포즈
         } else {
-          pop.hitsRequired = rollMoleKind();
+          pop.hitsRequired = rollMoleKind(pop);
           pop.poseIndex = Math.floor(rng.next() * (config.molePoseCount || 8));
           // V1703 C: 5마리 중 1마리는 '일반 두더지'(때리면 안 됨). 나머지 4는 나쁜 두더지(술·담배·휴대폰·도둑)=타겟.
           // 기존 rng 순서를 바꾸지 않도록 별도 난수(Math.random) 사용. 다타 두더지는 항상 나쁜 두더지(일반은 1방짜리만).
           const roll = Math.random();
           const goodChance = config.goodChance != null ? config.goodChance : GOOD_CHANCE; // V1716 C: 프로는 더 자주(15%)
-          pop.good = pop.hitsRequired === 1 && roll < goodChance; // V1712 C 사용자: 일반 두더지 확률 낮춤(20% → 10%)
+          pop.good ??= pop.hitsRequired === 1 && roll < goodChance; // V1712 C 사용자: 일반 두더지 확률 낮춤(20% → 10%)
           if (!pop.good) pop.behavior = ['drink', 'smoke', 'phone', 'thief'][Math.min(3, Math.floor(Math.max(0, roll - goodChance) / ((1 - goodChance) / 4)))];
           // V1710 C 사용자: 황금 두더지 — 아주 가끔(3%, 1방짜리 나쁜 두더지 자리), 짧게 머묾·점수 5배·코인
-          if (!pop.good && !config.noGolden && isTarget(pop) && pop.hitsRequired === 1 && Math.random() < GOLDEN_CHANCE) { pop.golden = true; pop.behavior = null; } // 황금은 타격 대상일 때만
+          if (!pop.good && !pop.originalDurationHits && !config.noGolden && isTarget(pop) && pop.hitsRequired === 1 && Math.random() < GOLDEN_CHANCE) { pop.golden = true; pop.behavior = null; } // 기존 1타 표적만 황금으로 전환
         }
         pop.hitsTaken = 0;
         // 알리 펀치 [방어]: 내려가기(자연 만료) 전 0.1초 더 여유(기획서 §7, config.moleUpBonus).
         // 코스튬 효과(두더지 하강 딜레이, config.costumeUpBonus)는 무기 효과와 별개로 가산된다.
-        pop.remaining = config.popDuration * DURATION_MULT[pop.hitsRequired] * (pop.golden ? 0.7 : (isTarget(pop) && STAY_MULT[pop.behavior] || 1)) + (config.moleUpBonus || 0) + (config.costumeUpBonus || 0); /* V1710 C: 성격별 머무는 시간(도둑 짧게·휴대폰 길게) */
+        pop.remaining = config.popDuration * DURATION_MULT[pop.originalDurationHits ?? pop.hitsRequired] * (pop.golden ? 0.7 : (isTarget(pop) && STAY_MULT[pop.behavior] || 1)) + (config.moleUpBonus || 0) + (config.costumeUpBonus || 0); /* V1710 C: 성격별 머무는 시간(도둑 짧게·휴대폰 길게) */
         pop.life = pop.remaining;
       } else {
         pop.poseIndex = Math.floor(rng.next() * (config.obstacleCount || 5)); // 어느 동물인지
         if (type === 'animal') {
           // V1430 C 사용자: 6라운드는 폭탄을 동물이 듦 — 확률·강력/일반·1방은 폭탄 두더지와 같음.
+          let carried = null;
           if (config.reverseTarget) {
             const bombRoll = rng.next();
             const strongChance = config.strongBombChance || 0;
             const bombChance = config.bombChance || 0;
-            pop.bombKind = bombRoll < strongChance ? 'strong' : bombRoll < strongChance + bombChance ? 'normal' : null;
+            carried = rollCarriedBomb(bombRoll, bombChance, strongChance);
+            pop.bombKind = carried === 'one-hit-target' ? null : carried;
           }
-          pop.hitsRequired = pop.bombKind ? 1 : rollAnimalKind();
+          pop.hitsRequired = carried ? 1 : rollAnimalKind(pop);
           pop.hitsTaken = 0;
           // 다타 동물도 두더지처럼 더 오래 떠 있어야 여러 번 때릴 시간이 생긴다.
-          if (!pop.bombKind) pop.behavior = BEHAVIORS[Math.floor(Math.random() * 4)]; // V1713 C 사용자: 색깔 두더지도 소품(성격) — 효과는 타격 대상일 때만
-          pop.remaining = config.popDuration * (DURATION_MULT[pop.hitsRequired] || 1) * (isTarget(pop) && STAY_MULT[pop.behavior] || 1); pop.life = pop.remaining;
+          if (!carried) pop.behavior = BEHAVIORS[Math.floor(Math.random() * 4)]; // V1713 C 사용자: 색깔 두더지도 소품(성격) — 효과는 타격 대상일 때만
+          pop.remaining = config.popDuration * (DURATION_MULT[pop.originalDurationHits ?? pop.hitsRequired] || 1) * (isTarget(pop) && STAY_MULT[pop.behavior] || 1); pop.life = pop.remaining;
         }
       }
       pop.sinkIn = 0; // > 0 이면: 최종 타격을 맞았고 이 시간 뒤에 침몰(dying) 시작
