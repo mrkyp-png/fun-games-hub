@@ -69,7 +69,7 @@
       return true;
     }
     function descendFromWindow() {
-      if (observatoryRoof) { observatoryRoof = false; ui.setExit(null); ui.setObservatoryClimb('\uC62C\uB77C\uAC00\uAE30'); ui.setObservatoryRoof(false); ui.setWindowFade(0); lookout.at = time; lookout.direction = -1; lookout.resting = false; return; }
+      if (observatoryRoof) { observatoryRoof = false; ui.setExit(null); ui.setObservatoryClimb(null); ui.setObservatoryRoof(false); ui.setWindowFade(0); lookout.at = time; lookout.direction = -1; lookout.resting = false; return; }
       if (!lookout?.resting) return;
       lookout.at = time;
       lookout.direction = -1;
@@ -97,8 +97,8 @@
         ui.setExit(root.FGH.I18N.lang === 'ko' ? '내려가기' : 'Climb down');
         ui.setObservatoryClimb('\uC62C\uB77C\uAC00\uAE30');
       } else if (stage.direction < 0 && factor === 0) {
-        const { x, z, heading } = stage.from;
-        Object.assign(view, { x, z, heading });
+        const { x, z, heading, yaw, pitch } = stage.from;
+        Object.assign(view, { x, z, heading, yaw, pitch });
         lookout = null;
         observatoryRoof = false;
         ui.setObservatoryClimb(null);
@@ -417,8 +417,8 @@
         return { clip: 'Idle', t: inside.at, loop: true, y: (COIN.y - 0.6 * sc) * e, s: k >= 1 ? 0 : sc }; // 서 있던 자세 그대로(사용자)
       }
       if (lookout) {
-        return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? observatory.groundY + observatory.scale - .22 : lookout.y,
-          s: observatoryRoof ? lookout.scale * .8 : lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? 0 : 1 - lookout.opacity };
+        return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? (L.solidAt(observatory.x, observatory.z)?.top ?? observatory.groundY + observatory.scale) : lookout.y,
+          s: observatoryRoof ? lookout.scale * .8 : lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? .94 * (1 - smooth((view.pitch + .35) / .65)) : 1 - lookout.opacity };
       }
       if (air) return time - air.flapAt < 1.2 ? { clip: 'Flap', t: time - air.flapAt, loop: true, y: air.y } : air.jumpAt != null ? { clip: 'Jump', t: Math.min(time - air.jumpAt, 0.6), loop: false, y: air.y } : { clip: 'Jump', t: 0.3, loop: false, y: air.y }; /* V1672 C 사용자: 첫 점프 = 기존, 공중 연타 = Flap */ /* V1671 C 사용자: 날기 = 팔을 옆으로 벌려 파닥(Flap) */
       if (onBoat) return { clip: 'Idle', t: time, loop: true, y: deckWorld(onBoat.u, onBoat.w)[1] }; /* 갑판(가만히) */
