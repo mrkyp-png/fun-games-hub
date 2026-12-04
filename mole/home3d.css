@@ -52,6 +52,7 @@
 #home3d .h3-observatory-climb:active{transform:translateY(4px);box-shadow:0 2px 0 #3a5778,0 4px 8px rgba(0,0,0,.25),inset 0 3px 4px rgba(255,255,255,.5)}
 #home3d .h3-observatory-climb[hidden]{display:none!important}
 #home3d.h3-observatory-roof .h3-exit{opacity:.5}
+#home3d.h3-observatory-roof .h3-jump{display:none!important}
 @media (orientation:landscape){#home3d .h3-exit{width:94px;height:94px;bottom:18px}#home3d .h3-observatory-climb{left:max(22px,env(safe-area-inset-left));bottom:120px;width:94px;height:94px}}
 
 /* V1631 C: 설정 버튼 밑 메일 아이콘 */

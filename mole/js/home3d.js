@@ -750,7 +750,7 @@
         onJump() {
           if (doorEntry) return;
           if (lookout) {
-            if (lookout.resting && st.inputEnabled()) api.open('starObservatory');
+            if (lookout.resting && !observatoryRoof && st.inputEnabled()) api.open('starObservatory');
             return;
           }
           if (riding === 'disco') {
