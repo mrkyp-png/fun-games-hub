@@ -69,7 +69,7 @@
       return true;
     }
     function descendFromWindow() {
-      if (observatoryRoof) { observatoryRoof = false; ui.setObservatoryClimb('\uC62C\uB77C\uAC00\uAE30'); ui.setObservatoryRoof(false); ui.setWindowFade(0); lookout.at = time; lookout.direction = -1; lookout.resting = false; return; }
+      if (observatoryRoof) { observatoryRoof = false; ui.setExit(null); ui.setObservatoryClimb('\uC62C\uB77C\uAC00\uAE30'); ui.setObservatoryRoof(false); ui.setWindowFade(0); lookout.at = time; lookout.direction = -1; lookout.resting = false; return; }
       if (!lookout?.resting) return;
       lookout.at = time;
       lookout.direction = -1;
