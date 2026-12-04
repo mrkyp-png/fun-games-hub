@@ -91,9 +91,14 @@
     panel.setAttribute('aria-label', t('별자리 도감', 'Constellation journal'));
     modal.appendChild(panel);
     let filter = -1, tab = 'cards', restore = null, advance = null;
-    const cardSize = new ResizeObserver(fitCardCopy);
+    let redrawMap;
+    function updateLayout() {
+      fitCardCopy();
+      redrawMap?.();
+    }
+    const cardSize = new ResizeObserver(updateLayout);
     cardSize.observe(panel);
-    document.fonts?.ready.then(fitCardCopy);
+    document.fonts?.ready.then(updateLayout);
     const add = (tag, className, parent, label) => {
       const item = document.createElement(tag);
       item.className = className;
@@ -117,6 +122,7 @@
       row.appendChild(closeButton(t('닫기', 'Close'), close));
     }
     function dismiss() {
+      redrawMap = undefined;
       panel.hidden = true;
       panel.replaceChildren();
       for (const item of modal.children) if (item !== panel) item.inert = false;
@@ -182,73 +188,112 @@
         const item = add('span', '', legend, seasonLabel(i, ko));
         item.style.setProperty('--atlas-mark', rgb(i));
       }
+      const controls = add('div', 'star-book__map-zoom', host);
+      const zoomOut = button(controls, '−', () => changeZoom(-1));
+      zoomOut.setAttribute('aria-label', t('지도 축소', 'Zoom out of the map'));
+      const readout = add('output', '', controls, '100%');
+      const zoomIn = button(controls, '+', () => changeZoom(1));
+      zoomIn.setAttribute('aria-label', t('지도 확대', 'Zoom in on the map'));
       const scroll = add('div', 'star-book__map-scroll', host);
       scroll.tabIndex = 0;
-      scroll.setAttribute('aria-label', t('별지도 가로로 이동', 'Scroll the star map horizontally'));
+      scroll.setAttribute('aria-label', t('별지도 상하좌우 이동', 'Pan the star map'));
       const canvas = add('canvas', 'star-book__map', scroll);
-      canvas.width = 1120; canvas.height = 604;
       canvas.setAttribute('aria-label', t('88개 별자리 전체지도', 'Map of all 88 constellations'));
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      const pad = 24, usableW = canvas.width - pad * 2, usableH = canvas.height - pad * 2;
-      const xy = ([ra, dec]) => [pad + ((360 - ra) % 360) / 360 * usableW, pad + (90 - dec) / 180 * usableH];
-      ctx.fillStyle = '#0a152c'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-      ctx.strokeStyle = '#334864'; ctx.lineWidth = .7;
-      ctx.beginPath();
-      for (let i = 0; i <= 12; i++) {
-        const x = pad + usableW * i / 12;
-        ctx.moveTo(x, pad); ctx.lineTo(x, pad + usableH);
+
+      const width = 1120, height = 604;
+      const zoomSteps = [1, 1.25, 1.5, 2, 2.5];
+      let zoomIndex = 0;
+      zoomOut.disabled = true;
+      function changeZoom(direction) {
+        const next = zoomIndex + direction;
+        if (next < 0 || next >= zoomSteps.length) return;
+        const ratio = zoomSteps[next] / zoomSteps[zoomIndex];
+        const centerX = scroll.scrollLeft + scroll.clientWidth / 2;
+        const centerY = scroll.scrollTop + scroll.clientHeight / 2;
+        zoomIndex = next;
+        canvas.style.setProperty('--map-zoom', zoomSteps[next]);
+        readout.textContent = Math.round(zoomSteps[next] * 100) + '%';
+        zoomOut.disabled = next === 0;
+        zoomIn.disabled = next === zoomSteps.length - 1;
+        scroll.scrollLeft = centerX * ratio - scroll.clientWidth / 2;
+        scroll.scrollTop = centerY * ratio - scroll.clientHeight / 2;
+        draw();
       }
-      for (let i = 0; i <= 6; i++) {
-        const y = pad + usableH * i / 6;
-        ctx.moveTo(pad, y); ctx.lineTo(pad + usableW, y);
-      }
-      ctx.stroke();
-      ctx.font = '12px system-ui, sans-serif';
-      ctx.fillStyle = '#a3b6d3';
-      ctx.textAlign = 'center';
-      for (let i = 0; i <= 12; i++) {
-        ctx.fillText((24 - 2 * i) % 24 + 'h', pad + usableW * i / 12, pad - 7);
-      }
-      ctx.save();
-      ctx.beginPath(); ctx.rect(pad, pad, usableW, usableH); ctx.clip();
-      const occupied = [];
-      for (const pattern of [...patterns].sort((a, b) => Number(cards.has(a.id)) - Number(cards.has(b.id)))) {
-        const acquired = cards.has(pattern.id);
-        ctx.strokeStyle = rgb(pattern.season, acquired ? .95 : .42);
-        ctx.fillStyle = rgb(pattern.season, acquired ? 1 : .75);
-        ctx.lineWidth = acquired ? 1.7 : 1;
+
+      function draw() {
+        const pixelRatio = Math.min(root.devicePixelRatio || 1, 2);
+        const pixels = Math.min(4096, Math.round((canvas.clientWidth || width) * pixelRatio));
+        if (pixels === canvas.width && canvas.height === Math.round(pixels * height / width)) return;
+        canvas.width = pixels;
+        canvas.height = Math.round(pixels * height / width);
+        ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+        const pad = 24, usableW = width - pad * 2, usableH = height - pad * 2;
+        // Split the chart at the 8h season boundary so autumn is continuous.
+        const firstHour = 8;
+        const xy = ([ra, dec]) => [pad + ((firstHour * 15 - ra + 360) % 360) / 360 * usableW, pad + (90 - dec) / 180 * usableH];
+        ctx.fillStyle = '#0a152c'; ctx.fillRect(0, 0, width, height);
+        ctx.strokeStyle = '#334864'; ctx.lineWidth = .7;
         ctx.beginPath();
-        for (const path of pattern.rawPaths) for (let i = 1; i < path.length; i++) {
-          const [x0,y0] = xy(path[i - 1]), [x1,y1] = xy(path[i]);
-          const dx = x1 - x0;
-          const endX = x1 - (Math.abs(dx) > usableW / 2 ? Math.sign(dx) * usableW : 0);
-          for (const shift of [-usableW, 0, usableW]) {
-            ctx.moveTo(x0 + shift, y0); ctx.lineTo(endX + shift, y1);
-          }
+        for (let i = 0; i <= 12; i++) {
+          const x = pad + usableW * i / 12;
+          ctx.moveTo(x, pad); ctx.lineTo(x, pad + usableH);
+        }
+        for (let i = 0; i <= 6; i++) {
+          const y = pad + usableH * i / 6;
+          ctx.moveTo(pad, y); ctx.lineTo(pad + usableW, y);
         }
         ctx.stroke();
-        ctx.beginPath();
-        const size = acquired ? 2.3 : 1.35;
-        for (const path of pattern.rawPaths) for (const star of path) {
-          const [x,y] = xy(star);
-          ctx.moveTo(x + size, y); ctx.arc(x, y, size, 0, Math.PI * 2);
+        ctx.font = '12px system-ui, sans-serif';
+        ctx.fillStyle = '#a3b6d3';
+        ctx.textAlign = 'center';
+        for (let i = 0; i <= 12; i++) {
+          ctx.fillText((firstHour + 24 - 2 * i) % 24 + 'h', pad + usableW * i / 12, pad - 7);
         }
-        ctx.fill();
+        ctx.save();
+        ctx.beginPath(); ctx.rect(pad, pad, usableW, usableH); ctx.clip();
+        const occupied = [];
+        for (const pattern of [...patterns].sort((a, b) => Number(cards.has(a.id)) - Number(cards.has(b.id)))) {
+          const acquired = cards.has(pattern.id);
+          ctx.strokeStyle = rgb(pattern.season, acquired ? .95 : .42);
+          ctx.fillStyle = rgb(pattern.season, acquired ? 1 : .75);
+          ctx.lineWidth = acquired ? 1.7 : 1;
+          ctx.beginPath();
+          for (const path of pattern.rawPaths) for (let i = 1; i < path.length; i++) {
+            const [x0,y0] = xy(path[i - 1]), [x1,y1] = xy(path[i]);
+            const dx = x1 - x0;
+            const endX = x1 - (Math.abs(dx) > usableW / 2 ? Math.sign(dx) * usableW : 0);
+            for (const shift of [-usableW, 0, usableW]) {
+              ctx.moveTo(x0 + shift, y0); ctx.lineTo(endX + shift, y1);
+            }
+          }
+          ctx.stroke();
+          ctx.beginPath();
+          const size = acquired ? 2.3 : 1.35;
+          for (const path of pattern.rawPaths) for (const star of path) {
+            const [x,y] = xy(star);
+            ctx.moveTo(x + size, y); ctx.arc(x, y, size, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+        ctx.font = '12px Jua, sans-serif';
+        ctx.textAlign = 'center';
+        for (const pattern of [...patterns].sort((a, b) => Number(cards.has(b.id)) - Number(cards.has(a.id)))) {
+          const [x,y] = xy(pattern.equatorialCenter);
+          const width = ctx.measureText(pattern.name).width + 8;
+          const label = [x - width / 2, y, width];
+          if (occupied.some(([left, top, w]) => Math.abs(top - y) < 12 && left < label[0] + width && left + w > label[0])) continue;
+          occupied.push(label);
+          ctx.fillStyle = rgb(pattern.season, .95); ctx.fillText(pattern.name, x, y);
+        }
+        ctx.restore();
       }
-      ctx.font = '12px Jua, sans-serif';
-      ctx.textAlign = 'center';
-      for (const pattern of [...patterns].sort((a, b) => Number(cards.has(b.id)) - Number(cards.has(a.id)))) {
-        const [x,y] = xy(pattern.equatorialCenter);
-        const width = ctx.measureText(pattern.name).width + 8;
-        const label = [x - width / 2, y, width];
-        if (occupied.some(([left, top, w]) => Math.abs(top - y) < 12 && left < label[0] + width && left + w > label[0])) continue;
-        occupied.push(label);
-        ctx.fillStyle = rgb(pattern.season, .95); ctx.fillText(pattern.name, x, y);
-      }
-      ctx.restore();
+      redrawMap = draw;
+      draw();
     }
     function show() {
+      redrawMap = undefined;
       const patterns = catalog();
       panel.hidden = false;
       for (const item of modal.children) if (item !== panel) item.inert = true;

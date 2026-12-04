@@ -158,6 +158,7 @@
     const close = el('button', 'h3-close', wrap); close.type = 'button'; close.hidden = true;
     // 게임기 안(구멍판 화면)에서 조이스틱 자리 = 나가기(V1621 C 사용자)
     const exitBtn = el('button', 'h3-exit', wrap); exitBtn.type = 'button'; exitBtn.hidden = true;
+    const climbBtn = el('button', 'h3-observatory-climb', wrap); climbBtn.type = 'button'; climbBtn.hidden = true;
 
     function stickXY(e) { const b = stick.getBoundingClientRect(); return [e.clientX - b.left - b.width / 2, e.clientY - b.top - b.height / 2, b.width * 0.32]; }
     function drawKnob() { const r = stick.getBoundingClientRect().width * 0.32; knob.style.transform = 'translate(' + input.joy.x * r + 'px,' + input.joy.y * r + 'px)'; }
@@ -195,6 +196,7 @@
     offerYes.addEventListener('click', () => { const c = offerCb; offer.hidden = true; offerCb = null; if (c) c(true); });
     offerNo.addEventListener('click', () => { const c = offerCb; offer.hidden = true; offerCb = null; if (c) c(false); });
     exitBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); if (opts.onExit) opts.onExit(); });
+    climbBtn.addEventListener('click', () => opts.onObservatoryClimb?.());
     // 점프: 누르는 순간 바로(스틱과 동시에 누를 수 있게 pointerdown)
     jumpBtn.addEventListener('pointerdown', (e) => { if (!jumpBtn.disabled) { e.preventDefault(); opts.onJump(); } });
 
@@ -271,6 +273,7 @@
       showOffer(text, yes, no, cb) { offerTxt.textContent = text; offerYes.textContent = yes; offerNo.textContent = no; offerCb = cb; offer.hidden = false; },
       hideOffer() { offer.hidden = true; offerCb = null; },
       setExit(label, keepStick) { exitBtn.hidden = !label; exitBtn.textContent = label || ''; stick.hidden = !!label && !keepStick; if (label && !keepStick) resetAll(); }, /* V1705 C: keepStick = 배 '내리기'는 조이스틱 유지 */
+      setObservatoryClimb(label) { climbBtn.hidden = !label; climbBtn.textContent = label || ''; climbBtn.setAttribute('aria-label', label || ''); },
       setHud(v) { for (const k in vals) vals[k].textContent = v[k]; },
       // 작은 지도: 위 = 앞(-z). 섬·건물/사물 점·두더지 화살표
       setBadges(list) {

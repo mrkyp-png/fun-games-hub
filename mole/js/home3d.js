@@ -43,6 +43,7 @@
     let riding = null, seatY = 0, nearRide = null; // 놀이기구에 탄 동안: 타는 놀이기구 id // rise: 등장 경과 / hop: 구멍 밖 착지 {from,to,t} / jumpAt: 점프 시작 time
     const observatory = L.SITES.find((s) => s.id === 'cheomseongdae');
     let lookout = null;
+    let observatoryRoof = false;
     const canObserveAtNight = () => MG.Home3DRenderer.plazaNightAt(Date.now()) > 0;
     function windowPoint(x, y, z) {
       const { faceYaw: yaw, scale } = observatory;
@@ -62,9 +63,12 @@
       route = null;
       ui.input.reset();
       ui.setObservatoryMode(true);
+      observatoryRoof = false;
+      ui.setObservatoryClimb(null);
       return true;
     }
     function descendFromWindow() {
+      if (observatoryRoof) { observatoryRoof = false; ui.setObservatoryClimb('♧ 꼭대기로 올라가기'); ui.setWindowFade(0); return; }
       if (!lookout?.resting) return;
       lookout.at = time;
       lookout.direction = -1;
@@ -90,10 +94,13 @@
       if (stage.direction > 0 && factor === 1) {
         stage.resting = true;
         ui.setExit(root.FGH.I18N.lang === 'ko' ? '내려가기' : 'Climb down');
+        ui.setObservatoryClimb('♧ 꼭대기로 올라가기');
       } else if (stage.direction < 0 && factor === 0) {
         const { x, z, heading } = stage.from;
         Object.assign(view, { x, z, heading });
         lookout = null;
+        observatoryRoof = false;
+        ui.setObservatoryClimb(null);
         walking = false;
         ui.setObservatoryMode(false);
       }
@@ -613,6 +620,7 @@
         cv = { ...cv, cx: windowView.x, cz: windowView.z, fy: windowView.y,
           yaw: observatory.faceYaw, pitch: .1, dist: 4.4, fieldOfView: CLOSE_FOV };
       }
+      if (observatoryRoof) cv = { ...cv, cx: observatory.x, cz: observatory.z, fy: observatory.groundY + observatory.scale * 2.2, yaw: view.yaw, pitch: -.72, dist: 2.8 };
       if (riding === 'disco') {
         const D = L.DISCO;
         const seatPitch = 0.11 + D.tilt * 0.35 * Math.cos(D.tiltDir - view.heading);
@@ -719,6 +727,7 @@
         onMailChanged() { refreshHud(); badges = claimables(MG); ui.setMailDot(badges.includes('mail')); },
         onClose() { if (st.state === 'FEATURE') opts.homeAction('home'); },
         onExit() { if (lookout) descendFromWindow(); else if (dockIsland && onBoat) disembark(); else exitArcade(); },
+        onObservatoryClimb() { if (!lookout?.resting) return; observatoryRoof = !observatoryRoof; ui.setObservatoryClimb(observatoryRoof ? '♧ 내려오기' : '♧ 꼭대기로 올라가기'); ui.setWindowFade(observatoryRoof ? 1 : 0); },
         onSpin() { if (riding === 'disco' && !discoPostRide && spinLeft > 0) { spinLeft--; discoSpin = Math.min(6, discoSpin + 0.6); grip -= 2; } },
         onBounce() {
           if (riding !== 'disco') return;
