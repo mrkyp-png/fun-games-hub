@@ -1146,7 +1146,7 @@ void main(){
             { const keepLift = hatLiftN, keepShade = hatShadeK; hatLiftN = 0; hatShadeK = 1; /* V1864 C 사용자: 게임기 안착 두더지 = 모자 쓴 채(모히칸 안 나옴) */ for (const m of actor) draw(m, R.multiply(i2, w2[m.node]), R.palette(rig, w2, m.node), true); hatLiftN = keepLift; hatShadeK = keepShade; }
           }
         }
-        if (!view.rideCamera) drawMole();
+        if (!view.rideCamera && !view.observatoryRoof) drawMole();
         drawClouds();
         if (volcanoSmoke && !view.observatoryWindow) {
           const forward = cam.focus.map((value, axis) => value - cam.eye[axis]);
@@ -1167,6 +1167,7 @@ void main(){
           gl.depthMask(true);
           gl.disable(gl.BLEND);
         }
+        if (view.observatoryRoof) drawMole();
         if (translucentTower.length) {
           // Blend the visible stone surface once, even where the front and back overlap.
           gl.uniform1i(U.ObservatoryMaterial, 1);
