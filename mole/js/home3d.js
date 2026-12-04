@@ -767,7 +767,7 @@
           rotation: [0, Math.sin(observatory.faceYaw / 2), 0, Math.cos(observatory.faceYaw / 2)],
           scale: [observatory.scale, observatory.scale, observatory.scale]
         }) },
-        { url: 'assets/home3d/observatory-telescope.glb', world: root.StudioRig.transform({
+        { url: 'assets/home3d/observatory-telescope.glb', observatoryFixture: true, world: root.StudioRig.transform({
           translation: [windowScope.x, windowScope.y, windowScope.z],
           rotation: [0, Math.sin(observatory.scopeYaw / 2), 0, Math.cos(observatory.scopeYaw / 2)], scale: [.44, .44, .44]
         }) },

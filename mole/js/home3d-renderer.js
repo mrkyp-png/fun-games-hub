@@ -70,6 +70,15 @@
     const y = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w;
     return lens ? [lensDisplay(x, lens[0]), lensDisplay(y, lens[1])] : [x, y];
   }
+  function observatoryProjection(vp, site, fieldOfView) {
+    const wide = Math.max(0, Math.min(1, (fieldOfView - Math.PI / 3) / .55));
+    if (!wide) return null;
+    const base = project(vp, [site.x, site.groundY, site.z]);
+    if (!base) return null;
+    const edge = Math.abs(base[0]);
+    const fade = Math.min(1, Math.max(0, (edge - .12) / .57), Math.max(0, (1.48 - edge) / .40));
+    return [site.x, site.z, base[0], .90 * wide * fade];
+  }
   // 화면 점(NDC) → 바닥(y=0) 위 점
   function rayFloor(inverse, x, y, lens) { return rayPlane(inverse, x, y, 0, lens); }
   // 화면 점(NDC) → 높이 h 수평면 위 점(게임기 구멍판 터치용)
@@ -321,6 +330,7 @@ function discoTopMatrix() { const D = root.MoleGame.Home3DLayout.DISCO, s = D.to
     return R.multiply(item.world,R.transform({scale:[1,metrics.height/Math.max(.001,box.high[1]-box.low[1]),1]}));
   }
   const VS = `#version 300 es
+uniform vec4 uObservatoryAxis;
 precision highp float;
 in vec3 aPosition;in vec3 aNormal;in vec4 aColor;in vec4 aJoints;in vec4 aWeights;in vec2 aUV;
 uniform mat4 uVP,uModel,uBones[48];uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate,uCloth,uHem;uniform bool uShrink;uniform float uLift,uHatShade;
@@ -353,7 +363,19 @@ if(uNotes){float side=dot(p.xz-uNoteGate.xy,uNoteGate.zw);if(abs(side)>1.25&&p.y
  float hue=mod(uTime/2.8+(side>0.?1.:0.),3.);float blend=smoothstep(0.,1.,fract(hue));
  animatedColor.rgb=hue<1.?mix(mint,pink,blend):(hue<2.?mix(pink,yellow,blend):mix(yellow,mint,blend));
 }}
-vWorld=p.xyz;vNormal=normalize(uNormal*mat3(skin)*aNormal);if(uSea){float e=.2;p.y+=seaH(p.xz,uTime);float hx=seaH(p.xz+vec2(e,0.),uTime)-seaH(p.xz-vec2(e,0.),uTime),hz=seaH(p.xz+vec2(0.,e),uTime)-seaH(p.xz-vec2(0.,e),uTime);vNormal=normalize(vec3(-hx/(2.*e),1.,-hz/(2.*e)));vWorld=p.xyz;}vColor=animatedColor;vUV=aUV;gl_Position=uVP*p;}`;
+vWorld=p.xyz;vNormal=normalize(uNormal*mat3(skin)*aNormal);if(uSea){float e=.2;p.y+=seaH(p.xz,uTime);float hx=seaH(p.xz+vec2(e,0.),uTime)-seaH(p.xz-vec2(e,0.),uTime),hz=seaH(p.xz+vec2(0.,e),uTime)-seaH(p.xz-vec2(0.,e),uTime);vNormal=normalize(vec3(-hx/(2.*e),1.,-hz/(2.*e)));vWorld=p.xyz;}vColor=animatedColor;vUV=aUV;
+ vec4 clip=uVP*p;
+ if(uObservatoryAxis.w>0.0&&clip.w>0.15){
+  // Align the projected centerline to its foot, preserving the tower's height and depth.
+  vec4 axisAtHeight=uVP*vec4(uObservatoryAxis.x,p.y,uObservatoryAxis.y,1.0);
+  if(axisAtHeight.w>0.15){
+   float width=1.0-.13*smoothstep(.35,.95,abs(uObservatoryAxis.z));
+   float lateral=clip.x/clip.w-axisAtHeight.x/axisAtHeight.w;
+   float upright=(uObservatoryAxis.z+lateral*width)*clip.w;
+   clip.x=mix(clip.x,upright,uObservatoryAxis.w);
+  }
+ }
+ gl_Position=clip;}`;
   const FS = `#version 300 es
 precision highp float;
 uniform float uRhythmWaveOpacityLoss;
@@ -491,13 +513,14 @@ vec3 plazaFarSea(vec3 ray){
   *smoothstep(.001,.011,down)*lengthFade;
  return clamp(water,0.,1.);
 }
+uniform vec2 uSkyViewport;
 vec3 plazaSky(vec3 ray){
  vec3 sky=skyGradient(ray);
  float night=plazaNight();
  float y=clamp(ray.y,0.,1.);
  vec2 grid=vec2((atan(ray.z,ray.x)/6.2831853+.5)*264.,asin(y)/1.5707963*150.);
  float pixelAngle=max(length(dFdx(ray)),length(dFdy(ray)));
- if(night>.03&&y>.01){
+ if(night>.03&&ray.y>0.){
   vec2 cell=floor(grid);
   float key=starHash(cell);
   vec2 center=.18+.64*vec2(starHash(cell+5.34),starHash(cell+13.82));
@@ -505,7 +528,9 @@ vec3 plazaSky(vec3 ray){
   float lat=((cell.y+center.y)/150.)*1.5707963;
   vec3 starDirection=vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));
   float screenRadius=length(normalize(ray)-starDirection)/max(pixelAngle,1e-6);
-  float fade=smoothstep(.008,.12,y)*smoothstep(.015,.58,night);
+  vec2 edge=min(gl_FragCoord.xy,uSkyViewport-gl_FragCoord.xy);
+  float frameFade=smoothstep(.5,max(10.,uSkyViewport.y*.013),min(edge.x,edge.y));
+  float fade=smoothstep(0.,.086,y)*smoothstep(.015,.58,night)*frameFade;
   float visible=step(.3625,starHash(cell+vec2(45.71,28.31)));
   float pulse=.5+.5*sin(uTime*mix(.37,.69,key)+key*91.4);
   float brightStar=step(.97,key);
@@ -577,7 +602,7 @@ void main(){
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
-    let retired = false, lastView, lastPose, plazaStars = null;
+    let retired = false, lastView, lastPose, plazaStars = null, volcanoSmoke = null;
     let lens = null, lensTarget = null, lensUnavailable = false;
     const observatorySite = root.MoleGame.Home3DLayout.SITES.find((site) => site.id === 'cheomseongdae');
     const cornerLights = observatoryLights(observatorySite);
@@ -617,6 +642,8 @@ void main(){
       U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
       A = {}; for (const k of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'UV']) A[k] = gl.getAttribLocation(program, 'a' + k);
       U.ObservatoryMaterial = gl.getUniformLocation(program, 'uObservatoryMaterial');
+      U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
+      U.SkyViewport = gl.getUniformLocation(program, 'uSkyViewport');
       gl.uniform3fv(gl.getUniformLocation(program, 'uObservatoryOrigins[0]'), new Float32Array(cornerLights.flatMap((light) => light.origin)));
       gl.uniform3fv(gl.getUniformLocation(program, 'uObservatoryDirections[0]'), new Float32Array(cornerLights.flatMap((light) => light.direction)));
       gl.enable(gl.DEPTH_TEST);
@@ -809,7 +836,7 @@ void main(){
         mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
         const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat');
         /* 고정 소품(Tripo, 그림 질감): [{url, world}] — 디스코 팡팡 상판·받침 */
-        for (const pr of propList || []) load(pr.url).then((mdl) => { if (!active()) return; const ins = R.instances(mdl); for (const i of ins) { const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, look: pr.look, sign: pr.signNode===i.name?pr.action:null, observatoryStone: pr.observatoryStone, texBase: null }); glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; }); props.push(m); } }).catch(() => {}); /* plain = 그림 없는 모델(재질 색) */
+        for (const pr of propList || []) load(pr.url).then((mdl) => { if (!active()) return; const ins = R.instances(mdl); for (const i of ins) { const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, look: pr.look, sign: pr.signNode===i.name?pr.action:null, observatoryStone: pr.observatoryStone, observatoryFixture: pr.observatoryFixture, texBase: null }); glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; }); props.push(m); } }).catch(() => {}); /* plain = 그림 없는 모델(재질 색) */
         root.MoleGame.StarObservatory?.createPlazaStars(gl).then((layer) => {
           if (active()) plazaStars = layer;
           else layer?.dispose();
@@ -873,7 +900,12 @@ void main(){
         // V1704 C: 동서남북 섬(배경). 홈 준비를 막지 않게 뒤에서 불러와 붙임. 실패해도 홈은 그대로.
         for (const k of ['east', 'west', 'south', 'north']) load('assets/home3d/islands/island_' + k + '.glb?v=1784').then((mdl) => { if (!active()) return; for (const i of R.instances(mdl)) environment.push(Object.assign(mesh(mdl, i.primitive), { world: i.world, tex: null, texPrim: null, island: k })); }).catch(() => {});
           /* V1706 C 사용자: 화산 연기 움직임 — 연기 한 덩이를 6번 그림(분화구에서 올라가며 커졌다 사라짐) */
-          load('assets/home3d/islands/smoke_puff.glb').then((mdl) => { if (!active()) return; const i = R.instances(mdl)[0]; for (let k = 0; k < 6; k++) environment.push(Object.assign(mesh(mdl, i.primitive), { world: i.world, tex: null, texPrim: null, island: 'west', puff: k })); }).catch(() => {});
+        load('assets/home3d/islands/smoke_puff.glb').then((model) => {
+          if (!active()) return;
+          const instance = R.instances(model)[0];
+          volcanoSmoke = mesh(model, instance.primitive);
+          volcanoSmoke.color = [...volcanoSmoke.color.slice(0, 3), .5];
+        }).catch(() => {});
         clouds = CLOUDS.map((_, i) => { const c = cloudMesh(i + 1); return rawMesh(c.positions, c.normals, c.indices, { cloud: true }); });
         const mk = (g) => rawMesh(new Float32Array(g.p), new Float32Array(g.n), new Uint32Array(g.i), {}, new Float32Array(g.c));
         lightBase = mk(new Geo()
@@ -915,6 +947,7 @@ void main(){
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         gl.viewport(0, 0, w, h);
         const cam = camera(view, w, h); vp = cam.vp;
+        const observatoryAxis = observatoryProjection(vp, observatorySite, cam.fieldOfView || Math.PI / 3);
         const correction = plazaLens(cam.fieldOfView || Math.PI / 3, w / h);
         const target = correction.some(strength => strength > .001) ? prepareLensTarget(w, h) : null;
         lens = target ? correction : null;
@@ -926,6 +959,7 @@ void main(){
         const { sun, shadowSun } = plazaLightAt(epoch);
         gl.uniform1f(U.Time, now % 10000);
         gl.uniform3fv(U.Sun, sun);
+        gl.uniform2f(U.SkyViewport, w, h);
         gl.uniformMatrix3fv(U.SkyRay, false, skyRayBasis(cam, w / h));
         gl.uniform1i(U.SkyPass, 1);
         gl.bindVertexArray(null);
@@ -962,7 +996,7 @@ void main(){
           /* V1707 C 사용자: 섬 그림자 — 두더지가 바깥 섬 근처면 그림자 범위를 그 섬으로 옮김(1장 그대로, 폰 부담 같음) */
           const ISL = { east: [48, 0], west: [-48, 0], south: [0, 48], north: [0, -48] }, nearIsl = Object.keys(ISL).find((k) => Math.hypot(view.x - ISL[k][0], view.z - ISL[k][1]) < 24) || null, sc = nearIsl ? [ISL[nearIsl][0], 0, ISL[nearIsl][1]] : [0, 0, 0];
           staticVP = R.multiply(ortho(-21, 21, -21, 21, 1, 80), R.lookAt([sc[0] + shadowSun[0] * 40, shadowSun[1] * 40, sc[2] + shadowSun[2] * 40], sc));
-          shadowPass(shadowS, staticVP, () => { for (const m of environment) if (!m.sign && !m.texPrim && !m.screen && !m.gateGlow && !m.energy && !m.shopDoor && (!m.island || (m.island === nearIsl && m.puff === undefined))) draw(m, m.world, null); for (const rd of rides) draw(rd.base, rd.world, null); for (const pm of props) if ((pm.texBase || pm.plain) && pm.dyn !== 'discoTop') draw(pm, pm.world, null); }, sceneFramebuffer); /* V1665 C 사용자: 소품 그림자(움직이는 디스코 상판은 아래 두더지 그림자에서) */
+          shadowPass(shadowS, staticVP, () => { for (const m of environment) if (!m.sign && !m.texPrim && !m.screen && !m.gateGlow && !m.energy && !m.shopDoor && (!m.island || m.island === nearIsl)) draw(m, m.world, null); for (const rd of rides) draw(rd.base, rd.world, null); for (const pm of props) if ((pm.texBase || pm.plain) && pm.dyn !== 'discoTop') draw(pm, pm.world, null); }, sceneFramebuffer); /* V1665 C 사용자: 소품 그림자(움직이는 디스코 상판은 아래 두더지 그림자에서) */
         }
         const mc = [view.x, (pose.y || 0) + 0.8, view.z];
         const moleVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([mc[0] + shadowSun[0] * 30, mc[1] + shadowSun[1] * 30, mc[2] + shadowSun[2] * 30], mc));
@@ -979,7 +1013,6 @@ void main(){
           if(m.energy) continue;
           gl.uniform1i(U.Island, m.island ? 1 : 0); /* V1704 C: 먼 섬은 안개를 멀리·약하게 */
           let world = m.shopDoor ? shopDoorMatrix(m.world,doorOpen) : m.world;
-          if (m.puff !== undefined) { const ph = (now / 7 + m.puff / 6) % 1, s = (0.6 + 1.7 * ph) * Math.min(1, ph * 6, (1 - ph) * 3); world = R.transform({ translation: [-48 + ph * 3 + Math.sin(ph * 6 + m.puff) * 0.4, 10.7 + ph * 7, Math.cos(ph * 5 + m.puff) * 0.4], scale: [s, s, s] }); }
           if (m.gateGlow) {gl.uniform1i(U.Glow, 1);gl.uniform1i(U.Notes,!m.rhythmBars);
             const site=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),d=Math.hypot(site.x,site.z);gl.uniform4f(U.NoteGate,site.x,site.z,site.z/d,-site.x/d);}
           if (m.speaker) world = R.multiply(world, R.transform({
@@ -1013,11 +1046,14 @@ void main(){
         { /* V1666 C 사용자: 디스코 팡팡 불빛 — 돌 때 위 금색 공, 튈 때 아래 노란 전구가 색색으로 빛남 */
           const D = root.MoleGame.Home3DLayout.DISCO, gs = Math.min(1, D.glowSpin || 0), gb = Math.min(1, D.glowBounce || 0), RB = [[1, .35, .5], [1, .7, .2], [1, .95, .3], [.4, 1, .5], [.35, .8, 1], [.75, .5, 1]];
           for (const pm of props) { if (!(pm.texBase || pm.plain)) continue; const W = pm.dyn === 'discoTop' ? R.multiply(discoTopMatrix(), pm.local) : pm.dyn === 'cannonLook' ? R.multiply(cannonLookMatrix(pm.look), pm.local) : pm.world;
+            const upright = observatoryAxis && (pm.observatoryStone || pm.observatoryFixture);
             if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 1);
+            if (upright) gl.uniform4fv(U.ObservatoryAxis, observatoryAxis);
             const st = /^(stud|bulb)([0-9]+)/.exec(pm.matName || ''), g = st ? (st[1] === 'stud' ? gs : gb) : 0;
             if (g > 0.02) { const n = +st[2], c = RB[(n + Math.floor(now * 6)) % RB.length], b = pm.color0 || (pm.color0 = pm.color.slice());
               gl.vertexAttrib4f(A.Color, b[0] + (c[0] - b[0]) * g, b[1] + (c[1] - b[1]) * g, b[2] + (c[2] - b[2]) * g, 1); gl.uniform1i(U.Glow, 1); draw(pm, W, null); gl.uniform1i(U.Glow, 0); gl.vertexAttrib4f(A.Color, 1, 1, 1, 1); }
             else draw(pm, W, null);
+            if (upright) gl.uniform4f(U.ObservatoryAxis, 0, 0, 0, 0);
             if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 0);
           }
         }
@@ -1108,6 +1144,25 @@ void main(){
         }
         if (!view.rideCamera) drawMole();
         drawClouds();
+        if (volcanoSmoke) {
+          const forward = cam.focus.map((value, axis) => value - cam.eye[axis]);
+          const puffs = Array.from({ length: 6 }, (_, index) => {
+            const phase = (now / 7 + index / 6) % 1;
+            const s = (.6 + 1.7 * phase) * Math.min(1, phase * 6, (1 - phase) * 3);
+            const translation = [-48 + phase * 3 + Math.sin(phase * 6 + index) * .4,
+              10.7 + phase * 7, Math.cos(phase * 5 + index) * .4];
+            const depth = translation.reduce((sum, value, axis) => sum + value * forward[axis], 0);
+            return { translation, scale: [s, s, s], depth };
+          }).sort((a, b) => b.depth - a.depth);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          gl.depthMask(false);
+          gl.uniform1i(U.Island, 1);
+          for (const puff of puffs) draw(volcanoSmoke, R.transform(puff), null);
+          gl.uniform1i(U.Island, 0);
+          gl.depthMask(true);
+          gl.disable(gl.BLEND);
+        }
         // Physical guide lights share the doorway depth; the original flat membrane is no longer drawn.
         gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);
         const nearGate=root.MoleGame.RhythmTunnel.approach(view,pose.y||0)>.78;if(nearGate&&!gateNear)gateEntryAt=now;gateNear=nearGate;
@@ -1218,7 +1273,7 @@ void main(){
     };
   }
 
-  const api = { create, boatMatrix, camera, project, rayFloor, rayPlane, pickSite, seaHeight, seaGrid, sunDir, plazaNightAt, SUN_PERIOD, cloudMesh, cloudPos, rideParts, rideMotion, shopDoorTarget, shopDoorStep, shopDoorMatrix, gateBarHeight, arcadeButtonBrightness, arcadeSelectionRingGeometry, roundNumberGeometry, observatoryLights, plazaLens };
+  const api = { create, boatMatrix, camera, project, rayFloor, rayPlane, pickSite, seaHeight, seaGrid, sunDir, plazaNightAt, SUN_PERIOD, cloudMesh, cloudPos, rideParts, rideMotion, shopDoorTarget, shopDoorStep, shopDoorMatrix, gateBarHeight, arcadeButtonBrightness, arcadeSelectionRingGeometry, roundNumberGeometry, observatoryLights, plazaLens, observatoryProjection };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MoleGame = root.MoleGame || {};
   root.MoleGame.Home3DRenderer = api;

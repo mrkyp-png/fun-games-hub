@@ -23,12 +23,36 @@
 
   function skyRotation(epoch) {
     const phase = ((epoch + 3 * 3600000) % DAY_MS) / DAY_MS * 2 * Math.PI;
+    return rotationAtPhase(phase);
+  }
+
+  function rotationAtPhase(phase) {
     const c = Math.cos(phase), s = Math.sin(phase);
     return new Float32Array([c, s, 0, 0, 0, -1, -s, c, 0]);
   }
 
   function pointInPlaza([x, y, z], matrix) {
     return [matrix[0] * x + matrix[6] * z, matrix[1] * x + matrix[7] * z, -y];
+  }
+
+  function rotationForPattern(pattern, current) {
+    const points = pattern.rawPaths.flat().map(([lon, lat]) => skyVector(lon, lat));
+    const height = (phase) => {
+      const c = Math.cos(phase), s = Math.sin(phase);
+      return Math.min(...points.map(point => s * point[0] + c * point[2]));
+    };
+    const phase = Math.atan2(current[1], current[0]);
+    const clearance = .05;
+    let bestPhase = phase, bestHeight = height(phase);
+    if (bestHeight >= clearance) return current;
+    for (let delta = 2 * RAD; delta <= Math.PI + 1e-8; delta += 2 * RAD) {
+      for (const candidate of [phase + delta, phase - delta]) {
+        const minHeight = height(candidate);
+        if (minHeight >= clearance) return rotationAtPhase(candidate);
+        if (minHeight > bestHeight) { bestHeight = minHeight; bestPhase = candidate; }
+      }
+    }
+    return bestPhase === phase ? current : rotationAtPhase(bestPhase);
   }
 
   function formatCoordinates([lon, lat], korean) {
@@ -39,7 +63,7 @@
     return korean ? '중심 적경 ' + ra + ' · 적위 ' + dec : 'Center RA ' + ra + ' · Dec ' + dec;
   }
 
-  async function createPlazaStars(gl) {
+  async function createPlazaStars(gl, allStars = false) {
     const catalog = await loadCatalog();
     if (gl.isContextLost()) return null;
     const positions = new Map();
@@ -47,10 +71,13 @@
       pattern.paths.flat().map(([x, y]) => x + ',' + y)));
     for (const [x, y, magnitude] of catalog.stars) {
       const key = x + ',' + y;
-      if (guideStars.delete(key)) positions.set(key, [...skyVector(x, y), magnitude]);
+      if (guideStars.has(key) || allStars) positions.set(key, [...skyVector(x, y), magnitude, +guideStars.has(key)]);
     }
-    for (const key of guideStars) positions.set(key, [...skyVector(...key.split(',').map(Number)), 5.4]);
+    for (const key of guideStars) {
+      if (!positions.has(key)) positions.set(key, [...skyVector(...key.split(',').map(Number)), 5.4, 1]);
+    }
     const buffer = gl.createBuffer(), vao = gl.createVertexArray(), program = gl.createProgram();
+    const lineBuffer = gl.createBuffer(), lineVao = gl.createVertexArray();
     const shaders = [];
     function compile(type, source) {
       const obj = gl.createShader(type);
@@ -60,31 +87,59 @@
       if (!gl.getShaderParameter(obj, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(obj));
       gl.attachShader(program, obj);
     }
-    function dispose() { gl.deleteBuffer(buffer); gl.deleteVertexArray(vao); gl.deleteProgram(program); }
+    function dispose() {
+      gl.deleteBuffer(buffer); gl.deleteVertexArray(vao);
+      gl.deleteBuffer(lineBuffer); gl.deleteVertexArray(lineVao); gl.deleteProgram(program);
+    }
     try {
       compile(gl.VERTEX_SHADER, `#version 300 es
       in vec3 aPosition;
       in float aMagnitude;
+      in vec2 aMark;
+      in vec3 aTint;
+      in vec3 aOtherEnd;
       uniform mat3 uSkyRotation;
       uniform mat4 uProjection;
       uniform float uPixelRatio;
+      uniform bool uLine;
       out float vHeight, vSeed, vBrightness;
+      flat out float vLineHeight;
+      out vec2 vMark;
+      out vec3 vTint;
       void main() {
         vec3 direction = uSkyRotation * aPosition;
         gl_Position = uProjection * vec4(direction, 1.0);
         vHeight = direction.y;
+        vLineHeight = uLine ? min(direction.y, (uSkyRotation * aOtherEnd).y) : direction.y;
         vSeed = fract(dot(aPosition, vec3(83.7, 211.8, 59.3)));
         vBrightness = clamp((5.8 - aMagnitude) / 4.5, 0.0, 1.0);
+        vMark = aMark;
+        vTint = aTint;
         // Give even the dim stars along a constellation's outline a visible core.
-        gl_PointSize = (mix(3.3, 4.3, vBrightness) + 0.7 * smoothstep(0.45, 0.80, vBrightness)) * uPixelRatio;
+        float markerSize=mix(3.3,4.3,vBrightness)+0.7*smoothstep(0.45,0.80,vBrightness);
+        gl_PointSize=(mix(mix(1.4,3.0,vBrightness),markerSize,aMark.x)+1.05*aMark.y)*uPixelRatio;
       }`);
       compile(gl.FRAGMENT_SHADER, `#version 300 es
       precision highp float;
       in float vHeight, vSeed, vBrightness;
+      flat in float vLineHeight;
+      in vec2 vMark;
+      in vec3 vTint;
       uniform float uNight, uSeconds;
+      uniform bool uLine;
+      uniform vec2 uViewport;
       out vec4 color;
       void main() {
         if (vHeight <= 0.0) discard;
+        float horizon = smoothstep(0.0, 0.09, vHeight);
+        vec2 edge = min(gl_FragCoord.xy, uViewport - gl_FragCoord.xy);
+        float frameFade = smoothstep(.5, max(10., uViewport.y * .013), min(edge.x, edge.y));
+        if(uLine){
+          float bothStarsVisible = smoothstep(.006, .05, vLineHeight);
+          color = vec4(vTint, .58 * uNight * bothStarsVisible * frameFade * frameFade);
+          return;
+        }
+        float visible = mix(horizon, smoothstep(0., .022, vHeight), vMark.y) * frameFade;
         float distanceFromCenter = length(gl_PointCoord - vec2(0.5)) * 2.0;
         float pulse = 0.5 + 0.5 * sin(uSeconds * mix(0.37, 0.69, vSeed) + 59.0 * vSeed);
         float brightStar = smoothstep(0.45, 0.80, vBrightness);
@@ -93,33 +148,72 @@
         float core = 1.0 - smoothstep(radius - 0.16, radius + 0.24, distanceFromCenter);
         float halo = (1.0 - smoothstep(0.20, 0.92, distanceFromCenter)) * glint * 0.25;
         float intensity = mix(0.52, 0.85, vBrightness) * mix(0.91, 1.0, pulse) * mix(1.0, 0.64, brightStar);
-        float alpha = (core * (intensity + 0.44 * glint) + halo) * uNight;
-        alpha *= smoothstep(0.015, 0.14, vHeight);
-        color = vec4(mix(vec3(0.80, 0.88, 1.0), vec3(1.0, 0.95, 0.87), vSeed), alpha);
+        float alpha = (core * (intensity + 0.44 * glint + .34 * vMark.y) + halo) * uNight * visible;
+        alpha *= mix(.68, 1., vMark.x);
+        vec3 natural=mix(vec3(0.80, 0.88, 1.0), vec3(1.0, 0.95, 0.87), vSeed);
+        color = vec4(mix(natural,vTint,vMark.y), alpha);
       }`);
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-      gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...positions.values()].flat()), gl.STATIC_DRAW);
-      const position = gl.getAttribLocation(program, 'aPosition');
-      gl.enableVertexAttribArray(position);
-      gl.vertexAttribPointer(position, 3, gl.FLOAT, false, 16, 0);
-      const magnitude = gl.getAttribLocation(program, 'aMagnitude');
-      gl.enableVertexAttribArray(magnitude);
-      gl.vertexAttribPointer(magnitude, 1, gl.FLOAT, false, 16, 12);
+      for (const [geometry, storage, stride] of [[vao, buffer, 36], [lineVao, lineBuffer, 48]]) {
+        gl.bindVertexArray(geometry);
+        gl.bindBuffer(gl.ARRAY_BUFFER, storage);
+        const attributes = [['aPosition', 3, 0], ['aMagnitude', 1, 12], ['aMark', 2, 16], ['aTint', 3, 24]];
+        if (geometry === lineVao) attributes.push(['aOtherEnd', 3, 36]);
+        for (const [name, count, offset] of attributes) {
+          const location = gl.getAttribLocation(program, name);
+          gl.enableVertexAttribArray(location);
+          gl.vertexAttribPointer(location, count, gl.FLOAT, false, stride, offset);
+        }
+      }
       gl.bindVertexArray(null);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
-      const uniforms = Object.fromEntries(['SkyRotation', 'Projection', 'PixelRatio', 'Night', 'Seconds']
+      const uniforms = Object.fromEntries(['SkyRotation', 'Projection', 'PixelRatio', 'Night', 'Seconds', 'Line', 'Viewport']
         .map((name) => [name, gl.getUniformLocation(program, 'u' + name)]));
+      let revision = -1, lines = 0;
+      function updateCollection() {
+        const game = root.MoleGame.ObservatoryGame;
+        const nextRevision = game?.revision() ?? 0;
+        if (nextRevision === revision) return;
+        revision = nextRevision;
+        const known = game?.collection() || new Set();
+        const blue = new Map(), segments = [];
+        for (const pattern of catalog.constellations) {
+          if (!known.has(pattern.id)) continue;
+          const tint = game.seasonColor(game.seasonFor(pattern.centers[0][0]));
+          for (const path of pattern.paths) {
+            const keys = path.map(([x, y]) => x + ',' + y);
+            for (const key of keys) blue.set(key, tint);
+            for (let i = 1; i < keys.length; i++) {
+              const a = positions.get(keys[i - 1]), b = positions.get(keys[i]);
+              segments.push(...a, 1, ...tint, ...b.slice(0, 3), ...b, 1, ...tint, ...a.slice(0, 3));
+            }
+          }
+        }
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...positions].flatMap(([key, value]) =>
+          [...value, +blue.has(key), ...(blue.get(key) || [0, 0, 0])])), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(segments), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, null);
+        lines = segments.length / 12;
+      }
       return {
-        draw(projection, epoch, night, pixelRatio, seconds) {
+        draw(projection, epoch, night, pixelRatio, seconds, rotation = skyRotation(epoch)) {
+          updateCollection();
           gl.useProgram(program);
-          gl.uniformMatrix3fv(uniforms.SkyRotation, false, skyRotation(epoch));
+          gl.uniformMatrix3fv(uniforms.SkyRotation, false, rotation);
           gl.uniformMatrix4fv(uniforms.Projection, false, projection);
           gl.uniform1f(uniforms.PixelRatio, pixelRatio);
           gl.uniform1f(uniforms.Night, night);
           gl.uniform1f(uniforms.Seconds, seconds);
+          gl.uniform2f(uniforms.Viewport, gl.drawingBufferWidth, gl.drawingBufferHeight);
+          if (lines) {
+            gl.uniform1i(uniforms.Line, 1);
+            gl.bindVertexArray(lineVao);
+            gl.drawArrays(gl.LINES, 0, lines);
+          }
+          gl.uniform1i(uniforms.Line, 0);
           gl.bindVertexArray(vao);
           gl.drawArrays(gl.POINTS, 0, positions.size);
           gl.bindVertexArray(null);
@@ -139,14 +233,19 @@
     return { forward: [level * c, up, level * s], right: [s, 0, -c], up: [-up * c, level, -up * s] };
   }
 
-  function centerOn(pattern) {
+  function centerOn(pattern, minimumLatitude = -1.56) {
     const points = pattern.paths.flat();
     const sum = points.reduce((result, p) => result.map((x, i) => x + p[i]), [0, 0, 0]);
     let direction = pattern.centers[0], nearestEdge = -Infinity;
     function consider(candidate) {
       const length = Math.hypot(...candidate);
       if (length < 1e-8) return;
-      const axis = candidate.map((value) => value / length);
+      let axis = candidate.map((value) => value / length);
+      if (axis[1] < Math.sin(minimumLatitude) || axis[1] > Math.sin(1.56)) {
+        const azimuth = Math.atan2(axis[2], axis[0]);
+        const latitude = clamp(Math.asin(clamp(axis[1], -1, 1)), minimumLatitude, 1.56);
+        axis = orientation(azimuth, latitude).forward;
+      }
       const edge = Math.min(...points.map((p) => dot(axis, p)));
       if (edge > nearestEdge) { nearestEdge = edge; direction = axis; }
     }
@@ -158,9 +257,10 @@
       }
     }
     const lon = Math.atan2(direction[2], direction[0]);
-    const lat = clamp(Math.asin(clamp(direction[1], -1, 1)), -1.56, 1.56);
-    const span = 2 * Math.acos(clamp(nearestEdge, -1, 1));
-    return { lon, lat, fov: clamp(span + 11 * RAD, 35 * RAD, MAX_FOV) };
+    const lat = clamp(Math.asin(clamp(direction[1], -1, 1)), minimumLatitude, 1.56);
+    const halfSpan = Math.min(MAX_FOV / 2, Math.acos(clamp(nearestEdge, -1, 1)));
+    const padded = Math.atan(Math.tan(halfSpan) / .82);
+    return { lon, lat, fov: clamp(2 * Math.max(padded, halfSpan + 5.5 * RAD), 35 * RAD, MAX_FOV) };
   }
 
   const element = (tag, className, parent, text) => {
@@ -173,6 +273,8 @@
 
   function open({ lang = 'ko', onClose } = {}) {
     if (document.querySelector('.star-observatory')) return false;
+    const game = root.MoleGame.ObservatoryGame;
+    if (!game) return false;
     const t = (ko, en) => lang === 'ko' ? ko : en;
     const modal = document.createElement('dialog');
     modal.className = 'star-observatory';
@@ -180,26 +282,35 @@
     modal.setAttribute('aria-label', title);
     const header = element('header', 'star-observatory__header', modal);
     element('h2', '', header, title);
-    const close = element('button', 'star-observatory__close', header, t('닫기', 'Close'));
-    close.type = 'button';
+    header.appendChild(game.closeButton(t('닫기', 'Close'), () => modal.close()));
+    const problem = element('p', 'star-observatory__problem', header, t('별자리 문제 준비 중', 'Preparing the star quiz'));
+    problem.setAttribute('aria-live', 'polite');
 
     const stage = element('div', 'star-observatory__stage', modal);
     const lens = element('div', 'star-observatory__lens', stage);
+    const paint = element('canvas', 'star-observatory__paint', lens);
+    paint.setAttribute('aria-hidden', 'true');
     const sky = element('canvas', 'star-observatory__sky', lens);
     const context = sky.getContext('2d');
     if (!context) return false;
     const glints = element('div', 'star-observatory__glints', lens);
     glints.setAttribute('aria-hidden', 'true');
+    const arrow = element('span', 'star-observatory__arrow', lens, '↑');
+    arrow.hidden = true;
+    arrow.setAttribute('aria-hidden', 'true');
     sky.tabIndex = 0;
-    sky.setAttribute('aria-label', t('망원경 하늘. 드래그하거나 방향키로 움직이세요.', 'Telescope sky. Drag or use arrow keys to move.'));
+    sky.setAttribute('aria-label', t('망원경 하늘. 방향키로 이동하고 Enter로 가장 가까운 이름을 선택하세요.', 'Telescope sky. Use arrows to pan and Enter to select the nearest name.'));
     const message = element('p', 'star-observatory__message', lens, t('별자리를 불러오는 중…', 'Loading constellations…'));
     message.setAttribute('role', 'status');
 
     const controls = element('div', 'star-observatory__controls', modal);
-    const selector = element('select', '', controls);
-    selector.setAttribute('aria-label', t('별자리 고르기', 'Choose a constellation'));
+    const journal = element('button', 'star-observatory__journal', controls, t('도감 (0/88)', 'Journal (0/88)'));
+    journal.type = 'button';
+    const changeMode = element('button', '', controls, t('자유 관측', 'Free view'));
+    changeMode.type = 'button';
     const guides = element('button', '', controls, t('별자리 선', 'Guide lines'));
     guides.type = 'button';
+    guides.hidden = true;
     guides.setAttribute('aria-pressed', 'true');
     const zoomGroup = element('div', 'star-observatory__zoom', controls);
     const zoomOut = element('button', '', zoomGroup, '−');
@@ -208,16 +319,146 @@
     zoomOut.setAttribute('aria-label', t('더 넓게 보기', 'Zoom out'));
     zoomIn.setAttribute('aria-label', t('확대', 'Zoom in'));
     controls.hidden = true;
-    const caption = element('p', 'star-observatory__hint', modal, t('원을 움직여 하늘을 둘러보세요.', 'Drag the view to explore the sky.'));
+    const caption = element('p', 'star-observatory__hint', modal, t('하늘을 움직여 정답 이름을 눌러보세요.', 'Drag the sky and tap the answer.'));
+    caption.setAttribute('role', 'status');
 
     const abort = new AbortController();
-    const plazaSky = skyRotation(Date.now());
+    let plazaSky = skyRotation(Date.now());
     const scope = root.MoleGame.Home3DLayout?.SITES.find((site) => site.action === 'starObservatory');
     let lon = -(scope?.scopeYaw ?? 0), lat = scope?.scopePitch ?? 35 * RAD, fov = 55 * RAD, active = null;
-    let catalog = [], stars = [], allGuideStars = [], faintStars = [], showGuides = true, pointer = null;
+    let catalog = [], stars = [], brightnessBands = [], allGuideStars = [], faintStars = [], showGuides = true, pointer = null;
     let lightCandidates = [], selectedStars = new Set();
     const glimmering = new Map();
     let size = 0, scale = 1, frame = 0;
+    let rawStars = [], question = null, quizMode = true, solved = false, hint = false, misses = 0, hintTimer = 0;
+    let hitLabels = [], skyLayer = null, skyGL = null, skyFrame = 0, skyTick = -Infinity;
+    const book = game.createBook(modal, t, () => catalog, drawCardPattern, render);
+
+    function drawCardPattern(pattern, canvas, color) {
+      const drawing = canvas.getContext('2d');
+      if (!drawing) return;
+      const stars = new Map();
+      const paths = pattern.rawPaths.map(path => path.map(([x, y]) => {
+        const key = x + ',' + y;
+        if (!stars.has(key)) stars.set(key, skyVector(x, y));
+        return stars.get(key);
+      }));
+      const view = centerOn({ paths, centers: [skyVector(...pattern.equatorialCenter)] });
+      const basis = orientation(view.lon, view.lat);
+      const projected = new Map([...stars.values()].map(point => {
+        const depth = Math.max(.02, dot(basis.forward, point));
+        return [point, [dot(basis.right, point) / depth, -dot(basis.up, point) / depth]];
+      }));
+      const xy = [...projected.values()];
+      const left = Math.min(...xy.map(([x]) => x)), right = Math.max(...xy.map(([x]) => x));
+      const top = Math.min(...xy.map(([, y]) => y)), bottom = Math.max(...xy.map(([, y]) => y));
+      const padding = Math.min(canvas.width, canvas.height) * .085;
+      const fit = Math.min((canvas.width - 2 * padding) / Math.max(.01, right - left),
+        (canvas.height - 2 * padding) / Math.max(.01, bottom - top));
+      const locate = point => {
+        const [x, y] = projected.get(point);
+        return [canvas.width / 2 + (x - (left + right) / 2) * fit,
+          canvas.height / 2 + (y - (top + bottom) / 2) * fit];
+      };
+      drawing.strokeStyle = drawing.fillStyle = color;
+      drawing.lineWidth = canvas.width / 105;
+      drawing.beginPath();
+      for (const path of paths) {
+        drawing.moveTo(...locate(path[0]));
+        for (const point of path.slice(1)) drawing.lineTo(...locate(point));
+      }
+      drawing.stroke();
+      drawing.beginPath();
+      const radius = canvas.width / 67;
+      for (const point of stars.values()) {
+        const [x, y] = locate(point);
+        drawing.moveTo(x + radius, y); drawing.arc(x, y, radius, 0, Math.PI * 2);
+      }
+      drawing.fill();
+    }
+
+    function applySky(rotation) {
+      plazaSky = rotation;
+      const world = (x, y) => pointInPlaza(skyVector(x, y), rotation);
+      const markers = new Map();
+      for (const pattern of catalog) {
+        pattern.centers = pattern.rawCenters.map(([x, y]) => world(x, y));
+        pattern.paths = pattern.rawPaths.map(path => path.map(([x, y]) => {
+          const key = x + ',' + y;
+          if (!markers.has(key)) markers.set(key, world(x, y));
+          return markers.get(key);
+        }));
+      }
+      stars = rawStars.map(([x, y, magnitude]) => ({ point: world(x, y), magnitude }));
+      brightnessBands = [[], [], [], []];
+      for (const { point, magnitude } of stars) {
+        if (point[1] > 0) brightnessBands[clamp(Math.floor((6.2 - magnitude) / 1.6), 0, 3)].push(point);
+      }
+      allGuideStars = [...markers.values()];
+      faintStars = stars.filter((star, index) => star.magnitude > 4.1 && index % 12 === 0).map(star => star.point);
+      selectedStars = new Set();
+      lightCandidates = [...faintStars, ...allGuideStars];
+    }
+
+    function nextQuestion() {
+      clearTimeout(hintTimer);
+      if (!quizMode) return;
+      question = game.chooseQuestion(catalog, question);
+      if (!question) return;
+      const rotation = rotationForPattern(question, plazaSky);
+      if (rotation !== plazaSky) applySky(rotation);
+      active = null;
+      selectedStars = new Set();
+      lightCandidates = [...faintStars, ...allGuideStars];
+      solved = hint = false;
+      misses = 0;
+      problem.textContent = question.clue;
+      caption.textContent = t('하늘을 움직여 정답 이름을 눌러보세요.', 'Drag the sky and tap the answer.');
+      hintTimer = setTimeout(() => { if (!solved && quizMode) { hint = true; render(); } }, 18000);
+      render();
+    }
+
+    function answer(pattern) {
+      if (book.isOpen()) return;
+      if (!quizMode) { aim(pattern); return; }
+      if (!question || solved) return;
+      if (pattern !== question) {
+        misses++;
+        hint ||= misses >= 2;
+        caption.textContent = t('다른 별자리예요. 다시 찾아보세요.', 'Try another constellation.');
+        lens.classList.remove('star-observatory__lens--wrong');
+        void lens.offsetWidth;
+        lens.classList.add('star-observatory__lens--wrong');
+        render();
+        return;
+      }
+      clearTimeout(hintTimer);
+      solved = true;
+      hint = false;
+      const reward = game.award(pattern);
+      aim(pattern);
+      journal.textContent = t('도감', 'Journal') + ' (' + catalog.filter(p => game.owns(p.id)).length + '/88)';
+      book.won(pattern, reward, nextQuestion, sky);
+    }
+
+    function paintStars(basis, now) {
+      if (!skyLayer || !size) return;
+      const k = 1 / Math.tan(fov / 2);
+      const matrix = new Float32Array([0, 1, 2].flatMap(i =>
+        [basis.right[i] * k, basis.up[i] * k, 0, basis.forward[i]]).concat([0, 0, 0, 0]));
+      skyGL.viewport(0, 0, paint.width, paint.height);
+      skyGL.clearColor(.036, .068, .134, 1);
+      skyGL.clear(skyGL.COLOR_BUFFER_BIT);
+      skyLayer.draw(matrix, 0, 1, scale, now / 1000, plazaSky);
+    }
+
+    function animateStars(now) {
+      if (!book.isOpen() && now - skyTick >= 82) {
+        skyTick = now;
+        paintStars(orientation(lon, lat), now);
+      }
+      skyFrame = requestAnimationFrame(animateStars);
+    }
 
     function draw() {
       frame = 0;
@@ -231,26 +472,35 @@
       };
       context.setTransform(scale, 0, 0, scale, 0, 0);
       context.clearRect(0, 0, size, size);
-      const glow = context.createRadialGradient(size * .44, size * .42, 0, radius, radius, radius);
-      glow.addColorStop(0, '#162b54');
-      glow.addColorStop(1, '#070d20');
-      context.fillStyle = glow;
-      context.fillRect(0, 0, size, size);
-      for (const { point, magnitude } of stars) {
-        const p = project(point);
-        if (!p || Math.hypot(p[0] - radius, p[1] - radius) > radius) continue;
-        const bright = clamp((6.6 - magnitude) / 7, 0.14, 1);
-        context.fillStyle = '#eaf6ff';
-        context.globalAlpha = bright;
-        context.beginPath();
-        context.arc(p[0], p[1], .45 + 1.85 * bright * bright, 0, Math.PI * 2);
-        context.fill();
+      if (skyLayer) {
+        paintStars(basis, performance.now());
+      } else {
+        const glow = context.createRadialGradient(size * .44, size * .42, 0, radius, radius, radius);
+        glow.addColorStop(0, '#162b54');
+        glow.addColorStop(1, '#070d20');
+        context.fillStyle = glow;
+        context.fillRect(0, 0, size, size);
+        for (let band = 0; band < 4; band++) {
+          const bright = .22 + .23 * band;
+          const r = .45 + 1.85 * bright * bright;
+          context.fillStyle = '#eaf6ff';
+          context.globalAlpha = bright;
+          context.beginPath();
+          for (const point of brightnessBands[band]) {
+            const p = project(point);
+            if (!p || Math.hypot(p[0] - radius, p[1] - radius) > radius) continue;
+            context.moveTo(p[0] + r, p[1]);
+            context.arc(p[0], p[1], r, 0, Math.PI * 2);
+          }
+          context.fill();
+        }
       }
       context.globalAlpha = 1;
+      const bluePoints = new Set(catalog.filter(pattern => game.owns(pattern.id)).flatMap(pattern => pattern.paths.flat()));
       const visibleLights = new Set();
       for (const point of lightCandidates) {
         if (visibleLights.size >= 64) break;
-        if (visibleLights.has(point)) continue;
+        if (point[1] <= 0 || bluePoints.has(point) || visibleLights.has(point)) continue;
         const p = project(point);
         if (!p || Math.hypot(p[0] - radius, p[1] - radius) > radius) continue;
         visibleLights.add(point);
@@ -273,32 +523,65 @@
         glow.remove();
         glimmering.delete(point);
       }
-      if (!showGuides) return;
       for (const pattern of catalog) {
         const selected = pattern === active;
-        context.strokeStyle = selected ? '#a4e5ff88' : '#759bc04d';
-        context.lineWidth = selected ? 1.55 : .85;
-        context.beginPath();
-        for (const path of pattern.paths) {
-          let linked = false;
-          for (const star of path) {
-            const p = project(star);
-            if (!p) { linked = false; continue; }
-            if (linked) context.lineTo(p[0], p[1]);
-            else context.moveTo(p[0], p[1]);
-            linked = true;
+        const owned = game.owns(pattern.id);
+        const tint = game.seasonColor(pattern.season).map(v => Math.round(v * 255));
+        if ((!skyLayer && owned) || (!quizMode && showGuides && !owned)) {
+          context.strokeStyle = owned ? 'rgba(' + tint.join(',') + ',.78)' : '#759bc04d';
+          context.lineWidth = owned || selected ? 1.55 : .85;
+          context.beginPath();
+          for (const path of pattern.paths) {
+            let linked = false;
+            for (const star of path) {
+              const p = star[1] > 0 ? project(star) : null;
+              if (!p) { linked = false; continue; }
+              if (linked) context.lineTo(p[0], p[1]);
+              else context.moveTo(p[0], p[1]);
+              linked = true;
+            }
           }
+          context.stroke();
         }
-        context.stroke();
-        context.fillStyle = selected ? '#dffaff' : '#b9c9e4';
-        context.font = selected ? '700 14px Jua, system-ui, sans-serif' : '12px Jua, system-ui, sans-serif';
-        context.textAlign = 'center';
+        if (!skyLayer && owned) {
+          context.fillStyle = 'rgb(' + tint.join(',') + ')';
+          context.beginPath();
+          for (const star of pattern.paths.flat()) {
+            const p = star[1] > 0 ? project(star) : null;
+            if (p) { context.moveTo(p[0] + 2.3, p[1]); context.arc(p[0], p[1], 2.3, 0, Math.PI * 2); }
+          }
+          context.fill();
+        }
+      }
+      hitLabels = [];
+      context.textAlign = 'center';
+      context.font = '14px Jua, system-ui, sans-serif';
+      for (const pattern of catalog) {
+        const tint = game.seasonColor(pattern.season).map(v => Math.round(v * 255));
         for (const center of pattern.centers) {
-          const p = project(center);
-          if (p && Math.hypot(p[0] - radius, p[1] - radius) < radius * .82) {
-            context.fillText(pattern.name, p[0], p[1] + 15);
-          }
+          const p = center[1] > 0 ? project(center) : null;
+          if (!p || Math.hypot(p[0] - radius, p[1] - radius) > radius * .92) continue;
+          const width = context.measureText(pattern.name).width + 12;
+          const x = clamp(p[0], width / 2 + 4, size - width / 2 - 4);
+          const y = [0, -20, 20, -40, 40].map(offset => p[1] + 12 + offset).find(value =>
+            Math.hypot(x - radius, value - radius) < radius * .89 &&
+            !hitLabels.some(label => Math.abs(label.x - x) < (label.width + width) / 2 && Math.abs(label.y - value) < 18));
+          if (y === undefined) continue;
+          hitLabels.push({ pattern, x, y, width });
+          context.fillStyle = '#081227be';
+          context.fillRect(x - width / 2, y - 10, width, 18);
+          context.fillStyle = game.owns(pattern.id) ? 'rgb(' + tint.join(',') + ')' : '#e4eaf5';
+          context.fillText(pattern.name, x, y + 3);
         }
+      }
+      arrow.hidden = !(hint && quizMode && !solved && question);
+      if (!arrow.hidden) {
+        const target = question.centers.reduce((best, p) => dot(p, basis.forward) > dot(best, basis.forward) ? p : best);
+        const theta = Math.atan2(dot(basis.right, target), dot(basis.up, target));
+        const reach = radius * .72;
+        arrow.style.left = radius + Math.sin(theta) * reach + 'px';
+        arrow.style.top = radius - Math.cos(theta) * reach + 'px';
+        arrow.style.setProperty('--star-hint-angle', theta + 'rad');
       }
     }
 
@@ -309,16 +592,18 @@
     function resize() {
       size = lens.clientWidth;
       scale = Math.min(root.devicePixelRatio || 1, 2);
-      sky.width = sky.height = Math.ceil(size * scale);
+      paint.width = paint.height = sky.width = sky.height = Math.ceil(size * scale);
       render();
     }
 
     function aim(pattern) {
+      const rotation = rotationForPattern(pattern, plazaSky);
+      if (rotation !== plazaSky) applySky(rotation);
       active = pattern;
       selectedStars = new Set(pattern.paths.flat());
       lightCandidates = [...selectedStars, ...faintStars, ...allGuideStars];
       caption.textContent = formatCoordinates(pattern.equatorialCenter, lang === 'ko');
-      const view = centerOn(pattern);
+      const view = centerOn(pattern, .02);
       ({ lon, lat, fov } = view);
       render();
     }
@@ -327,7 +612,7 @@
       if (!size) return;
       const step = fov / size;
       lon = (lon + dx * step / Math.max(.18, Math.cos(lat))) % (Math.PI * 2);
-      lat = clamp(lat + dy * step, -1.56, 1.56);
+      lat = clamp(lat + dy * step, .02, 1.56);
       render();
     }
 
@@ -338,19 +623,40 @@
 
     sky.addEventListener('pointerdown', (event) => {
       if (pointer || event.button !== 0) return;
-      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY,
+        startX: event.clientX, startY: event.clientY, moved: false };
       sky.setPointerCapture(event.pointerId);
     });
     sky.addEventListener('pointermove', (event) => {
       if (pointer?.id !== event.pointerId) return;
+      if (!pointer.moved && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) >= 10) pointer.moved = true;
+      if (!pointer.moved) return;
       pan(event.clientX - pointer.x, event.clientY - pointer.y);
       pointer.x = event.clientX;
       pointer.y = event.clientY;
     });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    sky.addEventListener('pointerup', (event) => {
+      if (pointer?.id !== event.pointerId) return;
+      const tap = !pointer.moved && Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) < 10;
+      pointer = null;
+      if (!tap) return;
+      const rect = sky.getBoundingClientRect();
+      const x = event.clientX - rect.left, y = event.clientY - rect.top;
+      const label = hitLabels.filter(item => Math.abs(item.x - x) <= item.width / 2 + 5 && Math.abs(item.y - y) <= 12)
+        .sort((a, b) => Math.abs(a.y - y) - Math.abs(b.y - y))[0];
+      if (label) answer(label.pattern);
+    });
+    for (const type of ['pointercancel', 'lostpointercapture']) {
       sky.addEventListener(type, (event) => { if (pointer?.id === event.pointerId) pointer = null; });
     }
     sky.addEventListener('keydown', (event) => {
+      if ((event.key === 'Enter' || event.key === ' ') && hitLabels.length) {
+        event.preventDefault();
+        const nearest = hitLabels.reduce((a, b) => Math.hypot(a.x - size / 2, a.y - size / 2) <
+          Math.hypot(b.x - size / 2, b.y - size / 2) ? a : b);
+        answer(nearest.pattern);
+        return;
+      }
       const moves = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
       const direction = moves[event.key];
       if (!direction) return;
@@ -361,7 +667,20 @@
       event.preventDefault();
       zoom(event.deltaY > 0 ? 1.12 : .89);
     }, { passive: false });
-    selector.addEventListener('change', () => aim(catalog.find((p) => p.id === selector.value)));
+    journal.addEventListener('click', () => book.open(journal));
+    changeMode.addEventListener('click', () => {
+      quizMode = !quizMode;
+      problem.hidden = !quizMode;
+      guides.hidden = quizMode;
+      changeMode.textContent = quizMode ? t('자유 관측', 'Free view') : t('별자리 퀴즈', 'Star quiz');
+      if (quizMode) nextQuestion();
+      else {
+        clearTimeout(hintTimer);
+        applySky(skyRotation(Date.now()));
+        caption.textContent = t('하늘을 움직여 별자리를 둘러보세요.', 'Drag to explore the sky.');
+        render();
+      }
+    });
     guides.addEventListener('click', () => {
       showGuides = !showGuides;
       guides.setAttribute('aria-pressed', String(showGuides));
@@ -369,12 +688,18 @@
     });
     zoomIn.addEventListener('click', () => zoom(.8));
     zoomOut.addEventListener('click', () => zoom(1.25));
-    close.addEventListener('click', () => modal.close());
+    modal.addEventListener('cancel', (event) => {
+      if (book.isOpen()) { event.preventDefault(); book.dismiss(); }
+    });
     const observer = new ResizeObserver(resize);
     modal.addEventListener('close', () => {
       abort.abort();
       observer.disconnect();
+      clearTimeout(hintTimer);
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(skyFrame);
+      skyLayer?.dispose();
+      book.dispose();
       modal.remove();
       onClose?.();
     }, { once: true });
@@ -384,35 +709,47 @@
     observer.observe(lens);
     resize();
 
-    loadCatalog().then((data) => {
+    const questions = fetch('assets/home3d/observatory-questions.json').then(response => {
+      if (!response.ok) throw Error('Questions HTTP ' + response.status);
+      return response.json();
+    }).catch(error => { console.warn('Observatory questions', error); return null; });
+    Promise.all([loadCatalog(), questions]).then(([data, clues]) => {
       if (abort.signal.aborted) return;
-      const worldVector = (x, y) => pointInPlaza(skyVector(x, y), plazaSky);
-      const guideStars = new Map();
-      function sharedStar([x, y]) {
-        const key = x + ',' + y;
-        if (!guideStars.has(key)) guideStars.set(key, worldVector(x, y));
-        return guideStars.get(key);
-      }
-      catalog = data.constellations.map((pattern) => ({
-        id: pattern.id, name: t(pattern.ko, pattern.en),
-        equatorialCenter: pattern.centers[0],
-        centers: pattern.centers.map(([x, y]) => worldVector(x, y)),
-        paths: pattern.paths.map((path) => path.map(sharedStar))
-      }));
-      allGuideStars = [...guideStars.values()];
-      stars = data.stars.map(([x, y, magnitude]) => ({ point: worldVector(x, y), magnitude }));
-      faintStars = stars.filter((star, index) => star.magnitude > 4.1 && index % 12 === 0).map((star) => star.point);
-      lightCandidates = [...faintStars, ...allGuideStars];
-      const choose = element('option', '', selector, t('별자리 선택', 'Choose a constellation'));
-      choose.value = '';
-      choose.disabled = true;
-      choose.selected = true;
-      for (const pattern of [...catalog].sort((a, b) => a.name.localeCompare(b.name, lang))) {
-        element('option', '', selector, pattern.name).value = pattern.id;
-      }
-      render();
+      const names = { UMa: 'Ursa Major', UMi: 'Ursa Minor', Crt: 'Crater', Cru: 'Crux', Dor: 'Dorado' };
+      catalog = data.constellations.map(pattern => {
+        const en = names[pattern.id] || pattern.en.replace(/ /g, ' ');
+        return { id: pattern.id, name: t(pattern.ko, en), en,
+          equatorialCenter: pattern.centers[0], rawPaths: pattern.paths, rawCenters: pattern.centers,
+          ...game.metadata(pattern, clues, lang === 'ko') };
+      });
+      rawStars = data.stars;
+      applySky(plazaSky);
+      journal.textContent = t('도감', 'Journal') + ' (' + catalog.filter(p => game.owns(p.id)).length + '/88)';
       message.hidden = true;
       controls.hidden = false;
+      if (clues) nextQuestion();
+      else {
+        quizMode = false;
+        problem.textContent = t('문제를 불러오지 못했습니다.', 'Questions could not be loaded.');
+        changeMode.hidden = true;
+        guides.hidden = false;
+        render();
+      }
+      skyGL = paint.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' });
+      if (skyGL) createPlazaStars(skyGL, true).then(layer => {
+        if (abort.signal.aborted) { layer?.dispose(); return; }
+        if (!layer) return;
+        skyLayer = layer;
+        skyGL.enable(skyGL.BLEND);
+        skyGL.blendFunc(skyGL.SRC_ALPHA, skyGL.ONE);
+        skyFrame = requestAnimationFrame(animateStars);
+        render();
+      }).catch(error => console.warn('Telescope WebGL', error));
+      paint.addEventListener('webglcontextlost', () => {
+        cancelAnimationFrame(skyFrame);
+        skyLayer = null;
+        render();
+      });
     }).catch((error) => {
       if (abort.signal.aborted) return;
       console.error('Star observatory', error);

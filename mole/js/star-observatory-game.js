@@ -1,0 +1,317 @@
+(function (root) {
+  'use strict';
+
+  const KEY = 'mole.observatory.cards.v1';
+  const SEASONS = [['봄', 'Spring'], ['여름', 'Summer'], ['가을', 'Autumn'], ['겨울', 'Winter']];
+  const COLORS = [[.31, .70, 1], [.23, .83, .91], [.55, .55, 1], [.59, .82, 1]];
+  const RARES = new Set('And Aql Aur Boo CMa Cen Cyg Gem Leo Lyr Ori Peg Per Sco Tau UMa UMi Vir'.split(' '));
+  const SUPER_RARES = new Set('Cas Cru Ori Sco UMa UMi'.split(' '));
+  let cards = readCards(), revision = 0;
+
+  function readCards() {
+    try {
+      const ids = JSON.parse(root.localStorage.getItem(KEY) || '[]');
+      return new Set(Array.isArray(ids) ? ids.filter(id => typeof id === 'string' && /^[A-Za-z]{3}$/.test(id)) : []);
+    } catch (_) { return new Set(); }
+  }
+
+  root.addEventListener?.('storage', event => {
+    if (event.key === KEY || event.key === null) { cards = readCards(); revision++; }
+  });
+
+  function seasonFor(rightAscension) {
+    const degrees = (rightAscension + 360) % 360;
+    return Math.floor(((degrees + 240) % 360) / 90);
+  }
+
+  function metadata(pattern, questions, korean) {
+    const season = seasonFor(pattern.centers[0][0]);
+    return {
+      season, seasonName: SEASONS[season][korean ? 0 : 1],
+      rank: SUPER_RARES.has(pattern.id) ? 'SR' : RARES.has(pattern.id) ? 'R' : 'N',
+      clue: questions?.[pattern.id]?.[korean ? 0 : 1]
+    };
+  }
+
+  function award(pattern) {
+    for (const id of readCards()) cards.add(id);
+    const first = !cards.has(pattern.id);
+    const amount = first ? { N: 20, R: 35, SR: 60 }[pattern.rank] : 5;
+    const economy = root.MoleGame.Economy;
+    let coins = 0, hearts = 0;
+    if (first) {
+      cards.add(pattern.id);
+      revision++;
+      try { root.localStorage.setItem(KEY, JSON.stringify([...cards])); } catch (_) {}
+    }
+    try {
+      if (first) {
+        if (economy?.awardCoinsOnce?.('observatory-' + pattern.id, amount)) coins = amount;
+        if (pattern.rank === 'SR' && economy?.addHearts) { economy.addHearts(1); hearts = 1; }
+      } else if (economy?.addCoins) {
+        economy.addCoins(amount);
+        coins = amount;
+      }
+    } catch (error) { console.warn('Observatory reward', error); }
+    return { first, coins, hearts };
+  }
+
+  function seasonLabel(index, korean) { return SEASONS[index][korean ? 0 : 1]; }
+  function seasonColor(index) { return COLORS[index]; }
+  function cardText(value) { return value?.replace(/\s+/g, ' ').trim(); }
+
+  function chooseQuestion(catalog, previous, random = Math.random) {
+    const rest = catalog.filter(pattern => pattern.clue && pattern !== previous);
+    const unowned = rest.filter(pattern => !cards.has(pattern.id));
+    const unseenAbove = unowned.filter(pattern => pattern.centers.some(point => point[1] > .035));
+    const above = rest.filter(pattern => pattern.centers.some(point => point[1] > .035));
+    const pool = unseenAbove.length ? unseenAbove : unowned.length ? unowned : above.length ? above : rest;
+    return pool[Math.floor(random() * pool.length)] || previous || null;
+  }
+
+  function closeButton(label, action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'game-close star-observatory__close';
+    button.setAttribute('aria-label', label);
+    const icon = document.createElement('img');
+    icon.src = 'assets/score/icon-close-red.svg';
+    icon.alt = '';
+    button.appendChild(icon);
+    button.addEventListener('click', action);
+    return button;
+  }
+
+  function createBook(modal, t, catalog, drawPattern, onResume) {
+    const ko = t(true, false);
+    const panel = document.createElement('section');
+    panel.className = 'star-book';
+    panel.hidden = true;
+    panel.tabIndex = -1;
+    panel.setAttribute('aria-label', t('별자리 도감', 'Constellation journal'));
+    modal.appendChild(panel);
+    let filter = -1, tab = 'cards', restore = null, advance = null;
+    const cardSize = new ResizeObserver(fitCardCopy);
+    cardSize.observe(panel);
+    document.fonts?.ready.then(fitCardCopy);
+    const add = (tag, className, parent, label) => {
+      const item = document.createElement(tag);
+      item.className = className;
+      if (label) item.textContent = label;
+      parent.appendChild(item);
+      return item;
+    };
+    function button(host, text, action) {
+      const item = add('button', '', host, text);
+      item.type = 'button';
+      item.addEventListener('click', action);
+      return item;
+    }
+    const rgb = (season, alpha = 1) => {
+      const [r,g,b] = COLORS[season].map(v => Math.round(v * 255));
+      return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+    };
+    function header(title, close) {
+      const row = add('div', 'star-book__header', panel);
+      add('h3', '', row, title);
+      row.appendChild(closeButton(t('닫기', 'Close'), close));
+    }
+    function dismiss() {
+      panel.hidden = true;
+      panel.replaceChildren();
+      for (const item of modal.children) if (item !== panel) item.inert = false;
+      restore?.focus();
+      onResume();
+      const next = advance;
+      advance = null;
+      next?.();
+    }
+    function fitCardCopy() {
+      if (panel.hidden) return;
+      for (const region of panel.querySelectorAll('.star-card__head')) {
+        const title = region.firstElementChild;
+        if (!title || !region.clientWidth) continue;
+        title.style.removeProperty('font-size');
+        let size = parseFloat(root.getComputedStyle(title).fontSize);
+        while ((title.scrollWidth > region.clientWidth || region.scrollHeight > region.clientHeight) && size > 7) {
+          size -= .5;
+          title.style.fontSize = size + 'px';
+        }
+      }
+      for (const region of panel.querySelectorAll('.star-card__details')) {
+        const copy = region.firstElementChild;
+        if (!copy || !region.clientHeight) continue;
+        copy.style.removeProperty('font-size');
+        let size = parseFloat(root.getComputedStyle(copy).fontSize);
+        while ((copy.scrollHeight > region.clientHeight || copy.scrollWidth > region.clientWidth) && size > 7) {
+          size -= .5;
+          copy.style.fontSize = size + 'px';
+        }
+      }
+    }
+    function card(pattern, host, compact = false, showNew = false) {
+      const tile = add(compact ? 'span' : 'article', 'star-card' + (compact ? ' star-card--compact' : ''), host);
+      tile.dataset.season = pattern.season;
+      tile.dataset.rank = pattern.rank;
+      const art = add('span', 'star-card__art', tile);
+      art.setAttribute('aria-hidden', 'true');
+      for (const part of ['top', 'middle', 'bottom']) add('span', 'star-card__art-' + part, art);
+      const head = add(compact ? 'span' : 'div', 'star-card__head', tile);
+      const title = add(compact ? 'span' : 'h3', 'star-card__title', head, cardText(pattern.name));
+      title.setAttribute('dir', 'auto');
+      const stamps = add('span', 'star-card__stamps', head);
+      add('span', '', stamps, pattern.seasonName);
+      add('b', '', stamps, pattern.rank);
+      if (showNew) add('strong', 'star-card__new', tile, 'NEW!');
+      const canvas = add('canvas', 'star-card__pattern', tile);
+      canvas.width = compact ? 142 : 384;
+      canvas.height = Math.round(canvas.width * .8125);
+      canvas.setAttribute('aria-label', t('별과 연결선', 'Stars and guide lines'));
+      drawPattern(pattern, canvas, rgb(pattern.season));
+      if (!compact) {
+        const details = add('div', 'star-card__details', tile);
+        const copy = add('div', 'star-card__copy', details);
+        add('b', '', copy, cardText(pattern.en));
+        add('p', '', copy, cardText(pattern.clue));
+        requestAnimationFrame(fitCardCopy);
+      }
+    }
+    function map(host, patterns) {
+      const legend = add('div', 'star-book__legend', host);
+      for (let i = 0; i < 4; i++) {
+        const item = add('span', '', legend, seasonLabel(i, ko));
+        item.style.setProperty('--atlas-mark', rgb(i));
+      }
+      const scroll = add('div', 'star-book__map-scroll', host);
+      scroll.tabIndex = 0;
+      scroll.setAttribute('aria-label', t('별지도 가로로 이동', 'Scroll the star map horizontally'));
+      const canvas = add('canvas', 'star-book__map', scroll);
+      canvas.width = 1120; canvas.height = 604;
+      canvas.setAttribute('aria-label', t('88개 별자리 전체지도', 'Map of all 88 constellations'));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const pad = 24, usableW = canvas.width - pad * 2, usableH = canvas.height - pad * 2;
+      const xy = ([ra, dec]) => [pad + ((360 - ra) % 360) / 360 * usableW, pad + (90 - dec) / 180 * usableH];
+      ctx.fillStyle = '#0a152c'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#334864'; ctx.lineWidth = .7;
+      ctx.beginPath();
+      for (let i = 0; i <= 12; i++) {
+        const x = pad + usableW * i / 12;
+        ctx.moveTo(x, pad); ctx.lineTo(x, pad + usableH);
+      }
+      for (let i = 0; i <= 6; i++) {
+        const y = pad + usableH * i / 6;
+        ctx.moveTo(pad, y); ctx.lineTo(pad + usableW, y);
+      }
+      ctx.stroke();
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.fillStyle = '#a3b6d3';
+      ctx.textAlign = 'center';
+      for (let i = 0; i <= 12; i++) {
+        ctx.fillText((24 - 2 * i) % 24 + 'h', pad + usableW * i / 12, pad - 7);
+      }
+      ctx.save();
+      ctx.beginPath(); ctx.rect(pad, pad, usableW, usableH); ctx.clip();
+      const occupied = [];
+      for (const pattern of [...patterns].sort((a, b) => Number(cards.has(a.id)) - Number(cards.has(b.id)))) {
+        const acquired = cards.has(pattern.id);
+        ctx.strokeStyle = rgb(pattern.season, acquired ? .95 : .42);
+        ctx.fillStyle = rgb(pattern.season, acquired ? 1 : .75);
+        ctx.lineWidth = acquired ? 1.7 : 1;
+        ctx.beginPath();
+        for (const path of pattern.rawPaths) for (let i = 1; i < path.length; i++) {
+          const [x0,y0] = xy(path[i - 1]), [x1,y1] = xy(path[i]);
+          const dx = x1 - x0;
+          const endX = x1 - (Math.abs(dx) > usableW / 2 ? Math.sign(dx) * usableW : 0);
+          for (const shift of [-usableW, 0, usableW]) {
+            ctx.moveTo(x0 + shift, y0); ctx.lineTo(endX + shift, y1);
+          }
+        }
+        ctx.stroke();
+        ctx.beginPath();
+        const size = acquired ? 2.3 : 1.35;
+        for (const path of pattern.rawPaths) for (const star of path) {
+          const [x,y] = xy(star);
+          ctx.moveTo(x + size, y); ctx.arc(x, y, size, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+      ctx.font = '12px Jua, sans-serif';
+      ctx.textAlign = 'center';
+      for (const pattern of [...patterns].sort((a, b) => Number(cards.has(b.id)) - Number(cards.has(a.id)))) {
+        const [x,y] = xy(pattern.equatorialCenter);
+        const width = ctx.measureText(pattern.name).width + 8;
+        const label = [x - width / 2, y, width];
+        if (occupied.some(([left, top, w]) => Math.abs(top - y) < 12 && left < label[0] + width && left + w > label[0])) continue;
+        occupied.push(label);
+        ctx.fillStyle = rgb(pattern.season, .95); ctx.fillText(pattern.name, x, y);
+      }
+      ctx.restore();
+    }
+    function show() {
+      const patterns = catalog();
+      panel.hidden = false;
+      for (const item of modal.children) if (item !== panel) item.inert = true;
+      panel.replaceChildren();
+      header(t('별자리 도감', 'Constellation journal') + ' ' + patterns.filter(p => cards.has(p.id)).length + '/88', dismiss);
+      const tabs = add('div', 'star-book__tabs', panel);
+      for (const [id, name] of [['cards', t('카드 모음', 'Cards')], ['map', t('별자리 지도', 'Star map')]]) {
+        button(tabs, name, () => { tab = id; show(); }).setAttribute('aria-pressed', String(tab === id));
+      }
+      if (tab === 'map') {
+        map(panel, patterns);
+      } else {
+        const filters = add('div', 'star-book__filters', panel);
+        for (const i of [-1, 0, 1, 2, 3]) {
+          const name = i < 0 ? t('전체', 'All') : seasonLabel(i, ko);
+          button(filters, name, () => { filter = i; show(); }).setAttribute('aria-pressed', String(filter === i));
+        }
+        const grid = add('div', 'star-book__grid', panel);
+        for (const pattern of patterns) {
+          if (filter >= 0 && pattern.season !== filter) continue;
+          const unlocked = cards.has(pattern.id);
+          const slot = button(grid, unlocked ? '' : '?', () => detail(pattern));
+          slot.className = 'star-book__slot';
+          slot.disabled = !unlocked;
+          slot.setAttribute('aria-label', unlocked ? pattern.name : t('미획득 카드', 'Uncollected card'));
+          if (unlocked) card(pattern, slot, true);
+        }
+        requestAnimationFrame(fitCardCopy);
+      }
+      panel.focus();
+    }
+    function detail(pattern) {
+      panel.replaceChildren();
+      header(t('카드 상세', 'Card details'), show);
+      card(pattern, panel);
+      panel.focus();
+    }
+    function won(pattern, reward, next, opener) {
+      restore = opener;
+      advance = next;
+      panel.hidden = false;
+      for (const item of modal.children) if (item !== panel) item.inert = true;
+      panel.replaceChildren();
+      header(t('정답!', 'Correct!'), dismiss);
+      const output = add('div', 'star-book__reveal', panel);
+      card(pattern, output, false, reward.first);
+      if (reward.coins || reward.hearts) {
+        add('p', 'star-book__reward', panel,
+          [reward.coins && t('코인 +', 'Coins +') + reward.coins, reward.hearts && t('하트 +', 'Hearts +') + reward.hearts].filter(Boolean).join(' · '));
+      }
+      button(panel, t('다음 문제', 'Next question'), dismiss);
+      panel.focus();
+    }
+    return { open(opener) { restore = opener; show(); }, won, dismiss,
+      isOpen: () => !panel.hidden, dispose: () => cardSize.disconnect() };
+  }
+
+  root.MoleGame = root.MoleGame || {};
+  root.MoleGame.ObservatoryGame = {
+    metadata, award, chooseQuestion, seasonLabel, createBook, closeButton,
+    seasonFor, seasonColor,
+    owns: id => cards.has(id),
+    collection: () => cards,
+    revision: () => revision
+  };
+})(window);

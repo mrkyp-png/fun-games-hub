@@ -94,17 +94,24 @@
 }
 .star-observatory[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto auto; gap:10px; }
 .star-observatory__header,.star-observatory__controls { width:min(100%,640px); justify-self:center; display:flex; align-items:center; gap:8px; }
-.star-observatory__header { justify-content:space-between; }
+.star-observatory__header { display:grid; grid-template-columns:1fr auto; }
 .star-observatory__header h2 { margin:0; font-size:clamp(18px,4vw,26px); }
-.star-observatory__stage { min-height:0; display:grid; place-items:center; }
+.star-observatory__problem { grid-column:1/-1; margin:0; padding:10px 13px; border:1px solid #a88d6c; border-radius:13px; background:#142039; color:#fff8e9; font-size:clamp(20px,4.7vw,25px); font-weight:700; line-height:1.34; word-break:keep-all; overflow-wrap:anywhere; }
+.star-observatory .star-observatory__close.game-close { position:relative!important; inset:auto!important; flex-shrink:0; }
+.star-observatory__header[inert] .game-close { visibility:hidden; }
+.star-observatory__stage { min-height:0; display:grid; place-items:center; container-type:size; }
 .star-observatory__lens {
-  position:relative; width:min(100%,67dvh,620px); aspect-ratio:1; border:6px solid #887252;
+  position:relative; width:min(100%,100cqh,620px); aspect-ratio:1; border:6px solid #887252;
   box-sizing:border-box; border-radius:50%; overflow:hidden; background:#0b162e;
   box-shadow:0 0 0 3px #302737,0 9px 44px #02030bf2;
   animation:star-observatory-reveal .4s ease-out both;
 }
-.star-observatory__sky { display:block; width:100%; height:100%; touch-action:none; cursor:grab; outline-offset:-7px; }
+.star-observatory__paint { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.star-observatory__sky { position:relative; display:block; width:100%; height:100%; touch-action:none; cursor:grab; outline-offset:-7px; }
 .star-observatory__sky:active { cursor:grabbing; }
+.star-observatory__lens--wrong { animation:star-observatory-wrong .24s ease-out; }
+.star-observatory__arrow { position:absolute; z-index:1; color:#ffe5a0; font:900 32px/1 system-ui,sans-serif; text-shadow:0 0 8px #d3852e; pointer-events:none; transform:translate(-50%,-50%) rotate(var(--star-hint-angle)); }
+@keyframes star-observatory-wrong { 30% { translate:-4px 0; } 70% { translate:4px 0; } }
 .star-observatory__glints { position:absolute; inset:0; pointer-events:none; }
 .star-observatory__glint {
   --glint-min:.25; --glint-max:.68;
@@ -121,8 +128,9 @@
 }
 .star-observatory__glint--ray::after { transform:translate(-50%,-50%) rotate(90deg); }
 .star-observatory__message { position:absolute; inset:0; align-content:center; margin:0; padding:18px; text-align:center; pointer-events:none; }
-.star-observatory__controls { justify-content:center; flex-wrap:wrap; }
-.star-observatory__controls[hidden],.star-observatory__message[hidden] { display:none; }
+.star-observatory__controls { justify-content:flex-end; flex-wrap:wrap; }
+.star-observatory__journal { margin-inline-end:auto; }
+.star-observatory [hidden] { display:none!important; }
 .star-observatory button,.star-observatory select {
   min-height:40px; border-radius:12px; border:1px solid #9e8863; padding:6px 12px;
   background:#262e46; color:inherit; font:inherit;
@@ -131,16 +139,83 @@
 .star-observatory__controls select { min-width:7em; max-width:100%; }
 .star-observatory__zoom { display:flex; gap:4px; }
 .star-observatory__hint { margin:0; text-align:center; color:#d5dcf0; font-size:13px; }
+.star-book {
+  position:absolute; z-index:6; inset:0; box-sizing:border-box; width:100%; height:100%;
+  justify-items:center; align-content:start; display:grid; gap:12px; overflow:auto;
+  padding:calc(12px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right))
+    calc(16px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+  color:#fff3d6; background:radial-gradient(ellipse at 50% 32%,#29364f,#0b1428 74%);
+}
+.star-book,.star-book__map-scroll {
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+  touch-action:pan-x pan-y;
+}
+.star-book::-webkit-scrollbar,.star-book__map-scroll::-webkit-scrollbar { display:none; }
+.star-book__header { width:min(100%,860px); display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.star-book__header h3 { margin:0; font-size:clamp(19px,4vw,26px); }
+.star-book__tabs,.star-book__filters,.star-book__legend { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; }
+.star-book__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(103px,1fr)); align-items:stretch; gap:10px; width:min(100%,860px); }
+.star-book .star-book__slot { display:grid; place-items:center; padding:0; min-width:0; min-height:0; aspect-ratio:2/3; overflow:hidden; }
+.star-book .star-book__slot:disabled { color:#b8aad0; font-size:27px; background:radial-gradient(#28354e,#182238); border-color:#58637b; }
+.star-book__reward { margin:0; font-size:17px; color:#ffe2a0; }
+.star-book__legend span { display:inline-flex; gap:6px; align-items:center; padding:3px 7px; font-size:13px; }
+.star-book__legend span::before { content:''; width:9px; height:9px; border-radius:50%; background:var(--atlas-mark); box-shadow:0 0 5px var(--atlas-mark); }
+.star-book__map-scroll { width:min(100%,1160px); overflow:auto; overscroll-behavior-inline:contain; border:1px solid #7c91b0; border-radius:12px; }
+.star-book__map { display:block; width:100%; min-width:820px; height:auto; }
+.star-card {
+  box-sizing:border-box; position:relative; display:block; width:min(80vw,300px); aspect-ratio:2/3; container-type:inline-size;
+  color:#fff6de; text-align:center; overflow:hidden; border:2px solid #c8d2e4; border-radius:15px;
+  box-shadow:0 12px 29px #040819ad; background-color:#101a32;
+  --card-column:0%; --card-row:0; --source-top:.2639; --source-bottom:.6597;
+}
+.star-card[data-season="1"],.star-card[data-season="3"] { --card-column:100%; }
+.star-card[data-season="2"],.star-card[data-season="3"] { --card-row:1; }
+.star-card[data-season="2"] { --source-bottom:.6615; }
+.star-card__art { position:absolute; inset:0; display:grid; grid-template-rows:28.5% 43% 28.5%; pointer-events:none; }
+.star-card__art > span {
+  --span:calc(var(--end) - var(--start));
+  background-image:url(assets/home3d/observatory-card-clay-wide.webp);
+  background-repeat:no-repeat; background-size:200% calc(200% / var(--span));
+  background-position:var(--card-column) calc(100% * (var(--card-row) + var(--start)) / (2 - var(--span)));
+}
+.star-card__art-top { --start:0; --end:var(--source-top); }
+.star-card__art-middle { --start:var(--source-top); --end:var(--source-bottom); }
+.star-card__art-bottom { --start:var(--source-bottom); --end:1; }
+.star-card[data-rank="R"] { border-color:#efd27e; box-shadow:0 0 14px #d8aa5570,0 12px 29px #040819ad; }
+.star-card[data-rank="SR"] { border-color:#bce4ff; box-shadow:0 0 14px #8f90ff9c,0 12px 29px #040819ad; }
+.star-card[data-rank="SR"]::after { content:''; position:absolute; inset:0; pointer-events:none; background:linear-gradient(120deg,transparent 22%,#997cfc13 41%,#91e5ff25 50%,#f6b6db15 59%,transparent 74%); mix-blend-mode:screen; }
+.star-card__head { position:absolute; inset:7% 16% auto; height:19%; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:4%; }
+.star-card__title { flex-shrink:0; margin:0; max-width:100%; font-size:clamp(16px,7.2cqw,23px); font-weight:900; line-height:1.1; color:#fff8de; word-break:keep-all; text-shadow:0 2px 0 #0b1024,0 3px 5px #000a; }
+.star-card__stamps { display:flex; justify-content:center; gap:7px; font:700 clamp(8px,3.8cqw,11px)/1.1 system-ui,sans-serif; }
+.star-card__stamps > * { padding:3px 6px; border-radius:7px; background:#111b36e8; border:1px solid #cdb482ad; }
+.star-card__stamps > b { padding-inline:8px; color:#1d2945; border-color:#d6dfea; background:linear-gradient(#f1f6ff,#acb9cf); box-shadow:0 2px #0c142c; }
+.star-card[data-rank="R"] .star-card__stamps > b { color:#45250c; border-color:#ffe29a; background:linear-gradient(#fff0ab,#efad47); }
+.star-card[data-rank="SR"] .star-card__stamps > b { color:#222449; border-color:#d9f5ff; background:linear-gradient(120deg,#dbccff,#a3f1f5,#f1c5ef); }
+.star-card__pattern { position:absolute; inset:30.5% 14% auto; width:72%; height:39%; object-fit:contain; filter:drop-shadow(0 0 5px #3a8dca); }
+.star-card__details { position:absolute; inset:73.6% 15.5% 7.3%; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+.star-card__copy { width:100%; font-size:clamp(9px,4.6cqw,14px); line-height:1.25; word-break:keep-all; }
+.star-card__copy p { margin:3px 0 0; }
+.star-card__new { position:absolute; z-index:1; top:3%; right:4%; padding:2px 5px; border-radius:5px; background:#f4d993; color:#1b2344; font-size:11px; }
+.star-card.star-card--compact { width:100%; border-width:1px; border-radius:10px; box-shadow:none; }
+.star-card--compact .star-card__title { font-size:clamp(8px,9cqw,13px); }
+.star-card--compact .star-card__stamps { font-size:7px; gap:3px; }
+.star-card--compact .star-card__stamps > * { padding:1px 3px; }
+.star-book__reveal { perspective:850px; }
+.star-book__reveal .star-card { animation:star-card-turn .56s ease-out both; }
+@keyframes star-card-turn { from { opacity:0; transform:rotateY(-105deg) scale(.94); } to { opacity:1; transform:rotateY(0) scale(1); } }
 #home3d.h3-at-observatory .h3-stick { display:none; }
 #home3d .h3-window-fade { position:absolute; inset:0; z-index:6; background:#090e1c; opacity:0; pointer-events:none; }
 @keyframes star-observatory-reveal { from { opacity:0; transform:translateY(14px) scale(.96); } to { opacity:1; transform:none; } }
 @keyframes star-observatory-glimmer { from { opacity:var(--glint-min); transform:translate(-50%,-50%) scale(.72); } to { opacity:var(--glint-max); transform:translate(-50%,-50%) scale(1.12); } }
 @media (orientation:landscape) and (max-height:480px) {
-  .star-observatory__lens { width:min(100%,53dvh); }
+  .star-observatory__lens { width:min(100%,100cqh,62dvh); }
   .star-observatory[open] { gap:5px; }
   .star-observatory button,.star-observatory select { min-height:34px; }
+  .star-observatory__problem { padding:6px 10px; font-size:18px; line-height:1.25; }
+  .star-card { width:min(65dvh,270px); }
 }
-@media (prefers-reduced-motion:reduce) { .star-observatory__lens,.star-observatory__glint { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .star-observatory__lens,.star-observatory__glint,.star-book__reveal .star-card { animation:none; } }
 /* V1637 C 사용자: 설정 창 닫기 버튼 = 팝업 바로 아래 */
 #game-screen:has(#settings-screen:not([hidden])) #home3d .h3-close{bottom:auto;top:calc(50% + var(--sqh) / 2 + 18px)}
 #game-screen:has(:is(#inventory-screen,#score-screen,#daily-screen,#quest-screen,#shop-screen,#rhythm-screen):not([hidden])) #home3d .h3-close{display:none}
