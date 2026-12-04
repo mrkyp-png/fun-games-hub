@@ -55,6 +55,8 @@
     const windowMole = windowPoint(-.016, .408, .153);
     const windowView = windowPoint(0, .525, .25);
     const windowScope = windowPoint(.036, .474, .25);
+    // cheomseongdae.glb's central platform is at y=.97215, below the raised rim.
+    const roofFloor = windowPoint(0, .973, 0);
     const smooth = (n) => { const t = Math.max(0, Math.min(1, n)); return t * t * (3 - 2 * t); };
     function climbToWindow() {
       if (lookout || jumping() || riding || onBoat) return false;
@@ -422,7 +424,7 @@
         return { clip: 'Idle', t: inside.at, loop: true, y: (COIN.y - 0.6 * sc) * e, s: k >= 1 ? 0 : sc }; // 서 있던 자세 그대로(사용자)
       }
       if (lookout) {
-        return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? (L.solidAt(observatory.x, observatory.z)?.top ?? observatory.groundY + observatory.scale) : lookout.y,
+        return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? roofFloor.y : lookout.y,
           s: observatoryRoof ? lookout.scale : lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? .94 * (1 - smooth((view.pitch + .35) / .65)) : 1 - lookout.opacity };
       }
       if (air) return time - air.flapAt < 1.2 ? { clip: 'Flap', t: time - air.flapAt, loop: true, y: air.y } : air.jumpAt != null ? { clip: 'Jump', t: Math.min(time - air.jumpAt, 0.6), loop: false, y: air.y } : { clip: 'Jump', t: 0.3, loop: false, y: air.y }; /* V1672 C 사용자: 첫 점프 = 기존, 공중 연타 = Flap */ /* V1671 C 사용자: 날기 = 팔을 옆으로 벌려 파닥(Flap) */

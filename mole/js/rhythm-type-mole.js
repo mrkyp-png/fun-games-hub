@@ -363,11 +363,22 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
   }
   let parked=null; /* V1894 C 사용자: 모든 게임 = 팡팡캐논처럼 — 리듬팡 화면을 나가면 진입 두더지 3D 화면을 내려놓고(loseContext), 다시 들어오면 되살려 새로 준비 */
   function sync(){
-    if(screen.hidden&&renderer&&!parked){try{parked=canvas.getContext('webgl2').getExtension('WEBGL_lose_context');}catch(e){parked=null;}if(parked){stop();parked.loseContext();return;}}
-    if(!screen.hidden&&parked){const ext=parked;parked=null;try{ext.restoreContext();}catch(e){/* 되살리기 실패 — 다음 sync 에서 다시 */}return;}
     const panelVisible=!screen.hidden&&!panel.hidden;
-    if(panelVisible&&!panelWasVisible){elapsed=0;danceStart=null;lastSongTime=0;musicLoops=0;lastDanceYaw=null;danceRingTurns=0;}
-    panelWasVisible=panelVisible;stop();canvas.hidden=!visible();
+    if(panelVisible&&!panelWasVisible){
+      elapsed=0;
+      danceStart=null;
+      lastSongTime=0;
+      musicLoops=0;
+      lastDanceYaw=null;
+      danceRingTurns=0;
+      displayedPose=sequence(0,reduced.matches);
+    }
+    // Record the screen transition before WebGL can return early to park or restore.
+    panelWasVisible=panelVisible;
+    stop();
+    canvas.hidden=!visible()||!renderer||!!parked;
+    if(screen.hidden&&renderer&&!parked){try{parked=canvas.getContext('webgl2').getExtension('WEBGL_lose_context');}catch(e){parked=null;}if(parked){parked.loseContext();return;}}
+    if(!screen.hidden&&parked){const ext=parked;parked=null;try{ext.restoreContext();}catch(e){/* 되살리기 실패 — 다음 sync 에서 다시 */}return;}
     if(!visible())return;
     if(!renderer){
       if(!loading)loading=prepare().then(([model,costume,friends])=>{if(contextLost)return;renderer=makeRenderer(model,costume,friends);resize();sync();}).catch(error=>{canvas.hidden=true;releaseRing();console.warn('Rhythm stage mole unavailable; selection remains usable.',error);}).finally(()=>{loading=null;});

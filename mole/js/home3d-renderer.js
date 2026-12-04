@@ -514,6 +514,27 @@ vec3 plazaFarSea(vec3 ray){
  return clamp(water,0.,1.);
 }
 uniform vec2 uSkyViewport;
+uniform vec2 uSkyLens;
+uniform vec3 uSunDisc;
+vec2 skyLensSource(vec2 displayed) {
+ vec2 square=displayed*displayed;
+ return displayed-uSkyLens*displayed*square*max(vec2(0.),1.-square);
+}
+float sunDiscAtPixel(){
+ if(uSunDisc.z<=0.) return 0.;
+ vec2 halfViewport=uSkyViewport*.5;
+ vec2 source=gl_FragCoord.xy/halfViewport-1.;
+ vec2 center=uSunDisc.xy;
+ float radius=uSunDisc.z;
+ if(any(greaterThan(abs((source-skyLensSource(center))*halfViewport),vec2(radius*1.5)))) return 0.;
+ vec2 displayed=source;
+ for(int i=0;i<3;i++){
+  vec2 square=displayed*displayed;
+  displayed-=(skyLensSource(displayed)-source)/(1.-uSkyLens*square*(3.-5.*square));
+ }
+ float distancePx=length((displayed-center)*halfViewport);
+ return 1.-smoothstep(radius*.945,radius*1.055,distancePx);
+}
 vec3 plazaSky(vec3 ray){
  vec3 sky=skyGradient(ray);
  float night=plazaNight();
@@ -543,7 +564,7 @@ vec3 plazaSky(vec3 ray){
   sky+=color*(star*brightness+halo)*fade*visible;
  }
  float dotSun=dot(ray,uSun);
- float disc=smoothstep(.99894,.99915,dotSun)*smoothstep(-.002,.002,ray.y);
+ float disc=sunDiscAtPixel()*smoothstep(-.002,.002,ray.y);
  float halo=smoothstep(.977,.999,dotSun)*smoothstep(-.055,.04,uSun.y);
  vec3 light=mix(vec3(1.,.63,.30),vec3(1.,.965,.81),smoothstep(.03,.26,uSun.y));
  sky=clamp(mix(sky,light,disc)+light*halo*(.1+.19*plazaDusk()),0.,1.);
@@ -644,6 +665,8 @@ void main(){
       U.ObservatoryMaterial = gl.getUniformLocation(program, 'uObservatoryMaterial');
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
       U.SkyViewport = gl.getUniformLocation(program, 'uSkyViewport');
+      U.SkyLens = gl.getUniformLocation(program, 'uSkyLens');
+      U.SunDisc = gl.getUniformLocation(program, 'uSunDisc');
       gl.uniform3fv(gl.getUniformLocation(program, 'uObservatoryOrigins[0]'), new Float32Array(cornerLights.flatMap((light) => light.origin)));
       gl.uniform3fv(gl.getUniformLocation(program, 'uObservatoryDirections[0]'), new Float32Array(cornerLights.flatMap((light) => light.direction)));
       gl.enable(gl.DEPTH_TEST);
@@ -960,6 +983,10 @@ void main(){
         gl.uniform1f(U.Time, now % 10000);
         gl.uniform3fv(U.Sun, sun);
         gl.uniform2f(U.SkyViewport, w, h);
+        gl.uniform2f(U.SkyLens, lens?.[0] ?? 0, lens?.[1] ?? 0);
+        const sunScreen = project(vp, cam.eye.map((position, axis) => position + sun[axis]), lens);
+        const sunRadius = .0437 * h / (2 * Math.tan((cam.fieldOfView || Math.PI / 3) / 2));
+        gl.uniform3f(U.SunDisc, sunScreen?.[0] ?? 0, sunScreen?.[1] ?? 0, sunScreen ? sunRadius : 0);
         gl.uniformMatrix3fv(U.SkyRay, false, skyRayBasis(cam, w / h));
         gl.uniform1i(U.SkyPass, 1);
         gl.bindVertexArray(null);
@@ -1295,7 +1322,10 @@ void main(){
       size: () => size, // {cw,ch} = CSS 픽셀 크기(터치·버튼 위치 계산용)
       snapshot(target) {
         const context = target.getContext('2d');
-        if (!context || !active() || !lastView || !size?.cw || !size?.ch) return false;
+        if (!context || !active() || !lastView) return false;
+        const bounds = canvas.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) return false;
+        if (size?.cw !== bounds.width || size?.ch !== bounds.height) resetSize();
         this.render(lastView, lastPose);
         if (!active()) return false;
         const scale = Math.min(1, 480 / Math.max(canvas.width, canvas.height));
