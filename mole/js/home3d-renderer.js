@@ -1043,13 +1043,13 @@ void main(){
         if (seaMesh) { /* V1635 C: 바다가 카메라를 따라감(끝없는 바다), 높이 오를수록 넓게 — 격자 칸(2.5) 단위로 옮겨 물결 안 흔들림 */
           const sk = Math.max(1, Math.pow(2, Math.ceil(Math.log2(1 + (cam.eye[1] - 1.35) / 25)))), cell = 2.5 * sk;
           draw(seaMesh, R.transform({ translation: [Math.round(cam.focus[0] / cell) * cell, 0, Math.round(cam.focus[2] / cell) * cell], scale: [sk, 1, sk] }), null); }
+        const skyward = view.observatoryRoof ? Math.max(0, Math.min(1, (.3 - cam.pitch) / .65)) : 0;
+        const towerOpacity = 1 - .8 * skyward * skyward * (3 - 2 * skyward);
+        const translucentTower = [];
         { /* V1666 C 사용자: 디스코 팡팡 불빛 — 돌 때 위 금색 공, 튈 때 아래 노란 전구가 색색으로 빛남 */
           const D = root.MoleGame.Home3DLayout.DISCO, gs = Math.min(1, D.glowSpin || 0), gb = Math.min(1, D.glowBounce || 0), RB = [[1, .35, .5], [1, .7, .2], [1, .95, .3], [.4, 1, .5], [.35, .8, 1], [.75, .5, 1]];
           for (const pm of props) { if (!(pm.texBase || pm.plain)) continue; const W = pm.dyn === 'discoTop' ? R.multiply(discoTopMatrix(), pm.local) : pm.dyn === 'cannonLook' ? R.multiply(cannonLookMatrix(pm.look), pm.local) : pm.world;
-            const roofFadeT = Math.max(0, Math.min(1, (cam.pitch + .35) / .65));
-            const roofFade = pm.observatoryStone ? 1 - roofFadeT * roofFadeT * (3 - 2 * roofFadeT) : 0;
-            const originalColor = pm.color;
-            if (roofFade > 0) { pm.color = [originalColor[0], originalColor[1], originalColor[2], originalColor[3] * (1 - roofFade * .8)]; gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); }
+            if (pm.observatoryStone && skyward > 0) { translucentTower.push(pm); continue; }
             const upright = observatoryAxis && (pm.observatoryStone || pm.observatoryFixture);
             if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 1);
             if (upright) gl.uniform4fv(U.ObservatoryAxis, observatoryAxis);
@@ -1059,7 +1059,6 @@ void main(){
             else draw(pm, W, null);
             if (upright) gl.uniform4f(U.ObservatoryAxis, 0, 0, 0, 0);
             if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 0);
-            if (roofFade > 0) { pm.color = originalColor; gl.depthMask(true); gl.disable(gl.BLEND); }
           }
         }
         for (const light of lightPlacements) {
@@ -1149,7 +1148,7 @@ void main(){
         }
         if (!view.rideCamera) drawMole();
         drawClouds();
-        if (volcanoSmoke) {
+        if (volcanoSmoke && !view.observatoryWindow) {
           const forward = cam.focus.map((value, axis) => value - cam.eye[axis]);
           const puffs = Array.from({ length: 6 }, (_, index) => {
             const phase = (now / 7 + index / 6) % 1;
@@ -1167,6 +1166,30 @@ void main(){
           gl.uniform1i(U.Island, 0);
           gl.depthMask(true);
           gl.disable(gl.BLEND);
+        }
+        if (translucentTower.length) {
+          // Blend the visible stone surface once, even where the front and back overlap.
+          gl.uniform1i(U.ObservatoryMaterial, 1);
+          if (observatoryAxis) gl.uniform4fv(U.ObservatoryAxis, observatoryAxis);
+          gl.colorMask(false, false, false, false);
+          for (const stone of translucentTower) draw(stone, stone.world, null);
+          gl.colorMask(true, true, true, true);
+
+          gl.depthFunc(gl.EQUAL);
+          gl.depthMask(false);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          for (const stone of translucentTower) {
+            const color = stone.color;
+            stone.color = [color[0], color[1], color[2], color[3] * towerOpacity];
+            draw(stone, stone.world, null);
+            stone.color = color;
+          }
+          gl.disable(gl.BLEND);
+          gl.depthMask(true);
+          gl.depthFunc(gl.LESS);
+          gl.uniform4f(U.ObservatoryAxis, 0, 0, 0, 0);
+          gl.uniform1i(U.ObservatoryMaterial, 0);
         }
         // Physical guide lights share the doorway depth; the original flat membrane is no longer drawn.
         gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);

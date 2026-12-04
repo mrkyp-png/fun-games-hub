@@ -618,11 +618,11 @@
         camGround += (gy - camGround) * Math.min(1, dt * 5); if (camGround > 0.02) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camGround });
       }
       if (camLift > 0.05) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camLift, dist: (cv.dist || 7.5) + camLift * 0.9, pitch: Math.min(1.3, cv.pitch + camLift * 0.015), far: 80 + camLift * 4 });
-      if (lookout?.factor >= .5) {
+      if (lookout?.factor >= .5 && !observatoryRoof) {
         cv = { ...cv, cx: windowView.x, cz: windowView.z, fy: windowView.y,
-          yaw: observatory.faceYaw, pitch: .1, dist: 4.4, fieldOfView: CLOSE_FOV };
+          yaw: observatory.faceYaw, pitch: .1, dist: 4.4, fieldOfView: CLOSE_FOV, observatoryWindow: true };
       }
-      if (observatoryRoof) cv = { ...cv, cx: observatory.x, cz: observatory.z, fy: observatory.groundY + observatory.scale + 1.35, yaw: view.yaw, pitch: view.pitch, dist: 5.5, fieldOfView: CLOSE_FOV };
+      if (observatoryRoof) cv = { ...cv, cx: observatory.x, cz: observatory.z, fy: observatory.groundY + observatory.scale + 1.35, yaw: view.yaw, pitch: view.pitch, dist: 5.5, fieldOfView: CLOSE_FOV, observatoryRoof: true };
       if (riding === 'disco') {
         const D = L.DISCO;
         const seatPitch = 0.11 + D.tilt * 0.35 * Math.cos(D.tiltDir - view.heading);
