@@ -68,7 +68,7 @@
       return true;
     }
     function descendFromWindow() {
-      if (observatoryRoof) { observatoryRoof = false; ui.setObservatoryClimb('♧ 꼭대기로 올라가기'); ui.setWindowFade(0); return; }
+      if (observatoryRoof) { observatoryRoof = false; ui.setObservatoryClimb('\u2667 \uaf2d\ub300\uae30\ub85c \uc62c\ub77c\uac00\uae30'); ui.setWindowFade(0); return; }
       if (!lookout?.resting) return;
       lookout.at = time;
       lookout.direction = -1;
@@ -727,7 +727,7 @@
         onMailChanged() { refreshHud(); badges = claimables(MG); ui.setMailDot(badges.includes('mail')); },
         onClose() { if (st.state === 'FEATURE') opts.homeAction('home'); },
         onExit() { if (lookout) descendFromWindow(); else if (dockIsland && onBoat) disembark(); else exitArcade(); },
-        onObservatoryClimb() { if (!lookout?.resting) return; observatoryRoof = !observatoryRoof; ui.setObservatoryClimb(observatoryRoof ? '♧ 내려오기' : '♧ 꼭대기로 올라가기'); ui.setWindowFade(observatoryRoof ? 1 : 0); },
+        onObservatoryClimb() { if (!lookout?.resting) return; observatoryRoof = !observatoryRoof; ui.setObservatoryClimb(observatoryRoof ? '\u2667 \ub0b4\ub824\uc624\uae30' : '\u2667 \uaf2d\ub300\uae30\ub85c \uc62c\ub77c\uac00\uae30'); ui.setWindowFade(0); },
         onSpin() { if (riding === 'disco' && !discoPostRide && spinLeft > 0) { spinLeft--; discoSpin = Math.min(6, discoSpin + 0.6); grip -= 2; } },
         onBounce() {
           if (riding !== 'disco') return;
