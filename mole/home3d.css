@@ -151,17 +151,36 @@
     calc(16px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
   color:#fff3d6; background:radial-gradient(ellipse at 50% 32%,#29364f,#0b1428 74%);
 }
-.star-book--card-detail { align-content:center; }
-.star-book,.star-book__map-scroll {
+.star-book--card-detail > .star-card {
+  --card-clearance:calc(64px + max(env(safe-area-inset-top),env(safe-area-inset-bottom)));
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  width:min(80vw,300px,calc((100dvh - 2 * var(--card-clearance)) * 2 / 3));
+}
+.star-book,.star-book__map-scroll,.star-book__grid-window {
   scrollbar-width:none;
   -ms-overflow-style:none;
   touch-action:pan-x pan-y;
 }
-.star-book::-webkit-scrollbar,.star-book__map-scroll::-webkit-scrollbar { display:none; }
+.star-book::-webkit-scrollbar,.star-book__map-scroll::-webkit-scrollbar,.star-book__grid-window::-webkit-scrollbar { display:none; }
 .star-book__header { width:min(100%,860px); display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .star-book__header h3 { margin:0; font-size:clamp(19px,4vw,26px); }
 .star-book__tabs,.star-book__filters,.star-book__legend { display:flex; justify-content:center; flex-wrap:wrap; gap:6px; }
-.star-book__grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(103px,1fr)); align-items:stretch; gap:10px; width:min(100%,860px); }
+.star-book:has(> .star-book__grid-window) { grid-template-rows:auto auto auto minmax(0,1fr); align-content:stretch; }
+.star-book__grid-window { width:min(100%,860px); container-type:size; overflow:auto; scroll-snap-type:y mandatory; }
+.star-book__grid {
+  --card-row:calc((100cqh - 20px) / 3);
+  --card-width:min(calc((100cqw - 20px) / 3),calc(var(--card-row) * 2 / 3),145px);
+  display:grid;
+  grid-template-columns:repeat(auto-fill,var(--card-width));
+  grid-auto-rows:var(--card-row);
+  justify-content:center;
+  align-items:start;
+  gap:10px;
+}
+.star-book__grid > .star-book__slot { scroll-snap-align:start; }
 .star-book .star-book__slot { display:grid; place-items:center; padding:0; min-width:0; min-height:0; aspect-ratio:2/3; overflow:hidden; }
 .star-book .star-book__slot:disabled { color:#b8aad0; font-size:27px; background:radial-gradient(#28354e,#182238); border-color:#58637b; }
 .star-book__reward { margin:0; font-size:17px; color:#ffe2a0; }

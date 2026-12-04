@@ -68,9 +68,21 @@
       ui.setObservatoryRoof(false);
       return true;
     }
+    function leaveObservatory() {
+      const { x, z, heading, yaw, pitch } = lookout.from;
+      Object.assign(view, { x, z, heading, yaw, pitch });
+      lookout = null;
+      observatoryRoof = false;
+      walking = false;
+      ui.input.reset();
+      ui.setExit(null);
+      ui.setObservatoryClimb(null);
+      ui.setObservatoryRoof(false);
+      ui.setObservatoryMode(false);
+    }
     function descendFromWindow() {
-      if (observatoryRoof) { observatoryRoof = false; ui.setExit(null); ui.setObservatoryClimb(null); ui.setObservatoryRoof(false); ui.setWindowFade(0); lookout.at = time; lookout.direction = -1; lookout.resting = false; return; }
       if (!lookout?.resting) return;
+      if (observatoryRoof) { leaveObservatory(); return; }
       lookout.at = time;
       lookout.direction = -1;
       lookout.resting = false;
@@ -97,14 +109,7 @@
         ui.setExit(root.FGH.I18N.lang === 'ko' ? '내려가기' : 'Climb down');
         ui.setObservatoryClimb('\uC62C\uB77C\uAC00\uAE30');
       } else if (stage.direction < 0 && factor === 0) {
-        const { x, z, heading, yaw, pitch } = stage.from;
-        Object.assign(view, { x, z, heading, yaw, pitch });
-        lookout = null;
-        observatoryRoof = false;
-        ui.setObservatoryClimb(null);
-        ui.setObservatoryRoof(false);
-        walking = false;
-        ui.setObservatoryMode(false);
+        leaveObservatory();
       }
     }
 

@@ -312,7 +312,10 @@
           const name = i < 0 ? t('전체', 'All') : seasonLabel(i, ko);
           button(filters, name, () => { filter = i; show(); }).setAttribute('aria-pressed', String(filter === i));
         }
-        const grid = add('div', 'star-book__grid', panel);
+        const gridWindow = add('div', 'star-book__grid-window', panel);
+        gridWindow.tabIndex = 0;
+        gridWindow.setAttribute('aria-label', t('카드 모음', 'Card collection'));
+        const grid = add('div', 'star-book__grid', gridWindow);
         for (const pattern of patterns) {
           if (filter >= 0 && pattern.season !== filter) continue;
           const unlocked = cards.has(pattern.id);
