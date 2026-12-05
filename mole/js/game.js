@@ -418,6 +418,8 @@
 
   function bgmActiveEl() { return bgmEls ? bgmEls[bgmActiveIdx] : null; }
   function bgmInactiveEl() { return bgmEls ? bgmEls[1 - bgmActiveIdx] : null; }
+  // A media-ready or input event must retry the incoming track during a fade.
+  function bgmRequestedEl() { return bgmFadeTimer ? bgmInactiveEl() : bgmActiveEl(); }
   function bgmVolume(file) { return /\/bgm-home-\d/.test(file || '') ? HOME_BGM_VOL : BGM_VOL; }
 
   // 홈/더보기 BGM 삭제(사용자 지정, 신규 트랙 삽입 예정) — 그 화면 진입 시 그냥 정지.
@@ -477,12 +479,13 @@
   // BGM 재생/정지의 유일한 결정 지점 — 화면 의도 · 앱 가시성 · 설정을 모두 본다.
   function applyBgm() {
     if (feverBgmOverride) return; // 피버 브금 재생 중엔 라운드 브금을 절대 되살리지 않는다.
-    const el = bgmActiveEl();
+    const el = bgmRequestedEl();
     const want = bgmWantPlay && !document.hidden && window.FGH.Settings.get('music');
     if (el && want) {
       if (el.paused) el.play().catch(() => { /* 자동재생 차단 — 다음 제스처(스플래시 탭 등)에 재시도 */ });
-    } else if (el && !el.paused) {
-      el.pause();
+    } else {
+      bgmActiveEl()?.pause();
+      if (bgmFadeTimer) bgmInactiveEl()?.pause();
     }
     const entry = document.getElementById('rhythm-entry-bgm');
     const wantEntry = rhythmEntryBgmWantPlay && !document.hidden && window.FGH.Settings.get('music');
@@ -519,7 +522,7 @@
     const p = to.play();
     if (p && p.catch) p.catch(() => { /* 자동재생 차단 — 다음 제스처 때 applyBgm 이 재시도 */ });
     const start = performance.now();
-    const fromStartVol = from.volume;
+    const fromStartVol = from.paused ? 0 : from.volume;
     // setTimeout 기반(요청프레임 아님) — requestAnimationFrame 은 화면 전환(flipSwap 3D
     // 트랜지션 등) 도중 콜백이 안 불려서 페이드가 중간에 영구히 멈추는 문제가 있었음(사용자
     // 리포트: "더보기 들어가면/나오면 브금이 안 바뀜" — 새 트랙이 볼륨0에 갇히고 옛 트랙만
@@ -557,7 +560,7 @@
     if (currentBgm !== file) {
       crossfadeBgm(file, loop);
     } else {
-      const el = bgmActiveEl();
+      const el = bgmRequestedEl();
       el.loop = loop;
       if (el.currentTime > 0.5) el.currentTime = 0; // 같은 곡 재진입 — 이미 재생 중일 때만 되감기(로딩 blip 방지)
       applyBgm();
@@ -3355,7 +3358,10 @@
     image.style.removeProperty('height');
     const picture = document.createElement('div');
     picture.className = 'mole-result-picture';
-    picture.append(image);
+    const artwork = document.createElement('div');
+    artwork.className = 'mole-result-artwork';
+    artwork.append(image);
+    picture.append(artwork);
     const caption = document.createElement('div');
     caption.className = 'mole-result-caption';
     caption.append(dialog.querySelector('h2'));
@@ -3369,8 +3375,7 @@
       stamp.textContent = I18N.t('mole.fail.stamp');
       picture.append(stamp);
     }
-    if (win) hero.append(caption, picture);
-    else hero.append(picture, caption);
+    hero.append(picture, caption);
     dialog.prepend(hero);
     const effect = win ? MG.PangCannon.createCelebration() : createMoleFailureRain();
     if (effect) overlay.append(effect);
