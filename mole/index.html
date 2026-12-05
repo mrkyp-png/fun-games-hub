@@ -48,12 +48,12 @@
 <script>/* V1820 C 사용자: 모양(css) 파일이 받아지지 않으면(빠지면 몇 달 전 버튼이 보임) 바로 한 번 더 받음 */document.addEventListener("error",function(e){var l=e.target;if(l&&l.tagName==="IMG"){var s=l.currentSrc||l.src;if(!s||l.dataset.retry||/^(data|blob):/.test(s))return;l.dataset.retry="1";setTimeout(function(){l.src=s+(s.indexOf("?")<0?"?":"&")+"r="+Date.now();},500);return;}if(!l||l.tagName!=="LINK"||l.rel!=="stylesheet"||l.dataset.retry)return;var n=l.cloneNode();n.dataset.retry="1";n.href=l.href+(l.href.indexOf("?")<0?"?":"&")+"r="+Date.now();l.parentNode.insertBefore(n,l.nextSibling);},true);/* V1822 C 사용자: 깨진 그림(IMG)도 0.5초 뒤 한 번 더 받음 */</script>
 <link rel="stylesheet" href="../cosmic-theme.css">
 <link rel="stylesheet" href="../common/settings.css">
-<link rel="stylesheet" href="style.css?v=1921-G">
+<link rel="stylesheet" href="style.css?v=1975-G">
 <link rel="stylesheet" href="clay-round1-local.css?v=1974-G">
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=1910-G">
 <link rel="stylesheet" href="neon-snake.css?v=1910-G">
-<link rel="stylesheet" href="pang-cannon.css?v=1974-G">
+<link rel="stylesheet" href="pang-cannon.css?v=1975-G">
 <link rel="stylesheet" href="rhythm-buttons-v1568.css?v=1910-G">
 <link rel="stylesheet" href="rhythm-type-lighting-v1569.css?v=1910-G">
 <style>
@@ -411,36 +411,6 @@
       <div id="combo-heart-pop" class="combo-heart-pop" aria-hidden="true"></div>
       <!-- 하트/코인/티켓(예전 #board-stats·티켓뱃지)은 다이얼패드 1·2·3번 버튼 안으로 흡수(사용자 지정). -->
 
-      <!-- 최종 결과 (10라운드 완주 또는 목숨 소진). 박스 없이 전체화면 연출 위에 직접.
-           is-win = 광선+색종이+하마 축하 / is-lose = 빗줄기+하마 시무룩. -->
-      <div id="gameover-overlay" class="overlay board-panel" hidden>
-        <div class="go-rays" aria-hidden="true"></div>
-        <!-- 승리 시 방사광선/별팝 중 매번 랜덤 1개(사용자 지정) — game.js 가 win-fx-rays/
-             win-fx-starpop 클래스로 고른다. -->
-        <div class="go-starpop" aria-hidden="true"></div>
-        <div class="go-confetti" aria-hidden="true"></div>
-        <p id="gameover-reason" class="go-word">성공</p>
-        <div class="go-hippo-wrap"><img loading="lazy" decoding="async" id="gameover-hippo" class="go-hippo" alt="" draggable="false"></div>
-        <p id="gameover-score" class="gameover-score">0점</p>
-        <!-- 불꽃놀이 전용 레이어 — 색종이(.go-confetti)와 달리 하마 위로 겹쳐도 됨(사용자 지정). -->
-        <div class="go-fireworks" aria-hidden="true"></div>
-        <!-- 실패 추가 연출(사용자 지정 4종 중 매번 랜덤 1개, fail-fx-more.html 후보) — 기존
-             빗줄기(go-confetti)는 그대로 유지, 이 위에 얹힌다. game.js 가 fail-fx-1/3/4/8
-             중 하나를 #gameover-overlay 에 붙여 그 하나만 재생시킨다. -->
-        <div class="fail-fx-layer" aria-hidden="true">
-          <div class="fail-frame"></div>
-          <div class="fail-ribbon fail-ribbon--l"></div>
-          <div class="fail-ribbon fail-ribbon--r"></div>
-          <p class="fail-plaque" data-i18n="mole.fail.plaque">삼가 다시 도전...</p>
-          <div class="fail-stamp" data-i18n="mole.fail.stamp">재도전</div>
-          <div class="fail-dust-layer"></div>
-          <div class="fail-heart-crack">💔</div>
-          <div class="fail-heart-layer"></div>
-          <div class="fail-ash-layer"></div>
-          <div class="fail-vignette"></div>
-        </div>
-      </div>
-
       <!-- 피버타임(터치캐치 보너스타임) 종료 결과창 — 사용자 지정: "타임 끝나면, 창하나
            띠워줘 게임복귀 문구 나오게" — 바로 원위치 복귀하지 않고 점수 확인 후 버튼을
            눌러야 복귀 연출이 시작된다. -->
@@ -471,6 +441,9 @@
         <div class="nc-sub" data-i18n="mole.chapter.soon">준비 중이에요</div>
         <button type="button" class="nc-back" id="nc-back-btn" data-i18n="common.back">나가기</button>
       </div>
+    </div>
+    <div id="gameover-overlay" class="ppc-overlay" role="dialog" aria-modal="true" hidden>
+      <div class="ppc-dialog"></div>
     </div>
     <!-- 라운드 표시(2026-09-27, 사용자 지정: "게임화면(게임보드) 안에 아래쪽에 좌우를 맞춰서" +
          "입체감을 주려고 한다" — 보드 경계 아래로 살짝 넘치는 3D 느낌, 잘리면 안 됨) —
@@ -878,7 +851,7 @@
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 1974 G</div>
+        <div id="build-tag" aria-hidden="true">V 1975 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1028,7 +1001,7 @@ window.FGH.rollOut = function (el, done) {
 <script src="js/rhythm.js?v=1910-G"></script>
 <script src="js/rhythm-button-feedback-v1568.js?v=1568-G"></script>
 <script src="js/rhythm-type-lighting-v1569.js?v=1910-G"></script>
-<script src="js/score-screen.js?v=1910-G"></script>
+<script src="js/score-screen.js?v=1975-G"></script>
 <script src="js/settings-screen.js?v=1527-C"></script>
 <script src="js/inventory-screen.js?v=1910-G"></script>
 <script src="js/mailbox-daily.js?v=1910-G"></script>
@@ -1177,7 +1150,7 @@ try {
 <script src="js/home3d-signs.js?v=1939-G"></script>
 <script src="js/home3d-intro.js?v=1910-G"></script>
 <script src="js/home3d-text.js?v=1910-G"></script>
-<script src="js/home3d-board.js?v=1910-G"></script>
+<script src="js/home3d-board.js?v=1975-G"></script>
 <script src="js/home3d.js?v=1974-G"></script>
 <script src="js/star-observatory-game.js?v=1974-G"></script>
 <script src="js/star-observatory.js?v=1974-G"></script>
@@ -1194,14 +1167,14 @@ try {
 <script src="js/pang-cannon-physics.js?v=1974-G"></script>
 <script src="js/pang-cannon-beach.js?v=1974-G"></script><script src="js/pang-cannon-view-math.js?v=1974-G"></script>
 <script src="js/pang-cannon-arena.js?v=1910-G"></script>
-<script src="js/pang-cannon-background-moles.js"></script><script src="js/pang-cannon-fleet.js?v=1974-G"></script><script src="js/pang-cannon-flight.js"></script><script src="js/pang-cannon-core.js?v=1974-G"></script>
-<script src="js/pang-cannon-store.js?v=1919-G"></script>
+<script src="js/pang-cannon-background-moles.js"></script><script src="js/pang-cannon-fleet.js?v=1974-G"></script><script src="js/pang-cannon-flight.js"></script><script src="js/pang-cannon-core.js?v=1975-G"></script>
+<script src="js/pang-cannon-store.js?v=1975-G"></script>
 
 <script src="js/pang-cannon-shapes.js?v=1910-G"></script>
 <script src="js/pang-cannon-controls.js?v=1910-G"></script>
-<script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=1974-G"></script>
-<script src="js/pang-cannon.js?v=1974-G"></script>
-<script src="js/game.js?v=1974-G"></script>
+<script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=1975-G"></script>
+<script src="js/pang-cannon.js?v=1975-G"></script>
+<script src="js/game.js?v=1975-G"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=1910-G"></script>
 <script>
@@ -1411,7 +1384,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=1974-G';
+            var latest = 'v=1975-G';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1438,7 +1411,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=1974-G').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=1975-G').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {

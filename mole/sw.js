@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v1974-G';
+const CACHE = 'mole-game-v1975-G';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -326,8 +326,12 @@ const SHELL = [
   './assets/home3d/islands/islands-walk.json',
   './assets/home3d/islands/smoke_puff.glb',
   './assets/home3d/islands/island_west_volcano.glb',
-  './assets/result/hero-jump-v1732.webp',
-  './assets/result/hero-sad.webp',
+  './assets/result/mole-result-medal.webp',
+  './assets/result/mole-result-fireworks.webp',
+  './assets/result/mole-result-trophy.webp',
+  './assets/result/mole-result-hourglass.webp',
+  './assets/result/mole-result-star.webp',
+  './assets/result/mole-result-flag.webp',
   './assets/ui-approved-v1509/shop-tab-sword.png',
   './assets/ui-approved-v1509/shop-tab-skill-orb.png',
   './assets/skill-tab-layers-20261030/hand-2x.png',

@@ -520,10 +520,14 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
      const camera=M.camera((canvas.width||540)/(canvas.height||960)),u=M.project(camera.vp,pos)[0];
      gl.uniform2f(U.bombEdge,2*u-1,.032*M.edgeWeight(u));
     }
+    // Keep Kraken ships in front of overlapping tentacles, with depth testing within each model.
+    const krakenShip=kind==='ship';
+    if(krakenShip)gl.depthRange(0,.92);
     for(const p of parts){let local=p.world;if(kind==='rocket'&&/flame/i.test(p.materialName)){const pulse=.88+.18*Math.sin(time*31)+.08*Math.sin(time*47);local=R.multiply(R.transform({translation:[0,-.6,0]}),R.multiply(R.transform({scale:[1,pulse,1]}),R.multiply(R.transform({translation:[0,.6,0]}),local)));}const variant=flight?.variant??0;
     const moss=kind==='ship'&&!submarineSurface(variant)&&(variant===0||p.materialName==='boss_hull');
     const role=moss?(variant===0?9:variant===4?10:8):/flame/i.test(p.materialName)?0:7;
     const originalWeaponColor=kind==='ship'&&/(?:sub_msl|missile|rocket)/i.test(p.materialName||'');draw(p.mesh,R.multiply(world,local),p.color,null,p.texture,role,p.materialName==='boss_flag'?20:kind==='ship'&&!originalWeaponColor?submarineSurface(variant):0,moss?p.world:null);}
+    if(krakenShip)gl.depthRange(0,1);
     if(kind==='bomb')gl.uniform2f(U.bombEdge,0,0);
     if(flashing)flash(0);
    }
@@ -803,7 +807,11 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     }
     // Draw the flash first so the recoiling barrel and its lip can cover it.
     if(shotEffect?.flashAge>=0)muzzleFx(muzzleWorld,camera,w,h,shotEffect.flashAge);
-    if(drop)gl.uniform4fv(U.groundPlane,[0,1,0,-((cannonOrigin||cannonStart())[1]-.05)]);
+    if(drop){
+     // The ice and its rim stay behind the cannon, while the ground plane still hides its submerged half.
+     gl.clear(gl.DEPTH_BUFFER_BIT);
+     gl.uniform4fv(U.groundPlane,[0,1,0,-((cannonOrigin||cannonStart())[1]-.05)]);
+    }
     const enhancement=Math.max(0,Math.min(5,state?.cannonEnhancementLevel||0));
     const outline=outlineAvailable&&enhancement>0;
     gl.uniform1f(U.nightGlow,nightG);

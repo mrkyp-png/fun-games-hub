@@ -778,7 +778,7 @@
   // 새로 계산해 넣는 방식으로 변경(안전, 검증된 렌더 경로).
   // reversed=true(10라운드 완주 결과화면 전환용) — 색 역할이 뒤바뀜: 분홍이 천천히 먼저
   // 보이고, 노랑이 빠르게 따라잡아 앞질러서 최종 단색이 노랑이 된다.
-  let winFxTimer = null; // 승리 화면 불꽃놀이 반복 스폰 — 화면 전환(닫힘) 시 clearInterval
+
   let nextRoundTimer = 0;
   let curtainPatternGen = 0;
   function restartCurtainPattern(overlay, reversed, duration) {
@@ -1469,7 +1469,7 @@
       document.getElementById('game-screen').classList.remove('gs-rush');
       document.querySelectorAll('#mole-board [class^="hit-fx-"], .fx-top, .hit-fx-smoke--top').forEach(el => el.remove());
     }
-    document.getElementById('game-screen').classList.remove('gs-order'); orderCleanup(); // V1722 C: '순서대로 잡아라' 상태창·창 정리
+    document.getElementById('game-screen').classList.remove('gs-order');
     clearTimeout(nextRoundTimer); nextRoundTimer = 0;
     document.getElementById('game-screen').classList.remove('gs-intro');
     sessionGen++; // 진행 중이던 카운트다운/자동진행 타이머 무효화
@@ -1503,19 +1503,7 @@
     // playScreenBgm('home') 은 매번 호출 시 다음 곡으로 넘어가버려서, 안 건드리면 원래
     // 이어질 곡이 화면 전환마다 계속 스킵되는 문제였음(사용자 지정 — 브금은 화면 전환과 무관하게 유지).
     if (!(opts && opts.deferBgm) && (leavingMoleGame || !/\/bgm-home-\d/.test(currentBgm))) playScreenBgm('home');
-    const go = document.getElementById('gameover-overlay');
-    go.hidden = true; go.classList.remove('is-win', 'is-lose', 'is-sliding');
-    hideWinChoice(); // V1715 C: 성공 팝업도 닫음
-    const cf = go.querySelector('.go-confetti'); if (cf) cf.innerHTML = '';
-    const fwc = go.querySelector('.go-fireworks'); if (fwc) fwc.innerHTML = '';
-    const spc = go.querySelector('.go-starpop'); if (spc) spc.innerHTML = '';
-    go.classList.remove('win-fx-rays', 'win-fx-starpop');
-    go.classList.remove('fail-fx-1', 'fail-fx-3', 'fail-fx-4', 'fail-fx-8');
-    ['fail-dust-layer', 'fail-heart-layer', 'fail-ash-layer'].forEach((cls) => {
-      const el = go.querySelector('.' + cls);
-      if (el) el.innerHTML = '';
-    });
-    if (winFxTimer) { clearInterval(winFxTimer); winFxTimer = null; }
+    hideMoleResult();
     const rsh = document.getElementById('result-swipe-hint');
     if (rsh) { rsh.hidden = true; rsh.classList.remove('is-on'); }
     const ncp = document.getElementById('next-chapter-panel');
@@ -1647,7 +1635,7 @@
     resetHot();
 
     // 진입 경로별 설명 처리는 beginGame()에서 결정한다.
-    document.getElementById('gameover-overlay').hidden = true;
+    hideMoleResult();
     document.getElementById('game-screen').classList.remove('is-start');
     const foldHinge = document.getElementById('fold-hinge');
     if (foldHinge) foldHinge.style.visibility = 'hidden';
@@ -3271,171 +3259,60 @@
       localStorage.setItem('mole.history', JSON.stringify(hist));
     } catch (e) { /* localStorage 불가 환경 무시 */ }
 
-    // 10라운드 완주 + 목표 달성 = 승리(축하 연출 계속) / 아니면 실패(실패 연출).
-    // 두 경우 다 아래 버튼은 "다시하기" 하나 (누르면 홈 화면).
     const win = reason === 'done' && prog.passed;
-    // Save the next unlocked position; after the success celebration, return to
-    // the plaza arcade machine automatically (V1621 C: round map removed) without starting another game.
     const next = win ? MG.Progress.nextRound(chapter, light) : null;
     if (next) {
-      // Persist the next waiting position without changing the completed result UI.
       localStorage.setItem('mole.difficulty', next.light);
       setChapter(next.chapter);
     }
-    showResultOverlay(win, I18N.t('mole.result.scoreVs', { n: total.toLocaleString(), t: prog.target.toLocaleString() }), () => showWinChoice(!!next));
-  }
-  // V1722 C: 결과 화면 연출(내용 그대로) — '순서대로 잡아라'도 같은 화면을 쓰도록 finishFromRound 에서 꺼냄. onWinChoice = 성공 5초 뒤 창
-  function showResultOverlay(win, scoreText, onWinChoice) {
-    const ov = document.getElementById('gameover-overlay');
-    ov.classList.toggle('is-win', win);
-    ov.classList.toggle('is-lose', !win);
-
-    // 축하 색종이+반짝이 / 실패 빗줄기 — 글자·하마가 중앙에 다 날아온(fly-in 0.4s) 뒤에 채운다.
-    const conf = ov.querySelector('.go-confetti');
-    conf.innerHTML = '';
-    const fw = ov.querySelector('.go-fireworks'); // 색종이와 별개 레이어(하마 위로 겹쳐도 됨)
-    fw.innerHTML = '';
-    // 실패 추가 연출 4종(사용자 지정) — 이전 라운드에서 붙은 클래스·파편 정리.
-    ov.classList.remove('fail-fx-1', 'fail-fx-3', 'fail-fx-4', 'fail-fx-8');
-    ['fail-dust-layer', 'fail-heart-layer', 'fail-ash-layer'].forEach((cls) => {
-      const el = ov.querySelector('.' + cls);
-      if (el) el.innerHTML = '';
+    showMoleResult(win, total, coins, () => {
+      if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
+      localStorage.setItem('mole.difficulty', light);
+      setChapter(chapter);
+      currentDiff = light;
+      applyDiffClass(light);
+      setHammerLayerVisible(true);
+      setNavLock(true);
+      playScreenBgm('game');
+      startRound({ fresh: true, direct: true });
     });
+  }
 
-    const hippo = document.getElementById('gameover-hippo');
-    // V1714 C 사용자: 성공 = 모히칸 두더지(게임 3D)가 웃으며 펄펄 뜀(움직이는 그림), 위 글자 SUCCESS. 실패는 기존 하마 그대로
-    // V1721 C 사용자: 실패 = 모히칸 두더지가 고개를 푹 숙임(한 번 재생 후 멈춤). 같은 그림을 다시 보여 줘도 처음부터 재생되게 주소에 시각을 붙임
-    // V1726 C 사용자: 성공 화면에 지난번 실패 그림(고개 숙인 두더지)이 잠깐 보이던 것 — 새 그림이 준비될 때까지 숨김
-    hippo.style.visibility = 'hidden';
-    hippo.src = win ? 'assets/result/hero-jump-v1732.webp' /* V1732 C 사용자: 점프 높이 절반 */ : 'assets/result/hero-sad.webp?v=1721&t=' + Date.now();
-    { const want = hippo.src, show = () => { if (hippo.src === want) hippo.style.visibility = ''; };
-      if (hippo.decode) hippo.decode().then(show, show); else hippo.onload = show;
-      setTimeout(show, 1500); } // 그래도 늦으면 1.5초 뒤엔 보여 줌
-    hippo.classList.add('go-hero');
-
-    document.getElementById('gameover-reason').textContent =
-      win ? I18N.t('mole.result.success') : I18N.t('mole.result.fail'); // V1729 C 사용자: 성공·실패 둘 다 게임 언어대로(한국어 성공·실패 / 영어 Success·Fail)
-    document.getElementById('gameover-score').textContent = scoreText;
-    // 버튼 없음 — 성공/실패 둘 다 좌상단 ⊞ 로 홈. (광고는 유저 피로도 때문에 뺌.)
-
-    // 커튼 오버레이는 결과 카드로 교체 (둘 다 z-index 10, ri 가 DOM 상 뒤라 안 치우면 위를 덮음).
+  const RESULT_ART = {
+    success: ['medal', 'fireworks', 'trophy'],
+    failure: ['hourglass', 'star', 'flag']
+  };
+  function hideMoleResult() {
+    const overlay = document.getElementById('gameover-overlay');
+    overlay.hidden = true;
+    overlay.querySelector('.ppc-celebration')?.remove();
+    overlay.querySelector('.ppc-dialog').replaceChildren();
+  }
+  function showMoleResult(win, score, coins, retry) {
+    const overlay = document.getElementById('gameover-overlay');
+    const dialog = overlay.querySelector('.ppc-dialog');
+    const pool = win ? RESULT_ART.success : RESULT_ART.failure;
+    const art = pool[Math.floor(Math.random() * pool.length)];
+    const source = 'assets/result/mole-result-' + art + '.webp';
+    const t = (ko, en) => I18N.lang === 'ko' ? ko : en;
+    const title = I18N.t(win ? 'mole.result.success' : 'mole.result.fail');
+    const back = () => {
+      hideMoleResult();
+      const enter = () => showStartScreenNow({ skipFlash: true });
+      if (MG.ShapeTransition) MG.ShapeTransition.run(1, enter); else enter();
+    };
+    const buttons = [[t('다시하기', 'Retry'), retry], [t('광장 복귀', 'Back to plaza'), back]];
     document.getElementById('round-intro-overlay').hidden = true;
     setHammerLayerVisible(false);
-    ov.classList.remove('is-sliding');
-    ov.hidden = false;
-    // 하마 세로 크기 = 보드 높이의 40% (포즈마다 종횡비가 달라서 vh/% CSS 로는 머리가 잘렸음).
-    hippo.style.maxHeight = Math.round(ov.clientHeight * (win ? 0.75 : 0.6)) + 'px'; // V1719 C 사용자: 성공 두더지 1.5배 / V1721 C: 실패 두더지도 같은 크기 // V1714 C: 성공 두더지는 조금 더 크게
-
-    setTimeout(() => {
-      if (win) {
-        // 방사광선 / 별팝 중 매번 랜덤 1개(사용자 지정) — 색종이+불꽃놀이는 항상 같이 나온다.
-        ov.classList.remove('win-fx-rays', 'win-fx-starpop');
-        const starpop = ov.querySelector('.go-starpop');
-        starpop.innerHTML = '';
-        { // V1716 C 사용자: 무지개 색 삭제 — 흰 빛줄기만 도는 광선 + 별 터짐(매번 둘 다)
-          ov.classList.add('win-fx-rays');
-
-          ov.classList.add('win-fx-starpop');
-          const N = 40;
-          for (let i = 0; i < N; i++) {
-            const ang = (i / N) * Math.PI * 2 + (Math.random() * 0.2 - 0.1);
-            const spd = 55 + Math.random() * 100;
-            const s = document.createElement('i'); // clip-path 별 도형(CSS) — 텍스트 필요 없음
-            s.style.setProperty('--dx', (Math.cos(ang) * spd).toFixed(0) + 'px');
-            // 아래로 중력 편향(사용자 지정 후보: "중심에서 별 파편 방사" + 낙하).
-            s.style.setProperty('--dy', (Math.sin(ang) * spd + 40 + Math.random() * 40).toFixed(0) + 'px');
-            s.style.setProperty('--rot', (Math.random() * 360 - 180) + 'deg');
-            s.style.animationDelay = (Math.random() * 0.15) + 's';
-            starpop.appendChild(s);
-          }
-        }
-        // 성공 = 기존 색종이 낙하 + 불꽃놀이(사용자 지정, result-fx-compare.html 후보 3번) 동시 표시 —
-        // 색종이를 빼는 게 아니라 불꽃놀이를 추가하는 것(사용자 정정).
-        const nConf = 150;
-        for (let k = 0; k < nConf; k++) {
-          const p = document.createElement('i');
-          p.style.left = (Math.random() * 100) + '%';
-          p.style.setProperty('--h', String(Math.round(Math.random() * 360)));
-          p.style.animationDelay = (Math.random() * 2.8) + 's';
-          p.style.animationDuration = (2.4 + Math.random() * 1.8) + 's';
-          conf.appendChild(p);
-        }
-        // 방사형으로 터지는 파편(각 파편은 --dx/--dy 로 방향·거리를 받음), 보드 전체 영역에서
-        // 랜덤 지점에 계속 터짐 — 화면이 닫힐 때까지 반복(사용자 지정), 파편 수는 5배 증량.
-        if (winFxTimer) clearInterval(winFxTimer);
-        const N = 130; // 기존 26 의 5배
-        const spawnBurst = () => {
-          const ox = Math.random() * 100, oy = Math.random() * 100; // 보드 전체(사용자 지정: "게임보드에 전체적으로")
-          const hue = Math.random() * 360;
-          const pieces = [];
-          for (let i = 0; i < N; i++) {
-            const ang = (i / N) * Math.PI * 2 + Math.random() * 0.3;
-            const dist = 70 + Math.random() * 90;
-            const p = document.createElement('i');
-            p.className = 'go-spark';
-            p.style.left = ox + '%'; p.style.top = oy + '%';
-            p.style.setProperty('--h', String(Math.round(hue + (Math.random() * 40 - 20))));
-            p.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(0) + 'px');
-            p.style.setProperty('--dy', (Math.sin(ang) * dist).toFixed(0) + 'px');
-            fw.appendChild(p);
-            pieces.push(p);
-          }
-          // 애니메이션(0.9s) 다 끝난 파편은 정리 — 계속 반복이라 안 지우면 DOM 이 무한히 쌓임.
-          setTimeout(() => pieces.forEach((p) => p.remove()), 950);
-        };
-        spawnBurst();
-        winFxTimer = setInterval(spawnBurst, 260);
-      } else {
-        // 실패 빗줄기 3배 증량(사용자 지정) — 그대로 유지.
-        const n = 600;
-        for (let k = 0; k < n; k++) {
-          const p = document.createElement('i');
-          p.style.left = (Math.random() * 100) + '%';
-          p.style.animationDelay = (Math.random() * 2.8) + 's';
-          p.style.animationDuration = (2.4 + Math.random() * 1.8) + 's';
-          conf.appendChild(p);
-        }
-        // 실패 추가 연출 4종(사용자 지정, fail-fx-more.html 후보 1/3/4/8) 중 매번 랜덤 1개 —
-        // 빗줄기는 그대로 두고 이 위에 얹힌다.
-        const FAIL_FX = ['fail-fx-1', 'fail-fx-3', 'fail-fx-4', 'fail-fx-8'];
-        const pick = FAIL_FX[Math.floor(Math.random() * FAIL_FX.length)];
-        ov.classList.add(pick);
-        if (pick === 'fail-fx-3') {
-          const dustLayer = ov.querySelector('.fail-dust-layer');
-          for (let i = 0; i < 16; i++) {
-            const d = document.createElement('i');
-            const ang = Math.random() * Math.PI * 2, dist = 30 + Math.random() * 50;
-            d.style.setProperty('--dx', (Math.cos(ang) * dist).toFixed(0) + 'px');
-            d.style.setProperty('--dy', (Math.sin(ang) * dist).toFixed(0) + 'px');
-            dustLayer.appendChild(d);
-          }
-        } else if (pick === 'fail-fx-4') {
-          const heartLayer = ov.querySelector('.fail-heart-layer');
-          for (let i = 0; i < 14; i++) {
-            const h = document.createElement('i');
-            h.textContent = '💔';
-            h.style.left = (Math.random() * 90) + '%';
-            h.style.top = '-8%';
-            h.style.animationDuration = (0.9 + Math.random() * 0.6) + 's';
-            h.style.animationDelay = (0.3 + Math.random() * 0.5) + 's';
-            h.style.setProperty('--rot', (Math.random() * 360 - 180) + 'deg');
-            heartLayer.appendChild(h);
-          }
-        } else if (pick === 'fail-fx-8') {
-          const ashLayer = ov.querySelector('.fail-ash-layer');
-          for (let i = 0; i < 30; i++) {
-            const a = document.createElement('i');
-            a.style.left = (Math.random() * 100) + '%';
-            a.style.setProperty('--sway', (Math.random() * 40 - 20).toFixed(0) + 'px');
-            a.style.animationDuration = (1.6 + Math.random() * 1.2) + 's';
-            a.style.animationDelay = (Math.random() * 0.6) + 's';
-            ashLayer.appendChild(a);
-          }
-        }
-      }
-    }, 400); // 글자·하마 fly-in(0.4s) 끝난 뒤
-    // V1715 C 사용자: 성공 화면은 계속 보여 줌(자동으로 광장에 안 돌아감). 5초 뒤 버튼판 위쪽에 [홈 복귀][다음 라운드] 창
-    if (win) { const gen = sessionGen; setTimeout(() => { if (gen === sessionGen && !ov.hidden && ov.classList.contains('is-win')) onWinChoice(); }, 5000); }
+    overlay.setAttribute('aria-label', title);
+    dialog.dataset.art = art;
+    MG.PangCannon.paintResult(dialog, { title, score: score.toLocaleString(), coins: coins.toLocaleString(), win, source, buttons, t },
+      (action) => { if (!overlay.hidden) action(); });
+    overlay.hidden = false;
+    if (win) {
+      const celebration = MG.PangCannon.createCelebration();
+      if (celebration) overlay.appendChild(celebration);
+    }
   }
   // ---------- 순서대로 잡아라 (V1722 C) ----------
   // 규칙·제시어·판정은 order-game.js, 여기는 화면 연결만. 기존 게임판·버튼판·두더지·뿅망치·결과 화면을 그대로 씀.
@@ -3471,7 +3348,7 @@
     if (state && state.holeLayer) state.holeLayer.clear();
     if (state && state.laneHammer) state.laneHammer.clear();
     resetHot();
-    document.getElementById('gameover-overlay').hidden = true;
+    hideMoleResult();
     document.getElementById('game-screen').classList.remove('is-start');
     const foldHinge = document.getElementById('fold-hinge');
     if (foldHinge) foldHinge.style.visibility = 'hidden';
@@ -3602,76 +3479,13 @@
     sharedPopElements.clear();
     resetHot();
     setNavLock(false);
-    const o = state.order, s = o.stats, rec = MG.OrderGame.record(o.round, s.score), ko = orderLang() === 'ko';
-    const win = rec.passed; // 목표 점수 달성 = 성공
-    showResultOverlay(win, '', () => showOrderChoice(o.round)); // 점수는 아래 기록 표에(겹침 방지)
-    const scoreLine = s.score.toLocaleString() + ' / ' + rec.target.toLocaleString();
-    const ov = document.getElementById('gameover-overlay');
-    orderCleanup();
-    const box = document.createElement('div'); box.id = 'order-result';
-    const rows = ko
-      ? [['ROUND ' + o.round + ' 점수 / 목표', scoreLine], ['성공 미션', s.missions], ['정답', s.hits], ['오답', s.wrong + s.goodHits], ['최고 점수', rec.best.toLocaleString() + (rec.newBest ? ' NEW' : '')]]
-      : [['ROUND ' + o.round + ' score / goal', scoreLine], ['Missions', s.missions], ['Correct', s.hits], ['Wrong', s.wrong + s.goodHits], ['Best', rec.best.toLocaleString() + (rec.newBest ? ' NEW' : '')]];
-    const unlock = o.round >= MG.OrderGame.MAX_ROUND ? '' : rec.unlockedNext ? (ko ? '🔓 ROUND ' + (o.round + 1) + ' 해금!' : '🔓 ROUND ' + (o.round + 1) + ' unlocked!')
-      : MG.OrderGame.load().unlocked > o.round ? '' /* V1729 C 사용자: 'ROUND N 열림' 삭제 */ : (ko ? '🔒 ' + rec.target.toLocaleString() + '점이면 다음 라운드' : '🔒 ' + rec.target.toLocaleString() + ' pts for next round');
-    box.innerHTML = rows.map(([k, v]) => '<span><i>' + k + '</i><b>' + v + '</b></span>').join('') + (unlock ? '<em>' + unlock + '</em>' : '');
-    orderResultBox = box; // V1729 C 사용자: 기록 표는 따로 띄우지 않고 아래 선택 창([홈][다시][다음]) 안에 합침
-    if (!win) { const gen = sessionGen; setTimeout(() => { if (gen === sessionGen && !ov.hidden) showOrderChoice(o.round); }, 3000); } // 실패도 3초 뒤 [홈 복귀][다시 하기]
-  }
-  let orderResultBox = null;
-  function orderCleanup() { ['order-result'].forEach((id) => { const el = document.getElementById(id); if (el) el.remove(); }); }
-  function showOrderChoice(round) {
-    hideWinChoice();
-    const ko = orderLang() === 'ko', bar = document.getElementById('lane-button-bar'), gs = document.getElementById('game-screen');
-    const canNext = round < MG.OrderGame.MAX_ROUND && MG.OrderGame.load().unlocked > round;
-    const p = document.createElement('div'); p.id = 'win-choice'; p.className = 'wc-order';
-    p.innerHTML = '<button type="button" class="wc-btn wc-home">' + (ko ? '홈 복귀' : 'Home') + '</button><button type="button" class="wc-btn wc-retry">' + (ko ? '다시 하기' : 'Retry') + '</button>' +
-      (canNext ? '<button type="button" class="wc-btn wc-next">' + (ko ? '다음 라운드' : 'Next') + '</button>' : '');
-    if (orderResultBox) p.prepend(orderResultBox);
-    gs.appendChild(p);
-    if (bar) { const r = bar.getBoundingClientRect(), g = gs.getBoundingClientRect(); p.style.top = Math.round(r.top - g.top - 80) + 'px'; } // V1730 C 사용자: 1번 — 버튼판 위끝보다 80px 위(성공 두더지 발 바로 아래, 두더지 안 가림)
-    p.querySelector('.wc-home').addEventListener('click', () => {
-      hideWinChoice();
-      const enter = () => showStartScreenNow({ skipFlash: true });
-      if (MG.ShapeTransition) MG.ShapeTransition.run(1, enter); else enter();
-    });
-    const again = (n) => {
-      hideWinChoice(); orderCleanup();
-      const go = document.getElementById('gameover-overlay');
-      go.hidden = true; go.classList.remove('is-win', 'is-lose', 'is-sliding', 'win-fx-rays', 'win-fx-starpop', 'fail-fx-1', 'fail-fx-3', 'fail-fx-4', 'fail-fx-8');
-      ['.go-confetti', '.go-fireworks', '.go-starpop', '.fail-dust-layer', '.fail-heart-layer', '.fail-ash-layer'].forEach((sel) => { const el = go.querySelector(sel); if (el) el.innerHTML = ''; });
-      if (winFxTimer) { clearInterval(winFxTimer); winFxTimer = null; }
+    const round = state.order.round, score = state.order.stats.score;
+    const record = MG.OrderGame.record(round, score);
+    showMoleResult(record.passed, score, 0, () => {
       setHammerLayerVisible(true);
-      setNavLock(true); playScreenBgm('game');
-      startOrderRound(n);
-    };
-    p.querySelector('.wc-retry').addEventListener('click', () => again(round));
-    if (canNext) p.querySelector('.wc-next').addEventListener('click', () => again(round + 1));
-  }
-  // 광장 게임기 네 번째 버튼 → 라운드 선택 창(1~8, 잠긴 라운드는 앞 라운드 목표 점수 표시)
-  function hideWinChoice() { const p = document.getElementById('win-choice'); if (p) p.remove(); }
-  function showWinChoice(hasNext) {
-    hideWinChoice();
-    const ko = I18N.lang === 'ko', bar = document.getElementById('lane-button-bar'), gs = document.getElementById('game-screen');
-    const p = document.createElement('div'); p.id = 'win-choice';
-    p.innerHTML = '<button type="button" class="wc-btn wc-home">' + (ko ? '홈 복귀' : 'Home') + '</button>' + (hasNext ? '<button type="button" class="wc-btn wc-next">' + (ko ? '다음 라운드' : 'Next round') + '</button>' : ''); // 다음 라운드가 없으면 홈 복귀만
-    (gs || document.body).appendChild(p);
-    if (bar) { const r = bar.getBoundingClientRect(), g = (gs || document.body).getBoundingClientRect(); p.style.top = Math.round(r.top - g.top - p.offsetHeight / 2) + 'px'; } // V1717 C 사용자: 게임판·버튼판 경계선에 걸쳐 경계 가림
-    p.querySelector('.wc-home').addEventListener('click', () => {
-      hideWinChoice();
-      const enter = () => showStartScreenNow({ skipFlash: true });
-      if (MG.ShapeTransition) MG.ShapeTransition.run(1, enter); else enter();
-    });
-    if (hasNext) p.querySelector('.wc-next').addEventListener('click', () => {
-      hideWinChoice();
-      if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
-      const go = document.getElementById('gameover-overlay');
-      go.hidden = true; go.classList.remove('is-win', 'is-lose', 'is-sliding', 'win-fx-rays', 'win-fx-starpop');
-      ['.go-confetti', '.go-fireworks', '.go-starpop'].forEach((s) => { const el = go.querySelector(s); if (el) el.innerHTML = ''; });
-      if (winFxTimer) { clearInterval(winFxTimer); winFxTimer = null; }
-      setNavLock(true); playScreenBgm('game');
-      currentDiff = currentDifficulty(); applyDiffClass(currentDiff);
-      startRound({ fresh: true, direct: true }); // 다음 라운드(성공 때 이미 다음 칸으로 저장됨)
+      setNavLock(true);
+      playScreenBgm('game');
+      startOrderRound(round);
     });
   }
 
@@ -3848,7 +3662,7 @@
       // 피버타임 중 홈으로 나가면 보드/버튼보드가 교차된 채로 남아 위=전광판/아래=홈화면처럼
       // 화면이 깨졌다(사용자 보고) — 피버타임(진입~퇴장 연출 전부 끝날 때까지) 동안은 비활성화.
       if (state && state.feverEventActive) return;
-      // 결과 화면에선 = 곧장 홈으로 (다시하기 버튼 없앰 — 중복).
+      // 결과 화면에서도 홈 아이콘은 곧장 홈으로 돌아간다.
       if (!document.getElementById('gameover-overlay').hidden) { showStartScreen({ retry: true, originEl: e.currentTarget }); return; }
       if (document.getElementById('game-screen').classList.contains('is-start')) return;
       showStartScreen();

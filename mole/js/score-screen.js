@@ -165,7 +165,7 @@
         if (note) note.textContent = lock ? T('mole.rp.lock.need', { title: lock.needTitle }) : '';
         if (note) note.hidden = !lock;
       });
-      el.querySelector('[data-sr-rule]').textContent = view.game === 'cannon' ? (root.FGH.I18N.lang === 'ko' ? '팡팡캐논 랭킹은 최고 점수를 기준으로 합니다!' : 'Pang Cannon ranks by best score!') : T(r ? 'mole.score.ruleRp' : 'mole.score.rule');
+      el.querySelector('[data-sr-rule]').textContent = view.game === 'cannon' ? (root.FGH.I18N.lang === 'ko' ? '클리어한 라운드가 높을수록 앞서고, 같으면 클리어 점수로 비교합니다.' : 'Highest cleared round first, then score at clear.') : T(r ? 'mole.score.ruleRp' : 'mole.score.rule');
       fitInfoLine();
       if (r && !list) {
         var song = rpSongs()[view.song];
@@ -216,14 +216,13 @@
       var norm = function (e) { return { playerName: e.playerName, avatar: e.avatar, pill: rpPill(e), cls: DIFF_CLASS[e.diff], score: e.score, isMe: e.isMe }; };
       return { sorted: t.all.map(norm), mine: me ? norm(me) : null, mineName: T('mole.pad.gameRhythm') + ' ' + T(view.type === 'B' ? 'mole.score.neon' : 'mole.score.beach') };
     }
-    // V1778 C 사용자: 팡팡캐논 탭 — 기록 = PangCannonStore(최고 점수·도달 라운드), 서버 랭킹 'pang_cannon'
     function cannonBoard() {
-      var rec = null; try { rec = MG.PangCannonStore && MG.PangCannonStore.records(); } catch (e) { rec = null; }
-      var best = rec && rec.best, all = RankingSource.top('pang_cannon').slice();
-      if (best) all.push({ playerName: myName(), avatar: myAvatar(), round: best.round, score: best.score, isMe: true });
-      var norm = function (e) { return { playerName: e.playerName, avatar: e.avatar, pill: 'R' + (e.round || 1), cls: 'mid', score: e.score || 0, isMe: e.isMe }; };
-      all.sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
-      return { sorted: all.map(norm), mine: best ? norm({ round: best.round, score: best.score }) : null, mineName: '팡팡캐논' };
+      var store = MG.PangCannonStore, best = null;
+      try { best = store && store.bestClear(); } catch (e) { best = null; }
+      var all = RankingSource.top('pang_cannon').slice();
+      if (best) all.push(Object.assign({}, best, {playerName:myName(), avatar:myAvatar(), isMe:true}));
+      var norm = function (e) { return { playerName:e.playerName, avatar:e.avatar, pill:'R'+e.clearedRound, cls:'mid', score:e.clearedScore, isMe:e.isMe }; };
+      return {sorted:store ? store.rankClears(all).map(norm) : [], mine:best ? norm(best) : null, mineName:'팡팡캐논'};
     }
     function render() {
       var board = view.game === 'rhythm' ? rhythmBoard() : view.game === 'cannon' ? cannonBoard() : moleBoard(), me = board.mine;
