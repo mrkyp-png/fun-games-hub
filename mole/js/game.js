@@ -779,7 +779,6 @@
   // reversed=true(10라운드 완주 결과화면 전환용) — 색 역할이 뒤바뀜: 분홍이 천천히 먼저
   // 보이고, 노랑이 빠르게 따라잡아 앞질러서 최종 단색이 노랑이 된다.
 
-  let nextRoundTimer = 0;
   let curtainPatternGen = 0;
   function restartCurtainPattern(overlay, reversed, duration) {
     const curtains = overlay.querySelectorAll('.ri-curtain');
@@ -1470,7 +1469,6 @@
       document.querySelectorAll('#mole-board [class^="hit-fx-"], .fx-top, .hit-fx-smoke--top').forEach(el => el.remove());
     }
     document.getElementById('game-screen').classList.remove('gs-order');
-    clearTimeout(nextRoundTimer); nextRoundTimer = 0;
     document.getElementById('game-screen').classList.remove('gs-intro');
     sessionGen++; // 진행 중이던 카운트다운/자동진행 타이머 무효화
     gameStarting = false;
@@ -1504,10 +1502,6 @@
     // 이어질 곡이 화면 전환마다 계속 스킵되는 문제였음(사용자 지정 — 브금은 화면 전환과 무관하게 유지).
     if (!(opts && opts.deferBgm) && (leavingMoleGame || !/\/bgm-home-\d/.test(currentBgm))) playScreenBgm('home');
     hideMoleResult();
-    const rsh = document.getElementById('result-swipe-hint');
-    if (rsh) { rsh.hidden = true; rsh.classList.remove('is-on'); }
-    const ncp = document.getElementById('next-chapter-panel');
-    ncp.hidden = true; ncp.classList.remove('is-in');
     const ri = document.getElementById('round-intro-overlay');
     ri.hidden = true; ri.classList.remove('is-opening', 'is-bye');
     const byeEl = document.getElementById('bye-msg');
@@ -3182,20 +3176,7 @@
   // ---------- 라운드 종료 → 다음 라운드 or 최종 결과 ----------
   // 챕터→라운드 재구조화(2026-09-17): 라운드(1~8) 하나 = 이제 그 자체로 완결된 세션(60초/100초).
   // 더 이상 "다음 내부 라운드로 자동 이어가기"가 없다 — 시간이 다 되면 항상 결과 화면으로.
-  function roundComplete() {
-    if (!state || state.ended) return;
-    state.ended = true; if (state.rushOn) { state.rushOn = false; setBgmRate(1); document.getElementById('game-screen')?.classList.remove('gs-rush'); } // V1710 C: 러시 끝
-    sessionGen++; // 직전 카운트다운 정리 타이머 무효화
-    if (rafId) cancelAnimationFrame(rafId);
-    if (state.laneHammer) state.laneHammer.home(); // 루프 멈추기 전 망치 대기위치로 스냅
-    if(MG.GameCannonModel)MG.GameCannonModel.releaseGPU();
-    if(MG.GameHammerModels)MG.GameHammerModels.releaseGPU();
-    if(MG.WeaponModels)MG.WeaponModels.setActiveScreen('result-screen');
-    sharedPopElements.clear();
-    resetHot();
-    clearInvincibleFx(); // 라운드 종료 시 무적 잔류 연출 정리(사용자 지정)
-    closeCurtain(() => { finishFromRound('done'); });
-  }
+  function roundComplete() { finish('done'); }
 
   // 뽕망치 레이어(보드 밖, z 높음)는 커튼 위에 뜨므로 전환/결과 동안 같이 숨긴다.
   function setHammerLayerVisible(v) {
@@ -3203,16 +3184,7 @@
     if (h) h.style.visibility = v ? '' : 'hidden';
   }
 
-  // 게임 최종 종료(10라운드 완주 또는 목숨 소진) → 커튼 닫고 cb(결과화면)로 이어짐.
-  // 색 역할을 반대로(분홍이 먼저 천천히, 노랑이 따라잡아 최종 노랑) 재생해 라운드
-  // 전환(최종 분홍)과 구분(사용자 요청) — 목숨 소진 실패도 동일하게 적용.
-  function closeCurtain(cb) {
-    // V1715 C 사용자: 게임 끝날 때 분홍 커튼 화면 삭제 — 바로 결과(뿌연 게임판 위)
-    setHammerLayerVisible(false);
-    cb();
-  }
-
-  // 목숨 소진(라운드 도중) — 지금까지 친 점수까지 반영하고 최종 결과.
+  // 반영할 점수가 확정되면 최종 결과 팝업을 바로 표시한다.
   function finish(reason) {
     if (!state || state.ended) return;
     state.ended = true; if (state.rushOn) { state.rushOn = false; setBgmRate(1); document.getElementById('game-screen')?.classList.remove('gs-rush'); } // V1710 C: 러시 끝
@@ -3225,8 +3197,7 @@
     sharedPopElements.clear();
     resetHot();
     clearInvincibleFx(); // 실패 화면도 무적 잔류 연출 정리(사용자 지정)
-    // 실패 순간 커튼이 확 닫히고 나서 결과 멘트 (사용자 요청).
-    closeCurtain(() => { finishFromRound(reason); });
+    finishFromRound(reason);
   }
 
   // 최종 결과 화면 (라운드 완주 or 목숨 소진).
@@ -3279,20 +3250,17 @@
     }));
   }
 
-  const RESULT_ART = {
-    success: ['medal', 'fireworks', 'trophy'],
-    failure: ['hourglass-wide', 'star-wide', 'flag-wide']
-  };
+  const SUCCESS_ART = ['medal-clear', 'fireworks-clear', 'trophy-clear'];
+  const FAILURE_ART = ['hourglass-wide', 'star-wide', 'flag-wide'];
   function hideMoleResult() {
     const overlay = document.getElementById('gameover-overlay');
     overlay.hidden = true;
-    overlay.querySelector('.ppc-celebration')?.remove();
     overlay.querySelector('.ppc-dialog').replaceChildren();
   }
   function showMoleResult(win, score, coins, position, action) {
     const overlay = document.getElementById('gameover-overlay');
     const dialog = overlay.querySelector('.ppc-dialog');
-    const pool = win ? RESULT_ART.success : RESULT_ART.failure;
+    const pool = win ? SUCCESS_ART : FAILURE_ART;
     const art = pool[Math.floor(Math.random() * pool.length)];
     const source = 'assets/result/mole-result-' + art + '.webp';
     const t = (ko, en) => I18N.lang === 'ko' ? ko : en;
@@ -3314,15 +3282,18 @@
     if (action) buttons.push([win ? t('다음 라운드', 'Next round') : t('다시하기', 'Retry'), action]);
     buttons.push([t('광장 복귀', 'Back to plaza'), back]);
     document.getElementById('round-intro-overlay').hidden = true;
+    document.getElementById('fever-result-overlay').hidden = true;
     setHammerLayerVisible(false);
     overlay.setAttribute('aria-label', title);
     MG.PangCannon.paintResult(dialog, { title, score: score.toLocaleString(), coins: coins.toLocaleString(), win, source, buttons, t },
       (action) => { if (!overlay.hidden) action(); });
-    overlay.hidden = false;
     if (win) {
-      const celebration = MG.PangCannon.createCelebration();
-      if (celebration) overlay.appendChild(celebration);
+      const hero = document.createElement('div');
+      hero.className = 'mole-result-hero';
+      hero.append(dialog.querySelector('h2'), dialog.querySelector('.ppc-clear-hero'));
+      dialog.prepend(hero);
     }
+    overlay.hidden = false;
   }
   // ---------- 순서대로 잡아라 (V1722 C) ----------
   // 규칙·제시어·판정은 order-game.js, 여기는 화면 연결만. 기존 게임판·버튼판·두더지·뿅망치·결과 화면을 그대로 씀.
@@ -3687,13 +3658,6 @@
       if (btn.classList.contains('rb-hit')) return; // V1364 C 사용자: 네온 게임 아래 9버튼은 물방울 버튼음 없이 — 맞히면 클랩만
       MG.HitFx.uiTap(1);
     });
-    document.getElementById('nc-back-btn').addEventListener('click', () => {
-      const panel = document.getElementById('next-chapter-panel');
-      panel.classList.remove('is-in');
-      panel.hidden = true;
-      showStartScreen();
-    });
-
     // 첫 화면 = 두더지 오빠 대화. (예외가 나도 위 배선은 이미 끝났음. 최초 진입은 플래시 없음.)
     // deferBgm: 스플래시/인트로가 화면을 덮고 있는 동안엔 홈 BGM 재생을 미룬다(사용자 지정).
     try { showStartScreen({ skipFlash: true, deferBgm: true }); } catch (e) { console.error('showStartScreen failed', e); }

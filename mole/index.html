@@ -48,12 +48,12 @@
 <script>/* V1820 C 사용자: 모양(css) 파일이 받아지지 않으면(빠지면 몇 달 전 버튼이 보임) 바로 한 번 더 받음 */document.addEventListener("error",function(e){var l=e.target;if(l&&l.tagName==="IMG"){var s=l.currentSrc||l.src;if(!s||l.dataset.retry||/^(data|blob):/.test(s))return;l.dataset.retry="1";setTimeout(function(){l.src=s+(s.indexOf("?")<0?"?":"&")+"r="+Date.now();},500);return;}if(!l||l.tagName!=="LINK"||l.rel!=="stylesheet"||l.dataset.retry)return;var n=l.cloneNode();n.dataset.retry="1";n.href=l.href+(l.href.indexOf("?")<0?"?":"&")+"r="+Date.now();l.parentNode.insertBefore(n,l.nextSibling);},true);/* V1822 C 사용자: 깨진 그림(IMG)도 0.5초 뒤 한 번 더 받음 */</script>
 <link rel="stylesheet" href="../cosmic-theme.css">
 <link rel="stylesheet" href="../common/settings.css">
-<link rel="stylesheet" href="style.css?v=1975-G">
+<link rel="stylesheet" href="style.css?v=1977-G">
 <link rel="stylesheet" href="clay-round1-local.css?v=1974-G">
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=1910-G">
 <link rel="stylesheet" href="neon-snake.css?v=1910-G">
-<link rel="stylesheet" href="pang-cannon.css?v=1976-G">
+<link rel="stylesheet" href="pang-cannon.css?v=1977-G">
 <link rel="stylesheet" href="rhythm-buttons-v1568.css?v=1910-G">
 <link rel="stylesheet" href="rhythm-type-lighting-v1569.css?v=1910-G">
 <style>
@@ -435,12 +435,6 @@
         <button type="button" id="bye-msg" class="bye-msg" hidden></button>
       </div>
 
-      <!-- 승리 화면에서 왼쪽 스와이프 시 나타나는 다음 챕터 화면 (placeholder — Phase B 대기) -->
-      <div id="next-chapter-panel" class="overlay board-panel" hidden>
-        <div class="nc-big" data-nc-label>챕터 2</div>
-        <div class="nc-sub" data-i18n="mole.chapter.soon">준비 중이에요</div>
-        <button type="button" class="nc-back" id="nc-back-btn" data-i18n="common.back">나가기</button>
-      </div>
     </div>
     <div id="gameover-overlay" class="ppc-overlay" role="dialog" aria-modal="true" hidden>
       <div class="ppc-dialog"></div>
@@ -840,18 +834,11 @@
       <div class="start-coach" data-start-coach>
         <span data-i18n="mole.start.coach">여기를 꾹 눌렀다 다시 누르면 게임을 종료할 수 있어요</span>
       </div>
-      <!-- 승리 + 다음 챕터 열림일 때: 키패드 상단(2·3번 키 위 여백)에 "왼쪽으로 밀어" 힌트.
-           보드는 overflow:hidden 이라 여기(.dialpad = position:relative)에 얹는다. -->
-      <div id="result-swipe-hint" class="result-swipe-hint" aria-hidden="true" hidden>
-        <span class="rsh-arrows" aria-hidden="true">‹‹‹</span>
-        <span class="rsh-hand" aria-hidden="true">👈</span>
-        <span class="rsh-txt" data-i18n="mole.result.swipeHint">왼쪽으로 밀어 다음 챕터로</span>
-      </div>
       <div id="lane-button-bar">
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 1976 G</div>
+        <div id="build-tag" aria-hidden="true">V 1977 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1174,7 +1161,7 @@ try {
 <script src="js/pang-cannon-controls.js?v=1910-G"></script>
 <script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=1975-G"></script>
 <script src="js/pang-cannon.js?v=1975-G"></script>
-<script src="js/game.js?v=1976-G"></script>
+<script src="js/game.js?v=1977-G"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=1910-G"></script>
 <script>
@@ -1384,7 +1371,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=1976-G';
+            var latest = 'v=1977-G';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1411,7 +1398,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=1976-G').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=1977-G').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {

@@ -743,26 +743,6 @@ body { background: var(--lm-page); }
 }
 .fever-result-btn:active { transform: translateY(3px);
   box-shadow: 0 1px 0 #1c8340, inset 0 2px 2px rgba(255,255,255,0.7), inset 0 -2px 4px rgba(0,80,35,0.45); }
-/* 승리 화면 "왼쪽으로 밀어" 힌트 — 축하 5초 뒤. 손 이모지 + 화살표가 왼쪽으로 까딱까딱. */
-/* .dialpad(position:relative) 안, 키패드 최상단 = 2·3번 키 위 여백에 얹는다. */
-.result-swipe-hint {
-  position: absolute;
-  left: 50%; top: 5px;
-  transform: translateX(-50%);
-  z-index: 8;
-  display: flex; align-items: center; gap: 6px;
-  padding: 8px 15px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.55);
-  color: #fff;
-  font-size: 0.88rem;
-  font-weight: 700;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-}
-.result-swipe-hint[hidden] { display: none !important; }
-
 /* 알리 펀치 무적(§7) 카운트다운 — 16버튼 다이얼패드 정중앙에 흰 숫자(5→1). */
 .invincible-countdown {
   position: absolute;
@@ -778,32 +758,6 @@ body { background: var(--lm-page); }
   pointer-events: none;
 }
 .invincible-countdown[hidden] { display: none !important; }
-.result-swipe-hint.is-on { animation: rsh-in 0.35s ease forwards; }
-.result-swipe-hint .rsh-hand { font-size: 1.35rem; line-height: 1; }
-.result-swipe-hint .rsh-arrows { color: #ffd54a; font-weight: 900; letter-spacing: -2px; }
-.result-swipe-hint.is-on .rsh-hand,
-.result-swipe-hint.is-on .rsh-arrows { animation: rsh-nudge 1.1s ease-in-out infinite; }
-@keyframes rsh-in { to { opacity: 1; } }
-@keyframes rsh-nudge { 0%, 100% { transform: translateX(4px); } 50% { transform: translateX(-6px); } }
-
-/* 다음 챕터 placeholder — 오른쪽에서 슬라이드 인 */
-#next-chapter-panel {
-  background: radial-gradient(circle at 50% 40%, #241a3d 0%, #0d0a24 70%);
-  flex-direction: column; gap: 10px;
-  transform: translateX(100%);
-  transition: transform 0.34s cubic-bezier(.4, 0, .3, 1);
-}
-#next-chapter-panel.is-in { transform: translateX(0); }
-
-/* 승리 → 왼쪽 스와이프: 성공 카드는 왼쪽으로(#gameover-overlay.is-sliding),
-   다음 챕터 홈 화면(#board-start)은 오른쪽에서 슬라이드 인. */
-.nc-big { color: #fff; font-size: 2.4rem; font-weight: 900; letter-spacing: 0.04em; }
-.nc-sub { color: #b7b3cf; font-weight: 700; }
-.nc-back {
-  margin-top: 14px; padding: 10px 20px; border: none; border-radius: 999px;
-  background: var(--brand); color: #fff; font-weight: 700; cursor: pointer;
-}
-
 /* 라운드 시작 카운트다운 — 매 시작마다(첫 시작·다시하기·자동 다음 라운드) 재생.
    불투명 커튼(좌/우 반쪽)이 보드를 완전히 가리고, 카운트 끝나면 커튼이 양쪽으로 확 열린다. */
 .round-intro { background: transparent; flex-direction: column; gap: 6px; overflow: hidden; }
