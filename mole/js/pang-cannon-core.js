@@ -47,7 +47,8 @@
    if(!state.hearts)phase('GAME_OVER');
    return true;
   }
-  function weaponRadius(p){return options.radiusForWeapon?options.radiusForWeapon(p):F.radius(p);}
+  const foregroundScale=options.foregroundScale||(p=>M.foregroundScale(M.camera(C.scene.aspect),p));
+  function weaponRadius(p){return (options.radiusForWeapon?.(p)??F.radius(p))*foregroundScale(p.pos);}
   // V1765 C: more boats → more weapons in the air and shorter gaps (scaled by active boats / 5).
   const fleetFactor=()=>Math.max(1,Fleet.active(state.round)/10),cap=()=>Math.round(cfg().projectileCap*fleetFactor());
   function prepareThrow(){if(state.pendingThrow||live().length>=cap())return false;const index=state.spawned;let boat=-1;for(let k=0;k<Fleet.count&&boat<0;k++){const b=(index+k)%Fleet.count;if(!state.sunk[b]&&Fleet.sample(b,state.fleetSeconds,state.round).ready)boat=b;}if(boat<0)return false;/* V1781 C: 1~2라운드 보스 = 대포배 → 폭탄만 */const bk=Fleet.bossKind(boat,state.round),kind=Fleet.isMid(boat)?'rocket':bk==='cannon'?'bomb':bk==='kraken'?'ship'/* V1785 C 사용자: 크라켄은 배를 집어 던짐 */:bk?'rocket':C.enemyWeapons[(index+Math.floor(range(0,C.enemyWeapons.length)))%C.enemyWeapons.length];if(kind==='ship'&&(live().filter(q=>q.kind==='ship').length>=1||state.fleetSeconds<(state.nextShipAt||0)))return false;if(kind==='ship')state.nextShipAt=state.fleetSeconds+5.5;/* V1786 C 사용자: 날아오는 배가 너무 많음 → 한 번에 1척, 5.5초 간격 *//* 천천히 오는 배는 한 번에 3척까지 */state.pendingThrow={boat,kind,age:0,variant:kind==='ship'?shipSequence++%shipHits.length:undefined};event('throwPrepare',{boat,kind});return true;}
@@ -71,10 +72,10 @@
   function slamIce(target){
    const [x,,z]=target,now=state.combatSeconds;
    if(z>=C.rules.holeIceFrontZ)return;
-   state.slamHoles.push({x,z,r:C.rules.holeRadius*1.3,lobes:7,amp:.13,rot:.5,stretch:1.18,born:now,until:now+2});
+   state.slamHoles.push({x,z,r:C.rules.holeRadius*1.3*foregroundScale([x,0,z]),lobes:7,amp:.13,rot:.5,stretch:1.18,born:now,until:now+2});
   }
-  function shipHole(p){const r=C.rules,big=p.variant!==0;state.holes.push({x:p.pos[0],z:Math.min(p.pos[2],r.holeIceFrontZ-1),r:(big?5.5:2.2)*range(.9,1.15),lobes:Math.floor(range(6,12)),amp:range(.08,.18),rot:range(0,Math.PI),stretch:range(.8,1.3),born:state.combatSeconds,until:state.combatSeconds+r.holeSeconds});const hh=state.holes[state.holes.length-1];if(!state.trapped&&Math.hypot(hh.x-state.cannon[0],hh.z-state.cannon[2])<hh.r){state.trapped=true;state.trappedAt=state.combatSeconds;event('cannonFall',{x:hh.x,z:hh.z});}/* V1786 C 사용자: 구멍 위 캐논은 구멍 아래로 빠져 못 움직임(하트는 배가 떨어진 것과 같이 1) */if(state.holes.length>r.holeMax)state.holes.shift();event('shipCrash',{id:p.id,variant:p.variant,pos:[...p.pos],big,r:p.visualRadius||p.radius});return false;}
-  function finishWeapon(p,intercepted,impact){if(!p.alive)return false;p.alive=false;if(!p.mini)state.processed++;if(intercepted){state.intercepts++;state.roundInterceptions++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);const bonus={3:50,5:100,10:300}[state.combo]||0,points=(p.mini?C.rules.clusterPoints:(C.proposals.interceptPoints[p.kind]||50))+bonus;state.score+=points;event('intercept',{id:p.id,kind:p.kind,variant:p.variant,points,r:p.visualRadius||p.radius,bonus,combo:state.combo,pos:[...p.pos],impact:impact?[...impact]:undefined});}else if(p.kind==='ship'&&shipHole(p)){}else if(p.kind!=='ship'/* 사용자: 막지 못한 배는 어디 떨어져도 하트 1 */&&Math.hypot(p.pos[0]-state.cannon[0],p.pos[2]-state.cannon[2])>C.rules.cannonHitRadius){state.dodges++;event('dodge',{id:p.id,kind:p.kind,pos:[...p.pos]});const r=C.rules;if(p.pos[2]<r.holeIceFrontZ){state.holes.push({x:p.pos[0],z:p.pos[2],r:(p.mini?r.holeMiniRadius:r.holeRadius)*range(.8,1.25),lobes:Math.floor(range(4,10)),amp:range(.04,.16),rot:range(0,Math.PI),stretch:range(.7,1.35),born:state.combatSeconds,until:state.combatSeconds+r.holeSeconds});if(state.holes.length>r.holeMax)state.holes.shift();}}else{state.misses++;state.roundMisses++;state.combo=0;event('miss',{id:p.id,kind:p.kind,pos:[...p.pos]});damagePlayer('projectile');}return true;}
+  function shipHole(p){const r=C.rules,big=p.variant!==0,z=Math.min(p.pos[2],r.holeIceFrontZ-1);state.holes.push({x:p.pos[0],z,r:(big?5.5:2.2)*range(.9,1.15)*foregroundScale([p.pos[0],0,z]),lobes:Math.floor(range(6,12)),amp:range(.08,.18),rot:range(0,Math.PI),stretch:range(.8,1.3),born:state.combatSeconds,until:state.combatSeconds+r.holeSeconds});const hh=state.holes[state.holes.length-1];if(!state.trapped&&Math.hypot(hh.x-state.cannon[0],hh.z-state.cannon[2])<hh.r){state.trapped=true;state.trappedAt=state.combatSeconds;event('cannonFall',{x:hh.x,z:hh.z});}/* V1786 C 사용자: 구멍 위 캐논은 구멍 아래로 빠져 못 움직임(하트는 배가 떨어진 것과 같이 1) */if(state.holes.length>r.holeMax)state.holes.shift();event('shipCrash',{id:p.id,variant:p.variant,pos:[...p.pos],big,r:p.visualRadius||p.radius});return false;}
+  function finishWeapon(p,intercepted,impact){if(!p.alive)return false;p.alive=false;if(!p.mini)state.processed++;if(intercepted){state.intercepts++;state.roundInterceptions++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);const bonus={3:50,5:100,10:300}[state.combo]||0,points=(p.mini?C.rules.clusterPoints:(C.proposals.interceptPoints[p.kind]||50))+bonus;state.score+=points;event('intercept',{id:p.id,kind:p.kind,variant:p.variant,points,r:p.visualRadius||p.radius,bonus,combo:state.combo,pos:[...p.pos],impact:impact?[...impact]:undefined});}else if(p.kind==='ship'&&shipHole(p)){}else if(p.kind!=='ship'/* 사용자: 막지 못한 배는 어디 떨어져도 하트 1 */&&Math.hypot(p.pos[0]-state.cannon[0],p.pos[2]-state.cannon[2])>C.rules.cannonHitRadius*foregroundScale(state.cannon)){state.dodges++;event('dodge',{id:p.id,kind:p.kind,pos:[...p.pos]});const r=C.rules;if(p.pos[2]<r.holeIceFrontZ){state.holes.push({x:p.pos[0],z:p.pos[2],r:(p.mini?r.holeMiniRadius:r.holeRadius)*range(.8,1.25)*foregroundScale([p.pos[0],0,p.pos[2]]),lobes:Math.floor(range(4,10)),amp:range(.04,.16),rot:range(0,Math.PI),stretch:range(.7,1.35),born:state.combatSeconds,until:state.combatSeconds+r.holeSeconds});if(state.holes.length>r.holeMax)state.holes.shift();}}else{state.misses++;state.roundMisses++;state.combo=0;event('miss',{id:p.id,kind:p.kind,pos:[...p.pos]});damagePlayer('projectile');}return true;}
   function weaponHit(shot,p,ratio){
    const end=P.lerp(p.previous,p.pos,ratio);
    if(p.kind==='ship'&&options.hitFlyingShip){
@@ -160,8 +161,13 @@
   }if(!COMBAT.has(state.phase))return;state.combatSeconds+=dt;updateFinalBossTimer();state.fleetSeconds=(state.fleetSeconds||0)+dt;if(state.victoryCinematic){krakenSinkSplash();resolve();return;}tickSkills(dt);tactics();if(state.phase==='GAME_OVER')return;for(const k in state.sunk){const i=+k;if(Fleet.isBoss(i)||Fleet.isTactic(i)||state.bossPhase||state.fleetSeconds<state.sunk[k].at+C.rules.boatRespawn)continue;delete state.sunk[k];state.boatHp[i]=C.rules.boatHp;Fleet.shifts[i]=state.fleetSeconds;}krakenSlam();if(state.phase==='GAME_OVER')return;while(state.slamHoles.length&&state.slamHoles[0].until<=state.combatSeconds)state.slamHoles.shift();if(state.holes.length&&state.holes[0].until<=state.combatSeconds)state.holes=state.holes.filter(h=>h.until>state.combatSeconds);state.hurtRemaining=Math.max(0,state.hurtRemaining-dt);state.fireRemaining=Math.max(0,state.fireRemaining-dt);state.spawnRemaining=Math.max(0,state.spawnRemaining-dt);if(state.phase==='NORMAL_COMBAT'&&!state.bossCleared&&!state.spawnRemaining&&live().length<cap())prepareThrow();advanceThrow(dt);advanceShots(dt);krakenSinkSplash();resolve();}
   function autoTarget(){const p=live().filter(p=>p.age>=(p.targetableAt??p.launchSeconds)&&!state.playerShots.some(s=>s.alive&&s.targetId===p.id)).sort((a,b)=>(a.totalSeconds-a.age)-(b.totalSeconds-b.age))[0];if(!p)return null;const lead=typeof options.playerFlightSeconds==='function'?options.playerFlightSeconds([0,2,1.8],p.pos):options.playerFlightSeconds;if(!(lead>0))return null;return{target:F.position(p,Math.min(p.totalSeconds,p.age+lead)),id:p.id};}
   const cannonTravel=()=>options.cannonTravel?.(state.cannon[1])||M.cannonTravel(M.camera(C.scene.aspect),state.cannon[1]);
-  function cannonTouchesHole(h,x,z){return Math.hypot(h.x-x,h.z-z)<h.r+C.rules.cannonBodyRadius;}
-  function cannonBlocked(x,z){return state.holes.some(h=>cannonTouchesHole(h,x,z));}
+  const cannonBodyRadius=(x,z)=>C.rules.cannonBodyRadius*foregroundScale([x,state.cannon[1],z]);
+  function cannonTouchesHole(h,x,z,radius){return Math.hypot(h.x-x,h.z-z)<h.r+radius;}
+  function cannonBlocked(x,z){
+   if(!state.holes.length)return false;
+   const radius=cannonBodyRadius(x,z);
+   return state.holes.some(h=>cannonTouchesHole(h,x,z,radius));
+  }
   function rescueCannon(){
    if(!state.trapped)return;
    state.trapped=false;
@@ -178,7 +184,10 @@
     }
    }
    if(best)[state.cannon[0],state.cannon[2]]=best;
-   else state.holes=state.holes.filter(h=>!cannonTouchesHole(h,x,z));
+   else{
+    const radius=cannonBodyRadius(x,z);
+    state.holes=state.holes.filter(h=>!cannonTouchesHole(h,x,z,radius));
+   }
   }
   function moveCannon(x,z){
    if(state.victoryCinematic||!Number.isFinite(x)||!Number.isFinite(z)||state.trapped)return false;

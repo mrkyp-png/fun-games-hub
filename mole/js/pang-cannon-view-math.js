@@ -21,6 +21,12 @@
   const wallHeight=1.02*width*(279/1170)/height;
   return {height:wallHeight,top:shore/height+.045-.82*wallHeight};
  }
+ function foregroundScale(camera,point){
+  const wall=fortressFrame(camera),start=wall.top+wall.height;
+  const v=project(camera.vp,point)[1];
+  const t=Math.max(0,Math.min(1,(v-start)/(1-start)));
+  return 1-.15*t*t*(2-t);
+ }
  function cannonTravel(camera,y){
   const wall=fortressFrame(camera);
   const clearance=2.5*C.visual.playerCannonScale;
@@ -49,5 +55,5 @@
  function aim(camera,u,v){const a=unproject(camera.inverse,[u*2-1,1-v*2,-1]),b=unproject(camera.inverse,[u*2-1,1-v*2,1]),d=sub(b,a);let t=(220-a[2])/d[2];if(d[1]<0){const ground=-a[1]/d[1];if(ground>0&&ground<t)t=ground;}return a.map((x,i)=>x+d[i]*t);}
  function project(vp,p){const v=[...p,1],o=[0,0,0,0];for(let r=0;r<4;r++)for(let c=0;c<4;c++)o[r]+=vp[c*4+r]*v[c];return[(o[0]/o[3]+1)/2,(1-o[1]/o[3])/2];}
  function ray(camera,u,v){return{from:unproject(camera.inverse,[u*2-1,1-v*2,-1]),to:aim(camera,u,v)};}
- const api={analyze,pose,camera,anchor,aim,project,ray,groundAt,fortressFrame,cannonTravel,edgeWeight,cannonEdge,correctCannonPoint};if(node)module.exports=api;else root.MoleGame.PangCannonViewMath=api;
+ const api={analyze,pose,camera,anchor,aim,project,ray,groundAt,fortressFrame,foregroundScale,cannonTravel,edgeWeight,cannonEdge,correctCannonPoint};if(node)module.exports=api;else root.MoleGame.PangCannonViewMath=api;
 })(typeof window!=='undefined'?window:globalThis);

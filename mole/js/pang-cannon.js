@@ -642,6 +642,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
     cannonBurstChance:.10+(MG.Workshop?.weaponChanceBonus?.('cannon')||0),
     cannonStart:viewer.cannonStart(),
     cannonTravel:viewer.cannonTravel,
+    foregroundScale:viewer.foregroundScale,
     playerFlightSeconds:MG.LaneCannon.FLIGHT_MS/1000,
     throwOrigin:viewer.throwOrigin?(index,time,age)=>viewer.throwOrigin(index,time,age):undefined,
     bonusShape:viewer.actorShape,

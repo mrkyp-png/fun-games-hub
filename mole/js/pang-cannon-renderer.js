@@ -358,12 +358,17 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     return age<.4?((.4-age)/.34)**2:0;
    }
    const cannonStart=()=>M.anchor((canvas.width||540)/(canvas.height||960));
+   const foregroundScale=point=>M.foregroundScale(M.camera((canvas.width||540)/(canvas.height||960)),point);
    function cannonPose(target,k=recoil()){
-    const origin=cannonOrigin||cannonStart();
-    if(!k)return M.pose(rig,target,origin,bodyYaw);
-    const dx=target[0]-origin[0],dz=target[2]-origin[2],length=Math.hypot(dx,dz)||1;
-    const distance=kickAmount*k*MG.PangCannonConfig.visual.playerCannonScale;
-    return M.pose(rig,target,[origin[0]-dx/length*distance,origin[1],origin[2]-dz/length*distance],bodyYaw);
+    const origin=cannonOrigin||cannonStart(),size=foregroundScale(origin);
+    const scaledRig={...rig,scale:rig.scale*size};
+    let anchor=origin;
+    if(k){
+     const dx=target[0]-origin[0],dz=target[2]-origin[2],length=Math.hypot(dx,dz)||1;
+     const distance=kickAmount*k*MG.PangCannonConfig.visual.playerCannonScale*size;
+     anchor=[origin[0]-dx/length*distance,origin[1],origin[2]-dz/length*distance];
+    }
+    return {...M.pose(scaledRig,target,anchor,bodyYaw),scale:scaledRig.scale};
    }
    function cannonDrop(state){
     if(!state?.trapped)return 0;
@@ -405,10 +410,10 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     const alpha=(nightG>0?.57:.45)*Math.max(0,1+drop/.38);
     if(alpha<=0)return;
     const rotation=[0,Math.sin(pose.yaw/2),0,Math.cos(pose.yaw/2)];
-    const scale=[.25*rig.scale,1,.34*rig.scale];
+    const scale=[.25*pose.scale,1,.34*pose.scale];
     gl.depthMask(false);
     const [x,y,z]=R.point(pose.body,[0,rig.offset[1],0]);
-    const body=R.transform({translation:[x,y-.04,z],rotation,scale:[1.14*rig.scale,1,1.34*rig.scale]});
+    const body=R.transform({translation:[x,y-.04,z],rotation,scale:[1.14*pose.scale,1,1.34*pose.scale]});
     draw(shadowMesh,body,[.014,.035,.088,alpha*(krakenFight?1.08:.94)]);
     for(const contact of wheelContacts){
      const [x,y,z]=R.point(chassis,contact);
@@ -694,7 +699,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     const krakenFight=!!state?.bossPhase&&Fleet.bossKind(Fleet.boss,state.round)==='kraken';
     gl.uniform4fv(U.groundPlane,[0,1,0,10000]);if(state){glow(1);for(const p of state.playerShots)if(p.alive)projectile('player',p.pos,p.radius,time,p);for(const p of state.enemyShots)if(p.alive){incomingShadow(p,krakenFight);projectile(p.kind,p.pos,p.visualRadius||p.radius,time,p,state.combatSeconds-(p.hitAt??-Infinity));if(p.fromCannon&&p.kind==='rocket'&&p.age<p.launchSeconds+.5&&p.previous)sparks(p,time);}glow(0);}
     combatEffects(state,time);
-    if(cannonOrigin&&rollOrigin)wheelRoll+=((cannonOrigin[0]-rollOrigin[0])*Math.sin(pose.yaw)+(cannonOrigin[2]-rollOrigin[2])*Math.cos(pose.yaw))/(.43*rig.scale);
+    if(cannonOrigin&&rollOrigin)wheelRoll+=((cannonOrigin[0]-rollOrigin[0])*Math.sin(pose.yaw)+(cannonOrigin[2]-rollOrigin[2])*Math.cos(pose.yaw))/(.43*pose.scale);
     rollOrigin=cannonOrigin?[...cannonOrigin]:null;
     const spinWheel=R.transform({rotation:[0,Math.sin(wheelRoll/2),0,Math.cos(wheelRoll/2)]});
     const drop=cannonDrop(state),edge=cannonProjection(pose,drop,camera);
@@ -752,7 +757,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     const muzzle=M.correctCannonPoint(camera,R.point(muzzleWorld,[0,1.34,0]),edge);
     lastAim={target,muzzle,pivot:pose.pivot,yaw:pose.yaw,pitch:pose.pitch,projectedTarget:M.project(camera.vp,target)};return lastAim;
    }
-   canvas.addEventListener('webglcontextlost',lost);return{render,dispose,weatherColliders:()=>weatherShapes,submarineLantern:index=>submarineLanterns.get(index),throwOrigin,actorShape,radiusForWeapon,hitFlyingShip,canAimAtShip,aimAtShip,playerProjectileRadius,poseForTarget:cannonPose,muzzleForShot,cannonStart,cannonTravel:y=>M.cannonTravel(M.camera((canvas.width||540)/(canvas.height||960)),y),kick,setCannon:(pos,heading)=>{steer(pos,heading);cannonOrigin=pos?[...pos]:null;},groundAt(u,v,y){return M.groundAt(M.camera((canvas.width||540)/(canvas.height||960)),u,v,y);},aimAt,shotPoint,isWaterAim,projectWorld:point=>M.project(M.camera((canvas.width||800)/(canvas.height||450)).vp,point),aim:()=>lastAim,stats:()=>({drawCalls,fleetCount:Fleet.count,boatParts:boatParts.length,weaponModels:Object.keys(weaponParts),roundOneHoleCount:arena.holes.length,approachingMoles:0,ascendingBonusTargets:false,coverRockCount:arena.rocks.length,environmentTechnique:"portrait 3D round scenes with animated beach ocean and seven themed effects",roundBackgrounds:8,activeEffects:effects.length,appearanceStyles:['bald',...AP.styles],cannonParts:cannonParts.length,moleParts:moleParts.length,gpuBuffers:buffers.length})};
+   canvas.addEventListener('webglcontextlost',lost);return{render,dispose,weatherColliders:()=>weatherShapes,submarineLantern:index=>submarineLanterns.get(index),throwOrigin,actorShape,radiusForWeapon,hitFlyingShip,canAimAtShip,aimAtShip,playerProjectileRadius,poseForTarget:cannonPose,muzzleForShot,cannonStart,foregroundScale,cannonTravel:y=>M.cannonTravel(M.camera((canvas.width||540)/(canvas.height||960)),y),kick,setCannon:(pos,heading)=>{steer(pos,heading);cannonOrigin=pos?[...pos]:null;},groundAt(u,v,y){return M.groundAt(M.camera((canvas.width||540)/(canvas.height||960)),u,v,y);},aimAt,shotPoint,isWaterAim,projectWorld:point=>M.project(M.camera((canvas.width||800)/(canvas.height||450)).vp,point),aim:()=>lastAim,stats:()=>({drawCalls,fleetCount:Fleet.count,boatParts:boatParts.length,weaponModels:Object.keys(weaponParts),roundOneHoleCount:arena.holes.length,approachingMoles:0,ascendingBonusTargets:false,coverRockCount:arena.rocks.length,environmentTechnique:"portrait 3D round scenes with animated beach ocean and seven themed effects",roundBackgrounds:8,activeEffects:effects.length,appearanceStyles:['bald',...AP.styles],cannonParts:cannonParts.length,moleParts:moleParts.length,gpuBuffers:buffers.length})};
   }catch(e){dispose();throw e;}
  }
  MG.PangCannonRenderer={create};
