@@ -3,6 +3,10 @@
  function frame(width,height,stageHeight){const scale=Math.max(width/1024,height/1536),offset=(height-1536*scale)/2,shore=offset+942*scale,horizon=Math.max(0,Math.min(shore-1,stageHeight*.37));return{width,height,horizon,shore};}
  function layout(aspect){const width=390,height=width/aspect,buttonWidth=(width-6-9)/4,buttons=buttonWidth*205/222+6,status=buttonWidth/1.55+5,dock=31+buttons+status+10,stageHeight=Math.max(height*.4,height-dock-56);return frame(width,height,stageHeight);}
  const ocean=Ocean.fragment.replace('#version 300 es','').replace('precision highp float;','').replace('uniform vec2 uSize;uniform float uTime;uniform vec3 uSun;out vec4 frag;','').replace(/void main\(\)\{\s*vec2 uv=vec2\(gl_FragCoord.x\/uSize.x,1.-gl_FragCoord.y\/uSize.y\);/,'vec4 beachOcean(vec2 uv,vec2 uSize,float uTime,vec3 uSun){').replace('frag=vec4(c,alpha);','return vec4(c,alpha);');
+ const slamHoleSlots=2,holeSlots=Config.rules.holeMax+slamHoleSlots;
+ function visibleHoles(state){
+  return [...(state?.holes||[]).slice(-Config.rules.holeMax),...(state?.slamHoles||[]).slice(-slamHoleSlots)];
+ }
  const fragment=ocean+`
 uniform vec4 beachFrame;uniform vec3 sunDirection;uniform float nightGlow;uniform vec3 nightEye;
 uniform vec3 roarView;uniform vec4 roarTiming;
@@ -52,8 +56,8 @@ vec4 nightPost(vec4 frag,bool sky){
  if(nightA.x>1.5)frag.rgb=mix(frag.rgb,vec3(1.),plazaSearchlights(p,size));
  return frag;
 }
-uniform vec4 holes[32];uniform vec4 holeShape[32];float iceHole=0.;
-vec4 cannonIce(vec2 p,vec2 size,float shore){iceHole=0.;float t=(p.y-shore)/(size.y-shore),v=${Config.scene.iceEdgeV.toFixed(6)}+(1.-${Config.scene.iceEdgeV.toFixed(6)})*t;vec4 ice=texture(image,vec2(p.x/size.x,clamp(v,0.,1.)));float a=smoothstep(0.,.97,ice.a),rim=0.,soot=0.;for(int i=0;i<32;i++){vec4 h=holes[i];if(h.z<.5)continue;vec4 s=holeShape[i];vec2 q=(p-h.xy)/h.zw;q=mat2(cos(s.z),-sin(s.z),sin(s.z),cos(s.z))*q;q.x/=s.w;float an=atan(q.y,q.x),d=length(q)+s.y*sin(an*s.x+h.x)+s.y*.5*sin(an*(s.x*2.+1.)+h.y);a*=smoothstep(.92,1.,d);iceHole=max(iceHole,1.-smoothstep(.6,1.,d));rim=max(rim,(1.-smoothstep(1.,1.22,d))*smoothstep(.92,1.,d));soot=max(soot,(1.-smoothstep(1.15,2.1,d))*smoothstep(1.,1.25,d)*(.65+.35*sin(an*13.+h.y*.1)));}vec3 c=mix(ice.rgb,vec3(.97,.99,1.),rim*.85);c=mix(c,vec3(.2,.22,.27),soot*.55);return vec4(c,a);}
+uniform vec4 holes[${holeSlots}];uniform vec4 holeShape[${holeSlots}];uniform int holeCount;float iceHole=0.;
+vec4 cannonIce(vec2 p,vec2 size,float shore){iceHole=0.;float t=(p.y-shore)/(size.y-shore),v=${Config.scene.iceEdgeV.toFixed(6)}+(1.-${Config.scene.iceEdgeV.toFixed(6)})*t;vec4 ice=texture(image,vec2(p.x/size.x,clamp(v,0.,1.)));float a=smoothstep(0.,.97,ice.a),rim=0.,soot=0.;for(int i=0;i<holeCount;i++){vec4 h=holes[i];if(h.z<.5)continue;vec4 s=holeShape[i];vec2 q=(p-h.xy)/h.zw;q=mat2(cos(s.z),-sin(s.z),sin(s.z),cos(s.z))*q;q.x/=s.w;float an=atan(q.y,q.x),d=length(q)+s.y*sin(an*s.x+h.x)+s.y*.5*sin(an*(s.x*2.+1.)+h.y);a*=smoothstep(.92,1.,d);iceHole=max(iceHole,1.-smoothstep(.6,1.,d));rim=max(rim,(1.-smoothstep(1.,1.22,d))*smoothstep(.92,1.,d));soot=max(soot,(1.-smoothstep(1.15,2.1,d))*smoothstep(1.,1.25,d)*(.65+.35*sin(an*13.+h.y*.1)));}vec3 c=mix(ice.rgb,vec3(.97,.99,1.),rim*.85);c=mix(c,vec3(.2,.22,.27),soot*.55);return vec4(c,a);}
 // Color the full sky in one pass. A continuous cloud field has no tile or layer edges.
 vec3 stormSky(vec3 sky,vec2 pixel,vec2 size,float horizon){
  bool rainy=nightA.x<2.5;
@@ -110,5 +114,5 @@ vec4 water=beachOcean(vec2(clamp(waterPoint.x/size.x,0.,1.),clamp((waterPoint.y-
 vec3 waterColor=mix(vec3(166.,206.,239.)/255.,water.rgb*exp(pressure.z),smoothstep(0.,5.,p.y-horizon));vec4 ice=cannonIce(p,size,shore);waterColor=mix(waterColor,waterColor*vec3(.32,.5,.78)+vec3(0.,.03,.08)*(.5+.5*sin(sceneTime*2.4+p.x*.05+p.y*.08)),iceHole*step(shore,p.y));return vec4(mix(waterColor,ice.rgb,ice.a),1.);}
 
 `;
- const api={frame,layout,fragment,defenseV:Config.scene.impactV};if(node)module.exports=api;else root.MoleGame.PangCannonBeach=api;
+ const api={frame,layout,fragment,holeSlots,visibleHoles,defenseV:Config.scene.impactV};if(node)module.exports=api;else root.MoleGame.PangCannonBeach=api;
 })(typeof window!=='undefined'?window:globalThis);

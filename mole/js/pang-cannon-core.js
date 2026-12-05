@@ -13,7 +13,7 @@
   function phase(next){if(state.phase===next)return;const before=state.phase;if(next==='GAME_OVER'&&COMBAT.has(before))defeatPhase=before;state.phase=next;event('phase',{before,phase:next});}
   function take(pool,fields){let p=pool.find(p=>!p.alive);if(!p){p={};pool.push(p);}for(const k of Object.keys(p))delete p[k];return Object.assign(p,fields,{alive:true,id:++sequence});}
   function clearShots(){for(const p of [...state.enemyShots,...state.playerShots])p.alive=false;}
-  function beginRound(round){if(!C.rounds[round-1])throw Error('Invalid cannon round');clearShots();state.pendingThrow=null;for(const t of state.throwers)t.lastRelease=-Infinity;state.round=round;state.roundStartScore=state.score;countdownReturn=defeatPhase=null;state.spawned=state.processed=state.roundInterceptions=state.roundMisses=0;state.fleetSeconds=0;state.holes=[];state.slamHoles=[];state.trapped=false;state.slamTarget=[null,null];state.krakenWave=null;state.slamWarn=state.slamHit='';state.boatHp=Array.from({length:Fleet.count},(_,i)=>Fleet.isBoss(i)?C.bossHpFor(state.round):C.rules.boatHp);state.sunk={};state.boatsSunk=state.boatsSunk||0;Fleet.shifts.length=0;state.roundSinks=0;state.sinkTarget=C.sinkTarget(round);state.bossPhase=false;state.bossCleared=false;state.victoryCinematic=false;state.finalBossRemaining=null;state.finalBossDeadline=null;state.timeOver=false;Fleet.state.bossAt=null;Fleet.state.midAt=null;state.midDone=false;Fleet.state.tactic=null;state.tacticVolleys=[];state.nextTactic=10;state.tacticsSeen=state.tacticsSeen||{};state.spawnRemaining=.5;state.hurtRemaining=state.fireRemaining=0;state.bonusMoles.forEach(m=>m.alive=false);state.bonusRemaining=4;state.countdown=C.countdown.duration;phase('COUNTDOWN');}
+  function beginRound(round){if(!C.rounds[round-1])throw Error('Invalid cannon round');clearShots();state.pendingThrow=null;for(const t of state.throwers)t.lastRelease=-Infinity;state.round=round;state.roundStartScore=state.score;countdownReturn=defeatPhase=null;state.spawned=state.processed=state.roundInterceptions=state.roundMisses=0;state.fleetSeconds=0;state.holes=[];state.slamHoles=[];clearCannonTrap();state.slamTarget=[null,null];state.krakenWave=null;state.slamWarn=state.slamHit='';state.boatHp=Array.from({length:Fleet.count},(_,i)=>Fleet.isBoss(i)?C.bossHpFor(state.round):C.rules.boatHp);state.sunk={};state.boatsSunk=state.boatsSunk||0;Fleet.shifts.length=0;state.roundSinks=0;state.sinkTarget=C.sinkTarget(round);state.bossPhase=false;state.bossCleared=false;state.victoryCinematic=false;state.finalBossRemaining=null;state.finalBossDeadline=null;state.timeOver=false;Fleet.state.bossAt=null;Fleet.state.midAt=null;state.midDone=false;Fleet.state.tactic=null;state.tacticVolleys=[];state.nextTactic=10;state.tacticsSeen=state.tacticsSeen||{};state.spawnRemaining=.5;state.hurtRemaining=state.fireRemaining=0;state.bonusMoles.forEach(m=>m.alive=false);state.bonusRemaining=4;state.countdown=C.countdown.duration;phase('COUNTDOWN');}
   function start(skills=[],round=1,bossNow=false){/* V1785 C 임시: 라운드 선택(출시 전 삭제) */if(state.phase!=='PRE_GAME')return false;if(heartBalance)state.hearts=heartBalance.getHearts();if(!state.hearts)return false;if(!Array.isArray(skills))throw Error('Invalid loadout');state.skills=skills.filter(id=>C.proposals.skillCooldowns[id]).map(id=>({id,cooldown:0,active:0}));beginRound(Math.max(1,Math.min(8,round|0||1)));if(bossNow){state.bossPhase=true;Fleet.state.bossAt=state.fleetSeconds;for(const j of Fleet.bossSlots)state.boatHp[j]=C.bossHpFor(state.round);bossStarted();}return true;}
   function bossStarted(){
    if(state.round===C.rounds.length){
@@ -133,7 +133,7 @@
    if(z>=C.rules.holeIceFrontZ)return;
    state.slamHoles.push({x,z,r:C.rules.holeRadius*1.3*foregroundScale([x,0,z]),lobes:7,amp:.13,rot:.5,stretch:1.18,born:now,until:now+2});
   }
-  function shipHole(p){const r=C.rules,big=p.variant!==0,z=Math.min(p.pos[2],r.holeIceFrontZ-1);state.holes.push({x:p.pos[0],z,r:(big?5.5:2.2)*range(.9,1.15)*foregroundScale([p.pos[0],0,z]),lobes:Math.floor(range(6,12)),amp:range(.08,.18),rot:range(0,Math.PI),stretch:range(.8,1.3),born:state.combatSeconds,until:state.combatSeconds+r.holeSeconds});const hh=state.holes[state.holes.length-1];if(!state.trapped&&Math.hypot(hh.x-state.cannon[0],hh.z-state.cannon[2])<hh.r){state.trapped=true;state.trappedAt=state.combatSeconds;event('cannonFall',{x:hh.x,z:hh.z});}/* V1786 C 사용자: 구멍 위 캐논은 구멍 아래로 빠져 못 움직임(하트는 배가 떨어진 것과 같이 1) */if(state.holes.length>r.holeMax)state.holes.shift();event('shipCrash',{id:p.id,variant:p.variant,pos:[...p.pos],big,r:p.visualRadius||p.radius});return false;}
+  function shipHole(p){const r=C.rules,big=p.variant!==0,z=Math.min(p.pos[2],r.holeIceFrontZ-1);state.holes.push({x:p.pos[0],z,r:(big?5.5:2.2)*range(.9,1.15)*foregroundScale([p.pos[0],0,z]),lobes:Math.floor(range(6,12)),amp:range(.08,.18),rot:range(0,Math.PI),stretch:range(.8,1.3),born:state.combatSeconds,until:state.combatSeconds+r.holeSeconds});const hh=state.holes[state.holes.length-1];if(!state.trapped&&Math.hypot(hh.x-state.cannon[0],hh.z-state.cannon[2])<hh.r){state.trapped=true;state.trappedByLargeShip=big;state.trappedHole=hh;state.trappedAt=state.combatSeconds;event('cannonFall',{x:hh.x,z:hh.z});}/* V1786 C 사용자: 구멍 위 캐논은 구멍 아래로 빠져 못 움직임(하트는 배가 떨어진 것과 같이 1) */if(state.holes.length>r.holeMax)state.holes.shift();event('shipCrash',{id:p.id,variant:p.variant,pos:[...p.pos],big,r:p.visualRadius||p.radius});return false;}
   function finishWeapon(p,intercepted,impact){if(!p.alive)return false;p.alive=false;if(!p.mini)state.processed++;if(intercepted){state.intercepts++;state.roundInterceptions++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);const bonus={3:50,5:100,10:300}[state.combo]||0,points=(p.mini?C.rules.clusterPoints:(C.proposals.interceptPoints[p.kind]||50))+bonus;state.score+=points;event('intercept',{id:p.id,kind:p.kind,variant:p.variant,points,r:p.visualRadius||p.radius,bonus,combo:state.combo,pos:[...p.pos],impact:impact?[...impact]:undefined});}else if(p.kind==='ship'&&shipHole(p)){}else if(p.kind!=='ship'/* 사용자: 막지 못한 배는 어디 떨어져도 하트 1 */&&Math.hypot(p.pos[0]-state.cannon[0],p.pos[2]-state.cannon[2])>C.rules.cannonHitRadius*foregroundScale(state.cannon)){state.dodges++;event('dodge',{id:p.id,kind:p.kind,pos:[...p.pos]});const r=C.rules;if(p.pos[2]<r.holeIceFrontZ){state.holes.push({x:p.pos[0],z:p.pos[2],r:(p.mini?r.holeMiniRadius:r.holeRadius)*range(.8,1.25)*foregroundScale([p.pos[0],0,p.pos[2]]),lobes:Math.floor(range(4,10)),amp:range(.04,.16),rot:range(0,Math.PI),stretch:range(.7,1.35),born:state.combatSeconds,until:state.combatSeconds+r.holeSeconds});if(state.holes.length>r.holeMax)state.holes.shift();}}else{state.misses++;state.roundMisses++;state.combo=0;event('miss',{id:p.id,kind:p.kind,pos:[...p.pos]});damagePlayer('projectile');}return true;}
   function weaponHit(shot,p,ratio){
    const end=P.lerp(p.previous,p.pos,ratio);
@@ -149,15 +149,19 @@
     shot.previous=[...shot.pos];
     shot.pos=P.add(shot.pos,P.mul(shot.velocity,step));
     shot.age+=step;
+    let shipImpact=null;
     if(shot.boat==null&&shot.contactId==null){
      const ratio=dt?step/dt:0;
      const candidates=live().filter(p=>p.age>=(p.targetableAt??p.launchSeconds)&&(shot.targetId==null||p.id===shot.targetId));
      const hit=P.first(candidates.map(p=>({p,t:weaponHit(shot,p,ratio)})));
-     if(hit)shot.contactId=hit.p.id;
+     if(hit){
+      shot.contactId=hit.p.id;
+      if(hit.p.kind==='ship')shipImpact=P.lerp(shot.previous,shot.pos,hit.t);
+     }
     }
-    if(shot.age+1e-8<shot.life)continue;
+    if(!shipImpact&&shot.age+1e-8<shot.life)continue;
     shot.alive=false;
-    shot.pos=[...shot.target];
+    shot.pos=shipImpact||[...shot.target];
     const p=live().find(p=>p.id===shot.contactId);
     if(p){
      if(p.hp>1){
@@ -230,7 +234,7 @@
     phase(combatPhase);
    }
    return;
-  }if(!COMBAT.has(state.phase))return;state.combatSeconds+=dt;updateFinalBossTimer();state.fleetSeconds=(state.fleetSeconds||0)+dt;if(state.victoryCinematic){krakenSinkSplash();resolve();return;}tickSkills(dt);tactics();if(state.phase==='GAME_OVER')return;for(const k in state.sunk){const i=+k;if(Fleet.isBoss(i)||Fleet.isTactic(i)||state.bossPhase||state.fleetSeconds<state.sunk[k].at+C.rules.boatRespawn)continue;delete state.sunk[k];state.boatHp[i]=C.rules.boatHp;Fleet.shifts[i]=state.fleetSeconds;}krakenSlam();if(state.phase==='GAME_OVER')return;while(state.slamHoles.length&&state.slamHoles[0].until<=state.combatSeconds)state.slamHoles.shift();if(state.holes.length&&state.holes[0].until<=state.combatSeconds)state.holes=state.holes.filter(h=>h.until>state.combatSeconds);state.hurtRemaining=Math.max(0,state.hurtRemaining-dt);state.fireRemaining=Math.max(0,state.fireRemaining-dt);state.spawnRemaining=Math.max(0,state.spawnRemaining-dt);if(state.phase==='NORMAL_COMBAT'&&!state.bossCleared&&!state.spawnRemaining&&live().length<cap())prepareThrow();advanceThrow(dt);advanceShots(dt);krakenSinkSplash();resolve();}
+  }if(!COMBAT.has(state.phase))return;state.combatSeconds+=dt;updateFinalBossTimer();state.fleetSeconds=(state.fleetSeconds||0)+dt;if(state.victoryCinematic){krakenSinkSplash();resolve();return;}tickSkills(dt);tactics();if(state.phase==='GAME_OVER')return;for(const k in state.sunk){const i=+k;if(Fleet.isBoss(i)||Fleet.isTactic(i)||state.bossPhase||state.fleetSeconds<state.sunk[k].at+C.rules.boatRespawn)continue;delete state.sunk[k];state.boatHp[i]=C.rules.boatHp;Fleet.shifts[i]=state.fleetSeconds;}krakenSlam();if(state.phase==='GAME_OVER')return;expireIceHoles();state.hurtRemaining=Math.max(0,state.hurtRemaining-dt);state.fireRemaining=Math.max(0,state.fireRemaining-dt);state.spawnRemaining=Math.max(0,state.spawnRemaining-dt);if(state.phase==='NORMAL_COMBAT'&&!state.bossCleared&&!state.spawnRemaining&&live().length<cap())prepareThrow();advanceThrow(dt);advanceShots(dt);krakenSinkSplash();resolve();}
   function autoTarget(){const p=live().filter(p=>p.age>=(p.targetableAt??p.launchSeconds)&&!state.playerShots.some(s=>s.alive&&s.targetId===p.id)).sort((a,b)=>(a.totalSeconds-a.age)-(b.totalSeconds-b.age))[0];if(!p)return null;const lead=typeof options.playerFlightSeconds==='function'?options.playerFlightSeconds([0,2,1.8],p.pos):options.playerFlightSeconds;if(!(lead>0))return null;return{target:F.position(p,Math.min(p.totalSeconds,p.age+lead)),id:p.id};}
   const cannonTravel=()=>options.cannonTravel?.(state.cannon[1])||M.cannonTravel(M.camera(C.scene.aspect),state.cannon[1]);
   function ramShelterLimit(){
@@ -254,10 +258,22 @@
    const radius=cannonBodyRadius(x,z);
    return state.holes.some(h=>cannonTouchesHole(h,x,z,radius));
   }
+  function clearCannonTrap(){
+   state.trapped=false;
+   state.trappedByLargeShip=false;
+   state.trappedHole=null;
+   state.trappedAt=null;
+  }
+  function expireIceHoles(){
+   const now=state.combatSeconds;
+   while(state.slamHoles.length&&state.slamHoles[0].until<=now)state.slamHoles.shift();
+   const first=state.holes[0];
+   if(first&&first.until<=now)state.holes=state.holes.filter(h=>h.until>now);
+   if(state.trappedHole&&!state.holes.includes(state.trappedHole))clearCannonTrap();
+  }
   function rescueCannon(){
    if(!state.trapped)return;
-   state.trapped=false;
-   state.trappedAt=null;
+   clearCannonTrap();
    const [x,,z]=state.cannon;
    if(!cannonBlocked(x,z))return;
    const {zMin,zMax,halfWidth}=cannonTravel();
