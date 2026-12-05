@@ -2,7 +2,7 @@
 (function(root){'use strict';const MG=root.MoleGame,R=root.StudioRig,AP=MG.MoleAppearances,M=MG.PangCannonViewMath,P=MG.PangCannonPhysics,A=MG.PangCannonArena;
  async function create(canvas,options={}){
   const FX=MG.PangCannonSceneFx,Themes=MG.PangCannonThemes,Beach=MG.PangCannonBeach,Throw=MG.PangCannonThrow,Fleet=MG.PangCannonFleet;
-  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.76,.83,.96,1);gl.clear(gl.COLOR_BUFFER_BIT);const buffers=[],vaos=[],shaders=[],textures=[];let program=null,disposed=false,lastAim=null,drawCalls=0;
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,stencil:true});if(!gl)throw Error('WebGL2 unavailable');const outlineAvailable=gl.getContextAttributes()?.stencil===true;gl.clearColor(.76,.83,.96,1);gl.clear(gl.COLOR_BUFFER_BIT);const buffers=[],vaos=[],shaders=[],textures=[];let program=null,disposed=false,lastAim=null,drawCalls=0;
   async function load(path){const response=await fetch(path,{signal:options.signal,headers:{'X-Mole-Asset-Preparation':'1'}});if(!response.ok)throw Error('Cannon scene asset '+response.status);return R.parseGLB(await response.arrayBuffer());}
   function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));textures.forEach(x=>gl.deleteTexture(x));shaders.forEach(x=>gl.deleteShader(x));if(program)gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();options.onLost?.();}
@@ -13,15 +13,28 @@
    const runtime=R.prepare(mole),jointCount=Math.max(1,...runtime.skins.map(s=>s.joints.length));if(jointCount*4+16>gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS))throw Error('Cannon scene joint capacity');Throw.install(runtime);
    function shader(type,source){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
    program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;precision highp int;layout(location=0)in vec3 position;layout(location=1)in vec3 normal;layout(location=2)in vec4 color;layout(location=3)in vec4 joints;layout(location=4)in vec4 weights;layout(location=5)in vec2 uv;uniform mat4 model,vp,mossModel,bones[${jointCount}];uniform mat3 normalMatrix;uniform bool skinned;uniform int paletteRole;uniform float muzzleSqueeze,hurtMouth;out vec3 N;out vec4 C;out vec2 UV;out vec3 W,shipLocal;${FX.vertex}
+precision highp float;precision highp int;layout(location=0)in vec3 position;layout(location=1)in vec3 normal;layout(location=2)in vec4 color;layout(location=3)in vec4 joints;layout(location=4)in vec4 weights;layout(location=5)in vec2 uv;uniform mat4 model,vp,mossModel,bones[${jointCount}];uniform mat3 normalMatrix;uniform bool skinned;uniform int paletteRole;uniform float muzzleSqueeze,hurtMouth,enhancementShell;uniform vec4 beachFrame;uniform vec3 cannonEdge;uniform vec2 bombEdge;out vec3 N;out vec4 C;out vec2 UV;out vec3 W,shipLocal;${FX.vertex}
 void main(){mat4 skin=mat4(1.);if(skinned)skin=weights.x*bones[int(joints.x)]+weights.y*bones[int(joints.y)]+weights.z*bones[int(joints.z)]+weights.w*bones[int(joints.w)];vec3 local=scenePosition(position);
 if(hurtMouth>0.){
  float edge=abs(local.x);
  float mouthMask=(1.-smoothstep(.205,.28,edge))*(1.-smoothstep(.55,.67,local.y));
  local.y+=hurtMouth*mouthMask*(.024-.13*smoothstep(.03,.22,edge));
  local.x*=1.-.13*hurtMouth*mouthMask;
-}if(sceneSurface==5)local.y=0.;/* V1787 C: 크라켄 다리 꿈틀·말림은 뼈대(skin)로 옮김 */if(sceneSurface==8||sceneSurface==17){float u=uv.x;/* 깃발 그림 가로 = 돛대(0)→끝(1) */local.z+=.035*u*sin(u*5.6-sceneTime*6.);local.y+=.008*u*sin(u*4.-sceneTime*5.);}vec3 normalLocal=normal;if(muzzleSqueeze>0.){float t=clamp((local.y-.92)/.42,0.,1.),weight=t*t*(3.-2.*t),slope=6.*t*(1.-t)/.42;float spread=1.+.27*muzzleSqueeze*weight;float axial=1.-.17*muzzleSqueeze*slope;normalLocal.y=(normal.y-.27*muzzleSqueeze*slope*dot(local.xz,normal.xz)/spread)/axial;normalLocal.xz/=spread;local.xz*=spread;local.y-=.17*muzzleSqueeze*weight;}vec4 world=model*skin*vec4(local,1.);W=world.xyz;shipLocal=paletteRole==11?position:paletteRole>=8?(mossModel*vec4(position,1.)).xyz:vec3(0.);gl_Position=sceneSurface==4?vec4(position,1.):vp*world;N=normalMatrix*mat3(skin)*normalLocal;C=color;UV=uv;}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;precision highp int;in vec3 N;in vec4 C;in vec2 UV;in vec3 W,shipLocal;uniform vec4 material,groundPlane;uniform bool textured;uniform sampler2D image;uniform vec3 eyePosition;uniform float enhancementGlow,enhancementShell;uniform vec3 enhancementColor;out vec4 frag;${FX.fragment}
+}if(sceneSurface==5)local.y=0.;/* V1787 C: 크라켄 다리 꿈틀·말림은 뼈대(skin)로 옮김 */if(sceneSurface==8||sceneSurface==17){float u=uv.x;/* 깃발 그림 가로 = 돛대(0)→끝(1) */local.z+=.035*u*sin(u*5.6-sceneTime*6.);local.y+=.008*u*sin(u*4.-sceneTime*5.);}vec3 normalLocal=normal;if(muzzleSqueeze>0.){float t=clamp((local.y-.92)/.42,0.,1.),weight=t*t*(3.-2.*t),slope=6.*t*(1.-t)/.42;float spread=1.+.27*muzzleSqueeze*weight;float axial=1.-.17*muzzleSqueeze*slope;normalLocal.y=(normal.y-.27*muzzleSqueeze*slope*dot(local.xz,normal.xz)/spread)/axial;normalLocal.xz/=spread;local.xz*=spread;local.y-=.17*muzzleSqueeze*weight;}vec4 world=model*skin*vec4(local,1.);W=world.xyz;shipLocal=paletteRole==11?position:paletteRole>=8?(mossModel*vec4(position,1.)).xyz:vec3(0.);gl_Position=sceneSurface==4?vec4(position,1.):vp*world;
+if(cannonEdge.z>0.&&gl_Position.w>.15){
+ // Remove the extra horizontal widening caused by depth, preserving the projected axis.
+ float axisDepth=(vp*vec4(cannonEdge.x,world.y,cannonEdge.y,1.)).w;
+ if(axisDepth>.15)gl_Position.x+=vp[0].x*cannonEdge.x*(gl_Position.w/axisDepth-1.)*cannonEdge.z;
+}
+if(bombEdge.y>0.)gl_Position.x=mix(gl_Position.x,bombEdge.x*gl_Position.w,bombEdge.y);
+N=normalMatrix*mat3(skin)*normalLocal;
+if(enhancementShell>0.){
+ vec4 projectedNormal=vp*vec4(N,0.);
+ vec2 pixels=(projectedNormal.xy-gl_Position.xy*projectedNormal.w/gl_Position.w)*beachFrame.xy;
+ gl_Position.xy+=4.*gl_Position.w*pixels/(max(length(pixels),.0001)*beachFrame.xy);
+}
+C=color;UV=uv;}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;precision highp int;in vec3 N;in vec4 C;in vec2 UV;in vec3 W,shipLocal;uniform vec4 material,groundPlane;uniform bool textured;uniform sampler2D image;uniform vec3 eyePosition;uniform float enhancementShell;uniform vec3 enhancementColor;out vec4 frag;${FX.fragment}
 ${Beach.fragment}
 vec4 moonColor(vec2 uv){vec2 q=(uv-.5)*3.;float r=length(q),aa=fwidth(r);float t=clamp(distance(q,vec2(-.12))/.62,0.,1.);vec3 c=t<.6?mix(vec3(1.,.992,.941),vec3(.953,.906,.722),t/.6):mix(vec3(.953,.906,.722),vec3(.89,.831,.604),(t-.6)/.4);float disc=1.-smoothstep(.5-aa,.5+aa,r);float g=.33*exp(-pow(max(0.,r-.5)/.32,2.));vec4 glow=vec4(1.,.965,.784,g);return vec4(mix(glow.rgb,c,disc),max(disc,glow.a));}
 vec3 submarinePaint(vec3 texel){
@@ -84,7 +97,7 @@ if(sceneSurface==12){
  float luma=dot(detail,vec3(.2126,.7152,.0722));
  tex.rgb=clamp(mix(vec3(luma),detail,1.12),0.,1.);
 }/* V1787 C 사용자: 야광 미사일배 = 진한 파랑(모든 라운드) */if(sceneSurface==10&&tex.g>.8&&tex.r<.7&&tex.b<.5)tex.rgb=vec3(.05,.14,.48);if(sceneSurface==13||sceneSurface==14)tex.rgb=submarinePaint(tex.rgb);if(paletteRole>=8&&paletteRole<=10)tex.rgb=hullMoss(tex.rgb);if(tex.a*material.a<.03)discard;vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;if(paletteRole==6){vec3 sun=vec3(.819152,.573576,0.);float key=max(0.,(dot(n,sun)+.4)/1.4),fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=pow(tex.rgb,vec3(1.35))*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1.);frag.rgb+=nightRim(n);return;}float light=.45+.55*max(0.,dot(n,normalize(vec3(-.4,.9,-.5))));frag=vec4(pow(max(sceneAlbedo(C.rgb)*material.rgb*(paletteRole==11?crewCamouflage():vec3(1.))*pow(tex.rgb,vec3(2.2))*light,vec3(0.)),vec3(1./2.2)),C.a*material.a*tex.a);if(paletteRole>=7&&paletteRole<=10)frag.rgb=min(vec3(1.),frag.rgb+weaponGloss(n)*(paletteRole>=8?.72:1.));frag.rgb+=nightRim(n);}
-uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),groundPlane)<-.005)discard;float rim=pow(1.-abs(dot(normalize(N),normalize(eyePosition-W))),1.25),pulse=.82+.18*sin(sceneTime*4.2);frag=vec4(enhancementColor,enhancementShell*pulse*(.16+.84*rim));return;}main0();if(sceneSurface==19)return;if(sceneSurface!=7&&sceneSurface!=9&&sceneSurface!=11)frag=nightPost(frag,sceneSurface==4||sceneSurface==5);if(sceneSurface==13||sceneSurface==14){float facing=abs(dot(normalize(N),normalize(eyePosition-W)));float edge=pow(1.-clamp(facing,0.,1.),1.8);frag.rgb+=vec3(.15,.22,.34)*edge*(nightA.x>.5?1.15:.7);}/* V1926: keep a cool readable submarine silhouette at night */ if(enhancementGlow>0.){float rim=pow(1.-max(0.,dot(normalize(N),normalize(eyePosition-W))),1.45);float pulse=.82+.18*sin(sceneTime*4.2);frag.rgb=mix(frag.rgb,enhancementColor,enhancementGlow*pulse*(.20+.65*rim));}/* V1788 C 사용자: 보스 맞으면 번쩍 */frag.rgb=mix(frag.rgb,vec3(1.,.98,.86),hitFlash);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','nightGlow','nightEye','sunDirection','eyePosition','nightA','hitFlash','muzzleSqueeze','hurtMouth','enhancementGlow','enhancementShell','enhancementColor'].map(n=>[n,gl.getUniformLocation(program,n)]));
+uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),groundPlane)<-.005)discard;float pulse=.82+.18*sin(sceneTime*4.2);frag=vec4(enhancementColor,enhancementShell*pulse);return;}main0();if(sceneSurface==19)return;if(sceneSurface!=7&&sceneSurface!=9&&sceneSurface!=11)frag=nightPost(frag,sceneSurface==4||sceneSurface==5);if(sceneSurface==13||sceneSurface==14){float facing=abs(dot(normalize(N),normalize(eyePosition-W)));float edge=pow(1.-clamp(facing,0.,1.),1.8);frag.rgb+=vec3(.15,.22,.34)*edge*(nightA.x>.5?1.15:.7);}/* V1926: keep a cool readable submarine silhouette at night *//* V1788 C 사용자: 보스 맞으면 번쩍 */frag.rgb=mix(frag.rgb,vec3(1.,.98,.86),hitFlash);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','nightGlow','nightEye','sunDirection','eyePosition','nightA','hitFlash','muzzleSqueeze','hurtMouth','enhancementShell','enhancementColor','cannonEdge','bombEdge'].map(n=>[n,gl.getUniformLocation(program,n)]));
    function buffer(a,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,a,gl.STATIC_DRAW);return b;}
    function mesh(data){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);const count=data.positions.length/3;for(const [location,array,width]of [[0,data.positions,3],[1,data.normals,3],[2,data.colors||new Float32Array(count*4).fill(1),data.colorWidth||4],[3,data.joints||new Float32Array(count*4),4],[4,data.weights||new Float32Array(count*4),4],[5,data.uv||new Float32Array(count*2),2]]){buffer(array);gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,0,0);}if(data.indices)buffer(data.indices,gl.ELEMENT_ARRAY_BUFFER);return{vao,count:data.indices?data.indices.length:count,indexed:!!data.indices};}
    function primitive(model,p,style,local){const count=R.accessor(model,p.attributes.POSITION).length/3,attribute=(name,n)=>p.attributes[name]===undefined?new Float32Array(count*n):R.accessor(model,p.attributes[name]);const positions=attribute('POSITION',3),normals=attribute('NORMAL',3);
@@ -369,9 +382,16 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
      R.transform({translation:pose.pivot.map(v=>-v)}));
     return R.multiply(tilt,pose.body);
    }
+   function cannonProjection(pose,drop,camera){
+    const base=R.point(pose.body,rig.offset);
+    base[1]+=drop;
+    return M.cannonEdge(camera,base);
+   }
    function muzzleForShot(target,state){
-    const mouth=cannonPose(target,0).muzzle;
-    return [mouth[0],mouth[1]+cannonDrop(state),mouth[2]];
+    const pose=cannonPose(target,0),drop=cannonDrop(state);
+    const camera=M.camera((canvas.width||540)/(canvas.height||960));
+    const [x,y,z]=pose.muzzle;
+    return M.correctCannonPoint(camera,[x,y+drop,z],cannonProjection(pose,drop,camera));
    }
    const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
    function steer(pos,heading){if(!pos){bodyYaw=0;return;}if(!Number.isFinite(heading))return;const diff=wrap(heading-bodyYaw);bodyYaw=wrap(bodyYaw+Math.max(-.2,Math.min(.2,diff)));}
@@ -446,10 +466,18 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     }
     return first;
    }
-   function projectile(kind,pos,radius,time,flight=null,hitAge=Infinity){if(kind==='player'){const a=time*9,clearance=Math.min(1,(flight?.age??.025)/.025),launchScale=MG.PangCannonConfig.visual.playerProjectileLaunchScale,scale=radius*(launchScale+(1-launchScale)*clearance),world=R.transform({translation:pos,rotation:[Math.sin(a/2),0,0,Math.cos(a/2)],scale:[scale,scale,scale]});for(const p of ballParts)draw(p.mesh,R.multiply(world,p.world),p.color,null,p.texture);return;}const parts=kind==='ship'?shipVariants[flight?.variant??0]:weaponParts[kind];if(!parts)return;const spin=flight?time*(kind==='rocket'?.5:1.6):0,angle=kind==='rocket'&&flight?(flight.age<flight.launchSeconds?-.35:Math.PI+.2):.12,heading=kind==='rocket'&&flight&&flight.age>=flight.launchSeconds&&flight.previous?rocketHeading(flight):null,world=R.transform({translation:pos,rotation:flight?.rot/* V1792 C: 크라켄이 쥔 배 = 고리 축 방향 고정 */||heading||(kind==='ship'?shipRotation(time):[Math.sin(angle/2)*Math.cos(spin/2),Math.cos(angle/2)*Math.sin(spin/2),-Math.sin(angle/2)*Math.sin(spin/2),Math.cos(angle/2)*Math.cos(spin/2)]),scale:kind==='rocket'?[radius*1.1,radius*1.1,radius*1.1]:[radius,radius,radius]});const flashing=kind==='ship'&&hitAge>=0&&hitAge<.1;if(flashing)flash(1-hitAge/.1);for(const p of parts){let local=p.world;if(kind==='rocket'&&/flame/i.test(p.materialName)){const pulse=.88+.18*Math.sin(time*31)+.08*Math.sin(time*47);local=R.multiply(R.transform({translation:[0,-.6,0]}),R.multiply(R.transform({scale:[1,pulse,1]}),R.multiply(R.transform({translation:[0,.6,0]}),local)));}const variant=flight?.variant??0;
+   function projectile(kind,pos,radius,time,flight=null,hitAge=Infinity){if(kind==='player'){const a=time*9,clearance=Math.min(1,(flight?.age??.025)/.025),launchScale=MG.PangCannonConfig.visual.playerProjectileLaunchScale,scale=radius*(launchScale+(1-launchScale)*clearance),world=R.transform({translation:pos,rotation:[Math.sin(a/2),0,0,Math.cos(a/2)],scale:[scale,scale,scale]});for(const p of ballParts)draw(p.mesh,R.multiply(world,p.world),p.color,null,p.texture);return;}const parts=kind==='ship'?shipVariants[flight?.variant??0]:weaponParts[kind];if(!parts)return;const spin=flight?time*(kind==='rocket'?.5:1.6):0,angle=kind==='rocket'&&flight?(flight.age<flight.launchSeconds?-.35:Math.PI+.2):.12,heading=kind==='rocket'&&flight&&flight.age>=flight.launchSeconds&&flight.previous?rocketHeading(flight):null,world=R.transform({translation:pos,rotation:flight?.rot/* V1792 C: 크라켄이 쥔 배 = 고리 축 방향 고정 */||heading||(kind==='ship'?shipRotation(time):[Math.sin(angle/2)*Math.cos(spin/2),Math.cos(angle/2)*Math.sin(spin/2),-Math.sin(angle/2)*Math.sin(spin/2),Math.cos(angle/2)*Math.cos(spin/2)]),scale:kind==='rocket'?[radius*1.1,radius*1.1,radius*1.1]:[radius,radius,radius]});const flashing=kind==='ship'&&hitAge>=0&&hitAge<.1;if(flashing)flash(1-hitAge/.1);
+    if(kind==='bomb'){
+     const camera=M.camera((canvas.width||540)/(canvas.height||960)),u=M.project(camera.vp,pos)[0];
+     gl.uniform2f(U.bombEdge,2*u-1,.032*M.edgeWeight(u));
+    }
+    for(const p of parts){let local=p.world;if(kind==='rocket'&&/flame/i.test(p.materialName)){const pulse=.88+.18*Math.sin(time*31)+.08*Math.sin(time*47);local=R.multiply(R.transform({translation:[0,-.6,0]}),R.multiply(R.transform({scale:[1,pulse,1]}),R.multiply(R.transform({translation:[0,.6,0]}),local)));}const variant=flight?.variant??0;
     const moss=kind==='ship'&&!submarineSurface(variant)&&(variant===0||p.materialName==='boss_hull');
     const role=moss?(variant===0?9:variant===4?10:8):/flame/i.test(p.materialName)?0:7;
-    const originalWeaponColor=kind==='ship'&&/(?:sub_msl|missile|rocket)/i.test(p.materialName||'');draw(p.mesh,R.multiply(world,local),p.color,null,p.texture,role,p.materialName==='boss_flag'?20:kind==='ship'&&!originalWeaponColor?submarineSurface(variant):0,moss?p.world:null);}if(flashing)flash(0);}
+    const originalWeaponColor=kind==='ship'&&/(?:sub_msl|missile|rocket)/i.test(p.materialName||'');draw(p.mesh,R.multiply(world,local),p.color,null,p.texture,role,p.materialName==='boss_flag'?20:kind==='ship'&&!originalWeaponColor?submarineSurface(variant):0,moss?p.world:null);}
+    if(kind==='bomb')gl.uniform2f(U.bombEdge,0,0);
+    if(flashing)flash(0);
+   }
    const handNode=mole.json.nodes.findIndex(n=>n.name==='Hand.R');
    function throwPose(index,time,age=null,after=false){const style=['mohawk','spiky','curly','forelock','bald'][index%5],clip=age===null?'Idle':Throw.clip,t=age===null?time:after?Math.min(Throw.duration,Throw.release+age):Math.min(Throw.release,age),worlds=AP.pose(runtime,clip,t,age===null,AP.face(runtime),time,style),placement=Fleet.sample(index,time,fleetRound).mole;return{style,worlds,placement,origin:R.point(R.multiply(placement,worlds[handNode]),[0,.1,0])};}
    function throwOrigin(index,time,age){curBoat=index;if(bkind(index)==='kraken')return krakenTip(index,time);if(Fleet.isMid(index)||bkind(index)==='midsub')return R.point(Fleet.sample(index,time,fleetRound).world,MID_TIPS[Math.floor((((time-age)*5.3)%2+2)%2)]);if(Fleet.isBoss(index)&&subBoss())return R.point(Fleet.sample(index,time,fleetRound).world,SUB_HATCH[Math.floor((((time-age)*7.3)%4+4)%4)]);if(Fleet.isBoss(index)&&cannonBoss()){const k=Math.floor((((time-age)*3.7)%4+4)%4);return R.point(turretWorld(Fleet.sample(index,time,fleetRound).world,k,cannonOrigin||cannonStart()),rocketBoss()?TUBES[Math.floor((((time-age)*9.1)%3+3)%3)]:[.5,.55,0]);}return throwPose(index,time,age).origin;}
@@ -510,12 +538,13 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
     gl.uniformMatrix4fv(U.vp,false,camera.vp);
    }
-   function muzzleFx(barrelWorld,camera,w,h,age){
+   function muzzleFx(barrelWorld,camera,w,h,age,edge){
     const flashDuration=.08,smokeStart=.045,smokeEnd=.17;
     if(age>=smokeEnd)return;
-    const mouth=M.project(camera.vp,R.point(barrelWorld,[0,1.34,0]));
-    const pivot=M.project(camera.vp,R.point(barrelWorld,[0,0,0]));
-    const lip=M.project(camera.vp,R.point(barrelWorld,[rig.boreRadius,1.34,0]));
+    const projectCannon=point=>M.project(camera.vp,M.correctCannonPoint(camera,R.point(barrelWorld,point),edge));
+    const mouth=projectCannon([0,1.34,0]);
+    const pivot=projectCannon([0,0,0]);
+    const lip=projectCannon([rig.boreRadius,1.34,0]);
     const angle=Math.atan2((mouth[1]-pivot[1])*h,(mouth[0]-pivot[0])*w);
     const dx=Math.cos(angle),dy=Math.sin(angle);
     const diameter=Math.max(3,2*Math.hypot((lip[0]-mouth[0])*w,(lip[1]-mouth[1])*h));
@@ -641,7 +670,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
    }
    let sizingAspect=null,sizingCamera=null;function radiusForWeapon(p){const aspect=(canvas.width||540)/(canvas.height||960);if(aspect!==sizingAspect){sizingAspect=aspect;sizingCamera=M.camera(aspect);}if(p.kind==='ship'&&krBase){const full=krBase*SHIP_R[p.variant??0],hold=krBase*.6,g=p.totalSeconds?Math.max(0,Math.min(1,p.age/(p.totalSeconds*.7))):0;return hold+(full-hold)*g*g*(3-2*g);}/* V1785 C 사용자: 던지는 배 = 실제 배 크기(성벽 가까이 오면 화면을 넘을 만큼) / V1788 C 사용자: 다리에 쥐었을 때는 다리 굵기 2~3배로 작게 → 날아오며 실제 크기로 커짐(맞는 범위도 같이) */return MG.PangCannonFlight.radius(p,sizingCamera);}
    function draw(part,world,color,palette,texture=null,role=0,surface=0,mossModel=null){gl.uniform1i(U.paletteRole,role);if(mossModel)gl.uniformMatrix4fv(U.mossModel,false,mossModel);gl.uniform1i(U.sceneSurface,surface);gl.bindVertexArray(part.vao);gl.uniformMatrix4fv(U.model,false,world);gl.uniformMatrix3fv(U.normalMatrix,false,R.normals(world));gl.uniform4fv(U.material,color);gl.uniform1i(U.skinned,!!palette);gl.uniform1i(U.textured,!!texture);if(texture){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(U.image,0);}if(palette)gl.uniformMatrix4fv(U['bones[0]'],false,palette);if(part.indexed)gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,0);else gl.drawArrays(gl.TRIANGLES,0,part.count);drawCalls++;}
-   function box(pos,scale,color){draw(cube,R.transform({translation:pos,scale}),[...color,1]);}function drawEnhancedCannon(part,world,color,level){if(level>0){gl.depthMask(false);gl.uniform1f(U.enhancementShell,Math.min(1,.62+.08*(level-1)));draw(part,R.multiply(world,R.transform({scale:[1.055,1.055,1.055]})),color);gl.uniform1f(U.enhancementShell,0);gl.depthMask(true);}draw(part,world,color);}
+   function box(pos,scale,color){draw(cube,R.transform({translation:pos,scale}),[...color,1]);}
    function render(reticle,time=0,state=null,shotTarget=null,shotEffect=null){if(disposed)return null;const rect=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,1.5),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(.76,.83,.96,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.CULL_FACE);gl.useProgram(program);const camera=M.camera(w/h),target=aimAt(reticle,state,time,camera),k=recoil(),pose=cannonPose(shotTarget||target,k);gl.uniformMatrix4fv(U.vp,false,camera.vp);gl.uniform4fv(U.beachFrame,[w,h,camera.beach.horizon/camera.beach.height*h,camera.beach.shore/camera.beach.height*h]);{const hv=new Float32Array(128),hs=new Float32Array(128),now=state?.combatSeconds||0;[...(state?.holes||[]),...(state?.slamHoles||[])].slice(-32).forEach((o,i)=>{hs.set([o.lobes||7,o.amp??.06,o.rot||0,o.stretch||1],i*4);const r=o.r*Math.max(0,Math.min(1,(now-o.born)*6,(o.until-now)/.8)),c=M.project(camera.vp,[o.x,0,o.z]),ex=M.project(camera.vp,[o.x+r,0,o.z]),ez=M.project(camera.vp,[o.x,0,o.z+r]);hv.set([c[0]*w,c[1]*h,Math.abs(ex[0]-c[0])*w,Math.abs(ez[1]-c[1])*h],i*4);});gl.uniform4fv(U.holes,hv);gl.uniform4fv(U.holeShape,hs);}drawCalls=0;
     const nightMode=state?.round===2?1:state?.round===4?2:state?.round===6?3:0;
     const nf=nightMode&&MG.PangCannonNightFx?.mode===nightMode?MG.PangCannonNightFx:null;
@@ -668,7 +697,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     if(cannonOrigin&&rollOrigin)wheelRoll+=((cannonOrigin[0]-rollOrigin[0])*Math.sin(pose.yaw)+(cannonOrigin[2]-rollOrigin[2])*Math.cos(pose.yaw))/(.43*rig.scale);
     rollOrigin=cannonOrigin?[...cannonOrigin]:null;
     const spinWheel=R.transform({rotation:[0,Math.sin(wheelRoll/2),0,Math.cos(wheelRoll/2)]});
-    const drop=cannonDrop(state);
+    const drop=cannonDrop(state),edge=cannonProjection(pose,drop,camera);
     const chassis=cannonChassis(pose,camera);
     cannonContactShadows(pose,chassis,drop,krakenFight);
     const fallW=R.transform({translation:[0,drop,0]});
@@ -679,28 +708,49 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
      addWeatherShape(weatherCamera,barrel,cannonWeatherBarrel);
     }
     // Draw the flash first so the recoiling barrel and its lip can cover it.
-    if(shotEffect?.flashAge>=0)muzzleFx(muzzleWorld,camera,w,h,shotEffect.flashAge);
+    if(shotEffect?.flashAge>=0)muzzleFx(muzzleWorld,camera,w,h,shotEffect.flashAge,edge);
     if(drop)gl.uniform4fv(U.groundPlane,[0,1,0,-((cannonOrigin||cannonStart())[1]-.05)]);
     const enhancement=Math.max(0,Math.min(5,state?.cannonEnhancementLevel||0));
+    const outline=outlineAvailable&&enhancement>0;
+    gl.uniform3fv(U.cannonEdge,edge);
     gl.uniform1f(U.nightGlow,nightG);
-    gl.uniform1f(U.enhancementGlow,enhancement?(.38+.12*(enhancement-1)):0);
-    if(enhancement){
+    function drawCannon(){
+     for(const d of cannonParts){
+      if(d.muzzle){
+       gl.uniform1f(U.muzzleSqueeze,shotEffect?.squeeze||0);
+       draw(d.mesh,muzzleWorld,d.color);
+       gl.uniform1f(U.muzzleSqueeze,0);
+       continue;
+      }
+      const mount=rig.barrelNames.has(d.name)?barrel:rig.turretNames.has(d.name)&&pose.turret?(/^Blue side cheek/.test(d.name)?R.multiply(pose.turret,cheekShrink):pose.turret):chassis;
+      const world=d.wheel?R.multiply(d.wheel,R.multiply(spinWheel,R.multiply(d.wheelInv,d.world))):d.world;
+      draw(d.mesh,R.multiply(fallW,R.multiply(mount,world)),d.color);
+     }
+    }
+    if(outline){
+     gl.clear(gl.STENCIL_BUFFER_BIT);
+     gl.enable(gl.STENCIL_TEST);
+     gl.stencilFunc(gl.ALWAYS,1,0xff);
+     gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
+    }
+    drawCannon();
+    if(outline){
+     // The complete cannon silhouette masks the enlarged pass, including overlaps between parts.
      const rgb=parseInt(MG.Workshop.GLOW[enhancement].slice(1),16);
      gl.uniform3f(U.enhancementColor,(rgb>>16)/255,((rgb>>8)&255)/255,(rgb&255)/255);
+     gl.uniform1f(U.enhancementShell,Math.min(1,.62+.08*(enhancement-1)));
+     gl.stencilFunc(gl.EQUAL,0,0xff);
+     gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);
+     gl.depthMask(false);
+     drawCannon();
+     gl.depthMask(true);
+     gl.uniform1f(U.enhancementShell,0);
+     gl.disable(gl.STENCIL_TEST);
     }
-    for(const d of cannonParts){
-     if(d.muzzle){
-      gl.uniform1f(U.muzzleSqueeze,shotEffect?.squeeze||0);
-      drawEnhancedCannon(d.mesh,muzzleWorld,d.color,enhancement);
-      gl.uniform1f(U.muzzleSqueeze,0);
-      continue;
-     }
-     const mount=rig.barrelNames.has(d.name)?barrel:rig.turretNames.has(d.name)&&pose.turret?(/^Blue side cheek/.test(d.name)?R.multiply(pose.turret,cheekShrink):pose.turret):chassis;
-     const world=d.wheel?R.multiply(d.wheel,R.multiply(spinWheel,R.multiply(d.wheelInv,d.world))):d.world;
-     drawEnhancedCannon(d.mesh,R.multiply(fallW,R.multiply(mount,world)),d.color,enhancement);
-    }
-    gl.uniform1f(U.enhancementGlow,0);glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);
-    lastAim={target,muzzle:pose.muzzle,pivot:pose.pivot,yaw:pose.yaw,pitch:pose.pitch,projectedTarget:M.project(camera.vp,target)};return lastAim;
+    gl.uniform3f(U.cannonEdge,0,0,0);
+    glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);
+    const muzzle=M.correctCannonPoint(camera,R.point(muzzleWorld,[0,1.34,0]),edge);
+    lastAim={target,muzzle,pivot:pose.pivot,yaw:pose.yaw,pitch:pose.pitch,projectedTarget:M.project(camera.vp,target)};return lastAim;
    }
    canvas.addEventListener('webglcontextlost',lost);return{render,dispose,weatherColliders:()=>weatherShapes,submarineLantern:index=>submarineLanterns.get(index),throwOrigin,actorShape,radiusForWeapon,hitFlyingShip,canAimAtShip,aimAtShip,playerProjectileRadius,poseForTarget:cannonPose,muzzleForShot,cannonStart,cannonTravel:y=>M.cannonTravel(M.camera((canvas.width||540)/(canvas.height||960)),y),kick,setCannon:(pos,heading)=>{steer(pos,heading);cannonOrigin=pos?[...pos]:null;},groundAt(u,v,y){return M.groundAt(M.camera((canvas.width||540)/(canvas.height||960)),u,v,y);},aimAt,shotPoint,isWaterAim,projectWorld:point=>M.project(M.camera((canvas.width||800)/(canvas.height||450)).vp,point),aim:()=>lastAim,stats:()=>({drawCalls,fleetCount:Fleet.count,boatParts:boatParts.length,weaponModels:Object.keys(weaponParts),roundOneHoleCount:arena.holes.length,approachingMoles:0,ascendingBonusTargets:false,coverRockCount:arena.rocks.length,environmentTechnique:"portrait 3D round scenes with animated beach ocean and seven themed effects",roundBackgrounds:8,activeEffects:effects.length,appearanceStyles:['bald',...AP.styles],cannonParts:cannonParts.length,moleParts:moleParts.length,gpuBuffers:buffers.length})};
   }catch(e){dispose();throw e;}

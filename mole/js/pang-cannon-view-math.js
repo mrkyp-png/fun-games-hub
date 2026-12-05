@@ -31,9 +31,23 @@
    return Math.max(0,.5/unit-clearance);
   }};
  }
+ function edgeWeight(u){
+  const t=Math.max(0,Math.min(1,(Math.abs(2*u-1)-.28)/.60));
+  return t*t*(3-2*t);
+ }
+ function cannonEdge(camera,base){
+  return [base[0],base[2],.80*edgeWeight(project(camera.vp,base)[0])];
+ }
+ function correctCannonPoint(camera,point,edge){
+  const [x,y,z]=point,[anchorX,anchorZ,strength]=edge,m=camera.vp;
+  if(!strength)return point;
+  const depth=m[7]*y+m[11]*z+m[15],axisDepth=m[7]*y+m[11]*anchorZ+m[15];
+  if(depth<=.15||axisDepth<=.15)return point;
+  return [x+anchorX*(depth/axisDepth-1)*strength,y,z];
+ }
  function unproject(inverse,p){const v=[...p,1],out=[0,0,0,0];for(let row=0;row<4;row++)for(let col=0;col<4;col++)out[row]+=inverse[col*4+row]*v[col];return out.slice(0,3).map(x=>x/out[3]);}
  function aim(camera,u,v){const a=unproject(camera.inverse,[u*2-1,1-v*2,-1]),b=unproject(camera.inverse,[u*2-1,1-v*2,1]),d=sub(b,a);let t=(220-a[2])/d[2];if(d[1]<0){const ground=-a[1]/d[1];if(ground>0&&ground<t)t=ground;}return a.map((x,i)=>x+d[i]*t);}
  function project(vp,p){const v=[...p,1],o=[0,0,0,0];for(let r=0;r<4;r++)for(let c=0;c<4;c++)o[r]+=vp[c*4+r]*v[c];return[(o[0]/o[3]+1)/2,(1-o[1]/o[3])/2];}
  function ray(camera,u,v){return{from:unproject(camera.inverse,[u*2-1,1-v*2,-1]),to:aim(camera,u,v)};}
- const api={analyze,pose,camera,anchor,aim,project,ray,groundAt,fortressFrame,cannonTravel};if(node)module.exports=api;else root.MoleGame.PangCannonViewMath=api;
+ const api={analyze,pose,camera,anchor,aim,project,ray,groundAt,fortressFrame,cannonTravel,edgeWeight,cannonEdge,correctCannonPoint};if(node)module.exports=api;else root.MoleGame.PangCannonViewMath=api;
 })(typeof window!=='undefined'?window:globalThis);
