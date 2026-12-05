@@ -48,7 +48,7 @@ vec4 nightPost(vec4 frag,bool sky){
  if(p.y<beachFrame.z&&nightA.x<1.5){
   frag.rgb+=nightStars(p,size,beachFrame.z)*(1.-nightA.y*.6);
  }
- frag.rgb=mix(frag.rgb,vec3(1.),plazaSearchlights(p,size));
+ if(nightA.x>1.5)frag.rgb=mix(frag.rgb,vec3(1.),plazaSearchlights(p,size));
  return frag;
 }
 uniform vec4 holes[32];uniform vec4 holeShape[32];float iceHole=0.;

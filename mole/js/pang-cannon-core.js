@@ -159,7 +159,7 @@
    return;
   }if(!COMBAT.has(state.phase))return;state.combatSeconds+=dt;updateFinalBossTimer();state.fleetSeconds=(state.fleetSeconds||0)+dt;if(state.victoryCinematic){krakenSinkSplash();resolve();return;}tickSkills(dt);tactics();if(state.phase==='GAME_OVER')return;for(const k in state.sunk){const i=+k;if(Fleet.isBoss(i)||Fleet.isTactic(i)||state.bossPhase||state.fleetSeconds<state.sunk[k].at+C.rules.boatRespawn)continue;delete state.sunk[k];state.boatHp[i]=C.rules.boatHp;Fleet.shifts[i]=state.fleetSeconds;}krakenSlam();if(state.phase==='GAME_OVER')return;while(state.slamHoles.length&&state.slamHoles[0].until<=state.combatSeconds)state.slamHoles.shift();if(state.holes.length&&state.holes[0].until<=state.combatSeconds)state.holes=state.holes.filter(h=>h.until>state.combatSeconds);state.hurtRemaining=Math.max(0,state.hurtRemaining-dt);state.fireRemaining=Math.max(0,state.fireRemaining-dt);state.spawnRemaining=Math.max(0,state.spawnRemaining-dt);if(state.phase==='NORMAL_COMBAT'&&!state.bossCleared&&!state.spawnRemaining&&live().length<cap())prepareThrow();advanceThrow(dt);advanceShots(dt);krakenSinkSplash();resolve();}
   function autoTarget(){const p=live().filter(p=>p.age>=(p.targetableAt??p.launchSeconds)&&!state.playerShots.some(s=>s.alive&&s.targetId===p.id)).sort((a,b)=>(a.totalSeconds-a.age)-(b.totalSeconds-b.age))[0];if(!p)return null;const lead=typeof options.playerFlightSeconds==='function'?options.playerFlightSeconds([0,2,1.8],p.pos):options.playerFlightSeconds;if(!(lead>0))return null;return{target:F.position(p,Math.min(p.totalSeconds,p.age+lead)),id:p.id};}
-  function cannonHalfWidth(z){return Math.max(0,8.7+(z+5.3)*.29-C.rules.cannonSideMargin);}
+  const cannonTravel=()=>options.cannonTravel?.(state.cannon[1])||M.cannonTravel(M.camera(C.scene.aspect),state.cannon[1]);
   function cannonTouchesHole(h,x,z){return Math.hypot(h.x-x,h.z-z)<h.r+C.rules.cannonBodyRadius;}
   function cannonBlocked(x,z){return state.holes.some(h=>cannonTouchesHole(h,x,z));}
   function rescueCannon(){
@@ -168,10 +168,10 @@
    state.trappedAt=null;
    const [x,,z]=state.cannon;
    if(!cannonBlocked(x,z))return;
-   const {cannonZMin,cannonZMax}=C.rules;
+   const {zMin,zMax,halfWidth}=cannonTravel();
    let best=null,distance=Infinity;
-   for(let row=cannonZMin;row<=cannonZMax;row+=.25){
-    const half=cannonHalfWidth(row);
+   for(let row=zMin;row<=zMax;row+=.25){
+    const half=halfWidth(row);
     for(let col=-half;col<=half;col+=.25){
      const d=Math.hypot(x-col,z-row);
      if(d<distance&&!cannonBlocked(col,row)){best=[col,row];distance=d;}
@@ -182,15 +182,17 @@
   }
   function moveCannon(x,z){
    if(state.victoryCinematic||!Number.isFinite(x)||!Number.isFinite(z)||state.trapped)return false;
-   const [fromX,,fromZ]=state.cannon,r=C.rules;
-   const targetZ=Math.max(r.cannonZMin,Math.min(r.cannonZMax,z));
-   const half=cannonHalfWidth(targetZ);
-   const targetX=Math.max(-half,Math.min(half,x));
+   const [fromX,,fromZ]=state.cannon,{zMin,zMax,halfWidth}=cannonTravel();
+   const clampX=(value,row)=>{const half=halfWidth(row);return Math.max(-half,Math.min(half,value));};
+   const targetZ=Math.max(zMin,Math.min(zMax,z)),targetX=clampX(x,targetZ);
    const destinationClear=!cannonBlocked(targetX,targetZ);
    let nextX=fromX,nextZ=fromZ;
    if(destinationClear){nextX=targetX;nextZ=targetZ;}
-   else if(!cannonBlocked(targetX,fromZ))nextX=targetX;
-   else if(!cannonBlocked(fromX,targetZ))nextZ=targetZ;
+   else{
+    const sideways=clampX(x,fromZ),forward=clampX(fromX,targetZ);
+    if(!cannonBlocked(sideways,fromZ))nextX=sideways;
+    else if(!cannonBlocked(forward,targetZ)){nextX=forward;nextZ=targetZ;}
+   }
    state.cannon[0]=nextX;state.cannon[2]=nextZ;
    const dx=nextX-fromX,dz=nextZ-fromZ;
    if(Math.hypot(dx,dz)>1e-6)state.cannonHeading=Math.atan2(dx,dz);

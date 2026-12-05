@@ -10,9 +10,30 @@
  const Beach=node?require('./pang-cannon-beach'):root.MoleGame.PangCannonBeach,cameras=new Map();
  function camera(aspect){const key=Number(aspect).toFixed(8);if(cameras.has(key))return cameras.get(key);const eye=C.scene.eye,projection=R.perspective(2*Math.atan(Math.tan(C.scene.fov*Math.PI/360)*Math.max(1,C.scene.aspect/aspect)),aspect,.1,C.scene.far),beach=Beach.layout(aspect),desired=beach.horizon/beach.height;let lo=-60,hi=45;for(let i=0;i<40;i++){const y=(lo+hi)/2,v=project(R.multiply(projection,R.lookAt(eye,[0,y,C.scene.lookAt[2]])),[0,-.18,360])[1];if(v<desired)lo=y;else hi=y;}const view=R.lookAt(eye,[0,(lo+hi)/2,C.scene.lookAt[2]]),vp=R.multiply(projection,view),result={eye,view,vp,inverse:inverse64(vp),beach};if(cameras.size>16)cameras.clear();cameras.set(key,result);return result;}
  function anchor(aspect=C.scene.aspect){const c=camera(aspect),r=ray(c,.5,C.scene.cannonAnchorV),d=r.to.map((x,i)=>x-r.from[i]),t=(1.8-r.from[2])/d[2];return r.from.map((x,i)=>x+d[i]*t);}
+ function groundAt(camera,u,v,y){
+  const line=ray(camera,u,v),delta=line.to.map((value,i)=>value-line.from[i]);
+  if(Math.abs(delta[1])<1e-9)return null;
+  const t=(y-line.from[1])/delta[1];
+  return line.from.map((value,i)=>value+delta[i]*t);
+ }
+ function fortressFrame(camera){
+  const {width,height,shore}=camera.beach;
+  const wallHeight=1.02*width*(279/1170)/height;
+  return {height:wallHeight,top:shore/height+.045-.82*wallHeight};
+ }
+ function cannonTravel(camera,y){
+  const wall=fortressFrame(camera);
+  const clearance=2.5*C.visual.playerCannonScale;
+  const zMin=groundAt(camera,.5,.995,y)[2]+clearance;
+  const zMax=groundAt(camera,.5,wall.top+wall.height,y)[2]-clearance;
+  return {zMin,zMax,halfWidth(z){
+   const unit=Math.abs(project(camera.vp,[1,y,z])[0]-.5);
+   return Math.max(0,.5/unit-clearance);
+  }};
+ }
  function unproject(inverse,p){const v=[...p,1],out=[0,0,0,0];for(let row=0;row<4;row++)for(let col=0;col<4;col++)out[row]+=inverse[col*4+row]*v[col];return out.slice(0,3).map(x=>x/out[3]);}
  function aim(camera,u,v){const a=unproject(camera.inverse,[u*2-1,1-v*2,-1]),b=unproject(camera.inverse,[u*2-1,1-v*2,1]),d=sub(b,a);let t=(220-a[2])/d[2];if(d[1]<0){const ground=-a[1]/d[1];if(ground>0&&ground<t)t=ground;}return a.map((x,i)=>x+d[i]*t);}
  function project(vp,p){const v=[...p,1],o=[0,0,0,0];for(let r=0;r<4;r++)for(let c=0;c<4;c++)o[r]+=vp[c*4+r]*v[c];return[(o[0]/o[3]+1)/2,(1-o[1]/o[3])/2];}
  function ray(camera,u,v){return{from:unproject(camera.inverse,[u*2-1,1-v*2,-1]),to:aim(camera,u,v)};}
- const api={analyze,pose,camera,anchor,aim,project,ray};if(node)module.exports=api;else root.MoleGame.PangCannonViewMath=api;
+ const api={analyze,pose,camera,anchor,aim,project,ray,groundAt,fortressFrame,cannonTravel};if(node)module.exports=api;else root.MoleGame.PangCannonViewMath=api;
 })(typeof window!=='undefined'?window:globalThis);
