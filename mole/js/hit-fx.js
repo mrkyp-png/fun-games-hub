@@ -83,6 +83,36 @@
   function roundAnnounce(n) {
     playRoundAnnounceBuffer(roundAnnounceBuffers && roundAnnounceBuffers[n - 1]);
   }
+
+  let countdownVoiceBuffer = null;
+  let countdownVoiceLoading = false;
+  function loadCountdownVoice(ctx) {
+    if (countdownVoiceBuffer || countdownVoiceLoading) return;
+    countdownVoiceLoading = true;
+    fetch('audio/mole-countdown-go.mp3')
+      .then(response => {
+        if (!response.ok) throw new Error('Countdown audio unavailable');
+        return response.arrayBuffer();
+      })
+      .then(bytes => ctx.decodeAudioData(bytes))
+      .then(buffer => { countdownVoiceBuffer = buffer; })
+      .catch(() => {})
+      .finally(() => { countdownVoiceLoading = false; });
+  }
+  function playCountdownVoice(offset = 0) {
+    if (sfxOff() || document.hidden || !countdownVoiceBuffer || audioCtx?.state !== 'running') return false;
+    try {
+      const source = audioCtx.createBufferSource();
+      const volume = audioCtx.createGain();
+      source.buffer = countdownVoiceBuffer;
+      volume.gain.value = 0.28;
+      source.connect(volume).connect(effectDestination(audioCtx));
+      source.start(0, offset);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
   // 대포 무기 스킨 전용 타격음 = 폭발음 (사용자 제공, Pixabay 로열티 프리). 대포 장착 시
   // 위 HIT_URLS 대신 이 풀에서 랜덤 1개. boom1·5·8은 제외(사용자 지정) — boom8은 폭탄 든
   // 두더지 처치음(BOMB_BLAST_URL)으로 전용, boom1·5는 그냥 제외.
@@ -482,6 +512,7 @@
     loadHitBuffers(audioCtx); // ctx 생기는 즉시 타격음 파일 프리로드
     loadMoleHurtBuffers(audioCtx); // 두더지 비명도 무기 무관 항상 프리로드
     loadRoundAnnounceBuffers(audioCtx); // 라운드 음성도 무기 무관 항상 프리로드
+    loadCountdownVoice(audioCtx);
     loadBombBlastBuffer(audioCtx); // 폭탄 든 두더지 처치음도 무기 무관 항상 프리로드
     loadEmergeBuffer(audioCtx); // 등장(구멍에서 올라올 때) 소리도 무기 무관 항상 프리로드
     if (isCannonEquipped()) { loadCannonBuffers(audioCtx); loadCannonRotateBuffer(audioCtx); loadCannonWheelBuffer(audioCtx); } // 대포 장착 중일 때만 폭발음·회전음·바퀴음 로드(망치 유저는 불필요한 다운로드 안 함)
@@ -1020,6 +1051,6 @@
   }
 
   const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeDust, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
-  if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio }; }
+  if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio, playCountdownVoice }; }
 })(typeof window !== 'undefined' ? window : null);
 

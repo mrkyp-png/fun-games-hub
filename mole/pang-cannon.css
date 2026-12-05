@@ -302,14 +302,20 @@
   font-family: Jua, system-ui, sans-serif;
   container-type: size;
 }
-#gameover-overlay .ppc-dialog { position: relative; }
+#gameover-overlay .ppc-dialog { position: relative; z-index: 1; }
 #gameover-overlay .mole-result-hero {
   display: grid;
-  place-items: center;
-  align-content: center;
-  min-height: min(43cqh, 275px);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
   gap: 3px;
-  padding-block: 8px;
+  padding-block: 4px;
+}
+#gameover-overlay .mole-result-caption {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  height: clamp(54px, 11cqh, 74px);
+  gap: 4px;
 }
 #gameover-overlay .mole-result-hero h2 {
   padding: 0;
@@ -318,41 +324,99 @@
   box-shadow: none;
   font-size: clamp(22px, 7.3cqw, 36px);
 }
-#gameover-overlay .mole-result-hero .ppc-clear-hero { margin: 0; }
-#gameover-overlay .mole-failure-caption {
-  display: grid;
-  justify-items: center;
-  gap: 5px;
+#gameover-overlay .mole-result-picture {
+  position: relative;
+  width: 100%;
+}
+#gameover-overlay .mole-result-hero .ppc-clear-hero {
+  width: 100%;
+  height: clamp(68px, min(30cqh, 57cqw), 204px);
+  max-height: none;
+  object-fit: contain;
+  object-position: center;
+  margin: 0;
 }
 #gameover-overlay .mole-failure-caption h2 {
-  padding: .1em .5em .06em;
   color: #a32632;
   line-height: 1.05;
-  border: 2px solid currentColor;
-  border-radius: 5px;
-  transform: rotate(-7deg);
-  animation: mole-defeat-stamp .34s .14s both;
+  font-size: clamp(21px, min(6cqw, 5cqh), 30px);
 }
 #gameover-overlay .mole-failure-caption p {
   color: #43566e;
   font-size: clamp(13px, 4cqw, 17px);
-  animation: mole-defeat-message .24s .36s both;
+  animation: mole-defeat-message .3s .76s both;
+}
+#gameover-overlay .mole-result-rain {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+#gameover-overlay .mole-result-rain i {
+  position: absolute;
+  top: -28px;
+  width: 2px;
+  height: 24px;
+  background: linear-gradient(transparent, #6994beaa);
+  animation: mole-result-rain-fall var(--rain-duration) var(--rain-offset) linear infinite;
+}
+#gameover-overlay .mole-result-rain i:nth-child(3n) {
+  width: 1px;
+  height: 16px;
+  opacity: .65;
+}
+@keyframes mole-result-rain-fall {
+  to { transform: translateY(calc(100cqh + 28px)); }
+}
+#gameover-overlay .mole-result-stamp {
+  position: absolute;
+  top: 66%;
+  left: 69%;
+  width: clamp(46px, min(17cqw, 15cqh), 88px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 3px double currentColor;
+  border-radius: 50%;
+  background: #fff4ecde;
+  color: #af2935;
+  font-size: clamp(12px, 4cqw, 22px);
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-18deg);
+  animation: mole-defeat-stamp .34s .3s cubic-bezier(.5, 0, .9, .4) both;
+}
+#gameover-overlay .mole-result-picture:has(.mole-result-stamp) .ppc-clear-hero {
+  animation: mole-defeat-thud .2s .58s ease-out;
 }
 @keyframes mole-defeat-stamp {
-  0% { opacity: 0; transform: rotate(-12deg) scale(1.46); }
-  65% { opacity: 1; transform: rotate(-7deg) scale(.93); }
-  100% { opacity: 1; transform: rotate(-7deg) scale(1); }
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-18deg) scale(2.6); }
+  70% { opacity: 1; }
+  100% { opacity: 1; transform: translate(-50%, -50%) rotate(-18deg); }
+}
+@keyframes mole-defeat-thud {
+  40% { transform: translateY(3px); }
 }
 @keyframes mole-defeat-message {
   from { opacity: 0; transform: translateY(3px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  #gameover-overlay .mole-failure-caption h2,
+  #gameover-overlay .mole-result-rain { display: none; }
+  #gameover-overlay .mole-result-stamp,
+  #gameover-overlay .mole-result-picture:has(.mole-result-stamp) .ppc-clear-hero,
   #gameover-overlay .mole-failure-caption p { animation: none; }
 }
-#gameover-overlay .ppc-action { cursor: pointer; }
+#gameover-overlay .ppc-action { min-height: 46px; cursor: pointer; }
 #gameover-overlay .ppc-action:only-child { grid-column: 1 / -1; justify-self: center; width: 50%; }
+@media (max-height: 390px) {
+  #gameover-overlay .ppc-dialog { padding-block: 8px; gap: 6px; }
+  #gameover-overlay .mole-result-caption { height: 46px; }
+  #gameover-overlay .mole-result-hero .ppc-clear-hero { height: 23cqh; }
+  #gameover-overlay .ppc-action { min-height: 40px; }
+}
 .ppc-back-only { grid-column: 2; }
 .ppc-actions:has(> .ppc-round-back) {
   grid-template-columns: repeat(4, minmax(0, 1fr));

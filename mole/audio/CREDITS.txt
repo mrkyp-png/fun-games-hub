@@ -42,6 +42,10 @@
   3. bgm-mole-cartoon-funland.mp3 — Cartoon Funland / CocosMusic
      https://pixabay.com/music/cartoons-cartoon-funland-284275/
 
+■ 두더지팡 카운트다운과 실패 음악
+  mole-countdown-go.mp3 — 팡팡캐논의 countdown-go.mp3를 두더지팡의 0.65초 간격에 맞춰 편집.
+  pang-cannon/defeat.mp3 — 두더지팡 실패창에서도 사용하며, 창이 열린 동안 반복 재생.
+
   (구 bgm-home-1~4.mp3 Pixabay 4곡은 v497 에서 삭제 — 아래 Suno 신곡 6곡으로 전면 교체.)
   bgm-more.mp3  더보기 메뉴 화면
     "Funny BGM Vol. 2" — Sekuora  (AI generated, Pixabay 등록곡)

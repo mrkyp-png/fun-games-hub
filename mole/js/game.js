@@ -411,7 +411,6 @@
   const HOME_BGM_VOL = BGM_VOL * 0.7;
   const BGM_FADE_MS = 900;
   let bgmFadeTimer = null;
-  let roundBgmFadeOutTimer = null;
   // 피버타임 브금이 재생 중인 동안, 다른 이벤트(자동재생 정책 재시도용 입력 리스너 등)가
   // applyBgm() 을 다시 불러 라운드 브금을 되살리는 걸 막는다(사용자 보고: "피버타임 중간에
   // 피버타임 브금외 본게임 브금 나오기 시작함" — 터치할 때마다 걸리는 입력 리스너가 원인).
@@ -424,41 +423,11 @@
   // 홈/더보기 BGM 삭제(사용자 지정, 신규 트랙 삽입 예정) — 그 화면 진입 시 그냥 정지.
   // 어떤 경로로 나가든(홈/더보기 등) 피버 브금이 겹쳐 남지 않게 안전장치로 같이 정지.
   function stopBgm() {
-    if (roundBgmFadeOutTimer !== null) {
-      clearTimeout(roundBgmFadeOutTimer);
-      roundBgmFadeOutTimer = null;
-      bgmInactiveEl()?.pause();
-    }
     feverBgmOverride = false;
     bgmWantPlay = false;
     applyBgm();
     const feverBgm = document.getElementById('bgm-fever');
     if (feverBgm && !feverBgm.paused) feverBgm.pause();
-  }
-
-  function fadeOutRoundBgm() {
-    if (!bgmEls) return;
-    bgmWantPlay = false;
-    currentBgm = '';
-    clearTimeout(bgmFadeTimer);
-    bgmFadeTimer = null;
-    clearTimeout(roundBgmFadeOutTimer);
-    const playing = bgmEls.filter((el) => !el.paused).map((el) => ({ el, volume: el.volume }));
-    if (!playing.length) {
-      roundBgmFadeOutTimer = null;
-      return;
-    }
-    const start = performance.now();
-    function step() {
-      const audible = !document.hidden && window.FGH.Settings.get('music');
-      const progress = audible ? Math.min(1, (performance.now() - start) / BGM_FADE_MS) : 1;
-      for (const { el, volume } of playing) {
-        el.volume = volume * (1 - progress);
-        if (progress === 1) el.pause();
-      }
-      roundBgmFadeOutTimer = progress < 1 ? setTimeout(step, 30) : null;
-    }
-    step();
   }
 
   function pauseMoleEntryBgm() {
@@ -512,7 +481,7 @@
     const want = bgmWantPlay && !document.hidden && window.FGH.Settings.get('music');
     if (el && want) {
       if (el.paused) el.play().catch(() => { /* 자동재생 차단 — 다음 제스처(스플래시 탭 등)에 재시도 */ });
-    } else if (el && !el.paused && roundBgmFadeOutTimer === null) {
+    } else if (el && !el.paused) {
       el.pause();
     }
     const entry = document.getElementById('rhythm-entry-bgm');
@@ -525,8 +494,6 @@
   // 페이드아웃 후 정지. 로딩 지연이 있어도 무음 구간 없이 겹쳐서 자연스럽게 넘어간다.
   function crossfadeBgm(file, loop) {
     if (!bgmEls) return;
-    clearTimeout(roundBgmFadeOutTimer);
-    roundBgmFadeOutTimer = null;
     const from = bgmActiveEl();
     const to = bgmInactiveEl();
     if (bgmFadeTimer) { clearTimeout(bgmFadeTimer); bgmFadeTimer = null; }
@@ -583,8 +550,9 @@
       const round = state?.order?.round ?? currentChapter();
       file = MOLE_ROUND_BGM[(round - 1) % MOLE_ROUND_BGM.length];
     }
+    else if (screen === 'defeat') { file = 'audio/pang-cannon/defeat.mp3'; }
     else { file = 'audio/bgm-' + screen + '.mp3'; }
-    const loop = (screen === 'more' || screen === 'game');
+    const loop = screen !== 'home';
     bgmWantPlay = true;
     if (currentBgm !== file) {
       crossfadeBgm(file, loop);
@@ -2110,9 +2078,14 @@
     function runCountdown(finish) {
       count.hidden = false;
       const alipunchReady = state.weapon === 'alipunch' && state.laneHammer && state.laneHammer.meet;
-      if (alipunchReady) { setHammerLayerVisible(true); tickHammerDuring(650 + 360); }
       // 홈 화면 시작으로 진입할 때만 예전처럼 Ready → GO!(사용자 지정 V1314 C), 그 외(라운드맵 시작·다음 라운드)는 3-2-1-GO!
       const STEPS = options.homeEntry ? ['Ready', 'GO!'] : ['3', '2', '1', 'GO!'];
+      const stepMs = 650; // 두더지팡 카운트다운 음원을 이 간격에 맞춰 편집했다.
+      if (alipunchReady) {
+        setHammerLayerVisible(true);
+        tickHammerDuring((STEPS.length - 1) * stepMs + 360);
+      }
+      let voicePlaying = false;
       let i = 0;
       (function tick() {
         if (myGen !== sessionGen) return;
@@ -2124,10 +2097,17 @@
         if (alipunchReady) {
           state.laneHammer.meet(); // "Ready"·"GO!" 둘 다 만남 제스처
         }
-        if (alipunchReady && go) MG.HitFx.fight();
-        else MG.HitFx.roundEntryCue?.(go ? 'go' : 'count');
+        if (!options.homeEntry && i === 0) voicePlaying = MG.HitFx.playCountdownVoice();
+        if (go) {
+          if (options.homeEntry) voicePlaying = MG.HitFx.playCountdownVoice(3 * stepMs / 1000);
+          playScreenBgm('game');
+          if (alipunchReady) {
+            if (voicePlaying) setTimeout(() => { if (myGen === sessionGen) MG.HitFx.fight(); }, 340);
+            else MG.HitFx.fight();
+          } else if (!voicePlaying) MG.HitFx.roundEntryCue?.('go');
+        } else if (!voicePlaying) MG.HitFx.roundEntryCue?.('count');
         i++;
-        if (i < STEPS.length) setTimeout(tick, 650);
+        if (i < STEPS.length) setTimeout(tick, stepMs);
         else setTimeout(finish, 360);
       })();
     }
@@ -2150,12 +2130,8 @@
         moleImg.hidden = true;
         title.style.animation = '';
         moleImg.style.animation = '';
-      }, 260);
-      setTimeout(() => {
-        if (myGen !== sessionGen) return;
-        playScreenBgm('game');
         onDone();
-      }, 260 + 200);
+      }, 260);
     }
 
     const introDelay = 250;
@@ -3318,15 +3294,33 @@
   }
 
   const SUCCESS_ART = ['medal-clear', 'fireworks-clear', 'trophy-clear'];
+  function createMoleFailureRain() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    const rain = document.createElement('div');
+    rain.className = 'mole-result-rain';
+    rain.setAttribute('aria-hidden', 'true');
+    const count = 84;
+    for (let i = 0; i < count; i++) {
+      const drop = document.createElement('i');
+      const duration = 0.68 + Math.random() * 0.64;
+      drop.style.left = ((i + Math.random()) * 100 / count) + '%';
+      drop.style.setProperty('--rain-duration', duration + 's');
+      drop.style.setProperty('--rain-offset', (-duration * Math.random()) + 's');
+      rain.append(drop);
+    }
+    return rain;
+  }
   function hideMoleResult() {
     const overlay = document.getElementById('gameover-overlay');
     overlay.hidden = true;
+    overlay.querySelector('.ppc-celebration, .mole-result-rain')?.remove();
     overlay.querySelector('.ppc-dialog').replaceChildren();
   }
   function showMoleResult(win, score, coins, position, action) {
-    fadeOutRoundBgm();
+    if (!win) playScreenBgm('defeat');
     const overlay = document.getElementById('gameover-overlay');
     const dialog = overlay.querySelector('.ppc-dialog');
+    overlay.querySelector('.ppc-celebration, .mole-result-rain')?.remove();
     const art = win ? SUCCESS_ART[Math.floor(Math.random() * SUCCESS_ART.length)] : 'three-hearts';
     const source = 'assets/result/mole-result-' + art + '.webp';
     const t = (ko, en) => I18N.lang === 'ko' ? ko : en;
@@ -3353,19 +3347,33 @@
     overlay.setAttribute('aria-label', title);
     MG.PangCannon.paintResult(dialog, { title, score: score.toLocaleString(), coins: coins.toLocaleString(), win, source, buttons, t },
       (action) => { if (!overlay.hidden) action(); });
-    if (win) {
-      const hero = document.createElement('div');
-      hero.className = 'mole-result-hero';
-      hero.append(dialog.querySelector('h2'), dialog.querySelector('.ppc-clear-hero'));
-      dialog.prepend(hero);
-    } else {
-      const caption = document.createElement('div');
-      caption.className = 'mole-failure-caption';
+    const hero = document.createElement('div');
+    hero.className = 'mole-result-hero';
+    const image = dialog.querySelector('.ppc-clear-hero');
+    image.width = 960;
+    image.height = 640;
+    image.style.removeProperty('height');
+    const picture = document.createElement('div');
+    picture.className = 'mole-result-picture';
+    picture.append(image);
+    const caption = document.createElement('div');
+    caption.className = 'mole-result-caption';
+    caption.append(dialog.querySelector('h2'));
+    if (!win) {
+      caption.classList.add('mole-failure-caption');
       const message = document.createElement('p');
       message.textContent = I18N.t('mole.fail.plaque');
-      caption.append(dialog.querySelector('h2'), message);
-      dialog.querySelector('.ppc-clear-hero').after(caption);
+      caption.append(message);
+      const stamp = document.createElement('span');
+      stamp.className = 'mole-result-stamp';
+      stamp.textContent = I18N.t('mole.fail.stamp');
+      picture.append(stamp);
     }
+    if (win) hero.append(caption, picture);
+    else hero.append(picture, caption);
+    dialog.prepend(hero);
+    const effect = win ? MG.PangCannon.createCelebration() : createMoleFailureRain();
+    if (effect) overlay.append(effect);
     overlay.hidden = false;
   }
   // ---------- 순서대로 잡아라 (V1722 C) ----------
