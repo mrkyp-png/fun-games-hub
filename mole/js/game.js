@@ -3051,11 +3051,13 @@
   function feverLater(callback,ms,token=sessionGen) {
     return setTimeout(()=>{if(token===sessionGen&&state&&state.feverEventActive&&!state.ended)callback()},ms);
   }
-  let feverScoreFrame = 0;
+  let feverResultFrame = 0;
   function hideFeverResult() {
-    cancelAnimationFrame(feverScoreFrame);
-    feverScoreFrame = 0;
-    document.getElementById('fever-result-overlay').hidden = true;
+    cancelAnimationFrame(feverResultFrame);
+    feverResultFrame = 0;
+    const overlay = document.getElementById('fever-result-overlay');
+    overlay.classList.remove('is-animating');
+    overlay.hidden = true;
   }
   function mountFeverField() {
     sharedPopElements.clear();
@@ -3144,24 +3146,27 @@
     const overlay = document.getElementById('fever-result-overlay');
     const scoreEl = document.getElementById('fever-result-score');
     const earned = run.combo.score - (state.feverScoreStart ?? run.combo.score);
-    cancelAnimationFrame(feverScoreFrame);
-    feverScoreFrame = 0;
-    if (scoreEl) {
-      const format = new Intl.NumberFormat(I18N.lang === 'ko' ? 'ko-KR' : 'en-US');
-      if (earned === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        scoreEl.textContent = format.format(earned);
-      } else {
-        const start = performance.now();
-        scoreEl.textContent = '0';
+    const format = new Intl.NumberFormat(I18N.lang === 'ko' ? 'ko-KR' : 'en-US');
+    const countScore = earned > 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    cancelAnimationFrame(feverResultFrame);
+    overlay.classList.remove('is-animating');
+    scoreEl.textContent = countScore ? '0' : format.format(earned);
+    overlay.hidden = false;
+    // Let the visible popup paint before starting its one-shot effects.
+    feverResultFrame = requestAnimationFrame(() => {
+      feverResultFrame = requestAnimationFrame((start) => {
+        feverResultFrame = 0;
+        if (overlay.hidden) return;
+        overlay.classList.add('is-animating');
+        if (!countScore) return;
         const countUp = (now) => {
-          const t = Math.min(1, (now - start) / 500);
+          const t = Math.min(1, (now - start) / 720);
           scoreEl.textContent = format.format(Math.round(earned * (1 - (1 - t) ** 3)));
-          feverScoreFrame = t < 1 ? requestAnimationFrame(countUp) : 0;
+          feverResultFrame = t < 1 ? requestAnimationFrame(countUp) : 0;
         };
-        feverScoreFrame = requestAnimationFrame(countUp);
-      }
-    }
-    if (overlay) overlay.hidden = false;
+        feverResultFrame = requestAnimationFrame(countUp);
+      });
+    });
   }
   // "게임복귀" 버튼을 눌러도, 복귀 연출(자리 재교차 스왑 + 버튼보드 역회전)이 완전히 끝날
   // 때까지는 게임이 재개되면 안 된다(사용자 지정: "버튼보드 회전이 종료되면, 진행되던

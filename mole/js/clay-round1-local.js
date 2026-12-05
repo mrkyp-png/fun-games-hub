@@ -35,25 +35,30 @@ function startPropFly(m){
  const ax=[Math.random()-.5,Math.random()-.5,Math.random()-.5],n=Math.hypot(...ax)||1;
  m._propFly={t0:clockTime,worlds,vel:[Math.cos(a)*3.2,4.6+Math.random()*1.4,1.2+Math.sin(a)*1.4],axis:ax.map(v=>v/n),spin:(Math.random()<.5?-1:1)*(10+Math.random()*6),depth:m.shownDepth};
 }
-let boardShake=null,boardShakeRequest=null;
+const boardShakes=new Map(),boardShakeRequests=new Map();
 function shakeNow(){return root.performance?root.performance.now():Date.now()}
-function stopBoardShake(){boardShakeRequest=null;if(boardShake){boardShake.animation.cancel();boardShake=null}}
+function stopBoardShake(){
+ boardShakeRequests.clear();
+ for(const shake of boardShakes.values())shake.animation.cancel();
+ boardShakes.clear();
+}
 function shakeBoard(board,xFrac,yFrac){
- if(!active||!ready||board!==document.getElementById('mole-board')||!board.animate)return false;
+ if(!active||!ready||!board?.animate)return false;
+ if(board!==document.getElementById('mole-board')&&(!feverField||board!==document.getElementById('fever-hole-board')))return false;
  cancelAnimationFrame(board._shakeRaf);
  // V1710 C 사용자: 타격 위치(xFrac·yFrac)가 있으면 그 구멍 칸만 흔듦(칸 그림 + 그 칸 두더지). 없으면(지진 등) 판 전체
  let target=board,region=null;
  if(Number.isFinite(xFrac)&&Number.isFinite(yFrac)){
   const r=board.getBoundingClientRect(),px=r.left+xFrac*r.width,py=r.top+yFrac*r.height;
   const cell=[...board.querySelectorAll('.checkerboard-cell')].find(c=>{const b=c.getBoundingClientRect();return px>=b.left&&px<=b.right&&py>=b.top&&py<=b.bottom});
-  if(cell){target=cell.querySelector('.checkerboard-cell-art')||cell;region=Number(cell.dataset.region)} // V1712 C 사용자: 칸 바탕은 그대로, 구멍 그림만 흔듦(가장자리 선 안 보이게)
+  if(cell){target=cell.querySelector('.checkerboard-cell-art')||cell;region=Number(cell.dataset.boardTile??cell.dataset.region)}
  }
  // A hit can arrive after this frame's canvas draw. Queue the restart too.
- boardShakeRequest={board,target,region,startedAt:shakeNow()};return true;
+ boardShakeRequests.set(board,{target,region,startedAt:shakeNow()});return true;
 }
 function syncBoardShake(){
- if(boardShakeRequest){
-  const {board,target,region,startedAt}=boardShakeRequest;stopBoardShake();
+ for(const [board,{target,region,startedAt}] of boardShakeRequests){
+  boardShakes.get(board)?.animation.cancel();
   board.classList.remove('mole-board--shake');
   const k=region!=null?3:1; // V1710 C 사용자: 칸 흔들림 3배(판 전체 지진은 그대로)
   const animation=target.animate([
@@ -62,12 +67,16 @@ function syncBoardShake(){
    {transform:'translate(0, 0)'}
   ],{duration:200,easing:'ease-out',fill:'both'});
   // Never let the compositor advance the tiles beyond the canvas frame.
-  animation.pause();animation.currentTime=0;boardShake={board,target,region,animation,startedAt};
+  animation.pause();animation.currentTime=0;
+  boardShakes.set(board,{target,region,animation,startedAt});
  }
- if(!boardShake)return;
- const elapsed=Math.max(0,shakeNow()-boardShake.startedAt);
- if(elapsed>=200){stopBoardShake();return}
- boardShake.animation.currentTime=elapsed;
+ boardShakeRequests.clear();
+ const now=shakeNow();
+ for(const [board,shake] of boardShakes){
+  const elapsed=Math.max(0,now-shake.startedAt);
+  if(elapsed>=200||!board.isConnected){shake.animation.cancel();boardShakes.delete(board);}
+  else shake.animation.currentTime=elapsed;
+ }
 }
 let gridSize=3,feverField=false;
 function setGridSize(n){gridSize=n===4?4:3;document.getElementById('game-screen').style.setProperty('--checker-grid',gridSize)}
@@ -99,7 +108,7 @@ function sinkDepth(m){
 // The tile artwork shakes in its own DOM layer; the world canvas must follow
 // the same translation, including its hole-occlusion coordinates.
 function boardShakeOffset(board){
- if(boardShake&&boardShake.board===board&&boardShake.target!==board)board=boardShake.target; /* V1710 C: 칸 흔들림 = 그 칸 이동량 */
+ board=boardShakes.get(board)?.target??board;
  const transform=root.getComputedStyle?root.getComputedStyle(board).transform:'none';
  const match=/^matrix(3d)?\(([^)]+)\)$/.exec(transform||'');if(!match)return [0,0];
  const values=match[2].split(',').map(Number),i=match[1]?12:4;
@@ -261,7 +270,9 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
   const horizontal=feverField&&root.matchMedia('(orientation:landscape)').matches;
   /* V1726 C 사용자: 맨 아래 줄 두더지의 소품(콜라병 등)이 판 아래로 내려가면 버튼판 뒤로 숨던 것 — 캔버스를 아래로도 같은 만큼 늘려 버튼판 앞에 그림 */
   const headroom=Math.round(size*.16),footroom=headroom,viewportHeight=size+headroom+footroom;
-  const shake=boardShakeOffset(board),pixelScale=size/Math.max(1,board.clientWidth);
+  const lowerBoard=feverField?document.getElementById('fever-hole-board'):null;
+  const upperShake=boardShakeOffset(board),lowerShake=lowerBoard?boardShakeOffset(lowerBoard):[0,0];
+  const upperRegion=boardShakes.get(board)?.region,lowerRegion=boardShakes.get(lowerBoard)?.region;
   const width=size*(horizontal?2:1),height=size*(feverField&&!horizontal?2:1)+headroom+footroom;
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
   gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -283,10 +294,13 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
    const motion=clipFor(m);
    const act=behaviorActor(m,clockTime)||baseActor,{runtime,model,rimFlags}=act;
    const worlds=act===baseActor?poseFor(runtime,m,motion):AP.pose(runtime,act.clip,behaviorTime(m,clockTime),true,null,clockTime,m._appearance||'mohawk'),palettes=new Map(),withdraw=withdrawProgress(m),instance=R.multiply(R.transform({translation:motion.appearing?[0,1.1*Math.sin(Math.PI*motion.progress),0]:retreatTranslation(m)}),spinUp(m,motion));
-   const cellOnly=boardShake&&boardShake.region!=null,mine=!cellOnly||m.regionId===boardShake.region; /* V1710 C: 칸 흔들림이면 그 칸 두더지만 */
-   const sx=lower||!mine?0:shake[0],sy=lower||!mine?0:shake[1];
-   const offsetX=(x-.5)*2+sx/board.clientWidth*2;
-   const offsetY=(.5-y-Math.cos(angle)*.2/span)*2-sy/board.clientWidth*2;
+   const region=lower?lowerRegion:upperRegion;
+   const shake=lower?lowerShake:upperShake;
+   const [sx,sy]=region==null||m.regionId===region?shake:[0,0];
+   const boardWidth=Math.max(1,(lower?lowerBoard:board)?.clientWidth??board.clientWidth);
+   const pixelScale=size/boardWidth;
+   const offsetX=(x-.5)*2+sx/boardWidth*2;
+   const offsetY=(.5-y-Math.cos(angle)*.2/span)*2-sy/boardWidth*2;
    if(m.golden&&goldenEyes.every(index=>worlds[index])){
     const [left,right]=goldenEyes.map(index=>worlds[index]);
     const face=[12,13,14].map(axis=>(left[axis]+right[axis])*.5);
