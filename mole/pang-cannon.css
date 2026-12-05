@@ -302,6 +302,30 @@
   font-family: Jua, system-ui, sans-serif;
   container-type: size;
 }
+.mole-fever-overlay {
+  position: fixed;
+  z-index: 65;
+  font-family: Jua, system-ui, sans-serif;
+}
+.mole-fever-overlay .ppc-dialog {
+  width: min(94%, 440px);
+  gap: 8px;
+  padding: 12px 12px 15px;
+  color: #102f65;
+  background: linear-gradient(165deg, #e5fbff, #b9e9fa);
+}
+.mole-fever-overlay .ppc-dialog h2 { line-height: 1.15; }
+.mole-fever-art {
+  display: block;
+  width: 100%;
+  height: clamp(64px, 18dvh, 136px);
+  object-fit: contain;
+}
+.mole-fever-art:not([src]) { display: none; }
+.mole-fever-overlay .ppc-action {
+  width: min(100%, 200px);
+  justify-self: center;
+}
 #gameover-overlay .ppc-dialog {
   position: relative;
   z-index: 1;

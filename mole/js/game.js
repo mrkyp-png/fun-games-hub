@@ -1529,6 +1529,7 @@
     // 이어질 곡이 화면 전환마다 계속 스킵되는 문제였음(사용자 지정 — 브금은 화면 전환과 무관하게 유지).
     if (!(opts && opts.deferBgm) && (leavingMoleGame || !/\/bgm-home-\d/.test(currentBgm))) playScreenBgm('home');
     hideMoleResult();
+    hideFeverResult();
     const ri = document.getElementById('round-intro-overlay');
     ri.hidden = true; ri.classList.remove('is-opening', 'is-bye');
     const byeEl = document.getElementById('bye-msg');
@@ -1905,8 +1906,8 @@
       ended: false,
       paused: false,
       introActive: true, // 카운트다운 동안은 시간도 안 흐르고 구멍 입력도 무시 (handleCell 참고)
-      // 피버타임(터치캐치 보너스타임, 콤보100) — 기존 콤보50 점수배율 피버(isFever())와는 별개.
-      feverEventDone: false,
+      // 피버타임 보너스 게임의 마지막 발동 순번. 콤보 점수 배율과는 독립적이다.
+      feverMilestone: 0,
       feverEventActive: false,
       pausedByFever: false,
       feverEventUntil: 0,
@@ -2375,8 +2376,9 @@
     funTextAt(board, p.x, p.y - 0.12, '✨');
     if (MG.HitFx.hammerPop) MG.HitFx.hammerPop();
   }
-  // 담배 두더지를 놓치면 연기가 옆 칸(상하좌우)을 잠깐 가림
+  // 방귀 두더지를 놓치면 연기가 옆 칸(상하좌우)을 잠깐 가림
   function smokeCover(regionId) {
+    if (!state || state.ended) return;
     const board = document.getElementById('mole-board'); if (!board) return;
     const g = roundGridSize(), id = regionId % (g * g), row = Math.floor(id / g), col = id % g;
     /* V1716 C 사용자: 연기 투명도 30% — 두더지는 그리고, 그 위(두더지 그림보다 위 층)에 반투명 연기를 칸 크기로 덮음 */
@@ -2384,7 +2386,7 @@
     for (const [dr, dc] of [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0]]) {
       const r2 = row + dr, c2 = col + dc; if (r2 < 0 || c2 < 0 || r2 >= g || c2 >= g) continue;
       const rid = r2 * g + c2 + (regionId - id); // V1717 C 사용자: 무기 자리(캐논·묠니르·킹판취 칸)는 구멍이 없으니 연기도 안 덮음
-      if (state && state.spawnPoints && !state.spawnPoints.some((sp) => sp.regionId === rid)) continue;
+      if (state.spawnPoints && !state.spawnPoints.some((sp) => sp.regionId === rid)) continue;
       const d = document.createElement('div'); d.className = 'hit-fx-smoke hit-fx-smoke--top hit-fx-smoke--fart'; // V1727 C 사용자: 담배 → 방귀(노란 초록 연기)
       d.style.left = (br.left + (c2 + 0.5) * cw) + 'px'; d.style.top = (br.top + (r2 + 0.5) * ch) + 'px'; d.style.width = cw + 'px';
       document.body.appendChild(d); setTimeout(() => d.remove(), SMOKE_MS + 150);
@@ -2943,17 +2945,20 @@
     }
   }
 
-  // 피버타임(터치캐치 보너스타임) 트리거 — 콤보100, 라운드당 1회, 1차 테스트는 라운드2만
-  // (사용자 지정: "일단 테스트가 되어야하니, 라운드2에서만 적용해줘" — 검증 후 !== 1 로 확대).
-  // 기존 콤보50 점수배율 피버(isFever())와는 완전히 별개, 서로 건드리지 않는다.
+  // 출시 전에는 2라운드에서만 세 가지 피버타임을 확인한다.
+  const FEVER_TEST_COMBOS = [5, 10, 15];
+  const FEVER_RESULT_ART = [
+    'assets/result/fever-stars.webp',
+    'assets/result/fever-medal.webp',
+    'assets/result/fever-confetti.webp'
+  ];
   function checkFeverEventTrigger() {
-    if (!state || !run || !run.combo) return; // V1379 G: home/ended session has no combo state.
-    if (state.feverEventDone || state.feverEventActive) return;
-    if (currentChapter() !== 2) return;
-    // ⚠️테스트용 임시 하향(사용자 지정: "콤보 100달성 빡신데... 콤보 5만 달성해도") — 실기기
-    // 검증 끝나면 100으로 되돌릴 것.
-    if (run.combo.combo < 5) return;
-    state.feverEventDone = true;
+    if (!state || state.ended || state.order || state.feverEventActive || !run?.combo || currentChapter() !== 2) return;
+    const target = FEVER_TEST_COMBOS[state.feverMilestone];
+    if (target === undefined || run.combo.maxCombo < target) return;
+    const image = document.getElementById('fever-result-art');
+    image.src = FEVER_RESULT_ART[state.feverMilestone];
+    state.feverMilestone += 1;
     startFeverEvent();
   }
 
@@ -3026,6 +3031,9 @@
   function feverLater(callback,ms,token=sessionGen) {
     return setTimeout(()=>{if(token===sessionGen&&state&&state.feverEventActive&&!state.ended)callback()},ms);
   }
+  function hideFeverResult() {
+    document.getElementById('fever-result-overlay').hidden = true;
+  }
   function mountFeverField() {
     sharedPopElements.clear();
     const gridSize = roundGridSize();
@@ -3080,8 +3088,8 @@
     if(state.scheduler.forceRetreatAll)state.scheduler.forceRetreatAll();
     const token=sessionGen;
     feverLater(()=>{
-      const board=document.getElementById('mole-board');
-      if(MG.HitFx.dopamineUpWord)MG.HitFx.dopamineUpWord(board);
+      const board = document.getElementById('mole-board');
+      MG.HitFx.dopamineUpWord(board);
       feverLater(()=>{
         feverBgmOverride=true;
         if(bgmEls)bgmEls.forEach(el=>{if(el&&!el.paused)el.pause()});
@@ -3091,6 +3099,7 @@
         sharedLaneControls.spinBoardBlank(true,()=>{
           if(token!==sessionGen||!state||state.ended)return;
           document.getElementById('fever-weapon-layer').style.visibility='';
+          state.feverScoreStart = run.combo.score;
           state.feverTransitioning=false;state.feverEventUntil=performance.now()+20000;
           feverLater(showFeverResult,20000,token);
         },{spinDeg:360,durationMs:900,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
@@ -3103,14 +3112,15 @@
   // 끝나면, 창하나 띠워줘 게임복귀 문구 나오게 하고") — "게임복귀" 버튼을 눌러야 실제 복귀
   // 연출(endFeverEvent)이 시작된다. 그동안도 계속 pausedByFever=true 라 타이머는 안 흐른다.
   function showFeverResult() {
-    if (!state || !run || !run.combo) return; // V1379 G: home/ended session has no combo state.
+    if (!state || state.ended || !run || !run.combo) return;
     state.feverResultShown = true;
     if(state.laneHammer)state.laneHammer.home();
     if(state.feverWeapon)state.feverWeapon.home();
     if (state.scheduler.forceRetreatAll) state.scheduler.forceRetreatAll(); // 떠 있던 두더지 정리
     const overlay = document.getElementById('fever-result-overlay');
     const scoreEl = document.getElementById('fever-result-score');
-    if (scoreEl) scoreEl.textContent = String(run.combo.score);
+    const earned = run.combo.score - (state.feverScoreStart ?? run.combo.score);
+    if (scoreEl) scoreEl.textContent = earned.toLocaleString(I18N.lang === 'ko' ? 'ko-KR' : 'en-US');
     if (overlay) overlay.hidden = false;
   }
   // "게임복귀" 버튼을 눌러도, 복귀 연출(자리 재교차 스왑 + 버튼보드 역회전)이 완전히 끝날
@@ -3120,14 +3130,17 @@
     if(!state||!run||!run.combo||state.feverReturning)return;
     state.feverReturning=true;state.feverTransitioning=true;
     const lowerWeaponLayer=document.getElementById('fever-weapon-layer');if(lowerWeaponLayer)lowerWeaponLayer.style.visibility='hidden';
-    document.getElementById('fever-result-overlay').hidden=true;
+    hideFeverResult();
     const token=sessionGen;
     sharedLaneControls.spinBoardBlank(false,()=>{
       if(token!==sessionGen||!state||state.ended)return;
       state.feverResultShown=false;state.feverReturning=false;state.feverTransitioning=false;
       state.pausedByFever=false;state.feverEventActive=false;state.feverEventUntil=0;
       const bgm=document.getElementById('bgm-fever');if(bgm){bgm.pause();bgm.currentTime=0}
-      feverBgmOverride=false;bgmWantPlay=true;applyBgm();
+      feverBgmOverride=false;
+      // A threshold attained inside fever is handled after the board returns.
+      checkFeverEventTrigger();
+      if (!state.feverEventActive) { bgmWantPlay=true;applyBgm(); }
     },{spinDeg:360,durationMs:900,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
       if(token===sessionGen&&state&&!state.ended)unmountFeverField();
     }});
@@ -3320,6 +3333,7 @@
     overlay.querySelector('.ppc-dialog').replaceChildren();
   }
   function showMoleResult(win, score, coins, position, action) {
+    document.body.querySelectorAll('.hit-fx-smoke--fart').forEach((effect) => effect.remove());
     if (!win) playScreenBgm('defeat');
     const overlay = document.getElementById('gameover-overlay');
     const dialog = overlay.querySelector('.ppc-dialog');
@@ -3345,7 +3359,7 @@
     if (action) buttons.push([win ? t('다음 라운드', 'Next round') : t('다시하기', 'Retry'), action]);
     buttons.push([t('광장 복귀', 'Back to plaza'), back]);
     document.getElementById('round-intro-overlay').hidden = true;
-    document.getElementById('fever-result-overlay').hidden = true;
+    hideFeverResult();
     setHammerLayerVisible(false);
     overlay.setAttribute('aria-label', title);
     MG.PangCannon.paintResult(dialog, { title, score: score.toLocaleString(), coins: coins.toLocaleString(), win, source, buttons, t },
@@ -3450,7 +3464,7 @@
       regions, spawnPoints, holeLayer, laneHammer, weapon: 'hammer', rng,
       timeRemaining: MG.OrderGame.CONFIG.roundSeconds, mission: null, rushOn: false, aliClones: [], hitstopUntil: 0, quakeFxUntil: 0, alipunchInvincibleUntil: 0,
       ended: false, paused: false, introActive: true,
-      feverEventDone: true, feverEventActive: false, pausedByFever: false, feverEventUntil: 0, feverTransitioning: false, feverResultShown: false
+      feverEventActive: false, pausedByFever: false, feverEventUntil: 0, feverTransitioning: false, feverResultShown: false
     };
     orderHudMount();
     orderHud();

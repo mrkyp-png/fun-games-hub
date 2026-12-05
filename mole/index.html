@@ -48,12 +48,12 @@
 <script>/* V1820 C 사용자: 모양(css) 파일이 받아지지 않으면(빠지면 몇 달 전 버튼이 보임) 바로 한 번 더 받음 */document.addEventListener("error",function(e){var l=e.target;if(l&&l.tagName==="IMG"){var s=l.currentSrc||l.src;if(!s||l.dataset.retry||/^(data|blob):/.test(s))return;l.dataset.retry="1";setTimeout(function(){l.src=s+(s.indexOf("?")<0?"?":"&")+"r="+Date.now();},500);return;}if(!l||l.tagName!=="LINK"||l.rel!=="stylesheet"||l.dataset.retry)return;var n=l.cloneNode();n.dataset.retry="1";n.href=l.href+(l.href.indexOf("?")<0?"?":"&")+"r="+Date.now();l.parentNode.insertBefore(n,l.nextSibling);},true);/* V1822 C 사용자: 깨진 그림(IMG)도 0.5초 뒤 한 번 더 받음 */</script>
 <link rel="stylesheet" href="../cosmic-theme.css">
 <link rel="stylesheet" href="../common/settings.css">
-<link rel="stylesheet" href="style.css?v=1977-G">
+<link rel="stylesheet" href="style.css?v=1982-G">
 <link rel="stylesheet" href="clay-round1-local.css?v=1974-G">
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=1910-G">
 <link rel="stylesheet" href="neon-snake.css?v=1910-G">
-<link rel="stylesheet" href="pang-cannon.css?v=1981-G">
+<link rel="stylesheet" href="pang-cannon.css?v=1982-G">
 <link rel="stylesheet" href="rhythm-buttons-v1568.css?v=1910-G">
 <link rel="stylesheet" href="rhythm-type-lighting-v1569.css?v=1910-G">
 <style>
@@ -411,17 +411,6 @@
       <div id="combo-heart-pop" class="combo-heart-pop" aria-hidden="true"></div>
       <!-- 하트/코인/티켓(예전 #board-stats·티켓뱃지)은 다이얼패드 1·2·3번 버튼 안으로 흡수(사용자 지정). -->
 
-      <!-- 피버타임(터치캐치 보너스타임) 종료 결과창 — 사용자 지정: "타임 끝나면, 창하나
-           띠워줘 게임복귀 문구 나오게" — 바로 원위치 복귀하지 않고 점수 확인 후 버튼을
-           눌러야 복귀 연출이 시작된다. -->
-      <div id="fever-result-overlay" class="overlay" hidden>
-        <div class="fever-result-box">
-          <p class="fever-result-title">피버타임 종료!</p>
-          <p class="fever-result-score"><b id="fever-result-score">0</b>점 획득</p>
-          <button type="button" id="fever-result-btn" class="fever-result-btn">게임복귀</button>
-        </div>
-      </div>
-
       <!-- 라운드 시작 카운트다운 (매 라운드: "라운드 N" → 3·2·1·시작!) -->
       <!-- 시작 버튼 누르면 라운드1 카운트다운 전에 한 번 — 챕터 이름 + 준비 문구 타이핑, 끝나면 커튼 오픈. -->
       <div id="round-intro-overlay" class="overlay round-intro board-panel" hidden aria-hidden="true">
@@ -435,6 +424,16 @@
         <button type="button" id="bye-msg" class="bye-msg" hidden></button>
       </div>
 
+    </div>
+    <div id="fever-result-overlay" class="ppc-overlay mole-fever-overlay" role="dialog" aria-modal="true" aria-labelledby="fever-result-title" hidden>
+      <div class="ppc-dialog">
+        <img id="fever-result-art" class="mole-fever-art" decoding="async" alt="">
+        <h2 id="fever-result-title" data-i18n="mole.fever.end">피버타임 종료!</h2>
+        <div class="ppc-clear-stats">
+          <p><span data-i18n="mole.fever.score">획득 점수</span><b id="fever-result-score">0</b></p>
+        </div>
+        <button type="button" id="fever-result-btn" class="ppc-action" data-i18n="mole.fever.resume">게임 복귀</button>
+      </div>
     </div>
     <div id="gameover-overlay" class="ppc-overlay" role="dialog" aria-modal="true" hidden>
       <div class="ppc-dialog"></div>
@@ -838,7 +837,7 @@
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 1981 G</div>
+        <div id="build-tag" aria-hidden="true">V 1982 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -849,7 +848,7 @@
 
 <script src="../common/settings.js"></script>
 <script src="../common/i18n.js"></script>
-<script src="js/i18n-strings.js?v=1979-G"></script>
+<script src="js/i18n-strings.js?v=1982-G"></script>
 <script src="js/screen-nav.js?v=1910-G"></script>
 <script src="js/item-inventory.js?v=1910-G"></script>
 <script src="js/economy.js"></script>
@@ -1161,7 +1160,7 @@ try {
 <script src="js/pang-cannon-controls.js?v=1910-G"></script>
 <script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=1975-G"></script>
 <script src="js/pang-cannon.js?v=1975-G"></script>
-<script src="js/game.js?v=1981-G"></script>
+<script src="js/game.js?v=1982-G"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=1910-G"></script>
 <script>
@@ -1371,7 +1370,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=1981-G';
+            var latest = 'v=1982-G';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1398,7 +1397,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=1981-G').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=1982-G').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {

@@ -65,6 +65,9 @@
       'mole.fail.plaque': '삼가 다시 도전...',
       'mole.fail.stamp': '재도전',
       'mole.hud.fever': '피버타임!',
+      'mole.fever.end': '피버타임 종료!',
+      'mole.fever.score': '획득 점수',
+      'mole.fever.resume': '게임 복귀',
       'mole.result.swipeHint': '왼쪽으로 밀어 다음 챕터로',
       'mole.fx.tap': '톡!', 'mole.fx.bam': '쾅!', 'mole.fx.clang': '깡!', 'mole.fx.double': '더블!',
 
@@ -455,6 +458,9 @@
       'mole.fail.plaque': 'Rest in peace, try again...',
       'mole.fail.stamp': 'RETRY',
       'mole.hud.fever': 'FEVER TIME!',
+      'mole.fever.end': 'FEVER TIME OVER!',
+      'mole.fever.score': 'Score earned',
+      'mole.fever.resume': 'Back to game',
       'mole.result.swipeHint': 'Swipe left for the next chapter',
       'mole.fx.tap': 'Tap!', 'mole.fx.bam': 'Bam!', 'mole.fx.clang': 'Clang!', 'mole.fx.double': 'DOUBLE!',
 
