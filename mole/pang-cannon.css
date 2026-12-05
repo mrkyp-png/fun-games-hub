@@ -304,19 +304,20 @@
 }
 #gameover-overlay .ppc-dialog { position: relative; }
 #gameover-overlay .ppc-clear-hero {
-  width: min(100%, 56cqh, 392px);
-  aspect-ratio: 1.8;
+  width: min(100%, 38cqh, 315px);
   height: auto;
-  max-height: none;
+  max-height: min(51cqh, 420px);
   margin: 0 auto;
   border-radius: 12px;
-  object-fit: cover;
-  object-position: 50% 40%;
+  object-fit: contain;
+  object-position: center;
 }
-#gameover-overlay .ppc-dialog--defeat .ppc-clear-hero { object-position: 50% 52%; }
-#gameover-overlay [data-art="medal"] .ppc-clear-hero { object-position: 50% 42%; }
-#gameover-overlay .ppc-dialog[data-art="hourglass"] .ppc-clear-hero { object-position: 50% 45%; }
+#gameover-overlay .ppc-dialog--defeat .ppc-clear-hero {
+  width: min(100%, 62cqh, 400px);
+  max-height: min(42cqh, 265px);
+}
 #gameover-overlay .ppc-action { cursor: pointer; }
+#gameover-overlay .ppc-action:only-child { grid-column: 1 / -1; justify-self: center; width: 50%; }
 .ppc-back-only { grid-column: 2; }
 .ppc-actions:has(> .ppc-round-back) {
   grid-template-columns: repeat(4, minmax(0, 1fr));

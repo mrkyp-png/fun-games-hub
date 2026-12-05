@@ -1525,7 +1525,7 @@
     refreshChapterNav();
     refreshBoardStats();
     maybeShowStartCoach();
-    if (home3d) home3d.homeShown();
+    home3d?.homeShown({ returnToArcade: opts?.returnToArcade });
   }
 
   // 라운드 표시(홈화면, 2026-09-27) — 원 8개(현재 라이트의 A/N/P 접두사 + 라운드번호),
@@ -3245,8 +3245,8 @@
     // v894: 퀘스트·업적 기록(플레이 수, 점수, 최고 콤보, 처치 수)
     try { if (MG.Quest) MG.Quest.recordGame({ score: total, maxCombo: run.combo.maxCombo, kills: run.combo.kills }); } catch (e) { /* 무시 */ }
 
-    // 코인 = 점수 ÷ 5000 (내림) + 10라운드 완주 보너스 20 (사용자 지정 v269 — 예전 ÷10000 은 너무 박했음).
-    const coins = Math.floor(total / 5000) + (reason === 'done' ? 20 : 0);
+    // 점수를 획득한 완주에만 기존 20코인 완주 보너스를 지급한다.
+    const coins = Math.floor(total / 5000) + (reason === 'done' && total > 0 ? 20 : 0);
     if (coins > 0) MG.Economy.addCoins(coins);
 
     // 재방문 인사용 + 기록 보관 (100판 이상도 문제없음, 개당 수십 바이트).
@@ -3265,22 +3265,23 @@
       localStorage.setItem('mole.difficulty', next.light);
       setChapter(next.chapter);
     }
-    showMoleResult(win, total, coins, () => {
+    const destination = win ? next : { chapter, light };
+    showMoleResult(win, total, coins, { round: chapter, light }, destination && (() => {
       if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
-      localStorage.setItem('mole.difficulty', light);
-      setChapter(chapter);
-      currentDiff = light;
-      applyDiffClass(light);
+      localStorage.setItem('mole.difficulty', destination.light);
+      setChapter(destination.chapter);
+      currentDiff = destination.light;
+      applyDiffClass(currentDiff);
       setHammerLayerVisible(true);
       setNavLock(true);
       playScreenBgm('game');
       startRound({ fresh: true, direct: true });
-    });
+    }));
   }
 
   const RESULT_ART = {
     success: ['medal', 'fireworks', 'trophy'],
-    failure: ['hourglass', 'star', 'flag']
+    failure: ['hourglass-wide', 'star-wide', 'flag-wide']
   };
   function hideMoleResult() {
     const overlay = document.getElementById('gameover-overlay');
@@ -3288,7 +3289,7 @@
     overlay.querySelector('.ppc-celebration')?.remove();
     overlay.querySelector('.ppc-dialog').replaceChildren();
   }
-  function showMoleResult(win, score, coins, retry) {
+  function showMoleResult(win, score, coins, position, action) {
     const overlay = document.getElementById('gameover-overlay');
     const dialog = overlay.querySelector('.ppc-dialog');
     const pool = win ? RESULT_ART.success : RESULT_ART.failure;
@@ -3298,14 +3299,23 @@
     const title = I18N.t(win ? 'mole.result.success' : 'mole.result.fail');
     const back = () => {
       hideMoleResult();
-      const enter = () => showStartScreenNow({ skipFlash: true });
+      const enter = () => {
+        if (position.light === 'order') arcadeOrderRound = position.round;
+        else {
+          arcadeOrderRound = 0;
+          localStorage.setItem('mole.difficulty', position.light);
+          setChapter(position.round);
+        }
+        showStartScreenNow({ skipFlash: true, returnToArcade: true });
+      };
       if (MG.ShapeTransition) MG.ShapeTransition.run(1, enter); else enter();
     };
-    const buttons = [[t('다시하기', 'Retry'), retry], [t('광장 복귀', 'Back to plaza'), back]];
+    const buttons = [];
+    if (action) buttons.push([win ? t('다음 라운드', 'Next round') : t('다시하기', 'Retry'), action]);
+    buttons.push([t('광장 복귀', 'Back to plaza'), back]);
     document.getElementById('round-intro-overlay').hidden = true;
     setHammerLayerVisible(false);
     overlay.setAttribute('aria-label', title);
-    dialog.dataset.art = art;
     MG.PangCannon.paintResult(dialog, { title, score: score.toLocaleString(), coins: coins.toLocaleString(), win, source, buttons, t },
       (action) => { if (!overlay.hidden) action(); });
     overlay.hidden = false;
@@ -3481,12 +3491,13 @@
     setNavLock(false);
     const round = state.order.round, score = state.order.stats.score;
     const record = MG.OrderGame.record(round, score);
-    showMoleResult(record.passed, score, 0, () => {
+    const canContinue = !record.passed || round < MG.OrderGame.MAX_ROUND;
+    showMoleResult(record.passed, score, 0, { round, light: 'order' }, canContinue ? () => {
       setHammerLayerVisible(true);
       setNavLock(true);
       playScreenBgm('game');
-      startOrderRound(round);
-    });
+      startOrderRound(record.passed ? round + 1 : round);
+    } : null);
   }
 
   // 동시에 여러 버튼(멀티터치)을 누르면 화면이 핀치줌처럼 커지는 문제(사용자 리포트) — CSS

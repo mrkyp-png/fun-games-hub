@@ -142,14 +142,15 @@
         }
         return enter();
       },
-      homeShown() {
+      homeShown({ returnToArcade = false } = {}) {
         cancelPortraitEntry?.();
         cancelPortraitEntry = null;
         opts.host.classList.remove('game-entry-pending');
         const fromGame = st.state === 'GAMEPLAY';
         const ok = st.homeShown();
-        if (ok && fromGame) { // V1621 C 사용자: 게임이 끝나면 처음 시작 구멍으로 나옴
-          resetToStart();
+        if (ok && fromGame) {
+          if (returnToArcade) resumeArcade();
+          else resetToStart();
         } else if (ok) { const v = st.view(); if (v) Object.assign(view, v); }
         if (ok) { if (ui) ui.setFeature(false); refreshHud(); show(true); wake(); }
         else if (st.state === 'EXPLORE' || st.state === 'INTRO') { show(true); wake(); } /* V1788 C 사용자: 홈 복귀 때 이미 광장 상태인데 3D 홈이 숨겨져 있으면(하늘색 빈 게임판만 보이던 문제) 다시 보이게 */
@@ -172,6 +173,21 @@
     // 두더지팡 게임기: 구멍 = 라운드(깬 구멍 = 라운드 색 빛, 지금 라운드 = 두더지), 화면 = 'OO N라운드' / 'BEST 점수'
     let arcadeKey = '', arcadeState = null, press = null, seqAt = -9, wasNearArcade = false, popAt = -9, arcCam = 0, inside = null, wasFront = false; // inside = 게임기 안 {phase:'suck'|'in', at, from}(V1621 C 사용자: 동전 구멍으로 빨려 들어가 라운드 구멍 두더지로 나옴)
     const COIN = { x: 0.30 * L.ARCADE_K, y: 0.704 * L.ARCADE_K, z: -(9 - 1.03 * L.ARCADE_K) }, SUCK_T = 0.8; // 동전 구멍 = 하늘색 테두리 앞면 오른쪽(review/build-arcade-mole.py coin, 높이 1.06 → 아래 몸통 줄임 0.692)
+    function resumeArcade() {
+      inside = { phase: 'in', at: time };
+      Object.assign(view, { x: COIN.x, z: COIN.z, yaw: 0, heading: 0 });
+      camK = arcCam = 1;
+      camLift = camGround = boardCam = 0;
+      hop = air = onBoat = route = press = null;
+      jumpAt = -1;
+      walking = false;
+      ui?.input.reset();
+      ui?.setExit(root.FGH.I18N.lang === 'ko' ? '나가기' : 'Exit');
+      rd?.setSmoke([]);
+      refreshArcade(true);
+      popAt = time - .62;
+      if (arcadeState) arcadeState.moleOn = true;
+    }
     function exitArcade() { // 나가기: 게임기 앞에 서고 카메라가 물러남
       if (!inside || inside.phase !== 'in') return; inside = { phase: 'out', at: time }; view.x = COIN.x; view.z = COIN.z; view.yaw = 0; /* 사용자: 오른쪽 동전 구멍에서 화면 가운데로 나오며 커짐, 카메라는 뒤로만 물러남 */ if (ui) ui.setExit(null); if (rd) rd.setSmoke([]); // 사용자: 나올 때도 동전 구멍에서 스윽
       view.heading = 0; route = null; wasNearArcade = false; wasFront = true; // 나온 자리에서 바로 다시 빨려 들지 않게(한 번 떨어졌다 와야 함)
