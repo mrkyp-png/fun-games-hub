@@ -5,6 +5,7 @@
  const ocean=Ocean.fragment.replace('#version 300 es','').replace('precision highp float;','').replace('uniform vec2 uSize;uniform float uTime;uniform vec3 uSun;out vec4 frag;','').replace(/void main\(\)\{\s*vec2 uv=vec2\(gl_FragCoord.x\/uSize.x,1.-gl_FragCoord.y\/uSize.y\);/,'vec4 beachOcean(vec2 uv,vec2 uSize,float uTime,vec3 uSun){').replace('frag=vec4(c,alpha);','return vec4(c,alpha);');
  const fragment=ocean+`
 uniform vec4 beachFrame;uniform vec3 sunDirection;uniform float nightGlow;uniform vec3 nightEye;
+uniform vec3 roarView;uniform vec4 roarTiming;
 // V1773 C: night battle — soft warm rim glow on boats, weapons and the cannon (cheap: one dot product per pixel).
 vec3 nightRim(vec3 n){if(nightGlow<=0.)return vec3(0.);return vec3(1.,.8,.5)*pow(1.-clamp(abs(dot(n,nightEye)),0.,1.),2.4)*nightGlow;}
 // V1777 C: night darkness (same as the old CSS overlay) applied per pixel, then stars added only on the sky background,
@@ -70,7 +71,43 @@ vec3 stormSky(vec3 sky,vec2 pixel,vec2 size,float horizon){
  float dissolve=1.-smoothstep(.60,1.,uv.y);
  return mix(sky,mix(dark,bright,cover),dissolve*(rainy?.91:.73));
 }
-vec4 cannonBeachColor(){vec2 size=beachFrame.xy,p=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);float horizon=beachFrame.z,shore=beachFrame.w;if(p.y<horizon){vec3 sky=mix(vec3(92.,165.,237.)/255.,vec3(166.,206.,239.)/255.,p.y/max(horizon,1.));vec2 sunScreen=vec2(size.x*(.73+.22*sunDirection.x),horizon*(.25-.34*sunDirection.y));float sun=.85*clamp(1.-length(p-sunScreen)/(size.x*.18),0.,1.);vec3 base=mix(sky,vec3(1.,253./255.,233./255.),sun);if(nightA.x>1.5)base=stormSky(base,p,size,horizon);return vec4(base,1.);}vec4 water=beachOcean(vec2(p.x/size.x,clamp((p.y-horizon)/(shore-horizon),0.,1.)),vec2(size.x,shore-horizon),sceneTime,sunDirection);vec3 waterColor=mix(vec3(166.,206.,239.)/255.,water.rgb,smoothstep(0.,5.,p.y-horizon));vec4 ice=cannonIce(p,size,shore);waterColor=mix(waterColor,waterColor*vec3(.32,.5,.78)+vec3(0.,.03,.08)*(.5+.5*sin(sceneTime*2.4+p.x*.05+p.y*.08)),iceHole*step(shore,p.y));return vec4(mix(waterColor,ice.rgb,ice.a),1.);}
+vec3 seaPressure(vec2 pixel,vec2 size){
+ if(roarTiming.y<=0.)return vec3(0.);
+ vec2 mouth=roarView.xy*size;
+ float wall=roarView.z*size.y;
+ float dpr=size.x/390.;
+ float clearMouth=roarTiming.w*size.y+2.*dpr;
+ float mask=smoothstep(0.,5.*dpr,pixel.y-clearMouth)*smoothstep(0.,4.*dpr,wall-pixel.y);
+ if(mask<=0.)return vec3(0.);
+ vec2 bend=vec2(0.);
+ float curvature=0.;
+ for(int i=0;i<3;i++){
+  float age=roarTiming.x-float(i)*.11;
+  if(age<=0.||age>=roarTiming.y+roarTiming.z)continue;
+  float travel=clamp(age/roarTiming.y,0.,1.);
+  vec2 radii=mix(vec2(5.,4.)*dpr,vec2(size.x*.72,size.y*.127),pow(travel,1.15));
+  float crest=mix(mouth.y,wall,travel);
+  vec2 center=vec2(mouth.x,crest-radii.y);
+  vec2 q=(pixel-center)/radii;
+  float distance=(length(q)-1.)*radii.y;
+  float width=mix(2.3,7.,travel)*dpr;
+  if(abs(distance)>4.*width)continue;
+  float band=distance/width;
+  float core=exp(-band*band);
+  float tail=(band-.92)/1.55;
+  float amplitude=smoothstep(0.,.065,age)*(1.-smoothstep(roarTiming.y,roarTiming.y+roarTiming.z,age));
+  amplitude*=1.-float(i)*.27;
+  vec2 direction=q/radii;
+  direction/=max(length(direction),.0001);
+  bend+=direction*(core-.52*exp(-tail*tail))*amplitude*mix(19.,50.,travel)*dpr;
+  curvature+=-1.34*band*core*amplitude;
+ }
+ return vec3(bend,clamp(curvature,-.55,.55))*mask;
+}
+vec4 cannonBeachColor(){vec2 size=beachFrame.xy,p=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);float horizon=beachFrame.z,shore=beachFrame.w;if(p.y<horizon){vec3 sky=mix(vec3(92.,165.,237.)/255.,vec3(166.,206.,239.)/255.,p.y/max(horizon,1.));vec2 sunScreen=vec2(size.x*(.73+.22*sunDirection.x),horizon*(.25-.34*sunDirection.y));float sun=.85*clamp(1.-length(p-sunScreen)/(size.x*.18),0.,1.);vec3 base=mix(sky,vec3(1.,253./255.,233./255.),sun);if(nightA.x>1.5)base=stormSky(base,p,size,horizon);return vec4(base,1.);}vec3 pressure=seaPressure(p,size);
+vec2 waterPoint=p-pressure.xy;
+vec4 water=beachOcean(vec2(clamp(waterPoint.x/size.x,0.,1.),clamp((waterPoint.y-horizon)/(shore-horizon),0.,1.)),vec2(size.x,shore-horizon),sceneTime,sunDirection);
+vec3 waterColor=mix(vec3(166.,206.,239.)/255.,water.rgb*exp(pressure.z),smoothstep(0.,5.,p.y-horizon));vec4 ice=cannonIce(p,size,shore);waterColor=mix(waterColor,waterColor*vec3(.32,.5,.78)+vec3(0.,.03,.08)*(.5+.5*sin(sceneTime*2.4+p.x*.05+p.y*.08)),iceHole*step(shore,p.y));return vec4(mix(waterColor,ice.rgb,ice.a),1.);}
 
 `;
  const api={frame,layout,fragment,defenseV:Config.scene.impactV};if(node)module.exports=api;else root.MoleGame.PangCannonBeach=api;

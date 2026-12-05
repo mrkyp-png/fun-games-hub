@@ -15,13 +15,15 @@
    program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
 precision highp float;precision highp int;layout(location=0)in vec3 position;layout(location=1)in vec3 normal;layout(location=2)in vec4 color;layout(location=3)in vec4 joints;layout(location=4)in vec4 weights;layout(location=5)in vec2 uv;uniform mat4 model,vp,mossModel,bones[${jointCount}];uniform mat3 normalMatrix;uniform bool skinned;uniform int paletteRole;uniform float muzzleSqueeze,hurtMouth,shoutMouth,roarFaceLift,enhancementShell;uniform vec4 beachFrame;uniform vec3 cannonEdge;uniform vec2 bombEdge;out vec3 N;out vec4 C;out vec2 UV;out vec3 W,shipLocal;${FX.vertex}
 void main(){mat4 skin=mat4(1.);if(skinned)skin=weights.x*bones[int(joints.x)]+weights.y*bones[int(joints.y)]+weights.z*bones[int(joints.z)]+weights.w*bones[int(joints.w)];vec3 local=scenePosition(position);
-if(hurtMouth>0.){
+// The original asset groups nostrils with the smile and whiskers with the teeth.
+bool mouthVertex=local.y<.555&&local.z<1.145;
+if(mouthVertex&&hurtMouth>0.){
  float edge=abs(local.x);
  float mouthMask=(1.-smoothstep(.205,.28,edge))*(1.-smoothstep(.55,.67,local.y));
  local.y+=hurtMouth*mouthMask*(.024-.13*smoothstep(.03,.22,edge));
  local.x*=1.-.13*hurtMouth*mouthMask;
 }
-if(shoutMouth>0.||roarFaceLift>0.){
+if(mouthVertex&&(shoutMouth>0.||roarFaceLift>0.)){
  float center=1.-smoothstep(.19,.29,abs(local.x));
  float opening=.15*shoutMouth*(1.-smoothstep(.34,.57,local.y));
  local.y+=(.19*roarFaceLift-opening)*center;
@@ -42,7 +44,7 @@ if(enhancementShell>0.){
  gl_Position.xy+=4.*gl_Position.w*pixels/(max(length(pixels),.0001)*beachFrame.xy);
 }
 C=color;UV=uv;}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;precision highp int;in vec3 N;in vec4 C;in vec2 UV;in vec3 W,shipLocal;uniform vec4 material,groundPlane;uniform bool textured;uniform sampler2D image;uniform vec3 eyePosition;uniform float enhancementShell;uniform vec3 enhancementColor;uniform vec4 roarView,roarTiming;out vec4 frag;${FX.fragment}
+precision highp float;precision highp int;in vec3 N;in vec4 C;in vec2 UV;in vec3 W,shipLocal;uniform vec4 material,groundPlane;uniform bool textured;uniform sampler2D image;uniform vec3 eyePosition;uniform float enhancementShell;uniform vec3 enhancementColor;out vec4 frag;${FX.fragment}
 ${Beach.fragment}
 vec4 moonColor(vec2 uv){vec2 q=(uv-.5)*3.;float r=length(q),aa=fwidth(r);float t=clamp(distance(q,vec2(-.12))/.62,0.,1.);vec3 c=t<.6?mix(vec3(1.,.992,.941),vec3(.953,.906,.722),t/.6):mix(vec3(.953,.906,.722),vec3(.89,.831,.604),(t-.6)/.4);float disc=1.-smoothstep(.5-aa,.5+aa,r);float g=.33*exp(-pow(max(0.,r-.5)/.32,2.));vec4 glow=vec4(1.,.965,.784,g);return vec4(mix(glow.rgb,c,disc),max(disc,glow.a));}
 vec3 submarinePaint(vec3 texel){
@@ -96,44 +98,7 @@ vec3 pirateCloth(vec3 original){
  float shade=sceneSurface==17?.34+light*2.2:.6+light*1.72;
  return mix(original,clamp(tint*shade,0.,1.),cloth);
 }
-vec4 roarRefraction(){
- vec2 size=beachFrame.xy,p=gl_FragCoord.xy;
- vec2 mouth=roarView.xy*size;
- float wallAtCenter=roarView.z*size.y;
- float towers=smoothstep(.71,.92,abs(p.x/size.x*2.-1.));
- float wallEdge=wallAtCenter+towers*roarView.w*size.y;
- float waterLimit=roarTiming.w*size.y-2.;
- float waterMask=smoothstep(0.,7.,waterLimit-p.y)*smoothstep(wallEdge,wallEdge+6.,p.y);
- if(waterMask<=0.)return texture(image,p/size);
- vec2 displacement=vec2(0.);
- for(int i=0;i<3;i++){
-  float elapsed=roarTiming.x-float(i)*.11;
-  if(elapsed<=0.||elapsed>=roarTiming.y+roarTiming.z)continue;
-  float travel=clamp(elapsed/roarTiming.y,0.,1.);
-  vec2 radii=mix(vec2(5.,4.),vec2(size.x*.72,size.y*.127),pow(travel,1.15));
-  float crest=mix(mouth.y,wallAtCenter+4.,travel);
-  vec2 center=vec2(mouth.x,crest+radii.y);
-  vec2 q=(p-center)/radii;
-  float distance=(length(q)-1.)*radii.y;
-  float width=mix(2.3,8.,travel)*size.x/390.;
-  if(abs(distance)>16.*width)continue;
-  vec2 direction=q/radii;
-  direction/=max(length(direction),.0001);
-  float mainBand=distance/width;
-  float tailBand=(distance-width*.92)/(width*1.55);
-  float pressure=exp(-mainBand*mainBand)-.55*exp(-tailBand*tailBand);
-  float amplitude=smoothstep(0.,.06,elapsed)*(1.-smoothstep(roarTiming.y,roarTiming.y+roarTiming.z,elapsed));
-  amplitude*=mix(19.,50.,travel)*(size.x/390.)*(1.-float(i)*.27);
-  displacement+=direction*pressure*amplitude;
- }
- vec2 source=p-displacement*waterMask;
- float sourceTowers=smoothstep(.71,.92,abs(source.x/size.x*2.-1.));
- float sourceWall=wallAtCenter+sourceTowers*roarView.w*size.y;
- // Neither the mouth nor the castle may be pulled into the refracted water.
- source.y=clamp(source.y,min(p.y,sourceWall),waterLimit);
- return texture(image,source/size);
-}
-void main0(){if(sceneSurface==21){frag=roarRefraction();return;}if(sceneSurface==19){vec2 size=beachFrame.xy;frag=vec4(plazaSearchlights(vec2(gl_FragCoord.x,size.y-gl_FragCoord.y),size),1.);return;}if(sceneSurface==11){vec2 q=UV-.5;float plume=length(vec2(q.x*2.,q.y*(2.6+3.*UV.x)));float a=1.-smoothstep(.22,1.,plume);frag=vec4(1.,1.,1.,material.a*a);return;}if(sceneSurface==7){frag=moonColor(UV);if(frag.a<.004)discard;return;}if(sceneSurface==9){frag=vec4(min(material.rgb,vec3(1.)),material.a);return;}if(sceneSurface==4||sceneSurface==5){frag=cannonBeachColor();return;}if(sceneSurface==3){frag=vec4(sceneSky(),1.);return;}if(sceneSurface==1){frag=vec4(sceneFar(),1.);return;}if(sceneSurface==2){frag=vec4(sceneTheme==2?vec3(.95,.76,.42):vec3(.95,.98,1.),material.a);return;}if(dot(vec4(W,1.),groundPlane)<-.005)discard;vec4 tex=textured?texture(image,UV):vec4(1.);
+void main0(){if(sceneSurface==19){vec2 size=beachFrame.xy;frag=vec4(plazaSearchlights(vec2(gl_FragCoord.x,size.y-gl_FragCoord.y),size),1.);return;}if(sceneSurface==11){vec2 q=UV-.5;float plume=length(vec2(q.x*2.,q.y*(2.6+3.*UV.x)));float a=1.-smoothstep(.22,1.,plume);frag=vec4(1.,1.,1.,material.a*a);return;}if(sceneSurface==7){frag=moonColor(UV);if(frag.a<.004)discard;return;}if(sceneSurface==9){frag=vec4(min(material.rgb,vec3(1.)),material.a);return;}if(sceneSurface==4||sceneSurface==5){frag=cannonBeachColor();return;}if(sceneSurface==3){frag=vec4(sceneSky(),1.);return;}if(sceneSurface==1){frag=vec4(sceneFar(),1.);return;}if(sceneSurface==2){frag=vec4(sceneTheme==2?vec3(.95,.76,.42):vec3(.95,.98,1.),material.a);return;}if(dot(vec4(W,1.),groundPlane)<-.005)discard;vec4 tex=textured?texture(image,UV):vec4(1.);
 bool flagSurface=sceneSurface==8||sceneSurface==12||sceneSurface==20||(sceneSurface>=15&&sceneSurface<=18);
 if(flagSurface)tex.rgb=flagColorFromCoverage(tex);
 if(sceneSurface>=15&&sceneSurface<=17)tex.rgb=pirateCloth(tex.rgb);
@@ -142,7 +107,7 @@ if(sceneSurface==12){
  float luma=dot(detail,vec3(.2126,.7152,.0722));
  tex.rgb=clamp(mix(vec3(luma),detail,1.12),0.,1.);
 }/* V1787 C 사용자: 야광 미사일배 = 진한 파랑(모든 라운드) */if(sceneSurface==10&&tex.g>.8&&tex.r<.7&&tex.b<.5)tex.rgb=vec3(.05,.14,.48);if(sceneSurface==13||sceneSurface==14)tex.rgb=submarinePaint(tex.rgb);if(paletteRole>=8&&paletteRole<=10)tex.rgb=hullMoss(tex.rgb);if(tex.a*material.a<.03)discard;vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;if(paletteRole==6){vec3 sun=vec3(.819152,.573576,0.);float key=max(0.,(dot(n,sun)+.4)/1.4),fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=pow(tex.rgb,vec3(1.35))*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1.);frag.rgb+=nightRim(n);return;}float light=.45+.55*max(0.,dot(n,normalize(vec3(-.4,.9,-.5))));frag=vec4(pow(max(sceneAlbedo(C.rgb)*material.rgb*(paletteRole==11?crewCamouflage():vec3(1.))*pow(tex.rgb,vec3(2.2))*light,vec3(0.)),vec3(1./2.2)),C.a*material.a*tex.a);if(paletteRole>=7&&paletteRole<=10)frag.rgb=min(vec3(1.),frag.rgb+weaponGloss(n)*(paletteRole>=8?.72:1.));frag.rgb+=nightRim(n);}
-uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),groundPlane)<-.005)discard;float pulse=.82+.18*sin(sceneTime*4.2);frag=vec4(enhancementColor,enhancementShell*pulse);return;}main0();if(sceneSurface==19||sceneSurface==21)return;if(sceneSurface!=7&&sceneSurface!=9&&sceneSurface!=11)frag=nightPost(frag,sceneSurface==4||sceneSurface==5);if(sceneSurface==13||sceneSurface==14){float facing=abs(dot(normalize(N),normalize(eyePosition-W)));float edge=pow(1.-clamp(facing,0.,1.),1.8);frag.rgb+=vec3(.15,.22,.34)*edge*(nightA.x>.5?1.15:.7);}/* V1926: keep a cool readable submarine silhouette at night *//* V1788 C 사용자: 보스 맞으면 번쩍 */frag.rgb=mix(frag.rgb,vec3(1.,.98,.86),hitFlash);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','nightGlow','nightEye','sunDirection','eyePosition','nightA','hitFlash','muzzleSqueeze','hurtMouth','shoutMouth','roarFaceLift','enhancementShell','enhancementColor','cannonEdge','bombEdge','roarView','roarTiming'].map(n=>[n,gl.getUniformLocation(program,n)]));
+uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),groundPlane)<-.005)discard;float pulse=.82+.18*sin(sceneTime*4.2);frag=vec4(enhancementColor,enhancementShell*pulse);return;}main0();if(sceneSurface==19)return;if(sceneSurface!=7&&sceneSurface!=9&&sceneSurface!=11)frag=nightPost(frag,sceneSurface==4||sceneSurface==5);if(sceneSurface==13||sceneSurface==14){float facing=abs(dot(normalize(N),normalize(eyePosition-W)));float edge=pow(1.-clamp(facing,0.,1.),1.8);frag.rgb+=vec3(.15,.22,.34)*edge*(nightA.x>.5?1.15:.7);}/* V1926: keep a cool readable submarine silhouette at night *//* V1788 C 사용자: 보스 맞으면 번쩍 */frag.rgb=mix(frag.rgb,vec3(1.,.98,.86),hitFlash);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','nightGlow','nightEye','sunDirection','eyePosition','nightA','hitFlash','muzzleSqueeze','hurtMouth','shoutMouth','roarFaceLift','enhancementShell','enhancementColor','cannonEdge','bombEdge','roarView','roarTiming'].map(n=>[n,gl.getUniformLocation(program,n)]));
    function buffer(a,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,a,gl.STATIC_DRAW);return b;}
    function mesh(data){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);const count=data.positions.length/3;for(const [location,array,width]of [[0,data.positions,3],[1,data.normals,3],[2,data.colors||new Float32Array(count*4).fill(1),data.colorWidth||4],[3,data.joints||new Float32Array(count*4),4],[4,data.weights||new Float32Array(count*4),4],[5,data.uv||new Float32Array(count*2),2]]){buffer(array);gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,0,0);}if(data.indices)buffer(data.indices,gl.ELEMENT_ARRAY_BUFFER);return{vao,count:data.indices?data.indices.length:count,indexed:!!data.indices};}
    function primitive(model,p,style,local){const count=R.accessor(model,p.attributes.POSITION).length/3,attribute=(name,n)=>p.attributes[name]===undefined?new Float32Array(count*n):R.accessor(model,p.attributes[name]);const positions=attribute('POSITION',3),normals=attribute('NORMAL',3);
@@ -215,10 +180,18 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
    // V1787 C 사용자: 다리 뼈대(review/rig-kraken-legs-v1787.py) — 다리마다 뼈 12개(뿌리→끝, extras.kr_heads = 뼈 머리 13점). 살 좌표는 크라켄 기준(=다리 노드×다리 좌표)이라 뼈 행렬 = 다리 좌표 계산 × 노드 역행렬.
    const KB=12;if(KB>jointCount)throw Error('Kraken joint capacity');const krRig=krLegs.map((ps,k)=>{const g=krModel.json,node=g.nodes.find(n=>n.name==='leg'+k),h=node.extras.kr_heads,heads=[];for(let b=0;b<=KB;b++)heads.push(h.slice(b*3,b*3+3));/* V1789 C 사용자: 쥔 다리가 화면 밖(옆)이라 안 보임 → 쥐는 동안 다리를 머리 위·앞(화면 안)으로 돌려 세움: 회전축·각 = 쉴 때 끝 방향 → 목표 방향(크라켄 기준, 자기 쪽 옆 .45·위 .6·앞 .65) */const N=ps[0].nodeWorld,tp=heads[KB],tl=Math.hypot(...tp),a=tp.map(v=>v/tl),sd=Math.sign(N[12])||1,dm=[sd*.45,.6,.65],bb=[0,1,2].map(c=>N[c*4]*dm[0]+N[c*4+1]*dm[1]+N[c*4+2]*dm[2]),bl=Math.hypot(...bb),b=bb.map(v=>v/bl),ax=[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],al=Math.hypot(...ax)||1;return{heads,order:g.skins[node.skin].joints.map(j=>+g.nodes[j].name.slice(-2)),invN:R.inverse(N),aimAxis:ax.map(v=>v/al),aimAng:Math.acos(Math.max(-1,Math.min(1,a[0]*b[0]+a[1]*b[1]+a[2]*b[2])))};});
    const mouthPart=krHead.find(p=>p.materialName==='Smile interior');
-   const mouthBounds=mouthPart.positionBounds;
-   const mouthLocal=mouthBounds.min.map((value,i)=>(value+mouthBounds.max[i])*.5);
-   const posedMouth=(raise,shout)=>R.point(mouthPart.world,[mouthLocal[0],mouthLocal[1]+.19*raise-.05*shout,mouthLocal[2]+.34*shout]);
-   const mouthBelow=R.point(mouthPart.world,[mouthLocal[0],mouthBounds.min[1]-.15,mouthBounds.max[2]]);
+   const mouthVertices=R.accessor(krModel,mouthPart.prim.attributes.POSITION);
+   const mouthLow=[Infinity,Infinity,Infinity],mouthHigh=[-Infinity,-Infinity,-Infinity];
+   for(let i=0;i<mouthVertices.length;i+=3){
+    if(mouthVertices[i+1]>=.555||mouthVertices[i+2]>=1.145)continue;
+    for(let k=0;k<3;k++){
+     mouthLow[k]=Math.min(mouthLow[k],mouthVertices[i+k]);
+     mouthHigh[k]=Math.max(mouthHigh[k],mouthVertices[i+k]);
+    }
+   }
+   const mouthLocal=mouthLow.map((value,i)=>(value+mouthHigh[i])*.5);
+   const posedMouth=(raise,shout)=>R.point(mouthPart.world,[mouthLocal[0],mouthLocal[1]+.19*raise-.05*shout,mouthHigh[2]+.34*shout]);
+   const mouthBelow=R.point(mouthPart.world,[mouthLocal[0],mouthLow[1]-.08,mouthHigh[2]]);
    let roarSource=null;
    const krEyeY=(()=>{const e=krHead.find(p=>p.materialName==='Eye espresso');if(!e)return 0;const P=R.accessor(krModel,e.prim.attributes.POSITION);let lo=1e9,hi=-1e9;for(let j=1;j<P.length;j+=3){lo=Math.min(lo,P[j]);hi=Math.max(hi,P[j]);}return(lo+hi)/2;})();const KR_RED={'kraken_body':1,'Clay warm caramel':1,'Head smooth tone':1,'Armpit cocoa fur':1},krColor=p=>KR_RED[p.materialName]?[.67,.022,.03,1]:p.materialName==='Muzzle peach cream'?[.86,.19,.16,1]:(mole.json.materials.find(m=>m.name===p.materialName)?.pbrMetallicRoughness?.baseColorFactor||p.color);
    const shipVariants=await Promise.all([MG.PangCannonConfig.assets.boat,MG.PangCannonConfig.assets.bossCannon.hull,MG.PangCannonConfig.assets.bossCannon.sub,MG.PangCannonConfig.assets.bossCannon.mid].map(async u=>{const m=await load(u);return prop(m,R.instances(m));}));
@@ -295,7 +268,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
    function debris(e,time){const age=time-e.start,set=shipPieces[e.v]||[];set.forEach((pc,j)=>{const h=Math.sin(j*91.7+e.seed)*43758.5,f=h-Math.floor(h),c=pc.c,l=Math.hypot(...c)||1,d=[c[0]/l+(f-.5)*.6,c[1]/l*.5+.4,c[2]/l+(f-.5)*.6],sp=e.r*(1.3+f),pos=[e.pos[0]+c[0]*e.r+d[0]*sp*age,e.pos[1]+c[1]*e.r+(d[1]*sp+e.r*1.4)*age-e.r*3.2*age*age,e.pos[2]+c[2]*e.r+d[2]*sp*age],a=age*(2+3*f),ax=[f-.5,.7,.3-f],al=Math.hypot(...ax),q=[ax[0]/al*Math.sin(a/2),ax[1]/al*Math.sin(a/2),ax[2]/al*Math.sin(a/2),Math.cos(a/2)],W=R.multiply(R.transform({translation:pos,rotation:q,scale:[e.r,e.r,e.r]}),R.transform({translation:c.map(x=>-x)}));for(const p of pc.parts)draw(p.mesh,R.multiply(W,p.world),p.color,null,p.texture,0,submarineSurface(e.v));});}
    const krThrow={},THROW_LEGS=[6,7]/* V1788 C 사용자: 뒷다리(머리 뒤 6·7번)로 잡아 던짐 */,SHIP_R=[.32,1.45,1.85,1.2,1.45];/* 사용자: 일반 병사배는 보스배보다 작게 */let krBase=0;/* SHIP_R = 정규화(길이 2) 모델을 실제 길이로: 작은 배 1, 보스배 2.5, 잠수함 3.2, 중간 잠수함 2 (보통 배 크기 기준) */
    const krLeg=t=>THROW_LEGS[Math.floor(((t*3.3)%THROW_LEGS.length+THROW_LEGS.length)%THROW_LEGS.length)];
-   function krRoot(i,time){const raw=Fleet.sample(i,time,fleetRound);return{raw,world:R.multiply(R.transform({translation:[raw.x,raw.waterY,raw.z],rotation:[0,1,0,0],scale:[raw.scale*.4,raw.scale*.4,raw.scale*.4]}),R.identity())};}
+   function krRoot(i,time,round=fleetRound){const raw=Fleet.sample(i,time,round);return{raw,world:R.multiply(R.transform({translation:[raw.x,raw.waterY,raw.z],rotation:[0,1,0,0],scale:[raw.scale*.4,raw.scale*.4,raw.scale*.4]}),R.identity())};}
    // V1787 C 사용자: 뼈대로 배 던지기 — ① 잡기(0~.6초: 끝부터 말아 배를 감아쥠) ② 배를 쥔 채 뒤로 젖힘(.5~1초) ③ 채찍처럼 앞으로 휘둘러(1~1.4초, 끝이 늦게 따라옴) 끝에서 놓음 ④ 따라 휘두른 뒤 풀며 제자리. 배는 놓을 때까지 끝 뼈에 붙음. 평소 = 뼈마다 꿈틀 물결.
    const KR_PREP=1.4,ez=x=>x*x*(3-2*x),cl=x=>Math.max(0,Math.min(1,x));
    function krPose(i,k,time,pend){const held=!!pend&&pend.boat===i&&krLeg(time+KR_PREP-pend.age)===k,th=krThrow[k]!=null?time-krThrow[k]:9;const curl=.25+.15*Math.sin(time*.6+k);let wrap=0,swing=0,bend=0,whip=0,calm=1,aim=0;/* V1789 C 사용자: 배를 감은 채 던짐 — wrap = 다리 끝 40%를 고리로 말아(최대 5.5라디안) 배 가운데를 감음 */
@@ -339,15 +312,9 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     const root=R.multiply(R.transform({translation:[0,-raw.scale*1.2*sinkK,0]}),R.multiply(r.world,R.transform({rotation:[0,0,Math.sin(roll/2),Math.cos(roll/2)]})));
     gl.uniform4fv(U.groundPlane,[0,1,0,-raw.waterY]);glow(1);
     const wave=sk?null:state?.krakenWave;
-    const waveAge=wave?.startAt==null?0:state.combatSeconds-wave.startAt;
-    const raise=wave?ez(cl((state.combatSeconds-wave.warnedAt)/.55))*(1-ez(cl((waveAge-.14)/.68))):0;
-    const shout=wave?.startAt!=null&&waveAge>=0&&waveAge<.35?Math.sin(Math.PI*waveAge/.35):0;
+    const {raise,shout}=roarExpression(wave,state?.combatSeconds??time);
     const dive=raw.dive*(1-.91*raise);
     const head=R.multiply(root,R.transform({translation:[0,-2.4*Math.max(dive,sinkK),0]}));
-    if(!wave)roarSource=null;
-    else if(roarSource?.wave!==wave||!roarSource.emitted){
-     roarSource={wave,point:R.point(head,posedMouth(raise,shout)),below:R.point(head,mouthBelow),emitted:wave.startAt!=null};
-    }
     const hurtAge=sk?age:time-(bossHitAt[i]??-Infinity);
     const pain=hurtAge>=0?1-ez(cl((hurtAge-.07)/.32)):0;
     const bt=(time+1.3)%3.4,blink=bt<.16?1-.9*Math.sin(Math.PI*bt/.16):1;
@@ -430,7 +397,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
    }
    const cannonStart=()=>M.anchor((canvas.width||540)/(canvas.height||960));
    const foregroundScale=point=>M.foregroundScale(M.camera((canvas.width||540)/(canvas.height||960)),point);
-   function cannonPose(target,k=recoil()){
+   function cannonPose(target,k=recoil(),drop=0,camera=currentCamera()){
     const origin=cannonOrigin||cannonStart(),size=foregroundScale(origin);
     const scaledRig={...rig,scale:rig.scale*size};
     let anchor=origin;
@@ -439,7 +406,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
      const distance=kickAmount*k*MG.PangCannonConfig.visual.playerCannonScale*size;
      anchor=[origin[0]-dx/length*distance,origin[1],origin[2]-dz/length*distance];
     }
-    return {...M.pose(scaledRig,target,anchor,bodyYaw),scale:scaledRig.scale};
+    return {...M.cannonAimPose(scaledRig,target,anchor,bodyYaw,camera,drop),scale:scaledRig.scale};
    }
    function cannonDrop(state){
     if(!state?.trapped)return 0;
@@ -458,17 +425,11 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
      R.transform({translation:pose.pivot.map(v=>-v)}));
     return R.multiply(tilt,pose.body);
    }
-   function cannonProjection(pose,drop,camera){
-    const base=R.point(pose.body,rig.offset);
-    base[1]+=drop;
-    return M.cannonEdge(camera,base);
-   }
    function muzzleForShot(target,state){
-    const pose=cannonPose(target,0),drop=cannonDrop(state);
-    const camera=M.camera((canvas.width||540)/(canvas.height||960));
-    const [x,y,z]=pose.muzzle;
-    return M.correctCannonPoint(camera,[x,y+drop,z],cannonProjection(pose,drop,camera));
+    const pose=cannonPose(target,0,cannonDrop(state));
+    return P.add(pose.muzzle,pose.mountOffset);
    }
+   const barrelAxis=P.unit(P.sub(rig.muzzle,rig.pivot));
    const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
    function steer(pos,heading){if(!pos){bodyYaw=0;return;}if(!Number.isFinite(heading))return;const diff=wrap(heading-bodyYaw);bodyYaw=wrap(bodyYaw+Math.max(-.2,Math.min(.2,diff)));}
    function surfaceRotation(actor,q){const n=A.normalAt(actor.pos[0],actor.pos[2]),len=Math.hypot(n[2],-n[0],1+n[1]),a=[n[2]/len,0,-n[0]/len,(1+n[1])/len];return[a[3]*q[0]+a[0]*q[3]+a[1]*q[2]-a[2]*q[1],a[3]*q[1]-a[0]*q[2]+a[1]*q[3]+a[2]*q[0],a[3]*q[2]+a[0]*q[1]-a[1]*q[0]+a[2]*q[3],a[3]*q[3]-a[0]*q[0]-a[1]*q[1]-a[2]*q[2]];}
@@ -614,49 +575,38 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
     gl.uniformMatrix4fv(U.vp,false,camera.vp);
    }
-   let roarTexture=null,roarWidth=0,roarHeight=0;
-   function drawRoar(state,camera,w,h){
-    const wave=state?.krakenWave;
-    if(wave?.startAt==null||roarSource?.wave!==wave)return;
-    const age=state.combatSeconds-wave.startAt,{seaSeconds,fadeSeconds}=MG.PangCannonConfig.krakenWave;
-    if(age>=seaSeconds+fadeSeconds+.22)return;
-    const [u,v]=M.project(camera.vp,roarSource.point),wall=M.fortressFrame(camera);
-    // The lower boundary follows the center battlements and rises at each tower.
-    const stop=1-wall.top-.34*wall.height;
-    if(v>=1-stop)return;
-    if(!roarTexture){
-     roarTexture=gl.createTexture();
-     if(!roarTexture)return;
-     textures.push(roarTexture);
-     gl.bindTexture(gl.TEXTURE_2D,roarTexture);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-    }
-    gl.bindTexture(gl.TEXTURE_2D,roarTexture);
-    if(roarWidth!==w||roarHeight!==h){
-     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-     roarWidth=w;roarHeight=h;
-    }
-    gl.copyTexSubImage2D(gl.TEXTURE_2D,0,0,0,0,0,w,h);
-    gl.uniform4f(U.roarView,u,1-v,stop,.19*wall.height);
-    const [,below]=M.project(camera.vp,roarSource.below);
-    gl.uniform4f(U.roarTiming,age,seaSeconds,fadeSeconds,1-below);
-    gl.uniformMatrix4fv(U.vp,false,IDENT);
-    gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
-    gl.enable(gl.SCISSOR_TEST);
-    const bottom=Math.max(0,Math.floor(stop*h));
-    gl.scissor(0,bottom,w,h-bottom);
-    draw(screenQuad,IDENT,[1,1,1,1],null,roarTexture,0,21);
-    gl.disable(gl.SCISSOR_TEST);
-    gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
-    gl.uniformMatrix4fv(U.vp,false,camera.vp);
+   function roarExpression(wave,time){
+    if(!wave)return {raise:0,shout:0};
+    const age=wave.startAt==null?0:time-wave.startAt;
+    const raise=ez(cl((time-wave.warnedAt)/.55))*(1-ez(cl((age-.14)/.68)));
+    const shout=wave.startAt!=null&&age>=0&&age<.35?Math.sin(Math.PI*age/.35):0;
+    return {raise,shout};
    }
-   function muzzleFx(barrelWorld,camera,w,h,age,edge){
+   function setSeaPressure(state,camera){
+    const wave=state?.krakenWave;
+    const {seaSeconds,fadeSeconds}=MG.PangCannonConfig.krakenWave;
+    const age=wave?.startAt==null?Infinity:state.combatSeconds-wave.startAt;
+    if(age>=seaSeconds+fadeSeconds+.22){
+     if(roarSource)gl.uniform4f(U.roarTiming,0,0,0,0);
+     roarSource=null;
+     return;
+    }
+    if(roarSource?.wave!==wave){
+     const {raw,world}=krRoot(Fleet.boss,state.fleetSeconds,state.round);
+     const {raise,shout}=roarExpression(wave,state.combatSeconds);
+     const dive=raw.dive*(1-.91*raise);
+     const head=R.multiply(world,R.transform({translation:[0,-2.4*dive,0]}));
+     roarSource={wave,point:R.point(head,posedMouth(raise,shout)),below:R.point(head,mouthBelow)};
+    }
+    const [u,v]=M.project(camera.vp,roarSource.point),[,below]=M.project(camera.vp,roarSource.below);
+    const wall=M.fortressFrame(camera);
+    gl.uniform3f(U.roarView,u,v,wall.top+.55*wall.height);
+    gl.uniform4f(U.roarTiming,age,seaSeconds,fadeSeconds,below);
+   }
+   function muzzleFx(barrelWorld,camera,w,h,age){
     const flashDuration=.08,smokeStart=.045,smokeEnd=.17;
     if(age>=smokeEnd)return;
-    const projectCannon=point=>M.project(camera.vp,M.correctCannonPoint(camera,R.point(barrelWorld,point),edge));
+    const projectCannon=point=>M.project(camera.vp,R.point(barrelWorld,point));
     const mouth=projectCannon([0,1.34,0]);
     const pivot=projectCannon([0,0,0]);
     const lip=projectCannon([rig.boreRadius,1.34,0]);
@@ -786,7 +736,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
    let sizingAspect=null,sizingCamera=null;function radiusForWeapon(p){const aspect=(canvas.width||540)/(canvas.height||960);if(aspect!==sizingAspect){sizingAspect=aspect;sizingCamera=M.camera(aspect);}if(p.kind==='ship'&&krBase){const full=krBase*SHIP_R[p.variant??0],hold=krBase*.6,g=p.totalSeconds?Math.max(0,Math.min(1,p.age/(p.totalSeconds*.7))):0;return hold+(full-hold)*g*g*(3-2*g);}/* V1785 C 사용자: 던지는 배 = 실제 배 크기(성벽 가까이 오면 화면을 넘을 만큼) / V1788 C 사용자: 다리에 쥐었을 때는 다리 굵기 2~3배로 작게 → 날아오며 실제 크기로 커짐(맞는 범위도 같이) */return MG.PangCannonFlight.radius(p,sizingCamera);}
    function draw(part,world,color,palette,texture=null,role=0,surface=0,mossModel=null){gl.uniform1i(U.paletteRole,role);if(mossModel)gl.uniformMatrix4fv(U.mossModel,false,mossModel);gl.uniform1i(U.sceneSurface,surface);gl.bindVertexArray(part.vao);gl.uniformMatrix4fv(U.model,false,world);gl.uniformMatrix3fv(U.normalMatrix,false,R.normals(world));gl.uniform4fv(U.material,color);gl.uniform1i(U.skinned,!!palette);gl.uniform1i(U.textured,!!texture);if(texture){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(U.image,0);}if(palette)gl.uniformMatrix4fv(U['bones[0]'],false,palette);if(part.indexed)gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,0);else gl.drawArrays(gl.TRIANGLES,0,part.count);drawCalls++;}
    function box(pos,scale,color){draw(cube,R.transform({translation:pos,scale}),[...color,1]);}
-   function render(reticle,time=0,state=null,shotTarget=null,shotEffect=null){if(disposed)return null;const rect=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,1.5),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(.76,.83,.96,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.CULL_FACE);gl.useProgram(program);const camera=M.camera(w/h),target=aimAt(reticle,state,time,camera),k=recoil(),pose=cannonPose(shotTarget||target,k);gl.uniformMatrix4fv(U.vp,false,camera.vp);gl.uniform4fv(U.beachFrame,[w,h,camera.beach.horizon/camera.beach.height*h,camera.beach.shore/camera.beach.height*h]);{const hv=new Float32Array(128),hs=new Float32Array(128),now=state?.combatSeconds||0;[...(state?.holes||[]),...(state?.slamHoles||[])].slice(-32).forEach((o,i)=>{hs.set([o.lobes||7,o.amp??.06,o.rot||0,o.stretch||1],i*4);const r=o.r*Math.max(0,Math.min(1,(now-o.born)*6,(o.until-now)/.8)),c=M.project(camera.vp,[o.x,0,o.z]),ex=M.project(camera.vp,[o.x+r,0,o.z]),ez=M.project(camera.vp,[o.x,0,o.z+r]);hv.set([c[0]*w,c[1]*h,Math.abs(ex[0]-c[0])*w,Math.abs(ez[1]-c[1])*h],i*4);});gl.uniform4fv(U.holes,hv);gl.uniform4fv(U.holeShape,hs);}drawCalls=0;
+   function render(reticle,time=0,state=null,shotTarget=null,shotEffect=null){if(disposed)return null;const rect=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,1.5),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}gl.viewport(0,0,w,h);gl.clearColor(.76,.83,.96,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.CULL_FACE);gl.useProgram(program);const camera=M.camera(w/h),target=aimAt(reticle,state,time,camera),k=recoil(),drop=cannonDrop(state),pose=cannonPose(shotTarget||target,k,drop,camera);gl.uniformMatrix4fv(U.vp,false,camera.vp);gl.uniform4fv(U.beachFrame,[w,h,camera.beach.horizon/camera.beach.height*h,camera.beach.shore/camera.beach.height*h]);{const hv=new Float32Array(128),hs=new Float32Array(128),now=state?.combatSeconds||0;[...(state?.holes||[]),...(state?.slamHoles||[])].slice(-32).forEach((o,i)=>{hs.set([o.lobes||7,o.amp??.06,o.rot||0,o.stretch||1],i*4);const r=o.r*Math.max(0,Math.min(1,(now-o.born)*6,(o.until-now)/.8)),c=M.project(camera.vp,[o.x,0,o.z]),ex=M.project(camera.vp,[o.x+r,0,o.z]),ez=M.project(camera.vp,[o.x,0,o.z+r]);hv.set([c[0]*w,c[1]*h,Math.abs(ex[0]-c[0])*w,Math.abs(ez[1]-c[1])*h],i*4);});gl.uniform4fv(U.holes,hv);gl.uniform4fv(U.holeShape,hs);}drawCalls=0;
     const nightMode=state?.round===2?1:state?.round===4?2:state?.round===6?3:0;
     const nf=nightMode&&MG.PangCannonNightFx?.mode===nightMode?MG.PangCannonNightFx:null;
     const weatherCamera=nf?.mode>1?camera:null;
@@ -797,6 +747,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     const sun=shoreSun(state?.combatSeconds??0);
     gl.uniform3fv(U.sunDirection,sun);
     gl.uniform3fv(U.eyePosition,camera.eye);
+    setSeaPressure(state,camera);
     gl.uniform4fv(U.groundPlane,[0,1,0,10000]);environment(state,time);
     if(nf?.mode===1)moon(camera,w,h);
     smokeColumns(time,camera);
@@ -809,38 +760,40 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     const krakenFight=!!state?.bossPhase&&Fleet.bossKind(Fleet.boss,state.round)==='kraken';
     gl.uniform4fv(U.groundPlane,[0,1,0,10000]);if(state){glow(1);for(const p of state.playerShots)if(p.alive)projectile('player',p.pos,p.radius,time,p);for(const p of state.enemyShots)if(p.alive){incomingShadow(p,krakenFight);projectile(p.kind,p.pos,p.visualRadius||p.radius,time,p,state.combatSeconds-(p.hitAt??-Infinity));if(p.fromCannon&&p.kind==='rocket'&&p.age<p.launchSeconds+.5&&p.previous)sparks(p,time);}glow(0);}
     combatEffects(state,time);
-    drawRoar(state,camera,w,h);
     if(cannonOrigin&&rollOrigin)wheelRoll+=((cannonOrigin[0]-rollOrigin[0])*Math.sin(pose.yaw)+(cannonOrigin[2]-rollOrigin[2])*Math.cos(pose.yaw))/(.43*pose.scale);
     rollOrigin=cannonOrigin?[...cannonOrigin]:null;
     const spinWheel=R.transform({rotation:[0,Math.sin(wheelRoll/2),0,Math.cos(wheelRoll/2)]});
-    const drop=cannonDrop(state),edge=cannonProjection(pose,drop,camera);
     const chassis=cannonChassis(pose,camera);
     cannonContactShadows(pose,chassis,drop,krakenFight);
-    const fallW=R.transform({translation:[0,drop,0]});
-    const barrel=k?R.multiply(pose.barrel,R.transform({translation:[0,-.22*k,0]})):pose.barrel;
-    const muzzleWorld=R.multiply(fallW,R.multiply(barrel,rig.barrelBasis));
+    const fallW=R.transform({translation:[0,drop,0]}),turretW=R.transform({translation:pose.mountOffset});
+    const barrel=k?R.multiply(pose.barrel,R.transform({translation:P.mul(barrelAxis,-.22*k)})):pose.barrel;
+    const muzzleWorld=R.multiply(turretW,R.multiply(barrel,rig.barrelBasis));
     if(weatherCamera){
      addWeatherShape(weatherCamera,R.multiply(fallW,chassis),cannonWeatherBody);
-     addWeatherShape(weatherCamera,barrel,cannonWeatherBarrel);
+     addWeatherShape(weatherCamera,R.multiply(turretW,barrel),cannonWeatherBarrel);
     }
     // Draw the flash first so the recoiling barrel and its lip can cover it.
-    if(shotEffect?.flashAge>=0)muzzleFx(muzzleWorld,camera,w,h,shotEffect.flashAge,edge);
+    if(shotEffect?.flashAge>=0)muzzleFx(muzzleWorld,camera,w,h,shotEffect.flashAge);
     if(drop)gl.uniform4fv(U.groundPlane,[0,1,0,-((cannonOrigin||cannonStart())[1]-.05)]);
     const enhancement=Math.max(0,Math.min(5,state?.cannonEnhancementLevel||0));
     const outline=outlineAvailable&&enhancement>0;
-    gl.uniform3fv(U.cannonEdge,edge);
     gl.uniform1f(U.nightGlow,nightG);
     function drawCannon(){
      for(const d of cannonParts){
       if(d.muzzle){
+       gl.uniform3f(U.cannonEdge,0,0,0);
        gl.uniform1f(U.muzzleSqueeze,shotEffect?.squeeze||0);
        draw(d.mesh,muzzleWorld,d.color);
        gl.uniform1f(U.muzzleSqueeze,0);
        continue;
       }
-      const mount=rig.barrelNames.has(d.name)?barrel:rig.turretNames.has(d.name)&&pose.turret?(/^Blue side cheek/.test(d.name)?R.multiply(pose.turret,cheekShrink):pose.turret):chassis;
+      const onBarrel=rig.barrelNames.has(d.name),onTurret=rig.turretNames.has(d.name);
+      const mounted=onBarrel||onTurret;
+      if(mounted)gl.uniform3f(U.cannonEdge,0,0,0);
+      else gl.uniform3fv(U.cannonEdge,pose.edge);
+      const mount=onBarrel?barrel:onTurret?(/^Blue side cheek/.test(d.name)?R.multiply(pose.turret,cheekShrink):pose.turret):chassis;
       const world=d.wheel?R.multiply(d.wheel,R.multiply(spinWheel,R.multiply(d.wheelInv,d.world))):d.world;
-      draw(d.mesh,R.multiply(fallW,R.multiply(mount,world)),d.color);
+      draw(d.mesh,R.multiply(mounted?turretW:fallW,R.multiply(mount,world)),d.color);
      }
     }
     if(outline){
@@ -865,8 +818,8 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     }
     gl.uniform3f(U.cannonEdge,0,0,0);
     glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);
-    const muzzle=M.correctCannonPoint(camera,R.point(muzzleWorld,[0,1.34,0]),edge);
-    lastAim={target,muzzle,pivot:pose.pivot,yaw:pose.yaw,pitch:pose.pitch,projectedTarget:M.project(camera.vp,target)};return lastAim;
+    const muzzle=R.point(muzzleWorld,[0,1.34,0]);
+    lastAim={target,muzzle,pivot:P.add(pose.pivot,pose.mountOffset),yaw:pose.yaw,pitch:pose.pitch,projectedTarget:M.project(camera.vp,target)};return lastAim;
    }
    canvas.addEventListener('webglcontextlost',lost);return{render,dispose,weatherColliders:()=>weatherShapes,submarineLantern:index=>submarineLanterns.get(index),throwOrigin,actorShape,radiusForWeapon,hitFlyingShip,canAimAtShip,aimAtShip,playerProjectileRadius,poseForTarget:cannonPose,muzzleForShot,cannonStart,foregroundScale,cannonTravel:y=>M.cannonTravel(M.camera((canvas.width||540)/(canvas.height||960)),y),kick,setCannon:(pos,heading)=>{steer(pos,heading);cannonOrigin=pos?[...pos]:null;},groundAt(u,v,y){return M.groundAt(M.camera((canvas.width||540)/(canvas.height||960)),u,v,y);},aimAt,shotPoint,isWaterAim,projectWorld:point=>M.project(M.camera((canvas.width||800)/(canvas.height||450)).vp,point),aim:()=>lastAim,stats:()=>({drawCalls,fleetCount:Fleet.count,boatParts:boatParts.length,weaponModels:Object.keys(weaponParts),roundOneHoleCount:arena.holes.length,approachingMoles:0,ascendingBonusTargets:false,coverRockCount:arena.rocks.length,environmentTechnique:"portrait 3D round scenes with animated beach ocean and seven themed effects",roundBackgrounds:8,activeEffects:effects.length,appearanceStyles:['bald',...AP.styles],cannonParts:cannonParts.length,moleParts:moleParts.length,gpuBuffers:buffers.length})};
   }catch(e){dispose();throw e;}

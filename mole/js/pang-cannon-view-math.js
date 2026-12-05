@@ -52,9 +52,22 @@
   if(depth<=.15||axisDepth<=.15)return point;
   return [x+anchorX*(depth/axisDepth-1)*strength,y,z];
  }
+ function cannonAimPose(rig,target,origin,bodyYaw,camera,drop=0){
+  const edge=cannonEdge(camera,[origin[0],origin[1]+drop,origin[2]]);
+  const correctedTarget=[target[0],target[1]-drop,target[2]];
+  let aimPose=pose(rig,correctedTarget,origin,bodyYaw);
+  const [x,y,z]=aimPose.pivot;
+  const offsetX=correctCannonPoint(camera,[x,y+drop,z],edge)[0]-x;
+  if(offsetX){
+   correctedTarget[0]-=offsetX;
+   aimPose=pose(rig,correctedTarget,origin,bodyYaw);
+  }
+  // Only the chassis is reshaped. The bore stays straight and meets the corrected pivot.
+  return {...aimPose,edge,mountOffset:[offsetX,drop,0]};
+ }
  function unproject(inverse,p){const v=[...p,1],out=[0,0,0,0];for(let row=0;row<4;row++)for(let col=0;col<4;col++)out[row]+=inverse[col*4+row]*v[col];return out.slice(0,3).map(x=>x/out[3]);}
  function aim(camera,u,v){const a=unproject(camera.inverse,[u*2-1,1-v*2,-1]),b=unproject(camera.inverse,[u*2-1,1-v*2,1]),d=sub(b,a);let t=(220-a[2])/d[2];if(d[1]<0){const ground=-a[1]/d[1];if(ground>0&&ground<t)t=ground;}return a.map((x,i)=>x+d[i]*t);}
  function project(vp,p){const v=[...p,1],o=[0,0,0,0];for(let r=0;r<4;r++)for(let c=0;c<4;c++)o[r]+=vp[c*4+r]*v[c];return[(o[0]/o[3]+1)/2,(1-o[1]/o[3])/2];}
  function ray(camera,u,v){return{from:unproject(camera.inverse,[u*2-1,1-v*2,-1]),to:aim(camera,u,v)};}
- const api={analyze,pose,camera,anchor,aim,project,ray,groundAt,fortressFrame,foregroundScale,cannonTravel,krakenShelterZ,edgeWeight,cannonEdge,correctCannonPoint};if(node)module.exports=api;else root.MoleGame.PangCannonViewMath=api;
+ const api={analyze,pose,camera,anchor,aim,project,ray,groundAt,fortressFrame,foregroundScale,cannonTravel,krakenShelterZ,edgeWeight,cannonEdge,correctCannonPoint,cannonAimPose};if(node)module.exports=api;else root.MoleGame.PangCannonViewMath=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -12,7 +12,7 @@
   if(document.querySelector('.pang-cannon-screen'))return false;
   if(!(MG.LaneCannon?.FLIGHT_MS>0))throw Error('Existing cannon flight timing unavailable');
   const en=Settings.get('lang')==='en',t=(ko,eng)=>en?eng:ko,rootEl=document.createElement('section');rootEl.className='pang-cannon-screen';rootEl.setAttribute('aria-label','PANG PANG CANNON');rootEl.innerHTML='<main class="pang-cannon"><canvas class="ppc-canvas"></canvas><header class="ppc-hud"><div class="ppc-hearts"><img src="assets/home2/ic-heart.png" alt=""><span class="ppc-heart-count"></span></div><div class="ppc-score"><span>SCORE</span><span class="ppc-score-value">0</span></div><div class="ppc-progress"><span class="ppc-round-label">ROUND</span><span class="ppc-round-detail">1–8</span></div><button class="ppc-pause" aria-label="'+t('일시정지','Pause')+'">Ⅱ</button></header><div class="ppc-reticle" hidden></div><div class="ppc-labels"></div><div class="ppc-notice" aria-live="polite"></div><div class="rp-count ppc-count" hidden></div><div class="ppc-overlay"><div class="ppc-dialog"></div></div></main>';document.body.appendChild(rootEl);
-  const $=s=>rootEl.querySelector(s),host=$('main'),canvas=$('canvas'),overlay=$('.ppc-overlay'),dialog=$('.ppc-dialog'),reticle=$('.ppc-reticle'),count=$('.ppc-count'),labels=$('.ppc-labels'),abort=new AbortController();let viewer=null,game=null,runId=null,closed=false,ready=false,blocked=false,raf=0,last=0,accum=0,clock=0,seen=0,lastPhase='',screenToken=0,settled=null,shotTarget=null,shotUntil=0,noticeUntil=0,adBusy=false,lastManualFire=-Infinity,renderKey='';const badges=new Map();
+  const $=s=>rootEl.querySelector(s),host=$('main'),canvas=$('canvas'),overlay=$('.ppc-overlay'),dialog=$('.ppc-dialog'),reticle=$('.ppc-reticle'),count=$('.ppc-count'),labels=$('.ppc-labels'),abort=new AbortController();let viewer=null,game=null,runId=null,closed=false,ready=false,blocked=false,raf=0,last=0,accum=0,clock=0,seen=0,lastPhase='',screenToken=0,settled=null,noticeUntil=0,adBusy=false,lastManualFire=-Infinity,renderKey='';const badges=new Map();
   const heartBadge=$('.ppc-hearts'),heartCount=$('.ppc-heart-count');
   const scoreValue=$('.ppc-score-value'),roundLabel=$('.ppc-round-label'),roundDetail=$('.ppc-round-detail');
   const roundProgress=$('.ppc-progress');
@@ -77,11 +77,11 @@
   const chargeSeconds=.075;
   let pendingShot=null,shotFlashAt=-Infinity;
 
-  function queueShot(target,{automated=false,targetId=null,boat=null}={}){
+  function queueShot({automated=false,targetId=null,boat=null}={}){
    if(game.state.victoryCinematic||(pendingShot&&(!automated||pendingShot.automated)))return false;
    // Prepare during the last part of the cooldown. Release still obeys both firing gates.
    if(!automated&&(Date.now()-lastManualFire<(C.rules.fireInterval-chargeSeconds)*1000||game.state.fireRemaining>chargeSeconds))return false;
-   pendingShot={target,automated,targetId,boat,started:clock};
+   pendingShot={automated,targetId,boat,started:clock};
    return true;
   }
 
@@ -133,14 +133,14 @@
   const countdownVoice=new Audio('audio/pang-cannon/countdown-go.mp3');
   countdownVoice.preload='auto';
   countdownVoice.volume=.22;
-  const krakenRoar=new Audio('audio/pang-cannon/kraken-roar-v1972g.mp3');
+  const krakenRoar=new Audio('audio/pang-cannon/kraken-roar-fade-v1973g.mp3');
   krakenRoar.preload='auto';
   krakenRoar.volume=.78;
   let playingRoar=null;
   function syncKrakenRoar(){
    const state=game?.state,wave=state?.krakenWave;
    const elapsed=wave?state.combatSeconds-wave.warnedAt:Infinity;
-   if(!wave||!COMBAT.has(state.phase)||blocked||document.hidden||!Settings.get('sound')||elapsed>=3.05){
+   if(!wave||!COMBAT.has(state.phase)||blocked||document.hidden||!Settings.get('sound')||elapsed>=2.39){
     if(playingRoar)krakenRoar.pause();
     playingRoar=null;
     return;
@@ -330,7 +330,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   // V1772 C: skill targets — weapons first (closest to impact, with lead), then the nearest boat.
   function skillTarget(){const s=game.state,tg=game.autoTarget();if(tg)return{target:tg.target,id:tg.id,boat:null};const F=MG.PangCannonFleet;let best=null;for(let i=0;i<F.count;i++){if(s.sunk[i])continue;const b=F.sample(i,s.fleetSeconds||0,s.round);if(!b.visible||b.u<.03||b.u>.97)continue;if(!best||b.z<best.z)best={i,z:b.z,pos:[b.x,b.waterY+b.scale*.3,b.z]};}return best?{target:best.pos,id:null,boat:best.i}:null;}
   // Targeting = one automatic precise shot. AI = for 10 s the reticle glides to the target and the normal auto-fire shoots.
-  let targetingDone=true;function skillFire(dt){const s=game?.state;if(!s||s.victoryCinematic||!COMBAT.has(s.phase)||blocked)return;const tgt=s.skills.find(k=>k.id==='targeting');if(tgt&&tgt.active>0&&!targetingDone){targetingDone=true;const t1=skillTarget();if(t1)try{if(queueShot(t1.target,{automated:true,targetId:t1.id,boat:t1.boat})){const sc=viewer.projectWorld(t1.target);controls.steerTo(sc[0],sc[1],1);}}catch(e){}}
+  let targetingDone=true;function skillFire(dt){const s=game?.state;if(!s||s.victoryCinematic||!COMBAT.has(s.phase)||blocked)return;const tgt=s.skills.find(k=>k.id==='targeting');if(tgt&&tgt.active>0&&!targetingDone){targetingDone=true;const t1=skillTarget();if(t1)try{if(queueShot({automated:true,targetId:t1.id,boat:t1.boat})){const sc=viewer.projectWorld(t1.target);controls.steerTo(sc[0],sc[1],1);}}catch(e){}}
    const ai=s.skills.find(k=>k.id==='ai');if(ai&&ai.active>0){const t2=skillTarget();if(t2){const sc=viewer.projectWorld(t2.target);controls.steerTo(sc[0],sc[1],Math.min(1,dt*9));}}}
   function shieldBubble(){const pos=game.state.cannon,[x,y]=at([pos[0],pos[1]+1.2,pos[2]]),b=document.createElement('i');b.className='ppc-bubble';b.style.left=x+'px';b.style.top=y+'px';b.style.width=b.style.height=host.clientWidth*.32+'px';b.addEventListener('animationend',()=>b.remove(),{once:true});fxLayer.appendChild(b);}
   // V1772 C: round 2 night battle — dark moonlit overlay (cannon pool of light), stars/moon/moon-glint, boat lanterns, tower searchlights, flares, and light pulses from fire.
@@ -539,12 +539,12 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    if(!ready||blocked||!game||game.state.victoryCinematic||!COMBAT.has(game.state.phase))return false;
    for(const weapon of game.state.enemyShots){
     const target=aimWeapon(aim,weapon);
-    if(target){queueShot(target,{targetId:weapon.id});return true;}
+    if(target){queueShot({targetId:weapon.id});return true;}
    }
    // Enemy boats can still be aimed at when the reticle has no flying weapon.
    for(let i=0;i<MG.PangCannonFleet.count;i++){
     const target=aimBoat(aim,i);
-    if(target){queueShot(target,{boat:i});return true;}
+    if(target){queueShot({boat:i});return true;}
    }
    return false;
   }
@@ -692,9 +692,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
     playerProjectileRadius:viewer.playerProjectileRadius,
     originForTarget:target=>viewer.poseForTarget(target).muzzle,
     muzzleForTarget(target){
-     shotTarget=[...target];
-     shotUntil=clock+MG.LaneCannon.FLIGHT_MS/1000;
-     return viewer.muzzleForShot?.(target,game.state)??viewer.poseForTarget(target,0).muzzle;
+     return viewer.muzzleForShot(target,game.state);
     }
    });
    if(!next.start(['shield','targeting','ai'],pickRound,false)){
@@ -717,9 +715,8 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    settled=null;
    seen=clock=accum=last=0;
    blocked=false;
-   shotTarget=pendingShot=null;
+   pendingShot=null;
    shotFlashAt=-Infinity;
-   shotUntil=0;
    $('.ppc-notice').textContent='';
    noticeUntil=0;
    labels.innerHTML='';
@@ -913,7 +910,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    updatePhase();
    audio();
   }
-  function updatePhase(){if(!game||blocked||lastPhase===game.state.phase)return;const s=game.state;lastPhase=s.phase;count.hidden=s.phase!=='COUNTDOWN';reticle.hidden=!COMBAT.has(s.phase);if(s.phase!=='COUNTDOWN')countdownVoice.pause();if(!COMBAT.has(s.phase)){pendingShot=null;shotFlashAt=-Infinity;shotUntil=0;}if(s.phase==='COUNTDOWN'){
+  function updatePhase(){if(!game||blocked||lastPhase===game.state.phase)return;const s=game.state;lastPhase=s.phase;count.hidden=s.phase!=='COUNTDOWN';reticle.hidden=!COMBAT.has(s.phase);if(s.phase!=='COUNTDOWN')countdownVoice.pause();if(!COMBAT.has(s.phase)){pendingShot=null;shotFlashAt=-Infinity;}if(s.phase==='COUNTDOWN'){
    hide();
    paintCountdown(s);
    countdownVoice.currentTime=0;
@@ -981,9 +978,8 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    if(viewer&&(COMBAT.has(phase)||phase==='COUNTDOWN'||key!==renderKey)){
     viewer.setCannon(game?.state.cannon,game?.state.cannonHeading);
     if(COMBAT.has(phase)&&!blocked)advanceShot(aim);
-    const target=pendingShot?.target||(clock<shotUntil?shotTarget:null);
     const squeeze=pendingShot?Math.min(1,(clock-pendingShot.started)/chargeSeconds):0;
-    viewer.render(aim,clock,game?.state||null,target,{squeeze,flashAge:clock-shotFlashAt});
+    viewer.render(aim,clock,game?.state||null,null,{squeeze,flashAge:clock-shotFlashAt});
     paintNightLanterns();
     renderKey=key;
    }
