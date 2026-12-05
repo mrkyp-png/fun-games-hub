@@ -81,10 +81,8 @@
     if(time>=warn&&time<hit&&!state.slamWarn.includes(key)){
      state.slamWarn+=key;
      if(j===0){
-      const pos=[0,-.18,29];
-      state.slamTarget[j]=pos;
-      state.krakenWave={pos,warnedAt:state.combatSeconds,startAt:null,resolved:false};
-      event('krakenWaveWarn',{pos});
+      state.krakenWave={warnedAt:state.combatSeconds,startAt:null,resolved:false};
+      event('krakenWaveWarn');
      }else{
       state.slamTarget[j]=[state.cannon[0],0,state.cannon[2]];
       event('slamWarn',{j,pos:[...state.slamTarget[j]]});
@@ -94,7 +92,7 @@
     state.slamHit+=key;
     if(j===0){
      const wave=state.krakenWave;
-     if(wave){wave.startAt=state.combatSeconds;event('krakenWaveLaunch',{pos:wave.pos});}
+     if(wave){wave.startAt=state.combatSeconds;event('krakenWaveLaunch');}
      continue;
     }
     const target=state.slamTarget[j];

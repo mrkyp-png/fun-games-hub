@@ -129,10 +129,27 @@
    }
    const k=Math.min(1,dt*3);for(const [key,a]of Object.entries(tracks)){const target=key===musicMode?MUSIC_VOL:0;a.volume=Math.max(0,Math.min(1,a.volume+(target-a.volume)*k));if(target===0&&a.volume<.02&&!a.paused)a.pause();}}
   function active(){return game&&['COUNTDOWN','NORMAL_COMBAT','ROUND_RESOLVING'].includes(game.state.phase)&&!document.hidden&&!blocked;}
-  function audio(){musicTick(1);}
+  function audio(){musicTick(1);syncKrakenRoar();}
   const countdownVoice=new Audio('audio/pang-cannon/countdown-go.mp3');
   countdownVoice.preload='auto';
   countdownVoice.volume=.22;
+  const krakenRoar=new Audio('audio/pang-cannon/kraken-roar-v1972g.mp3');
+  krakenRoar.preload='auto';
+  krakenRoar.volume=.78;
+  let playingRoar=null;
+  function syncKrakenRoar(){
+   const state=game?.state,wave=state?.krakenWave;
+   const elapsed=wave?state.combatSeconds-wave.warnedAt:Infinity;
+   if(!wave||!COMBAT.has(state.phase)||blocked||document.hidden||!Settings.get('sound')||elapsed>=3.05){
+    if(playingRoar)krakenRoar.pause();
+    playingRoar=null;
+    return;
+   }
+   if(playingRoar===wave)return;
+   playingRoar=wave;
+   krakenRoar.currentTime=Math.max(0,elapsed);
+   krakenRoar.play().catch(()=>{});
+  }
   function paintCountdown(state){
    const elapsed=Math.max(0,C.countdown.duration-state.countdown);
    const step=Math.min(3,Math.floor((elapsed+1e-8)/C.countdown.step));
@@ -923,7 +940,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   function processEvents(){if(!game)return;for(const e of game.state.events){if(e.serial<=seen)continue;seen=e.serial;if(e.type==='fire'){fx('fire');muzzleFx(e.target);}else if(e.type==='intercept'){fx('intercept');if(e.kind==='ship'){shipImpactFx(e.impact||e.pos,true);shipBlastFx(e.impact||e.pos,e.r||1,e.variant!==0,true);}else popFx(e.impact||e.pos,e.points,e.points<50,e.kind);notify((e.combo>=3?e.combo+' COMBO · ':'')+'+'+e.points,.6);}else if(e.type==='dodge'){fx('light');blastFx(e.pos,false);}else if(e.type==='miss'&&e.pos)blastFx(e.pos,true);else if(e.type==='bonusHit'){fx('hit');notify('+'+e.points,.6);}else if(e.type==='split')fx('light');else if(e.type==='enemyFire'&&e.origin)throwFx(e.origin);else if(e.type==='boatHit'){fx('hit');popFx(e.pos,e.points,true,null);}else if(e.type==='cannonBurst'){fx('hit');notify(t('\uC5F0\uD0C0!','RAPID HIT!'),.65);}else if(e.type==='shipHit'){fx('hit');shipImpactFx(e.pos);}else if(e.type==='slam')slamIceFx(e.pos);else if(e.type==='shipCrossedWall')warBanner(game.state.round,t('성곽 돌파!','WALL BREACH!'),'boss');else if(e.type==='shipCrash'){fx('hit');shipBlastFx(e.pos,e.r||3,e.big);iceImpactChips(e.pos);shake(e.big?26:12,e.big?700:400);Settings.vibrate(e.big?[60,40,90]:[40]);}else if(e.type==='shieldBlock'){shieldBubble();Settings.vibrate([20,30,20]);notify(t('실드 방어!','SHIELD!'),.8);}else if(e.type==='skill')notify(e.id==='ai'?t('AI 자동 사격!','AI AUTO-FIRE!'):e.id==='shield'?t('실드 준비!','SHIELD READY!'):t('타겟팅!','TARGETING!'),.8);else if(e.type==='bossStart'){
     if(e.round===C.rounds.length)preloadDefeatArt(defeatArt.finalBoss);
     warBanner(e.round,e.round===8?t('파이널 보스 출현!','FINAL BOSS!'):t('보스 출현!','BOSS INCOMING!'),'boss');
-   }else if(e.type==='midStart')warBanner(e.round,t('중간보스 출현!','MID-BOSS INCOMING!'),'boss');else if(e.type==='tactic')warBanner(game.state.round,t(e.name+'!',e.en+'!'));else if(e.type==='formationBroken'){fx('hit');notify(t('진형 붕괴! ','FORMATION BROKEN! ')+'+'+e.points,1.2);}else if(e.type==='ramHit'){blastFx(e.pos,true);if(e.fire)for(let k=0;k<3;k++)setTimeout(()=>{if(!closed)blastFx([e.pos[0]+rnd(-3,3),e.pos[1],e.pos[2]+rnd(-2,2)],false);},150+k*180);}else if(e.type==='krakenWaveWarn')fx('warning');else if(e.type==='krakenWaveLaunch')fx('light');else if(e.type==='krakenSplash')krakenSplashFx(e.pos);else if(e.type==='boatSunk'){fx('hit');if(MG.PangCannonFleet.bossKind(e.boat,game.state.round)==='kraken'){
+   }else if(e.type==='midStart')warBanner(e.round,t('중간보스 출현!','MID-BOSS INCOMING!'),'boss');else if(e.type==='tactic')warBanner(game.state.round,t(e.name+'!',e.en+'!'));else if(e.type==='formationBroken'){fx('hit');notify(t('진형 붕괴! ','FORMATION BROKEN! ')+'+'+e.points,1.2);}else if(e.type==='ramHit'){blastFx(e.pos,true);if(e.fire)for(let k=0;k<3;k++)setTimeout(()=>{if(!closed)blastFx([e.pos[0]+rnd(-3,3),e.pos[1],e.pos[2]+rnd(-2,2)],false);},150+k*180);}else if(e.type==='krakenWaveWarn')fx('warning');else if(e.type==='krakenWaveLaunch')Settings.vibrate(12);else if(e.type==='krakenSplash')krakenSplashFx(e.pos);else if(e.type==='boatSunk'){fx('hit');if(MG.PangCannonFleet.bossKind(e.boat,game.state.round)==='kraken'){
     const impact=e.impact||e.pos;
     shipImpactFx(impact,true);
     if(game.state.victoryCinematic&&!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)bossSlow();
@@ -970,11 +987,11 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
     paintNightLanterns();
     renderKey=key;
    }
-   paintShelter();warTick();bossHud();skillFire(dt);paintWeather(dt);musicTick(dt);updateHUD();
+   paintShelter();warTick();bossHud();skillFire(dt);paintWeather(dt);musicTick(dt);syncKrakenRoar();updateHUD();
    if($('.ppc-notice').textContent&&clock>=noticeUntil)$('.ppc-notice').textContent='';
   }
   function visibility(){if(document.hidden){pause();last=0;}audio();}
-  function close(){if(closed)return;closed=true;clearNight();document.removeEventListener('fullscreenchange',portraitLock);if(orientationOwned)root.screen?.orientation?.unlock?.();abort.abort();cancelAnimationFrame(raf);controls.dispose();game?.dispose();viewer?.dispose();for(const a of [...Object.values(tracks),countdownVoice]){a.pause();a.removeAttribute('src');a.load();}unsubscribe();document.removeEventListener('visibilitychange',visibility);root.removeEventListener('pagehide',onPageHide);document.body.classList.remove('ppc-ad-active');rootEl.remove();options.onClose?.();}
+  function close(){if(closed)return;closed=true;clearNight();document.removeEventListener('fullscreenchange',portraitLock);if(orientationOwned)root.screen?.orientation?.unlock?.();abort.abort();cancelAnimationFrame(raf);controls.dispose();game?.dispose();viewer?.dispose();for(const a of [...Object.values(tracks),countdownVoice,krakenRoar]){a.pause();a.removeAttribute('src');a.load();}unsubscribe();document.removeEventListener('visibilitychange',visibility);root.removeEventListener('pagehide',onPageHide);document.body.classList.remove('ppc-ad-active');rootEl.remove();options.onClose?.();}
   $('.ppc-pause').addEventListener('click',pause);document.addEventListener('visibilitychange',visibility);root.addEventListener('pagehide',onPageHide);
   function onPageHide(){
    try{if(game?.state.phase==='GAME_OVER')settleResult();}catch(e){console.error('PANG PANG CANNON settlement',e);}
