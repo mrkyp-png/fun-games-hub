@@ -391,13 +391,18 @@
     });
   }
 
-  // 화면별 BGM. 홈 bgm-home-1~4, 게임 bgm-game-1~3 (재진입마다 순환, game-1=달빛축제 1순위), 더보기 bgm-more.
+  // 홈은 곡이 끝날 때 순환하고, 두더지팡은 라운드에 배정된 곡을 반복한다.
   // 곡 전환마다 부자연스럽게 뚝 끊기던 것(+ 로딩 중 몇 초 무음) 을 없애려고(사용자 지적)
   // <audio> 2개를 핑퐁으로 써서 크로스페이드한다.
   let bgmEls = null;       // [<audio id="bgm-a">, <audio id="bgm-b">]
   let bgmActiveIdx = 0;    // 0|1 — 지금 "메인"인 쪽(재생 중이거나 재생하려는 쪽)
   let currentBgm = 'audio/bgm-home-7.mp3'; // index.html 의 bgm-a 초기 src 와 일치 (V1775 C: 홈 = 7·8·9 Pixabay 3곡 순환, 1~6 은 네온스네이크용으로 남김)
   const HOME_BGM_COUNT = 3;
+  const MOLE_ROUND_BGM = [
+    'audio/bgm-mole-catch-my-cartoon.mp3',
+    'audio/bgm-mole-cartoon-music.mp3',
+    'audio/bgm-mole-cartoon-funland.mp3'
+  ];
   let homeBgmIdx = 0;
   let bgmWantPlay = false; // 지금 화면이 BGM 을 원하는가 (홈/더보기/게임 진입 시 true)
   let rhythmEntryBgmWantPlay = false;
@@ -406,6 +411,7 @@
   const HOME_BGM_VOL = BGM_VOL * 0.7;
   const BGM_FADE_MS = 900;
   let bgmFadeTimer = null;
+  let roundBgmFadeOutTimer = null;
   // 피버타임 브금이 재생 중인 동안, 다른 이벤트(자동재생 정책 재시도용 입력 리스너 등)가
   // applyBgm() 을 다시 불러 라운드 브금을 되살리는 걸 막는다(사용자 보고: "피버타임 중간에
   // 피버타임 브금외 본게임 브금 나오기 시작함" — 터치할 때마다 걸리는 입력 리스너가 원인).
@@ -418,11 +424,50 @@
   // 홈/더보기 BGM 삭제(사용자 지정, 신규 트랙 삽입 예정) — 그 화면 진입 시 그냥 정지.
   // 어떤 경로로 나가든(홈/더보기 등) 피버 브금이 겹쳐 남지 않게 안전장치로 같이 정지.
   function stopBgm() {
+    if (roundBgmFadeOutTimer !== null) {
+      clearTimeout(roundBgmFadeOutTimer);
+      roundBgmFadeOutTimer = null;
+      bgmInactiveEl()?.pause();
+    }
     feverBgmOverride = false;
     bgmWantPlay = false;
     applyBgm();
     const feverBgm = document.getElementById('bgm-fever');
     if (feverBgm && !feverBgm.paused) feverBgm.pause();
+  }
+
+  function fadeOutRoundBgm() {
+    if (!bgmEls) return;
+    bgmWantPlay = false;
+    currentBgm = '';
+    clearTimeout(bgmFadeTimer);
+    bgmFadeTimer = null;
+    clearTimeout(roundBgmFadeOutTimer);
+    const playing = bgmEls.filter((el) => !el.paused).map((el) => ({ el, volume: el.volume }));
+    if (!playing.length) {
+      roundBgmFadeOutTimer = null;
+      return;
+    }
+    const start = performance.now();
+    function step() {
+      const audible = !document.hidden && window.FGH.Settings.get('music');
+      const progress = audible ? Math.min(1, (performance.now() - start) / BGM_FADE_MS) : 1;
+      for (const { el, volume } of playing) {
+        el.volume = volume * (1 - progress);
+        if (progress === 1) el.pause();
+      }
+      roundBgmFadeOutTimer = progress < 1 ? setTimeout(step, 30) : null;
+    }
+    step();
+  }
+
+  function pauseMoleEntryBgm() {
+    stopBgm();
+    if (!bgmFadeTimer) return;
+    clearTimeout(bgmFadeTimer);
+    bgmFadeTimer = null;
+    bgmInactiveEl()?.pause();
+    currentBgm = '';
   }
 
   function releaseMoleAudio() {
@@ -467,7 +512,7 @@
     const want = bgmWantPlay && !document.hidden && window.FGH.Settings.get('music');
     if (el && want) {
       if (el.paused) el.play().catch(() => { /* 자동재생 차단 — 다음 제스처(스플래시 탭 등)에 재시도 */ });
-    } else if (el && !el.paused) {
+    } else if (el && !el.paused && roundBgmFadeOutTimer === null) {
       el.pause();
     }
     const entry = document.getElementById('rhythm-entry-bgm');
@@ -480,6 +525,8 @@
   // 페이드아웃 후 정지. 로딩 지연이 있어도 무음 구간 없이 겹쳐서 자연스럽게 넘어간다.
   function crossfadeBgm(file, loop) {
     if (!bgmEls) return;
+    clearTimeout(roundBgmFadeOutTimer);
+    roundBgmFadeOutTimer = null;
     const from = bgmActiveEl();
     const to = bgmInactiveEl();
     if (bgmFadeTimer) { clearTimeout(bgmFadeTimer); bgmFadeTimer = null; }
@@ -497,6 +544,8 @@
       from.pause();
       from.currentTime = 0;
       from.volume = bgmVolume(previousFile);
+      to.pause();
+      to.volume = targetVolume;
       bgmActiveIdx = 1 - bgmActiveIdx;
       return;
     }
@@ -509,13 +558,15 @@
     // 리포트: "더보기 들어가면/나오면 브금이 안 바뀜" — 새 트랙이 볼륨0에 갇히고 옛 트랙만
     // 계속 들림). k 는 경과시간 기준이라 콜백이 늦게 와도 뜀 없이 정확히 따라잡는다.
     (function step() {
-      const k = Math.min(1, (performance.now() - start) / BGM_FADE_MS);
+      const audible = bgmWantPlay && !document.hidden && window.FGH.Settings.get('music');
+      const k = audible ? Math.min(1, (performance.now() - start) / BGM_FADE_MS) : 1;
       to.volume = targetVolume * k;
       from.volume = fromStartVol * (1 - k);
       if (k < 1) { bgmFadeTimer = setTimeout(step, 50); return; }
       from.pause();
       from.currentTime = 0;
       from.volume = bgmVolume(previousFile);
+      if (!audible) to.pause();
       bgmActiveIdx = 1 - bgmActiveIdx;
       bgmFadeTimer = null;
     })();
@@ -523,13 +574,15 @@
 
   // screen: 'home' | 'more' | 'game'. 매 진입마다 해당 트랙을 처음부터.
   // 홈(4곡)은 loop 안 함 — 곡이 끝나갈 때(아래 timeupdate) 다음 곡으로 미리 크로스페이드해
-  // 플레이리스트처럼 순차 재생·순환한다. 더보기·게임(각 1곡, 게임=달빛축제 고정 — 사용자
-  // 지정으로 나머지 게임 BGM 삭제)은 loop.
+  // 홈은 재생 목록을 순환하고, 더보기와 게임은 선택된 곡을 반복한다.
   function playScreenBgm(screen) {
     if (!bgmEls) return;
     let file;
     if (screen === 'home') { file = 'audio/bgm-home-' + (homeBgmIdx % HOME_BGM_COUNT + 7) + '.mp3'; homeBgmIdx++; }
-    else if (screen === 'game') { file = 'audio/bgm-game-1.mp3'; }
+    else if (screen === 'game') {
+      const round = state?.order?.round ?? currentChapter();
+      file = MOLE_ROUND_BGM[(round - 1) % MOLE_ROUND_BGM.length];
+    }
     else { file = 'audio/bgm-' + screen + '.mp3'; }
     const loop = (screen === 'more' || screen === 'game');
     bgmWantPlay = true;
@@ -681,8 +734,7 @@
     gameStarting = true;
     home3d?.gameStarted({ keepVisible: true });
     setNavLock(true);
-    // 시작 탭에서 재생을 요청해 휴대폰의 자동재생 제한을 피한다.
-    playScreenBgm('game');
+    pauseMoleEntryBgm();
     MG.HitFx.beginMoleAudio();
     const feverBgm = document.getElementById('bgm-fever');
     if (!feverBgm.hasAttribute('src')) feverBgm.src = 'audio/bgm-fever.mp3';
@@ -748,7 +800,6 @@
     }
     retry.addEventListener('click', () => {
       MG.HitFx.beginMoleAudio();
-      playScreenBgm('game');
       prepare();
     });
     overlay.addEventListener('keydown', (event) => {
@@ -1190,7 +1241,12 @@
     document.body.appendChild(v);
     v.querySelector('[data-nh="ad"]').addEventListener('click', () => {
       v.remove();
-      MG.Ads.rewarded().then((ok) => { if (ok) { MG.Economy.addHearts(1); refreshBoardStats(); } });
+      MG.Ads.rewarded().then((ok) => {
+        if (!ok) return;
+        MG.Economy.addHearts(1);
+        refreshBoardStats();
+        home3d?.refreshHud?.();
+      });
     });
     v.querySelector('[data-nh="shop"]').addEventListener('click', () => { v.remove(); openMore('shop-screen'); });
     v.querySelector('[data-nh="close"]').addEventListener('click', () => v.remove());
@@ -1389,7 +1445,7 @@
     if (sharedLaneControls) sharedLaneControls.setActiveNav(null); // 더보기 닫음 — 확대된 네비 버튼 원위치
     flipSwap(mm, document.getElementById('mole-board')); // 이어가기 → 게임화면
     mm.classList.remove('mm-paused');
-    playScreenBgm('game'); // 게임 화면으로 복귀 — 게임 BGM 을 처음부터
+    if (!state.ended && !state.introActive) playScreenBgm('game');
 
     // 열 때 멈춘 게임이면 재개.
     if (state.pausedByMenu) {
@@ -1593,6 +1649,7 @@
   }
 
   function startRound(opts) {
+    pauseMoleEntryBgm();
     unmountFeverField();
     const clayRoundOne = true;
     if (MG.ClayRoundOne) MG.ClayRoundOne.setActive(clayRoundOne);
@@ -1664,8 +1721,6 @@
       if (screenNav) screenNav.reset();
       document.getElementById('more-menu').hidden = true;
     }
-    // fresh 는 beginGame 이 이미 게임 BGM 을 시작했음. 여기선 (혹시 막혔으면) 이어재생만.
-    applyBgm();
     MG.HitFx.warmup(); // 오디오 컨텍스트 + 타격음 파일 프리로드 (카운트다운 동안)
 
     const rng = { next: MG.RNG.mulberry32(MG.RNG.hashSeed('mole-r' + currentChapter() + '-' + Date.now())) };
@@ -1746,8 +1801,9 @@
       sharedPopElements = MG.PopElements.create({
         container: document.getElementById('mole-pop-layer'),
         onEmerge: (x, y, type, regionId) => {
-          const bd = document.getElementById(regionId >= 16 && state && state.feverField ? 'fever-hole-board' : 'mole-board');
-          const cell = bd.querySelector('.checkerboard-cell[data-region="' + (regionId % (roundGridSize() ** 2)) + '"]');
+          const field = state?.feverField, count = field?.count ?? roundGridSize() ** 2;
+          const bd = document.getElementById(field && regionId >= count ? 'fever-hole-board' : 'mole-board');
+          const cell = bd.querySelector('.checkerboard-cell[data-region="' + (regionId % count) + '"]');
           const boardColor = cell ? (cell.dataset.checkerTone === 'dark'
             ? document.getElementById('game-screen').style.getPropertyValue('--board-accent').trim() || '#303237'
             : '#f3f3f3') : undefined;
@@ -1898,9 +1954,15 @@
         rafId = requestAnimationFrame(loop);
       }, { homeEntry: !!(opts && opts.fresh && !opts.direct) });
     };
+    const beginMission = () => {
+      if (myGen !== sessionGen || !state) return;
+      if (state.mission && !state.mission.shown) showMission(beginRoundIntro);
+      else beginRoundIntro();
+    };
     if (MG.GameGuide.shouldShow()) {
-      MG.GameGuide.showRules({light:currentLight(),mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),required:true,onDone:beginRoundIntro});
-    } else beginRoundIntro();
+      MG.HitFx.roundEntryCue?.('notice');
+      MG.GameGuide.showRules({light:currentLight(),mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),required:true,onDone:beginMission});
+    } else beginMission();
     if (home3d) home3d.revealGame();
   }
 
@@ -2061,8 +2123,9 @@
         count.classList.add('pop'); // 줌인 애니
         if (alipunchReady) {
           state.laneHammer.meet(); // "Ready"·"GO!" 둘 다 만남 제스처
-          if (go) MG.HitFx.fight(); // 마지막("GO!")에만 fight 음향(사용자 지정)
         }
+        if (alipunchReady && go) MG.HitFx.fight();
+        else MG.HitFx.roundEntryCue?.(go ? 'go' : 'count');
         i++;
         if (i < STEPS.length) setTimeout(tick, 650);
         else setTimeout(finish, 360);
@@ -2088,15 +2151,17 @@
         title.style.animation = '';
         moleImg.style.animation = '';
       }, 260);
-      setTimeout(() => { if (myGen === sessionGen) onDone(); }, 260 + 200);
+      setTimeout(() => {
+        if (myGen !== sessionGen) return;
+        playScreenBgm('game');
+        onDone();
+      }, 260 + 200);
     }
 
     const introDelay = 250;
     setTimeout(() => {
       if (myGen !== sessionGen) return;
-      // V1710 C 사용자: 카운트다운 전에 미션을 화면 가운데 크게 3초
-      if (state && state.mission && !state.mission.shown) showMission(() => { if (myGen === sessionGen) runCountdown(exitAndStart); });
-      else runCountdown(exitAndStart);
+      runCountdown(exitAndStart);
     }, introDelay); // 홈 안내 여부와 무관하게 같은 지연 뒤 카운트다운을 시작한다.
   }
 
@@ -2148,7 +2213,6 @@
   function loop(now) {
     if (!state || state.ended || !run || !run.combo) return;
     if (state.paused) { lastTime = now; rafId = requestAnimationFrame(loop); return; } // 일시정지: 시간·스폰 정지, 루프만 유지
-    if (state.mission && !state.mission.shown && !state.feverEventActive) { missionIntro(); lastTime = now; rafId = requestAnimationFrame(loop); return; } // V1710 C 사용자: 미션을 3초 크게 보여 준 뒤 시작
     const rawDt = Math.min(0.1, (now - lastTime) / 1000);
     lastTime = now;
     // 히트스톱: 성공타 직후 잠깐 게임 시간을 멈춘다 (루프는 계속 돈다).
@@ -2299,18 +2363,16 @@
   }
   function showMission(done) {
     const st = state, token = sessionGen; st.mission.shown = true;
+    MG.HitFx.roundEntryCue?.('mission');
     MG.GameGuide.showMission({mission:st.mission,label:missionLabel(st.mission),reward:MISSION_REWARD,
       mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),onDone:() => { if(token===sessionGen&&state===st)done(); }});
-  }
-  function missionIntro() { // 카운트다운 없이 시작한 경우의 예비: 3초 동안 게임 멈춤
-    state.paused = true; state.missionHold = true; const st = state;
-    showMission(() => { if (st.missionHold) { st.missionHold = false; st.paused = false; } });
   }
   function setBgmRate(k) { document.querySelectorAll('audio').forEach((a) => { try { a.playbackRate = k; } catch (e) { /* 무시 */ } }); } // 러시: 배경음 조금 빠르게
   function funTextAt(board, xFrac, yFrac, html) { return MG.HitFx.spawnTop(board, 'hit-fx-fun', xFrac, yFrac, html); } // V1717 C: 두더지 그림보다 앞
   // V1711 C 사용자: 황금 두더지 — 나올 때 빛 고리 + 반짝이(머무는 동안), 등장 소리·"✨"
   function goldenFx(p) {
-    const board = document.getElementById(p.regionId >= roundGridSize() ** 2 && state.feverField ? 'fever-hole-board' : 'mole-board'); if (!board) return;
+    const field = state.feverField;
+    const board = document.getElementById(field && p.regionId >= field.count ? 'fever-hole-board' : 'mole-board'); if (!board) return;
     const g = roundGridSize(), d = MG.HitFx.spawnTop(board, 'hit-fx-golden', p.x, p.y, '<i></i><b>✦</b><b>✧</b><b>✦</b><b>✧</b><b>✦</b>', 7000); // V1717 C 사용자: 두더지 그림보다 앞
     d.style.width = (board.getBoundingClientRect().width / g * .95) + 'px'; d.style.setProperty('--g', g);
     const owner = state, popId = p.id, t0 = performance.now();
@@ -2479,14 +2541,14 @@
       const point=state.spawnPoints.find(p=>p.regionId===regionId);
       if (!point) return false;
       const results=state.scheduler.resolveRegion(regionId);
-      const lower=regionId>=16,field=state.feverField,token=sessionGen;
+      const field = state.feverField, lower = regionId >= field.count, token = sessionGen;
       const weapon=lower?state.feverWeapon:state.laneHammer;
       const frameKey=sharedPopElements.frameKeyAt?sharedPopElements.frameKeyAt(regionId):null;
       weapon.strike(point.x,point.y,()=>{
         if(token!==sessionGen||!state||state.ended||state.feverField!==field||state.feverResultShown)return;
         onHammerImpact(point.x,point.y,results,{regionId,source:'player',noHitstop:true,
           board:document.getElementById(lower?'fever-hole-board':'mole-board')});
-      },frameKey,regionId%16);
+      }, frameKey, regionId % field.count);
       return false;
     }
     if (!state || state.ended || state.introActive || state.paused) {
@@ -2987,30 +3049,36 @@
   }
   function mountFeverField() {
     sharedPopElements.clear();
-    const field=MG.FeverField.create({config:state.config,rng:state.rng,gridSize:4,weapon:state.weapon});
+    const gridSize = roundGridSize();
+    const field = MG.FeverField.create({ config: state.config, rng: state.rng, gridSize, weapon: state.weapon });
+    const lowerPoints = field.lower.map(point => ({ ...point, regionId: point.regionId - field.count }));
     state.feverSaved={scheduler:state.scheduler,spawnPoints:state.spawnPoints,config:state.config};
     state.feverField=field;
     state.scheduler=field.scheduler;state.spawnPoints=field.spawnPoints;state.config=field.config;
     state.holeLayer.clear();
     state.holeLayer=MG.HoleLayer.create({container:document.getElementById('mole-hole-layer'),
-      frontContainer:document.getElementById('mole-hole-front-layer'),spawnPoints:field.upper,gridSize:4});
+      frontContainer:document.getElementById('mole-hole-front-layer'),spawnPoints:field.upper,gridSize});
     const board=document.createElement('div');board.id='fever-hole-board';
     const holes=document.createElement('div');holes.className='mole-board-layer';board.appendChild(holes);
-    const pops=document.createElement('div');pops.id='fever-pop-layer';pops.className='mole-board-layer';board.appendChild(pops);
+    const pops = document.createElement('div');
+    pops.id = 'fever-pop-layer';
+    pops.className = 'mole-board-layer';
+    pops.dataset.regionOffset = String(field.count);
+    board.appendChild(pops);
     document.getElementById('lane-button-bar').appendChild(board);
-    state.feverHoles=MG.HoleLayer.create({container:holes,spawnPoints:field.lower.map(p=>({...p,regionId:p.regionId-16})),gridSize:4,tileOffset:16,control:true});
+    state.feverHoles = MG.HoleLayer.create({ container: holes, spawnPoints: lowerPoints, gridSize, tileOffset: field.count, control: true });
     const weaponLayer=document.createElement('div');weaponLayer.id='fever-weapon-layer';weaponLayer.style.visibility='hidden';
     document.getElementById('game-screen').appendChild(weaponLayer);
     state.feverWeapon=state.createFeverWeapon(weaponLayer);
-    if(state.feverWeapon.prewarm)state.feverWeapon.prewarm(field.lower.map(p=>({...p,regionId:p.regionId-16})));
+    state.feverWeapon.prewarm?.(lowerPoints);
     board.addEventListener('pointerdown',ev=>{
       ev.preventDefault();ev.stopPropagation();const rect=board.getBoundingClientRect();
       const fx=(ev.clientX-rect.left)/rect.width,fy=(ev.clientY-rect.top)/rect.height;
       if(fx<0||fy<0||fx>=1||fy>=1)return;
-      handleCell(16+Math.floor(fy*4)*4+Math.floor(fx*4));
+      handleCell(field.count + Math.floor(fy * gridSize) * gridSize + Math.floor(fx * gridSize));
     });
     document.getElementById('game-screen').classList.add('fever-field-active');
-    MG.ClayRoundOne.setGridSize(4); // V1726 C: 피버 판은 늘 4칸 줄 — 아마추어(3×3) 중이면 칸·두더지가 3칸 크기로 겹쳐 깨지던 것
+    MG.ClayRoundOne.setGridSize(gridSize);
     MG.ClayRoundOne.setFeverField(true);
   }
   function unmountFeverField() {
@@ -3245,7 +3313,6 @@
       applyDiffClass(currentDiff);
       setHammerLayerVisible(true);
       setNavLock(true);
-      playScreenBgm('game');
       startRound({ fresh: true, direct: true });
     }));
   }
@@ -3257,6 +3324,7 @@
     overlay.querySelector('.ppc-dialog').replaceChildren();
   }
   function showMoleResult(win, score, coins, position, action) {
+    fadeOutRoundBgm();
     const overlay = document.getElementById('gameover-overlay');
     const dialog = overlay.querySelector('.ppc-dialog');
     const art = win ? SUCCESS_ART[Math.floor(Math.random() * SUCCESS_ART.length)] : 'three-hearts';
@@ -3311,6 +3379,7 @@
     enterMoleGame(() => startOrderRound(round));
   }
   function startOrderRound(round) {
+    pauseMoleEntryBgm();
     arcadeOrderRound = round;
     unmountFeverField();
     MG.ClayRoundOne.setActive(true);
@@ -3471,7 +3540,6 @@
     showMoleResult(record.passed, score, 0, { round, light: 'order' }, canContinue ? () => {
       setHammerLayerVisible(true);
       setNavLock(true);
-      playScreenBgm('game');
       startOrderRound(record.passed ? round + 1 : round);
     } : null);
   }
@@ -3574,8 +3642,8 @@
     bgmEls = [document.getElementById('bgm-a'), document.getElementById('bgm-b')];
     bgmEls.forEach((el) => {
       el.volume = bgmVolume(currentBgm);
-      // 곡이 끝나갈 때(끝나고 나서가 아니라) 다음 곡으로 미리 크로스페이드 — 홈은 4곡,
-      // 게임은 3곡을 순차 재생·순환(플레이리스트). 비활성 쪽 이벤트는 bgmNearEndTick 안에서 무시.
+      // 홈 음악은 곡이 끝나기 전에 다음 곡으로 크로스페이드한다.
+      // 같은 곡을 반복하는 본게임 음악과 비활성 쪽 이벤트는 bgmNearEndTick에서 건너뛴다.
       el.addEventListener('timeupdate', () => bgmNearEndTick(el));
       el.addEventListener('canplay', applyBgm);
     });

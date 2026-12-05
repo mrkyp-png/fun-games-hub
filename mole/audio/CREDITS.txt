@@ -15,7 +15,7 @@
   - 금지 사항 준수: 소재 파일 재배포/판매 금지, "효과음을 자유롭게 재생하는 앱" 형태 금지,
     음상표 등록 금지, YouTube Content ID 등록 금지, AI 학습 데이터 이용 금지.
 
-■ bgm-game-1.mp3  게임 플레이 화면 BGM (고정, loop — 사용자 지정으로 game-2/3 삭제)
+■ bgm-game-1.mp3  달빛축제 (네온 스네이크 일부 경기장, 리듬팡 예비 트랙)
   곡명: 달빛축제 (Moonlight Festival)
   제작: 나빅(NAVIG) / NAVIG Entertainment 산하 NAVIG Sound Team (채널: 낭만뮤직)
   라이선스: [나빅] 콘텐츠 사용 확인서 (2026-09-11, mrkyp@hanmail.net 앞) 로 상업 사용 허가.
@@ -32,6 +32,15 @@
   - 금지: 오디오 파일을 단독 상품으로 재배포/판매, 다른 스톡·음원 플랫폼에 재업로드,
     NFT, 음원 스트리밍 서비스(Spotify 등)에 곡 자체로 등록. (게임 내장 BGM 사용은 허용)
   - 원본을 loudnorm(I=-16) + 128kbps 44.1kHz 스테레오로 재인코딩해 사용.
+
+  두더지팡 일반 및 순서대로 잡아라 본게임 (V1979 G). 사용자 제공 MP3를 위 설정으로 가공.
+  각 라운드는 한 곡을 반복하고 1·2·3번 곡을 라운드 번호 순으로 배정.
+  1. bgm-mole-catch-my-cartoon.mp3 — Catch My Cartoon (Old Version) / AberrantRealities
+     https://pixabay.com/music/cartoons-catch-my-cartoon-old-version-218545/
+  2. bgm-mole-cartoon-music.mp3 — Cartoon - Cartoon Music / Tatamusic (Content ID 등록)
+     https://pixabay.com/music/cartoons-cartoon-cartoon-music-590377/
+  3. bgm-mole-cartoon-funland.mp3 — Cartoon Funland / CocosMusic
+     https://pixabay.com/music/cartoons-cartoon-funland-284275/
 
   (구 bgm-home-1~4.mp3 Pixabay 4곡은 v497 에서 삭제 — 아래 Suno 신곡 6곡으로 전면 교체.)
   bgm-more.mp3  더보기 메뉴 화면

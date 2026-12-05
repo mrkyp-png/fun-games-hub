@@ -782,7 +782,7 @@
           <h3 data-i18n="mole.priv.h1">사진</h3>
           <p data-i18n="mole.priv.p1">사진은 이 기기 안에서만 처리돼요. 서버에 올리지 않아요. 저장되는 것은 얼굴을 원형으로 자른 이미지 한 장뿐이고, 기기에만 저장돼요(설정 → 데이터 초기화로 삭제).</p>
           <h3 data-i18n="mole.priv.h2">라이센스·크레딧</h3>
-          <p data-i18n="mole.priv.p2">타격 효과음: 효과음ラボ(soundeffect-lab.info) — 상용 무료, 크레딧 불필요. BGM: CC0. 게임화면 BGM "달빛축제(Moonlight Festival)" — Music by NAVIG Sound Team.</p>
+          <p data-i18n="mole.priv.p2">타격 효과음: 효과음ラボ(soundeffect-lab.info). 두더지팡 음악(Pixabay): "Catch My Cartoon (Old Version)" AberrantRealities, "Cartoon - Cartoon Music" Tatamusic, "Cartoon Funland" CocosMusic. "달빛축제(Moonlight Festival)" — Music by NAVIG Sound Team.</p>
         </div>
       </div>
 
@@ -838,7 +838,7 @@
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 1978 G</div>
+        <div id="build-tag" aria-hidden="true">V 1979 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -849,7 +849,7 @@
 
 <script src="../common/settings.js"></script>
 <script src="../common/i18n.js"></script>
-<script src="js/i18n-strings.js?v=1910-G"></script>
+<script src="js/i18n-strings.js?v=1979-G"></script>
 <script src="js/screen-nav.js?v=1910-G"></script>
 <script src="js/item-inventory.js?v=1910-G"></script>
 <script src="js/economy.js"></script>
@@ -1115,9 +1115,9 @@ try {
 <script src="js/rhythm-type-mole.js?v=1974-G"></script>
 <script src="js/rhythm-b-dancers.js?v=1910-G"></script>
 <script src="js/clay-round1-local.js?v=1974-G"></script>
-<script src="js/pop-elements.js?v=1910-G"></script>
+<script src="js/pop-elements.js?v=1979-G"></script>
 <script src="js/hole-layer.js?v=1936-G"></script>
-<script src="js/hit-fx.js?v=1910-G"></script>
+<script src="js/hit-fx.js?v=1979-G"></script>
 <script src="js/game-hammer-models.js?v=1910-G"></script>
 <script src="js/lane-hammer.js?v=1910-G"></script>
 <script src="js/lane-cannon.js?v=1910-G"></script>
@@ -1138,7 +1138,7 @@ try {
 <script src="js/home3d-intro.js?v=1910-G"></script>
 <script src="js/home3d-text.js?v=1910-G"></script>
 <script src="js/home3d-board.js?v=1975-G"></script>
-<script src="js/home3d.js?v=1976-G"></script>
+<script src="js/home3d.js?v=1979-G"></script>
 <script src="js/star-observatory-game.js?v=1974-G"></script>
 <script src="js/star-observatory.js?v=1974-G"></script>
 <script src="js/order-game.js?v=1910-G"></script>
@@ -1161,7 +1161,7 @@ try {
 <script src="js/pang-cannon-controls.js?v=1910-G"></script>
 <script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=1975-G"></script>
 <script src="js/pang-cannon.js?v=1975-G"></script>
-<script src="js/game.js?v=1978-G"></script>
+<script src="js/game.js?v=1979-G"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=1910-G"></script>
 <script>
@@ -1371,7 +1371,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=1978-G';
+            var latest = 'v=1979-G';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1398,7 +1398,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=1978-G').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=1979-G').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {

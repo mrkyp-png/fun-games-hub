@@ -534,6 +534,39 @@
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
 
+  const ROUND_ENTRY_NOTES = {
+    notice: [523, 659],
+    mission: [440, 554, 659],
+    count: [554],
+    go: [784, 1047]
+  };
+  function roundEntryCue(kind) {
+    const notes = ROUND_ENTRY_NOTES[kind];
+    if (!notes || sfxOff() || document.hidden) return;
+    try {
+      const ctx = getCtx();
+      if (!ctx) return;
+      whenReady(ctx, () => {
+        if (sfxOff() || document.hidden) return;
+        const bus = effectDestination(ctx);
+        const start = ctx.currentTime;
+        notes.forEach((freq, i) => {
+          const at = start + i * .085;
+          const oscillator = ctx.createOscillator();
+          const gain = ctx.createGain();
+          oscillator.type = 'sine';
+          oscillator.frequency.value = freq;
+          gain.gain.setValueAtTime(.001, at);
+          gain.gain.exponentialRampToValueAtTime(.095, at + .012);
+          gain.gain.exponentialRampToValueAtTime(.001, at + .18);
+          oscillator.connect(gain).connect(bus);
+          oscillator.start(at);
+          oscillator.stop(at + .19);
+        });
+      });
+    } catch (e) { /* Audio may be unavailable. */ }
+  }
+
   // 주먹으로 내려치는 타격음. 우선 사용자 제공 파일(랜덤 1/4 + 재생속도·볼륨 지터),
   // 파일이 아직 로드 안 됐거나 디코드 실패 시 합성(punchSynth) 폴백.
   // opts.light: 다타 두더지의 안 죽은 타격 — 높고 가볍게 (아직 살아있다는 신호).
@@ -986,7 +1019,7 @@
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
 
-  const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, whiff, emerge, emergeSound, warmup, uiTap, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeDust, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
+  const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeDust, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio }; }
 })(typeof window !== 'undefined' ? window : null);
 

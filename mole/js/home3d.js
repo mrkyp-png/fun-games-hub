@@ -160,6 +160,7 @@
       revealGame() { if (st.state === 'GAMEPLAY') { show(false); opts.host.classList.remove('game-entry-pending'); } },
       renderAllowed: () => st.state === 'INTRO' || st.state === 'EXPLORE',
       inputEnabled: () => st.inputEnabled(),
+      refreshHud,
       saveView: (v) => st.saveView(v),
       view: () => st.view(),
       debug: () => ({ state: st.state, x: +view.x.toFixed(2), z: +view.z.toFixed(2), heading: +view.heading.toFixed(2), near: near && near.action, rise: +rise.toFixed(2), hop: !!hop, walking, riding, nearRide: nearRide && nearRide.id, clip: pose().clip, raf: !!raf, inside: inside && inside.phase, air: air ? +air.y.toFixed(2) : null, onBoat: !!onBoat, spin: +discoSpin.toFixed(2) }) // 검토용(?h3debug=1)

@@ -88,7 +88,7 @@
         el.appendChild(bombEl);
       }
       const feverContainer = document.getElementById('fever-pop-layer');
-      const lower = feverContainer && pop.regionId >= 16;
+      const lower = feverContainer && pop.regionId >= Number(feverContainer.dataset.regionOffset);
       (lower ? feverContainer : container).appendChild(el);
       if (onEmerge) onEmerge(pop.x, pop.y, pop.type, pop.regionId); // 구멍에서 올라오는 순간 연출 (흙먼지·링·글로우)
       const m = {
