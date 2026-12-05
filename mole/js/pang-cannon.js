@@ -61,6 +61,66 @@
   }
   dialog.prepend(hero);
  }
+  const SUCCESS_ART = ['medal-clear', 'fireworks-clear', 'trophy-clear'];
+  function createMoleFailureRain() {
+    if (root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return null;
+    const rain = document.createElement('div');
+    rain.className = 'mole-result-rain';
+    rain.setAttribute('aria-hidden', 'true');
+    const count = 84;
+    for (let i = 0; i < count; i++) {
+      const drop = document.createElement('i');
+      const duration = 0.68 + Math.random() * 0.64;
+      drop.style.left = ((i + Math.random()) * 100 / count) + '%';
+      drop.style.setProperty('--rain-duration', duration + 's');
+      drop.style.setProperty('--rain-offset', (-duration * Math.random()) + 's');
+      rain.append(drop);
+    }
+    return rain;
+  }
+  function clearMoleResult(overlay) {
+    overlay.hidden = true;
+    overlay.querySelector('.ppc-celebration, .mole-result-rain')?.remove();
+    overlay.querySelector('.ppc-dialog').replaceChildren();
+  }
+  function paintMoleResult(overlay, { title, score, coins, win, buttons, t, failureMessage, failureStamp }, dispatch) {
+    clearMoleResult(overlay);
+    const dialog = overlay.querySelector('.ppc-dialog');
+    const art = win ? SUCCESS_ART[Math.floor(Math.random() * SUCCESS_ART.length)] : 'three-hearts';
+    const source = 'assets/result/mole-result-' + art + '.webp';
+    overlay.setAttribute('aria-label', title);
+    paintResult(dialog, { title, score: score.toLocaleString(), coins: coins.toLocaleString(), win, source, buttons, t }, dispatch);
+    const hero = document.createElement('div');
+    hero.className = 'mole-result-hero';
+    const image = dialog.querySelector('.ppc-clear-hero');
+    image.width = 960;
+    image.height = 640;
+    image.style.removeProperty('height');
+    const picture = document.createElement('div');
+    picture.className = 'mole-result-picture';
+    const artwork = document.createElement('div');
+    artwork.className = 'mole-result-artwork';
+    artwork.append(image);
+    picture.append(artwork);
+    const caption = document.createElement('div');
+    caption.className = 'mole-result-caption';
+    caption.append(dialog.querySelector('h2'));
+    if (!win) {
+      caption.classList.add('mole-failure-caption');
+      const message = document.createElement('p');
+      message.textContent = failureMessage;
+      caption.append(message);
+      const stamp = document.createElement('span');
+      stamp.className = 'mole-result-stamp';
+      stamp.textContent = failureStamp;
+      picture.append(stamp);
+    }
+    hero.append(picture, caption);
+    dialog.prepend(hero);
+    const effect = win ? createCelebration() : createMoleFailureRain();
+    if (effect) overlay.append(effect);
+    overlay.hidden = false;
+  }
  function createCelebration(rnd=(min,max)=>min+Math.random()*(max-min)){
   if(root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return null;
   const layer=document.createElement('div');
@@ -1063,5 +1123,5 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   async function prepare(){try{loading();S.recover();if(!viewer)viewer=await MG.PangCannonRenderer.create(canvas,{signal:abort.signal,onLost(){pause();error(Error('Graphics context lost'),close);}});if(closed){viewer.dispose();return;}ready=true;blocked=false;viewer.render(controls.aim(),0);preGame();raf=requestAnimationFrame(frame);}catch(e){if(!closed)error(e,prepare);}}
   await prepare();return{close,state:()=>game?.state||null,stats:()=>viewer?.stats()};
  }
- MG.PangCannon={open,paintResult,createCelebration,isActive:()=>!!document.querySelector('.pang-cannon-screen')};
+ MG.PangCannon={open,paintResult,paintMoleResult,clearMoleResult,createCelebration,isActive:()=>!!document.querySelector('.pang-cannon-screen')};
 })(window);

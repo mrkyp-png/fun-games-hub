@@ -3353,37 +3353,11 @@
     }));
   }
 
-  const SUCCESS_ART = ['medal-clear', 'fireworks-clear', 'trophy-clear'];
-  function createMoleFailureRain() {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
-    const rain = document.createElement('div');
-    rain.className = 'mole-result-rain';
-    rain.setAttribute('aria-hidden', 'true');
-    const count = 84;
-    for (let i = 0; i < count; i++) {
-      const drop = document.createElement('i');
-      const duration = 0.68 + Math.random() * 0.64;
-      drop.style.left = ((i + Math.random()) * 100 / count) + '%';
-      drop.style.setProperty('--rain-duration', duration + 's');
-      drop.style.setProperty('--rain-offset', (-duration * Math.random()) + 's');
-      rain.append(drop);
-    }
-    return rain;
-  }
-  function hideMoleResult() {
-    const overlay = document.getElementById('gameover-overlay');
-    overlay.hidden = true;
-    overlay.querySelector('.ppc-celebration, .mole-result-rain')?.remove();
-    overlay.querySelector('.ppc-dialog').replaceChildren();
-  }
+  function hideMoleResult() { MG.PangCannon.clearMoleResult(document.getElementById('gameover-overlay')); }
   function showMoleResult(win, score, coins, position, action) {
     document.body.querySelectorAll('.hit-fx-smoke--fart').forEach((effect) => effect.remove());
     if (!win) playScreenBgm('defeat');
     const overlay = document.getElementById('gameover-overlay');
-    const dialog = overlay.querySelector('.ppc-dialog');
-    overlay.querySelector('.ppc-celebration, .mole-result-rain')?.remove();
-    const art = win ? SUCCESS_ART[Math.floor(Math.random() * SUCCESS_ART.length)] : 'three-hearts';
-    const source = 'assets/result/mole-result-' + art + '.webp';
     const t = (ko, en) => I18N.lang === 'ko' ? ko : en;
     const title = I18N.t(win ? 'mole.result.success' : 'mole.result.fail');
     const back = () => {
@@ -3405,39 +3379,9 @@
     document.getElementById('round-intro-overlay').hidden = true;
     hideFeverResult();
     setHammerLayerVisible(false);
-    overlay.setAttribute('aria-label', title);
-    MG.PangCannon.paintResult(dialog, { title, score: score.toLocaleString(), coins: coins.toLocaleString(), win, source, buttons, t },
+    MG.PangCannon.paintMoleResult(overlay, { title, score, coins, win, buttons, t,
+      failureMessage: I18N.t('mole.fail.plaque'), failureStamp: I18N.t('mole.fail.stamp') },
       (action) => { if (!overlay.hidden) action(); });
-    const hero = document.createElement('div');
-    hero.className = 'mole-result-hero';
-    const image = dialog.querySelector('.ppc-clear-hero');
-    image.width = 960;
-    image.height = 640;
-    image.style.removeProperty('height');
-    const picture = document.createElement('div');
-    picture.className = 'mole-result-picture';
-    const artwork = document.createElement('div');
-    artwork.className = 'mole-result-artwork';
-    artwork.append(image);
-    picture.append(artwork);
-    const caption = document.createElement('div');
-    caption.className = 'mole-result-caption';
-    caption.append(dialog.querySelector('h2'));
-    if (!win) {
-      caption.classList.add('mole-failure-caption');
-      const message = document.createElement('p');
-      message.textContent = I18N.t('mole.fail.plaque');
-      caption.append(message);
-      const stamp = document.createElement('span');
-      stamp.className = 'mole-result-stamp';
-      stamp.textContent = I18N.t('mole.fail.stamp');
-      picture.append(stamp);
-    }
-    hero.append(picture, caption);
-    dialog.prepend(hero);
-    const effect = win ? MG.PangCannon.createCelebration() : createMoleFailureRain();
-    if (effect) overlay.append(effect);
-    overlay.hidden = false;
   }
   // ---------- 순서대로 잡아라 (V1722 C) ----------
   // 규칙·제시어·판정은 order-game.js, 여기는 화면 연결만. 기존 게임판·버튼판·두더지·뿅망치·결과 화면을 그대로 씀.

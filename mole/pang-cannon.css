@@ -218,7 +218,7 @@
 }
 .ppc-boss-clock.is-urgent { color: #ff626b; }
 
-:is(.pang-cannon, #gameover-overlay) .ppc-dialog--ice-clear {
+:is(.pang-cannon, #gameover-overlay, .ns-result-overlay) .ppc-dialog--ice-clear {
   width: min(94%, 440px);
   gap: 8px;
   padding: 10px 12px 15px;
@@ -269,7 +269,7 @@
   text-align: end;
 }
 
-:is(.pang-cannon, #gameover-overlay) .ppc-dialog--defeat {
+:is(.pang-cannon, #gameover-overlay, .ns-result-overlay) .ppc-dialog--defeat {
   width: min(94%, 440px);
   gap: 8px;
   padding: 10px 12px 15px;
@@ -300,7 +300,7 @@
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
-#gameover-overlay {
+:is(#gameover-overlay,.ns-result-overlay) {
   position: fixed;
   z-index: 65;
   font-family: Jua, system-ui, sans-serif;
@@ -481,7 +481,7 @@
   width: min(100%, 200px);
   justify-self: center;
 }
-#gameover-overlay .ppc-dialog {
+:is(#gameover-overlay,.ns-result-overlay) .ppc-dialog {
   position: relative;
   z-index: 1;
   /* Match the Pang Pang Cannon popup's outer proportions (948 × 987 on the reference phone). */
@@ -489,20 +489,20 @@
   min-height: 0;
   grid-template-rows: minmax(0, 1fr) auto auto;
 }
-#gameover-overlay .mole-result-hero {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-hero {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) clamp(38px, 6cqh, 46px);
   min-height: 0;
   justify-items: center;
 }
-#gameover-overlay .mole-result-caption {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-caption {
   display: grid;
   place-content: center;
   justify-items: center;
   gap: 2px;
 }
-#gameover-overlay .mole-result-hero h2 {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-hero h2 {
   padding: 0;
   background: none;
   border: 0;
@@ -510,12 +510,12 @@
   font-size: clamp(21px, min(7cqw, 5cqh), 34px);
   line-height: 1.1;
 }
-#gameover-overlay .mole-result-picture {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-picture {
   position: relative;
   width: 100%;
   min-height: 0;
 }
-#gameover-overlay .mole-result-artwork {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-artwork {
   position: absolute;
   inset: 0;
   container-type: size;
@@ -523,10 +523,10 @@
   /* Reserve room for the visible portions of the taller success artwork. */
   --visible-art-ratio: .54;
 }
-#gameover-overlay .ppc-dialog--defeat .mole-result-artwork {
+:is(#gameover-overlay,.ns-result-overlay) .ppc-dialog--defeat .mole-result-artwork {
   --visible-art-ratio: .40;
 }
-#gameover-overlay .mole-result-artwork .ppc-clear-hero {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-artwork .ppc-clear-hero {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -537,22 +537,22 @@
   object-fit: contain;
   margin: 0;
 }
-#gameover-overlay .mole-failure-caption h2 {
+:is(#gameover-overlay,.ns-result-overlay) .mole-failure-caption h2 {
   color: #a32632;
 }
-#gameover-overlay .mole-failure-caption p {
+:is(#gameover-overlay,.ns-result-overlay) .mole-failure-caption p {
   color: #43566e;
   font-size: clamp(13px, 4cqw, 17px);
   animation: mole-defeat-message .3s .76s both;
 }
-#gameover-overlay .mole-result-rain {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-rain {
   position: absolute;
   inset: 0;
   z-index: 2;
   overflow: hidden;
   pointer-events: none;
 }
-#gameover-overlay .mole-result-rain i {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-rain i {
   position: absolute;
   top: -28px;
   width: 2px;
@@ -560,7 +560,7 @@
   background: linear-gradient(transparent, #6994beaa);
   animation: mole-result-rain-fall var(--rain-duration) var(--rain-offset) linear infinite;
 }
-#gameover-overlay .mole-result-rain i:nth-child(3n) {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-rain i:nth-child(3n) {
   width: 1px;
   height: 16px;
   opacity: .65;
@@ -568,7 +568,7 @@
 @keyframes mole-result-rain-fall {
   to { transform: translateY(calc(100cqh + 28px)); }
 }
-#gameover-overlay .mole-result-stamp {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-stamp {
   position: absolute;
   top: 66%;
   left: 69%;
@@ -587,7 +587,7 @@
   transform: translate(-50%, -50%) rotate(-18deg);
   animation: mole-defeat-stamp .34s .3s cubic-bezier(.5, 0, .9, .4) both;
 }
-#gameover-overlay .mole-result-picture:has(.mole-result-stamp) .ppc-clear-hero {
+:is(#gameover-overlay,.ns-result-overlay) .mole-result-picture:has(.mole-result-stamp) .ppc-clear-hero {
   animation: mole-defeat-thud .2s .58s ease-out;
 }
 @keyframes mole-defeat-stamp {
@@ -603,16 +603,16 @@
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  #gameover-overlay .mole-result-rain { display: none; }
-  #gameover-overlay .mole-result-stamp,
-  #gameover-overlay .mole-result-picture:has(.mole-result-stamp) .ppc-clear-hero,
-  #gameover-overlay .mole-failure-caption p { animation: none; }
+  :is(#gameover-overlay,.ns-result-overlay) .mole-result-rain { display: none; }
+  :is(#gameover-overlay,.ns-result-overlay) .mole-result-stamp,
+  :is(#gameover-overlay,.ns-result-overlay) .mole-result-picture:has(.mole-result-stamp) .ppc-clear-hero,
+  :is(#gameover-overlay,.ns-result-overlay) .mole-failure-caption p { animation: none; }
 }
-#gameover-overlay .ppc-action { cursor: pointer; }
-#gameover-overlay .ppc-action:only-child { grid-column: 1 / -1; justify-self: center; width: 50%; }
+:is(#gameover-overlay,.ns-result-overlay) .ppc-action { cursor: pointer; }
+:is(#gameover-overlay,.ns-result-overlay) .ppc-action:only-child { grid-column: 1 / -1; justify-self: center; width: 50%; }
 @media (max-height: 390px) {
-  #gameover-overlay .ppc-dialog { padding-block: 8px; gap: 6px; }
-  #gameover-overlay .ppc-action { min-height: 40px; }
+  :is(#gameover-overlay,.ns-result-overlay) .ppc-dialog { padding-block: 8px; gap: 6px; }
+  :is(#gameover-overlay,.ns-result-overlay) .ppc-action { min-height: 40px; }
 }
 .ppc-back-only { grid-column: 2; }
 .ppc-actions:has(> .ppc-round-back) {
