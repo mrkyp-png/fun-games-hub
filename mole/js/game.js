@@ -3251,7 +3251,6 @@
   }
 
   const SUCCESS_ART = ['medal-clear', 'fireworks-clear', 'trophy-clear'];
-  const FAILURE_ART = ['hourglass-wide', 'star-wide', 'flag-wide'];
   function hideMoleResult() {
     const overlay = document.getElementById('gameover-overlay');
     overlay.hidden = true;
@@ -3260,8 +3259,7 @@
   function showMoleResult(win, score, coins, position, action) {
     const overlay = document.getElementById('gameover-overlay');
     const dialog = overlay.querySelector('.ppc-dialog');
-    const pool = win ? SUCCESS_ART : FAILURE_ART;
-    const art = pool[Math.floor(Math.random() * pool.length)];
+    const art = win ? SUCCESS_ART[Math.floor(Math.random() * SUCCESS_ART.length)] : 'three-hearts';
     const source = 'assets/result/mole-result-' + art + '.webp';
     const t = (ko, en) => I18N.lang === 'ko' ? ko : en;
     const title = I18N.t(win ? 'mole.result.success' : 'mole.result.fail');
@@ -3292,6 +3290,13 @@
       hero.className = 'mole-result-hero';
       hero.append(dialog.querySelector('h2'), dialog.querySelector('.ppc-clear-hero'));
       dialog.prepend(hero);
+    } else {
+      const caption = document.createElement('div');
+      caption.className = 'mole-failure-caption';
+      const message = document.createElement('p');
+      message.textContent = I18N.t('mole.fail.plaque');
+      caption.append(dialog.querySelector('h2'), message);
+      dialog.querySelector('.ppc-clear-hero').after(caption);
     }
     overlay.hidden = false;
   }
