@@ -36,6 +36,10 @@
       combo = 0;
     }
 
+    function restoreCombo(previousCombo) {
+      combo = previousCombo;
+    }
+
     function isMaxCombo() {
       return combo >= 5;
     }
@@ -44,6 +48,7 @@
       onMoleHit,
       onJuggle,
       onObstacleHit,
+      restoreCombo,
       isMaxCombo,
       setMult,
       get combo() { return combo; },

@@ -53,7 +53,7 @@
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=1910-G">
 <link rel="stylesheet" href="neon-snake.css?v=1910-G">
-<link rel="stylesheet" href="pang-cannon.css?v=1982-G">
+<link rel="stylesheet" href="pang-cannon.css?v=1984-G">
 <link rel="stylesheet" href="rhythm-buttons-v1568.css?v=1910-G">
 <link rel="stylesheet" href="rhythm-type-lighting-v1569.css?v=1910-G">
 <style>
@@ -427,7 +427,14 @@
     </div>
     <div id="fever-result-overlay" class="ppc-overlay mole-fever-overlay" role="dialog" aria-modal="true" aria-labelledby="fever-result-title" hidden>
       <div class="ppc-dialog">
-        <img id="fever-result-art" class="mole-fever-art" decoding="async" alt="">
+        <div class="mole-fever-light" aria-hidden="true"></div>
+        <div id="fever-result-art" class="mole-fever-art" aria-hidden="true" hidden>
+          <div class="mole-fever-illustration">
+            <img class="mole-fever-icon mole-fever-icon--left" decoding="async" alt="">
+            <img class="mole-fever-icon mole-fever-icon--center" decoding="async" alt="">
+            <img class="mole-fever-icon mole-fever-icon--right" decoding="async" alt="">
+          </div>
+        </div>
         <h2 id="fever-result-title" data-i18n="mole.fever.end">피버타임 종료!</h2>
         <div class="ppc-clear-stats">
           <p><span data-i18n="mole.fever.score">획득 점수</span><b id="fever-result-score">0</b></p>
@@ -837,7 +844,7 @@
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 1982 G</div>
+        <div id="build-tag" aria-hidden="true">V 1984 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -856,7 +863,7 @@
 <script src="js/levels.js"></script>
 <script src="js/progress.js?v=1910-G"></script>
 <script src="js/rng.js"></script>
-<script src="js/combo-score.js"></script>
+<script src="js/combo-score.js?v=1983-G"></script>
 <script src="js/grid-partition.js?v=1910-G"></script>
 <script src="js/spawn-scheduler.js?v=1974-G"></script>
 <script src="js/mole-sprites.js?v=1910-G"></script>
@@ -984,7 +991,7 @@ window.FGH.rollOut = function (el, done) {
 <script src="js/rhythm-beach-extras.js?v=1910-G"></script>
 <script src="js/rhythm-status-art.js"></script>
 <script src="js/rhythm-status-fx.js"></script>
-<script src="js/rhythm.js?v=1910-G"></script>
+<script src="js/rhythm.js?v=1984-G"></script>
 <script src="js/rhythm-button-feedback-v1568.js?v=1568-G"></script>
 <script src="js/rhythm-type-lighting-v1569.js?v=1910-G"></script>
 <script src="js/score-screen.js?v=1975-G"></script>
@@ -1111,7 +1118,7 @@ try {
 <script src="js/rhythm-beach-stunts.js?v=1910-G"></script>
 <script src="js/rhythm-beach-moles.js?v=1910-G"></script>
 <script src="js/rhythm-dance-beats.js?v=1910-G"></script>
-<script src="js/rhythm-type-mole.js?v=1974-G"></script>
+<script src="js/rhythm-type-mole.js?v=1984-G"></script>
 <script src="js/rhythm-b-dancers.js?v=1910-G"></script>
 <script src="js/clay-round1-local.js?v=1974-G"></script>
 <script src="js/pop-elements.js?v=1979-G"></script>
@@ -1160,7 +1167,7 @@ try {
 <script src="js/pang-cannon-controls.js?v=1910-G"></script>
 <script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=1975-G"></script>
 <script src="js/pang-cannon.js?v=1975-G"></script>
-<script src="js/game.js?v=1982-G"></script>
+<script src="js/game.js?v=1984-G"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=1910-G"></script>
 <script>
@@ -1370,7 +1377,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=1982-G';
+            var latest = 'v=1984-G';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1397,7 +1404,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=1982-G').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=1984-G').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {

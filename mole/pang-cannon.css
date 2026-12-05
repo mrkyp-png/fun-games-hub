@@ -113,6 +113,10 @@
 .ppc-dialog--loading h2 {
   font-size: 19px;
 }
+#rhythm-entry-loading {
+  position: fixed;
+  z-index: 2147482100;
+}
 .ppc-loading-bar {
   position: relative;
   width: min(100%, 220px);
@@ -308,6 +312,7 @@
   font-family: Jua, system-ui, sans-serif;
 }
 .mole-fever-overlay .ppc-dialog {
+  position: relative;
   width: min(94%, 440px);
   gap: 8px;
   padding: 12px 12px 15px;
@@ -316,12 +321,141 @@
 }
 .mole-fever-overlay .ppc-dialog h2 { line-height: 1.15; }
 .mole-fever-art {
-  display: block;
+  position: relative;
+  display: grid;
+  place-items: center;
   width: 100%;
   height: clamp(64px, 18dvh, 136px);
-  object-fit: contain;
+  container-type: size;
+  overflow: hidden;
+  --art-ratio: 3;
+  --left-top: 40%;
+  --left-upper: 36.5%;
+  --left-lower: 38.5%;
+  --right-top: 60%;
+  --right-upper: 64%;
+  --right-lower: 61%;
 }
-.mole-fever-art:not([src]) { display: none; }
+.mole-fever-art[data-art="medal"] { --art-ratio: 2; }
+.mole-fever-art[data-art="confetti"] {
+  --left-top: 38%;
+  --left-upper: 35%;
+  --left-lower: 44%;
+  --right-top: 62%;
+  --right-upper: 65%;
+  --right-lower: 56%;
+}
+.mole-fever-illustration {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--art-ratio)));
+  aspect-ratio: var(--art-ratio);
+}
+.mole-fever-icon {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mole-fever-art:not([data-art="medal"]) .mole-fever-icon--left {
+  clip-path: polygon(0 0, var(--left-top) 0, var(--left-top) 35%, var(--left-upper) 44%,
+    var(--left-lower) 62%, var(--left-lower) 100%, 0 100%);
+}
+.mole-fever-art:not([data-art="medal"]) .mole-fever-icon--center {
+  clip-path: polygon(var(--left-top) 0, var(--right-top) 0, var(--right-top) 35%, var(--right-upper) 44%,
+    var(--right-lower) 62%, var(--right-lower) 100%, var(--left-lower) 100%, var(--left-lower) 62%,
+    var(--left-upper) 44%, var(--left-top) 35%);
+}
+.mole-fever-art:not([data-art="medal"]) .mole-fever-icon--right {
+  clip-path: polygon(var(--right-top) 0, 100% 0, 100% 100%, var(--right-lower) 100%,
+    var(--right-lower) 62%, var(--right-upper) 44%, var(--right-top) 35%);
+}
+.mole-fever-art[data-art="medal"] :is(.mole-fever-icon--left, .mole-fever-icon--right) { display: none; }
+.mole-fever-art::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(72%, 228px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: url('assets/workshop/enhance-clay-v1741/radial-rays.png') center / contain no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  animation: mole-fever-ray-turn .8s ease-out both;
+}
+.mole-fever-light {
+  position: absolute;
+  inset: 1px;
+  z-index: 1;
+  padding: 3px;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+.mole-fever-light::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 180%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(from -26deg, transparent 0deg, #ffea6d 24deg, #fffdf0 33deg, #ffc958 42deg, transparent 62deg);
+  animation: mole-fever-rim-turn .8s linear both;
+}
+.mole-fever-art[data-art="stars"] .mole-fever-icon {
+  animation: mole-fever-star-hop .38s cubic-bezier(.24,.7,.35,1) both;
+}
+.mole-fever-art[data-art="stars"] .mole-fever-icon--left { animation-delay: .10s; }
+.mole-fever-art[data-art="stars"] .mole-fever-icon--right { animation-delay: .17s; }
+.mole-fever-art[data-art="medal"] .mole-fever-icon--center {
+  animation: mole-fever-medal-tip .5s ease-out both;
+}
+.mole-fever-art[data-art="confetti"] .mole-fever-icon {
+  animation: mole-fever-ribbon-spread .52s ease-out both;
+}
+.mole-fever-art[data-art="confetti"] .mole-fever-icon--left { --ribbon-offset: -8px; }
+.mole-fever-art[data-art="confetti"] .mole-fever-icon--right { --ribbon-offset: 8px; }
+#fever-result-score {
+  display: inline-block;
+  animation: mole-fever-score-pop .24s .5s ease-out both;
+}
+@keyframes mole-fever-ray-turn {
+  0% { opacity: 0; transform: rotate(0); }
+  25% { opacity: .56; }
+  100% { opacity: 0; transform: rotate(1turn); }
+}
+@keyframes mole-fever-rim-turn {
+  0% { opacity: 0; transform: rotate(0); }
+  10%, 90% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(1turn); }
+}
+@keyframes mole-fever-star-hop {
+  0%, 100% { transform: translateY(0); }
+  42% { transform: translateY(-8px); }
+}
+@keyframes mole-fever-medal-tip {
+  0%, 100% { transform: rotate(0); }
+  34% { transform: rotate(-9deg); }
+  70% { transform: rotate(3deg); }
+}
+@keyframes mole-fever-ribbon-spread {
+  0%, 100% { transform: translateX(0) scale(1); }
+  42% { transform: translateX(var(--ribbon-offset, 0)) scale(1.04); }
+}
+@keyframes mole-fever-score-pop {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mole-fever-light, .mole-fever-art::before { display: none; }
+  #fever-result-overlay :is(.mole-fever-icon, #fever-result-score) { animation: none; }
+}
 .mole-fever-overlay .ppc-action {
   width: min(100%, 200px);
   justify-self: center;

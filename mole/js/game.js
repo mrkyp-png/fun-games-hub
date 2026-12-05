@@ -1470,9 +1470,30 @@
       }
     });
     stopBgm();
-    rhythm.open();
-    // V1561 C 사용자: 리듬팡도 그림이 다 준비되면 한 번에
-    revealOrBands(el, true);
+    const ready = rhythm.open();
+    const reveal = window.MoleAssetLoader?.revealWhenReady(el) ?? ready;
+    let loading = null;
+    const timer = setTimeout(() => {
+      if (el.hidden) return;
+      loading = document.createElement('div');
+      loading.id = 'rhythm-entry-loading';
+      loading.className = 'ppc-overlay';
+      loading.setAttribute('role', 'status');
+      const panel = document.createElement('div');
+      panel.className = 'ppc-dialog ppc-dialog--loading';
+      const title = document.createElement('h2');
+      title.textContent = I18N.lang === 'ko' ? '로딩 중' : 'Loading';
+      const bar = document.createElement('div');
+      bar.className = 'ppc-loading-bar';
+      bar.setAttribute('aria-hidden', 'true');
+      panel.append(title, bar);
+      loading.append(panel);
+      document.body.append(loading);
+    }, 150);
+    Promise.resolve(reveal).finally(() => {
+      clearTimeout(timer);
+      loading?.remove();
+    }).catch((error) => console.warn('Rhythm Pang entry assets unavailable', error));
   }
   function showStartScreen(opts) {
     // Preserve the outgoing screen during the diagonal wipe back to home.
@@ -2947,17 +2968,16 @@
 
   // 출시 전에는 2라운드에서만 세 가지 피버타임을 확인한다.
   const FEVER_TEST_COMBOS = [5, 10, 15];
-  const FEVER_RESULT_ART = [
-    'assets/result/fever-stars.webp',
-    'assets/result/fever-medal.webp',
-    'assets/result/fever-confetti.webp'
-  ];
+  const FEVER_RESULT_ART = ['stars', 'medal', 'confetti'];
   function checkFeverEventTrigger() {
     if (!state || state.ended || state.order || state.feverEventActive || !run?.combo || currentChapter() !== 2) return;
     const target = FEVER_TEST_COMBOS[state.feverMilestone];
-    if (target === undefined || run.combo.maxCombo < target) return;
-    const image = document.getElementById('fever-result-art');
-    image.src = FEVER_RESULT_ART[state.feverMilestone];
+    if (target === undefined || run.combo.combo < target) return;
+    const artwork = document.getElementById('fever-result-art');
+    const kind = FEVER_RESULT_ART[state.feverMilestone];
+    artwork.dataset.art = kind;
+    artwork.querySelectorAll('img').forEach((image) => { image.src = 'assets/result/fever-' + kind + '.webp'; });
+    artwork.hidden = false;
     state.feverMilestone += 1;
     startFeverEvent();
   }
@@ -3031,7 +3051,10 @@
   function feverLater(callback,ms,token=sessionGen) {
     return setTimeout(()=>{if(token===sessionGen&&state&&state.feverEventActive&&!state.ended)callback()},ms);
   }
+  let feverScoreFrame = 0;
   function hideFeverResult() {
+    cancelAnimationFrame(feverScoreFrame);
+    feverScoreFrame = 0;
     document.getElementById('fever-result-overlay').hidden = true;
   }
   function mountFeverField() {
@@ -3100,6 +3123,7 @@
           if(token!==sessionGen||!state||state.ended)return;
           document.getElementById('fever-weapon-layer').style.visibility='';
           state.feverScoreStart = run.combo.score;
+          state.feverComboStart = run.combo.combo;
           state.feverTransitioning=false;state.feverEventUntil=performance.now()+20000;
           feverLater(showFeverResult,20000,token);
         },{spinDeg:360,durationMs:900,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
@@ -3120,7 +3144,23 @@
     const overlay = document.getElementById('fever-result-overlay');
     const scoreEl = document.getElementById('fever-result-score');
     const earned = run.combo.score - (state.feverScoreStart ?? run.combo.score);
-    if (scoreEl) scoreEl.textContent = earned.toLocaleString(I18N.lang === 'ko' ? 'ko-KR' : 'en-US');
+    cancelAnimationFrame(feverScoreFrame);
+    feverScoreFrame = 0;
+    if (scoreEl) {
+      const format = new Intl.NumberFormat(I18N.lang === 'ko' ? 'ko-KR' : 'en-US');
+      if (earned === 0 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        scoreEl.textContent = format.format(earned);
+      } else {
+        const start = performance.now();
+        scoreEl.textContent = '0';
+        const countUp = (now) => {
+          const t = Math.min(1, (now - start) / 500);
+          scoreEl.textContent = format.format(Math.round(earned * (1 - (1 - t) ** 3)));
+          feverScoreFrame = t < 1 ? requestAnimationFrame(countUp) : 0;
+        };
+        feverScoreFrame = requestAnimationFrame(countUp);
+      }
+    }
     if (overlay) overlay.hidden = false;
   }
   // "게임복귀" 버튼을 눌러도, 복귀 연출(자리 재교차 스왑 + 버튼보드 역회전)이 완전히 끝날
@@ -3134,13 +3174,12 @@
     const token=sessionGen;
     sharedLaneControls.spinBoardBlank(false,()=>{
       if(token!==sessionGen||!state||state.ended)return;
+      if (state.feverComboStart != null) run.combo.restoreCombo(state.feverComboStart);
+      state.feverComboStart = null;
       state.feverResultShown=false;state.feverReturning=false;state.feverTransitioning=false;
       state.pausedByFever=false;state.feverEventActive=false;state.feverEventUntil=0;
       const bgm=document.getElementById('bgm-fever');if(bgm){bgm.pause();bgm.currentTime=0}
-      feverBgmOverride=false;
-      // A threshold attained inside fever is handled after the board returns.
-      checkFeverEventTrigger();
-      if (!state.feverEventActive) { bgmWantPlay=true;applyBgm(); }
+      feverBgmOverride=false;bgmWantPlay=true;applyBgm();
     },{spinDeg:360,durationMs:900,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
       if(token===sessionGen&&state&&!state.ended)unmountFeverField();
     }});

@@ -98,8 +98,9 @@
     var imgs = {}, diff = 'EASY';
     var bGame = null, activeB = false, resultSerial = 0, closing = false;
     var selectionDecor = ['frame.png','frame-purple.png','ctop.png','ctop-r.png','cbot.png','cbot-r.png'].map(function (name) { return 'assets/rhythm/ui/v1372/' + name; });
+    var selectionMoleReady = Promise.resolve();
     function prepareSelectionDecor() {
-      el._moleReady = Promise.all([root.MoleAssetLoader ? root.MoleAssetLoader.preparePaths(selectionDecor) : Promise.resolve(), el._rpSelectionLightingReady || Promise.resolve()]);
+      el._moleReady = Promise.all([root.MoleAssetLoader ? root.MoleAssetLoader.preparePaths(selectionDecor) : Promise.resolve(), el._rpSelectionLightingReady || Promise.resolve(), selectionMoleReady]);
       el._moleReady.catch(function () {});
       return el._moleReady;
     }
@@ -1053,11 +1054,13 @@
     $('[data-rp-songs-home]').addEventListener('click', function () { close(); });
     $('[data-rp-types-home]').addEventListener('click', function () { close(); });
     // V1367 C: 진입 = 스코어 리듬팡 탭 해금(mole.rp.entered). V1369 C: 이 주석이 한 줄 함수 안에 들어가 아래 el.hidden=false 까지 막았던 것 수정
-    function open() { closing = false; lockPortrait(); prepareSelectionDecor(); try { localStorage.setItem('mole.rp.entered', '1'); } catch (e) {} setEntryBgm(true); resetBoss(); clearAGauge(); el.hidden = false; $('[data-rp-pause]').hidden = true; $('[data-rp-result]').hidden = true; wlayer.innerHTML = '';
+    function open() { closing = false; lockPortrait(); try { localStorage.setItem('mole.rp.entered', '1'); } catch (e) {} setEntryBgm(true); resetBoss(); clearAGauge(); el.hidden = false; $('[data-rp-pause]').hidden = true; $('[data-rp-result]').hidden = true; wlayer.innerHTML = '';
       // v974(사용자 지정): 진입 시 배경은 항상 첫 화면 — 지난 판의 두더지·구멍·버튼·점수·HP 잔상 비움(시작하면 start() 가 다시 만듦)
       $('[data-rp-lanes]').innerHTML = ''; $('[data-rp-btns]').innerHTML = ''; moleEls = null; btnEls = null;
       $('[data-rp-score]').textContent = '0'; $('[data-rp-combo]').textContent = '0'; statusJudge.textContent = 'READY'; statusTime.textContent = '0:00'; statusSeconds = -1; $('[data-rp-hp]').style.width = ''; $('[data-rp-hpbar]').classList.remove('is-low');
-      showTypes(); }
+      showTypes();
+      selectionMoleReady = MG.RhythmTypeMole?.prepareFirstFrame?.() || Promise.resolve();
+      return prepareSelectionDecor(); }
     return { open: open, close: close, CONFIG: CONFIG, setDiff: function (d) { diff = d; }, start: function () { start(); }, press: function (l) { press(l); }, dbg: function () { return st ? { t: now(), notes: st.notes, score: st.score, combo: st.combo, hp: st.hp, cnt: st.cnt } : null; } };
   }
 

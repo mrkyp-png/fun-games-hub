@@ -164,6 +164,7 @@
   const canvas=document.createElement('canvas');canvas.className='rp-type-mole';canvas.hidden=true;canvas.setAttribute('aria-hidden','true');
   panel.appendChild(canvas);
   let modelPromise=null,loading=null,renderer=null,frame=0,previous=0,elapsed=0,panelWasVisible=false,contextLost=false;
+  let firstFrame=null;
   let size={width:0,height:0};
   let danceStart=null,lastSongTime=0,musicLoops=0,displayedPose=sequence(0,false),lastDanceYaw=null,danceRingTurns=0;
   function danceBeat(time){
@@ -354,9 +355,35 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
   }
   function visible(){return !screen.hidden&&!panel.hidden&&!document.hidden&&!contextLost;}
   function stop(){if(frame)cancelAnimationFrame(frame);frame=0;previous=0;}
-  function resize(){const bounds=panel.getBoundingClientRect();size={width:bounds.width,height:bounds.height};if(renderer&&visible())renderer.render(elapsed,size.width,size.height,reduced.matches);}
+  function finishFirstFrame(rendered){
+    if(!firstFrame)return;
+    clearTimeout(firstFrame.timer);
+    const resolve=firstFrame.resolve;
+    firstFrame=null;
+    resolve(rendered);
+  }
+  function prepareFirstFrame(){
+    if(firstFrame)return firstFrame.promise;
+    let resolve;
+    const promise=new Promise(done=>{resolve=done;});
+    firstFrame={promise,resolve,timer:setTimeout(()=>finishFirstFrame(false),10000)};
+    sync();
+    return promise;
+  }
+  function resize(){
+    const bounds=panel.getBoundingClientRect();
+    size={width:bounds.width,height:bounds.height};
+    if(!renderer||!visible()||!size.width||!size.height)return;
+    renderer.render(elapsed,size.width,size.height,reduced.matches);
+    finishFirstFrame(true);
+  }
   function tick(now){
     frame=0;if(!renderer||!visible())return;
+    if(screen.classList.contains('asset-preparing')){
+      previous=0;
+      frame=requestAnimationFrame(tick);
+      return;
+    }
     if(!previous)previous=now;
     if(now-previous>=1000/30){elapsed+=Math.min(.1,(now-previous)/1000);previous=now;renderer.render(elapsed,size.width,size.height,reduced.matches);}
     if(!reduced.matches)frame=requestAnimationFrame(tick);
@@ -377,11 +404,25 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
     panelWasVisible=panelVisible;
     stop();
     canvas.hidden=!visible()||!renderer||!!parked;
+    if(!panelVisible)finishFirstFrame(false);
     if(screen.hidden&&renderer&&!parked){try{parked=canvas.getContext('webgl2').getExtension('WEBGL_lose_context');}catch(e){parked=null;}if(parked){parked.loseContext();return;}}
-    if(!screen.hidden&&parked){const ext=parked;parked=null;try{ext.restoreContext();}catch(e){/* 되살리기 실패 — 다음 sync 에서 다시 */}return;}
+    if(!screen.hidden&&parked){
+      if(!contextLost)return;
+      try{parked.restoreContext();parked=null;}catch(e){/* 되살리기 실패 — 다음 sync 에서 다시 */}
+      return;
+    }
     if(!visible())return;
     if(!renderer){
-      if(!loading)loading=prepare().then(([model,costume,friends])=>{if(contextLost)return;renderer=makeRenderer(model,costume,friends);resize();sync();}).catch(error=>{canvas.hidden=true;releaseRing();console.warn('Rhythm stage mole unavailable; selection remains usable.',error);}).finally(()=>{loading=null;});
+      if(!loading)loading=prepare().then(([model,costume,friends])=>{
+        if(contextLost||screen.hidden)return;
+        renderer=makeRenderer(model,costume,friends);
+        sync();
+      }).catch(error=>{
+        canvas.hidden=true;
+        releaseRing();
+        finishFirstFrame(false);
+        console.warn('Rhythm stage mole unavailable; selection remains usable.',error);
+      }).finally(()=>{loading=null;});
       return;
     }
     resize();if(!reduced.matches)frame=requestAnimationFrame(tick);
@@ -392,8 +433,12 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
   if(root.ResizeObserver)new ResizeObserver(resize).observe(panel);
   if(reduced.addEventListener)reduced.addEventListener('change',sync);
   if(screen._rpSelectionLightingReady)screen._rpSelectionLightingReady.then(()=>{if(renderer&&visible())resize();});
-  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;stop();renderer=null;canvas.hidden=true;releaseRing();});
+  canvas.addEventListener('webglcontextlost',event=>{
+    event.preventDefault();
+    contextLost=true;stop();renderer=null;canvas.hidden=true;releaseRing();
+    if(parked&&!screen.hidden)queueMicrotask(sync);
+  });
   canvas.addEventListener('webglcontextrestored',()=>{contextLost=false;sync();});
-  root.MoleGame.RhythmTypeMole={...api,state:()=>({...displayedPose,running:!!frame,ready:!!renderer}),prepare:loadModel};
+  root.MoleGame.RhythmTypeMole={...api,state:()=>({...displayedPose,running:!!frame,ready:!!renderer}),prepare:loadModel,prepareFirstFrame};
   sync();
 })(typeof window!=='undefined'?window:globalThis);
