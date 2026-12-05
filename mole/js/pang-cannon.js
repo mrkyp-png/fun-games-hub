@@ -148,6 +148,30 @@
   const handlers={onMove(dx,dy){if(!ready||blocked||!game||!COMBAT.has(game.state.phase))return;const c=game.state.cannon,s=viewer.projectWorld(c),p=viewer.groundAt(s[0]+dx/(host.clientWidth||1),s[1]+dy/(host.clientHeight||1),c[1]);if(p)game.moveCannon(p[0],p[2]);},onSkill(id){if(!game||blocked)return;if(!COMBAT.has(game.state.phase)){notify(t('전투 시작 후 사용','Use after the battle starts'),1);return;}{const sk=game.state.skills.find(k=>k.id===id);if(sk&&sk.cooldown>1e-8){notify(t('쿨타임 ','Cooldown ')+Math.ceil(sk.cooldown)+t('초','s'),1);return;}if(id==='shield'&&game.state.shieldArmed){notify(t('실드 대기 중','Shield ready'),1);return;}}{const SK=MG.Skills;if(!SK||SK.getQuantity(id)<=0){notify(t('스킬이 없어요 — 상점에서 구매','No skill left — buy in the shop'),1.4);fx('light');return;}if(game.useSkill(id)){SK.consumeForMinigame(id);fx('light');if(id==='targeting')targetingDone=false;}processEvents();updateHUD();}},onBlur(){pause();}},controls=MG.PangCannonControls.create(host,handlers);
   // V1762 C effects: muzzle flash = the mole game's 3-layer cannon fx; intercept pop; ice blast with smoke and shake.
   const fxLayer=document.createElement('div');fxLayer.className='ppc-fx';canvas.after(fxLayer);
+  const shelterArea=document.createElement('div'),shelterLabel=document.createElement('span');
+  shelterArea.className='ppc-ram-shelter';
+  shelterArea.hidden=true;
+  shelterArea.appendChild(shelterLabel);
+  fxLayer.after(shelterArea);
+  let lastShelterStatus='';
+  function paintShelter(){
+   const kraken=game?.krakenShelter(),shelter=kraken||game?.ramShelter();
+   shelterArea.hidden=!shelter;
+   if(!shelter)return;
+   const cannonY=game.state.cannon[1];
+   const limit=viewer.projectWorld([0,cannonY,shelter.z])[1]*100;
+   const upper=kraken?viewer.projectWorld([0,cannonY,shelter.front])[1]*100:limit;
+   shelterArea.style.top=upper+'%';
+   shelterArea.style.bottom=kraken?(100-limit)+'%':'0%';
+   const status=(kraken?'wall':'rear')+(shelter.safe?'-safe':'-warning');
+   if(status===lastShelterStatus)return;
+   lastShelterStatus=status;
+   shelterArea.classList.toggle('is-wall',!!kraken);
+   shelterArea.classList.toggle('is-safe',shelter.safe);
+   shelterLabel.textContent=shelter.safe?t('피신 완료','In shelter'):kraken
+    ?t('충격파 · ↑ 성곽 뒤로 피신','Shockwave · ↑ Shelter behind the wall')
+    :t('↓ 아래로 피신','↓ Move to shelter');
+  }
   // V1763 C: clay muzzle flash + smoke flipbooks (GPT imagegen), drawn pointing right with the hot core at (mu,mv).
   const mzFrames=n=>[1,2,3,4].map(i=>'assets/pang-cannon/fx-v1763c/'+n+'-'+i+'.webp'),MZ={flash:{frames:mzFrames('muzzle'),w:.17,aspect:232/512,mu:.016,mv:.553,fps:18,delay:0},smoke:{frames:mzFrames('msmoke'),w:.16,aspect:218/512,mu:.014,mv:.53,fps:6,delay:.08}};for(const k in MZ)for(const s of MZ[k].frames){const im=new Image();im.src=s;}
   const SMOKES=[1,2,3,4].map(i=>'assets/workshop/enhance-clay-v1741/smoke-'+i+'.png'),SPARKLES=[1,2,3,4].map(i=>'assets/workshop/enhance-clay-v1741/sparkle-'+i+'.png'),rnd=(a,b)=>a+Math.random()*(b-a);let hitStopUntil=0;
@@ -899,7 +923,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   function processEvents(){if(!game)return;for(const e of game.state.events){if(e.serial<=seen)continue;seen=e.serial;if(e.type==='fire'){fx('fire');muzzleFx(e.target);}else if(e.type==='intercept'){fx('intercept');if(e.kind==='ship'){shipImpactFx(e.impact||e.pos,true);shipBlastFx(e.impact||e.pos,e.r||1,e.variant!==0,true);}else popFx(e.impact||e.pos,e.points,e.points<50,e.kind);notify((e.combo>=3?e.combo+' COMBO · ':'')+'+'+e.points,.6);}else if(e.type==='dodge'){fx('light');blastFx(e.pos,false);}else if(e.type==='miss'&&e.pos)blastFx(e.pos,true);else if(e.type==='bonusHit'){fx('hit');notify('+'+e.points,.6);}else if(e.type==='split')fx('light');else if(e.type==='enemyFire'&&e.origin)throwFx(e.origin);else if(e.type==='boatHit'){fx('hit');popFx(e.pos,e.points,true,null);}else if(e.type==='cannonBurst'){fx('hit');notify(t('\uC5F0\uD0C0!','RAPID HIT!'),.65);}else if(e.type==='shipHit'){fx('hit');shipImpactFx(e.pos);}else if(e.type==='slam')slamIceFx(e.pos);else if(e.type==='shipCrossedWall')warBanner(game.state.round,t('성곽 돌파!','WALL BREACH!'),'boss');else if(e.type==='shipCrash'){fx('hit');shipBlastFx(e.pos,e.r||3,e.big);iceImpactChips(e.pos);shake(e.big?26:12,e.big?700:400);Settings.vibrate(e.big?[60,40,90]:[40]);}else if(e.type==='shieldBlock'){shieldBubble();Settings.vibrate([20,30,20]);notify(t('실드 방어!','SHIELD!'),.8);}else if(e.type==='skill')notify(e.id==='ai'?t('AI 자동 사격!','AI AUTO-FIRE!'):e.id==='shield'?t('실드 준비!','SHIELD READY!'):t('타겟팅!','TARGETING!'),.8);else if(e.type==='bossStart'){
     if(e.round===C.rounds.length)preloadDefeatArt(defeatArt.finalBoss);
     warBanner(e.round,e.round===8?t('파이널 보스 출현!','FINAL BOSS!'):t('보스 출현!','BOSS INCOMING!'),'boss');
-   }else if(e.type==='midStart')warBanner(e.round,t('중간보스 출현!','MID-BOSS INCOMING!'),'boss');else if(e.type==='tactic')warBanner(game.state.round,t(e.name+'!',e.en+'!'));else if(e.type==='formationBroken'){fx('hit');notify(t('진형 붕괴! ','FORMATION BROKEN! ')+'+'+e.points,1.2);}else if(e.type==='ramHit'){blastFx(e.pos,true);if(e.fire)for(let k=0;k<3;k++)setTimeout(()=>{if(!closed)blastFx([e.pos[0]+rnd(-3,3),e.pos[1],e.pos[2]+rnd(-2,2)],false);},150+k*180);}else if(e.type==='krakenSplash')krakenSplashFx(e.pos);else if(e.type==='boatSunk'){fx('hit');if(MG.PangCannonFleet.bossKind(e.boat,game.state.round)==='kraken'){
+   }else if(e.type==='midStart')warBanner(e.round,t('중간보스 출현!','MID-BOSS INCOMING!'),'boss');else if(e.type==='tactic')warBanner(game.state.round,t(e.name+'!',e.en+'!'));else if(e.type==='formationBroken'){fx('hit');notify(t('진형 붕괴! ','FORMATION BROKEN! ')+'+'+e.points,1.2);}else if(e.type==='ramHit'){blastFx(e.pos,true);if(e.fire)for(let k=0;k<3;k++)setTimeout(()=>{if(!closed)blastFx([e.pos[0]+rnd(-3,3),e.pos[1],e.pos[2]+rnd(-2,2)],false);},150+k*180);}else if(e.type==='krakenWaveWarn')fx('warning');else if(e.type==='krakenWaveLaunch')fx('light');else if(e.type==='krakenSplash')krakenSplashFx(e.pos);else if(e.type==='boatSunk'){fx('hit');if(MG.PangCannonFleet.bossKind(e.boat,game.state.round)==='kraken'){
     const impact=e.impact||e.pos;
     shipImpactFx(impact,true);
     if(game.state.victoryCinematic&&!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)bossSlow();
@@ -946,7 +970,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
     paintNightLanterns();
     renderKey=key;
    }
-   warTick();bossHud();skillFire(dt);paintWeather(dt);musicTick(dt);updateHUD();
+   paintShelter();warTick();bossHud();skillFire(dt);paintWeather(dt);musicTick(dt);updateHUD();
    if($('.ppc-notice').textContent&&clock>=noticeUntil)$('.ppc-notice').textContent='';
   }
   function visibility(){if(document.hidden){pause();last=0;}audio();}

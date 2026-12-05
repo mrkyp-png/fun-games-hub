@@ -13,14 +13,20 @@
    const runtime=R.prepare(mole),jointCount=Math.max(1,...runtime.skins.map(s=>s.joints.length));if(jointCount*4+16>gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS))throw Error('Cannon scene joint capacity');Throw.install(runtime);
    function shader(type,source){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
    program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;precision highp int;layout(location=0)in vec3 position;layout(location=1)in vec3 normal;layout(location=2)in vec4 color;layout(location=3)in vec4 joints;layout(location=4)in vec4 weights;layout(location=5)in vec2 uv;uniform mat4 model,vp,mossModel,bones[${jointCount}];uniform mat3 normalMatrix;uniform bool skinned;uniform int paletteRole;uniform float muzzleSqueeze,hurtMouth,enhancementShell;uniform vec4 beachFrame;uniform vec3 cannonEdge;uniform vec2 bombEdge;out vec3 N;out vec4 C;out vec2 UV;out vec3 W,shipLocal;${FX.vertex}
+precision highp float;precision highp int;layout(location=0)in vec3 position;layout(location=1)in vec3 normal;layout(location=2)in vec4 color;layout(location=3)in vec4 joints;layout(location=4)in vec4 weights;layout(location=5)in vec2 uv;uniform mat4 model,vp,mossModel,bones[${jointCount}];uniform mat3 normalMatrix;uniform bool skinned;uniform int paletteRole;uniform float muzzleSqueeze,hurtMouth,shoutMouth,enhancementShell;uniform vec4 beachFrame;uniform vec3 cannonEdge;uniform vec2 bombEdge;out vec3 N;out vec4 C;out vec2 UV;out vec3 W,shipLocal;${FX.vertex}
 void main(){mat4 skin=mat4(1.);if(skinned)skin=weights.x*bones[int(joints.x)]+weights.y*bones[int(joints.y)]+weights.z*bones[int(joints.z)]+weights.w*bones[int(joints.w)];vec3 local=scenePosition(position);
 if(hurtMouth>0.){
  float edge=abs(local.x);
  float mouthMask=(1.-smoothstep(.205,.28,edge))*(1.-smoothstep(.55,.67,local.y));
  local.y+=hurtMouth*mouthMask*(.024-.13*smoothstep(.03,.22,edge));
  local.x*=1.-.13*hurtMouth*mouthMask;
-}if(sceneSurface==5)local.y=0.;/* V1787 C: 크라켄 다리 꿈틀·말림은 뼈대(skin)로 옮김 */if(sceneSurface==8||sceneSurface==17){float u=uv.x;/* 깃발 그림 가로 = 돛대(0)→끝(1) */local.z+=.035*u*sin(u*5.6-sceneTime*6.);local.y+=.008*u*sin(u*4.-sceneTime*5.);}vec3 normalLocal=normal;if(muzzleSqueeze>0.){float t=clamp((local.y-.92)/.42,0.,1.),weight=t*t*(3.-2.*t),slope=6.*t*(1.-t)/.42;float spread=1.+.27*muzzleSqueeze*weight;float axial=1.-.17*muzzleSqueeze*slope;normalLocal.y=(normal.y-.27*muzzleSqueeze*slope*dot(local.xz,normal.xz)/spread)/axial;normalLocal.xz/=spread;local.xz*=spread;local.y-=.17*muzzleSqueeze*weight;}vec4 world=model*skin*vec4(local,1.);W=world.xyz;shipLocal=paletteRole==11?position:paletteRole>=8?(mossModel*vec4(position,1.)).xyz:vec3(0.);gl_Position=sceneSurface==4?vec4(position,1.):vp*world;
+}
+if(shoutMouth>0.){
+ float center=1.-smoothstep(.19,.29,abs(local.x));
+ local.y-=.15*shoutMouth*center*(1.-smoothstep(.34,.57,local.y));
+ local.x*=1.+.12*shoutMouth*center;
+}
+if(sceneSurface==5)local.y=0.;/* V1787 C: 크라켄 다리 꿈틀·말림은 뼈대(skin)로 옮김 */if(sceneSurface==8||sceneSurface==17){float u=uv.x;/* 깃발 그림 가로 = 돛대(0)→끝(1) */local.z+=.035*u*sin(u*5.6-sceneTime*6.);local.y+=.008*u*sin(u*4.-sceneTime*5.);}vec3 normalLocal=normal;if(muzzleSqueeze>0.){float t=clamp((local.y-.92)/.42,0.,1.),weight=t*t*(3.-2.*t),slope=6.*t*(1.-t)/.42;float spread=1.+.27*muzzleSqueeze*weight;float axial=1.-.17*muzzleSqueeze*slope;normalLocal.y=(normal.y-.27*muzzleSqueeze*slope*dot(local.xz,normal.xz)/spread)/axial;normalLocal.xz/=spread;local.xz*=spread;local.y-=.17*muzzleSqueeze*weight;}vec4 world=model*skin*vec4(local,1.);W=world.xyz;shipLocal=paletteRole==11?position:paletteRole>=8?(mossModel*vec4(position,1.)).xyz:vec3(0.);gl_Position=sceneSurface==4?vec4(position,1.):vp*world;
 if(cannonEdge.z>0.&&gl_Position.w>.15){
  // Remove the extra horizontal widening caused by depth, preserving the projected axis.
  float axisDepth=(vp*vec4(cannonEdge.x,world.y,cannonEdge.y,1.)).w;
@@ -97,7 +103,7 @@ if(sceneSurface==12){
  float luma=dot(detail,vec3(.2126,.7152,.0722));
  tex.rgb=clamp(mix(vec3(luma),detail,1.12),0.,1.);
 }/* V1787 C 사용자: 야광 미사일배 = 진한 파랑(모든 라운드) */if(sceneSurface==10&&tex.g>.8&&tex.r<.7&&tex.b<.5)tex.rgb=vec3(.05,.14,.48);if(sceneSurface==13||sceneSurface==14)tex.rgb=submarinePaint(tex.rgb);if(paletteRole>=8&&paletteRole<=10)tex.rgb=hullMoss(tex.rgb);if(tex.a*material.a<.03)discard;vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;if(paletteRole==6){vec3 sun=vec3(.819152,.573576,0.);float key=max(0.,(dot(n,sun)+.4)/1.4),fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=pow(tex.rgb,vec3(1.35))*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1.);frag.rgb+=nightRim(n);return;}float light=.45+.55*max(0.,dot(n,normalize(vec3(-.4,.9,-.5))));frag=vec4(pow(max(sceneAlbedo(C.rgb)*material.rgb*(paletteRole==11?crewCamouflage():vec3(1.))*pow(tex.rgb,vec3(2.2))*light,vec3(0.)),vec3(1./2.2)),C.a*material.a*tex.a);if(paletteRole>=7&&paletteRole<=10)frag.rgb=min(vec3(1.),frag.rgb+weaponGloss(n)*(paletteRole>=8?.72:1.));frag.rgb+=nightRim(n);}
-uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),groundPlane)<-.005)discard;float pulse=.82+.18*sin(sceneTime*4.2);frag=vec4(enhancementColor,enhancementShell*pulse);return;}main0();if(sceneSurface==19)return;if(sceneSurface!=7&&sceneSurface!=9&&sceneSurface!=11)frag=nightPost(frag,sceneSurface==4||sceneSurface==5);if(sceneSurface==13||sceneSurface==14){float facing=abs(dot(normalize(N),normalize(eyePosition-W)));float edge=pow(1.-clamp(facing,0.,1.),1.8);frag.rgb+=vec3(.15,.22,.34)*edge*(nightA.x>.5?1.15:.7);}/* V1926: keep a cool readable submarine silhouette at night *//* V1788 C 사용자: 보스 맞으면 번쩍 */frag.rgb=mix(frag.rgb,vec3(1.,.98,.86),hitFlash);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','nightGlow','nightEye','sunDirection','eyePosition','nightA','hitFlash','muzzleSqueeze','hurtMouth','enhancementShell','enhancementColor','cannonEdge','bombEdge'].map(n=>[n,gl.getUniformLocation(program,n)]));
+uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),groundPlane)<-.005)discard;float pulse=.82+.18*sin(sceneTime*4.2);frag=vec4(enhancementColor,enhancementShell*pulse);return;}main0();if(sceneSurface==19)return;if(sceneSurface!=7&&sceneSurface!=9&&sceneSurface!=11)frag=nightPost(frag,sceneSurface==4||sceneSurface==5);if(sceneSurface==13||sceneSurface==14){float facing=abs(dot(normalize(N),normalize(eyePosition-W)));float edge=pow(1.-clamp(facing,0.,1.),1.8);frag.rgb+=vec3(.15,.22,.34)*edge*(nightA.x>.5?1.15:.7);}/* V1926: keep a cool readable submarine silhouette at night *//* V1788 C 사용자: 보스 맞으면 번쩍 */frag.rgb=mix(frag.rgb,vec3(1.,.98,.86),hitFlash);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','nightGlow','nightEye','sunDirection','eyePosition','nightA','hitFlash','muzzleSqueeze','hurtMouth','shoutMouth','enhancementShell','enhancementColor','cannonEdge','bombEdge'].map(n=>[n,gl.getUniformLocation(program,n)]));
    function buffer(a,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,a,gl.STATIC_DRAW);return b;}
    function mesh(data){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);const count=data.positions.length/3;for(const [location,array,width]of [[0,data.positions,3],[1,data.normals,3],[2,data.colors||new Float32Array(count*4).fill(1),data.colorWidth||4],[3,data.joints||new Float32Array(count*4),4],[4,data.weights||new Float32Array(count*4),4],[5,data.uv||new Float32Array(count*2),2]]){buffer(array);gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,0,0);}if(data.indices)buffer(data.indices,gl.ELEMENT_ARRAY_BUFFER);return{vao,count:data.indices?data.indices.length:count,indexed:!!data.indices};}
    function primitive(model,p,style,local){const count=R.accessor(model,p.attributes.POSITION).length/3,attribute=(name,n)=>p.attributes[name]===undefined?new Float32Array(count*n):R.accessor(model,p.attributes[name]);const positions=attribute('POSITION',3),normals=attribute('NORMAL',3);
@@ -272,7 +278,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     if(c<5){/* 1) 성벽 뒤 바다에서 자라 올라 성벽을 넘어 앞면에 걸침 → 들썩 → 걷어 올림 */const grow=ez(Math.min(1,c/2.2))*(1-ez(Math.max(0,Math.min(1,(c-4.4)/.6)))),sh=c>2.2&&c<4.4?.035*Math.sin(time*11):0,n=Math.round(climbMesh.segs*grow);if(n>0)for(const sx of [-1,1]){const W=R.multiply(R.transform({translation:[sx*5.5,0,0],scale:[-sx,1,1]}),R.multiply(R.transform({translation:[0,0,KR_WALL_Z]}),R.multiply(R.transform({rotation:[Math.sin(sh*sx/2),0,0,Math.cos(sh*sx/2)]}),R.transform({translation:[0,0,-KR_WALL_Z]}))));draw({vao:climbMesh.vao,count:n*climbMesh.perSeg,indexed:false},W,[1,1,1,1]);}}
     for(const j of [0,1]){const T=state.slamTarget?.[j],warn=5+2*j,hit=6.5+2*j;/* 2) 다리 들어 내려치기 → 빠짐 */if(!T||c<warn||c>hit+2)continue;const rx=j?7:-7,rz=29,D=Math.hypot(T[0]-rx,T[2]-rz),S=Math.hypot(D,3)/climbLen,yaw=Math.atan2(rx-T[0],rz-T[2]);
      const up=ez(Math.min(1,(c-warn)/1)),down=c<hit-.28?0:Math.min(1,((c-(hit-.28))/.28)**2),sink=ez(Math.max(0,Math.min(1,(c-hit-1)/.9))),a=1.15*up*(1-down)/* 들어 올림(뒤로 젖힘) → 내려침 */,shake=c>hit&&c<hit+1?.03*Math.sin(time*40)*(1-(c-hit)):0;
-     if(front&&c<hit+.12){
+     if(j===1&&front&&c<hit+.12){
       const contact=c<hit?1:Math.max(0,1-(c-hit)/.12);
       shadow(T[0],T[2],2.6*(.52+.42*up-.14*down),(.46+.18*up+.13*down)*contact);
      }
@@ -286,11 +292,16 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     const roll=sk?-.25*sinkK:0;
     const root=R.multiply(R.transform({translation:[0,-raw.scale*1.2*sinkK,0]}),R.multiply(r.world,R.transform({rotation:[0,0,Math.sin(roll/2),Math.cos(roll/2)]})));
     gl.uniform4fv(U.groundPlane,[0,1,0,-raw.waterY]);glow(1);
-    const head=R.multiply(root,R.transform({translation:[0,-2.4*Math.max(raw.dive,sinkK),0]}));
+    const wave=sk?null:state?.krakenWave;
+    const waveAge=wave?.startAt==null?0:state.combatSeconds-wave.startAt;
+    const raise=wave?ez(cl((state.combatSeconds-wave.warnedAt)/.55))*(1-ez(cl((waveAge-.14)/.68))):0;
+    const shout=wave?.startAt!=null&&waveAge>=0&&waveAge<.35?Math.sin(Math.PI*waveAge/.35):0;
+    const dive=raw.dive*(1-.91*raise);
+    const head=R.multiply(root,R.transform({translation:[0,-2.4*Math.max(dive,sinkK),0]}));
     const hurtAge=sk?age:time-(bossHitAt[i]??-Infinity);
     const pain=hurtAge>=0?1-ez(cl((hurtAge-.07)/.32)):0;
     const bt=(time+1.3)%3.4,blink=bt<.16?1-.9*Math.sin(Math.PI*bt/.16):1;
-    const eyes=Math.min(blink,1-.84*pain);
+    const eyes=Math.min(blink,1-.84*pain,1-.46*raise);
     /* V1785 C 사용자: 화난 눈 깜빡임(3.4초마다) */
     for(const p of krHead){
      let w=R.multiply(head,p.world);
@@ -300,9 +311,15 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
       w=R.multiply(w,squeeze);
      }
      const mouth=/^(Smile interior|Tongue pink|Ivory teeth and claws)$/.test(p.materialName);
-     if(mouth&&pain>0)gl.uniform1f(U.hurtMouth,pain);
+     if(mouth){
+      if(shout>0)gl.uniform1f(U.shoutMouth,shout);
+      else if(pain>0)gl.uniform1f(U.hurtMouth,pain);
+     }
      draw(p.mesh,w,krColor(p));
-     if(mouth&&pain>0)gl.uniform1f(U.hurtMouth,0);
+     if(mouth){
+      if(shout>0)gl.uniform1f(U.shoutMouth,0);
+      else if(pain>0)gl.uniform1f(U.hurtMouth,0);
+     }
     }
     const base=state?.combatSeconds??time,pend0=state?.pendingThrow;for(let k=0;k<8;k++){const P=krPose(i,k,sk?sk.at:time,sk?null:pend0);
      const retract=sk?ez(cl((age-.1-k*.105)/.84)):0;
@@ -402,7 +419,61 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
    function steer(pos,heading){if(!pos){bodyYaw=0;return;}if(!Number.isFinite(heading))return;const diff=wrap(heading-bodyYaw);bodyYaw=wrap(bodyYaw+Math.max(-.2,Math.min(.2,diff)));}
    function surfaceRotation(actor,q){const n=A.normalAt(actor.pos[0],actor.pos[2]),len=Math.hypot(n[2],-n[0],1+n[1]),a=[n[2]/len,0,-n[0]/len,(1+n[1])/len];return[a[3]*q[0]+a[0]*q[3]+a[1]*q[2]-a[2]*q[1],a[3]*q[1]-a[0]*q[2]+a[1]*q[3]+a[2]*q[0],a[3]*q[2]+a[0]*q[1]-a[1]*q[0]+a[2]*q[3],a[3]*q[3]-a[0]*q[0]-a[1]*q[1]-a[2]*q[2]];}
    const shadowData={positions:[],normals:[],colors:[]};for(let i=0;i<48;i++){for(const [r,a,alpha]of [[0,0,1],[1,i*Math.PI/24,0],[1,(i+1)*Math.PI/24,0]]){shadowData.positions.push(Math.cos(a)*r,0,Math.sin(a)*r);shadowData.normals.push(0,1,0);shadowData.colors.push(1,1,1,alpha);}}const shadowMesh=mesh({positions:new Float32Array(shadowData.positions),normals:new Float32Array(shadowData.normals),colors:new Float32Array(shadowData.colors)});
-   const ringData={positions:[],normals:[],colors:[]};for(let i=0;i<48;i++){const a0=i*Math.PI/24,a1=(i+1)*Math.PI/24;for(const [r0,r1,al0,al1]of [[.72,.88,0,1],[.88,1,1,0]])for(const [r,a,al]of [[r0,a0,al0],[r1,a0,al1],[r1,a1,al1],[r0,a0,al0],[r1,a1,al1],[r0,a1,al0]]){ringData.positions.push(Math.cos(a)*r,0,Math.sin(a)*r);ringData.normals.push(0,1,0);ringData.colors.push(1,1,1,al);}}const ringMesh=mesh({positions:new Float32Array(ringData.positions),normals:new Float32Array(ringData.normals),colors:new Float32Array(ringData.colors)});
+   function makeRing(bands){
+    const positions=[],normals=[],colors=[];
+    for(let i=0;i<48;i++){
+     const a0=i*Math.PI/24,a1=(i+1)*Math.PI/24;
+     for(const [r0,r1,al0,al1] of bands)
+      for(const [r,a,alpha] of [[r0,a0,al0],[r1,a0,al1],[r1,a1,al1],[r0,a0,al0],[r1,a1,al1],[r0,a1,al0]]){
+       positions.push(Math.cos(a)*r,0,Math.sin(a)*r);
+       normals.push(0,1,0);
+       colors.push(1,1,1,alpha);
+      }
+    }
+    return mesh({positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)});
+   }
+   const ringMesh=makeRing([[.72,.88,0,1],[.88,1,1,0]]);
+   const shockwaveRing=makeRing([[.894,.95,0,1],[.95,1,1,0]]);
+   function drawKrakenWave(state,camera,onLand){
+    const wave=state?.krakenWave;
+    if(!wave)return;
+    const {seaSeconds,landSeconds,fadeSeconds,ringInterval}=MG.PangCannonConfig.krakenWave;
+    const age=wave.startAt==null?null:state.combatSeconds-wave.startAt;
+    if(onLand&&(age==null||age<seaSeconds))return;
+    if(!onLand&&age!=null&&age>=seaSeconds+fadeSeconds+2*ringInterval)return;
+    const travel=onLand?M.cannonTravel(camera,state.cannon[1]):null;
+    const shelter=travel?M.krakenShelterZ(travel):null;
+    const [x,,z]=wave.pos;
+    const originZ=onLand?shelter+7:z;
+    const y=onLand?state.cannon[1]+.045:-.085;
+    gl.uniform4fv(U.groundPlane,onLand?[0,0,-1,shelter]:[0,0,1,-KR_WALL_Z]);
+    gl.depthMask(false);
+    const count=age==null?1:3;
+    for(let i=0;i<count;i++){
+     let radius,opacity;
+     if(age==null){
+      const pulse=((state.combatSeconds-wave.warnedAt)/.48)%1;
+      radius=.5+2.5*pulse;
+      opacity=.29*Math.sin(pulse*Math.PI);
+     }else if(onLand){
+      const t=age-seaSeconds-i*ringInterval;
+      if(t<0)continue;
+      const front=shelter+(travel.zMin-shelter)*cl(t/landSeconds);
+      radius=originZ-front;
+      opacity=(.53-i*.11)*(1-cl((t-landSeconds)/fadeSeconds));
+     }else{
+      const t=age-i*ringInterval;
+      if(t<0)continue;
+      radius=.65+(z-KR_WALL_Z-.65)*cl(t/seaSeconds);
+      opacity=(.76-i*.14)*(1-cl((t-seaSeconds)/fadeSeconds));
+     }
+     if(opacity<=0)continue;
+     const width=radius*(onLand?4.5:1.62)/.95;
+     draw(shockwaveRing,R.transform({translation:[x,y,originZ],scale:[width,1,radius/.95]}),[1.24,1.24,1.24,opacity]);
+    }
+    gl.depthMask(true);
+    gl.uniform4fv(U.groundPlane,[0,1,0,10000]);
+   }
    // V1759 C: gentle wake rings under each boat; stronger and trailing behind while it sails in, turns or sails out.
    function wake(b,time){gl.depthMask(false);for(let k=0;k<3;k++){const a=(time*.45+k/3+b.index*.37)%1,len=b.scale,r=len*(.55+a*1.5),alpha=(1-a)*(.25+.55*b.move);draw(ringMesh,R.transform({translation:[b.x,b.waterY+.03,b.z+b.dir*a*len*1.3],scale:[r,1,r*.55]}),[1,1,1,alpha]);}gl.depthMask(true);}
    function shadow(x,z,r,alpha=.32){gl.depthMask(false);draw(shadowMesh,R.transform({translation:[x,A.heightAt(x,z)+.04,z],rotation:surfaceRotation({pos:[x,0,z]},[0,0,0,1]),scale:[r,1,r*.65]}),[.035,.09,.18,alpha]);gl.depthMask(true);}
@@ -692,6 +763,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     smokeColumns(time,camera);
     if(state&&Fleet.bossKind(Fleet.boss,state.round)==='kraken'&&!state.sunk?.[Fleet.boss])krClimb(state,state.fleetSeconds,false);/* 성벽 뒤(바다)에서 솟음 → 성벽이 앞(겹침 규칙) */
     drawDriftingWreckage(state,time);
+    drawKrakenWave(state,camera,false);
     iceWall(camera,w,h,time,sun);
     if(nf?.mode===1)wallSearchlights(camera);
     if(state&&Fleet.bossKind(Fleet.boss,state.round)==='kraken'&&!state.sunk?.[Fleet.boss])krClimb(state,state.fleetSeconds,true);/* V1786 C 사용자: 성벽 위로 올라와 앞면에 걸친 부분은 성벽보다 앞 */
@@ -699,6 +771,7 @@ uniform float hitFlash;void main(){if(enhancementShell>0.){if(dot(vec4(W,1.),gro
     const krakenFight=!!state?.bossPhase&&Fleet.bossKind(Fleet.boss,state.round)==='kraken';
     gl.uniform4fv(U.groundPlane,[0,1,0,10000]);if(state){glow(1);for(const p of state.playerShots)if(p.alive)projectile('player',p.pos,p.radius,time,p);for(const p of state.enemyShots)if(p.alive){incomingShadow(p,krakenFight);projectile(p.kind,p.pos,p.visualRadius||p.radius,time,p,state.combatSeconds-(p.hitAt??-Infinity));if(p.fromCannon&&p.kind==='rocket'&&p.age<p.launchSeconds+.5&&p.previous)sparks(p,time);}glow(0);}
     combatEffects(state,time);
+    drawKrakenWave(state,camera,true);
     if(cannonOrigin&&rollOrigin)wheelRoll+=((cannonOrigin[0]-rollOrigin[0])*Math.sin(pose.yaw)+(cannonOrigin[2]-rollOrigin[2])*Math.cos(pose.yaw))/(.43*pose.scale);
     rollOrigin=cannonOrigin?[...cannonOrigin]:null;
     const spinWheel=R.transform({rotation:[0,Math.sin(wheelRoll/2),0,Math.cos(wheelRoll/2)]});

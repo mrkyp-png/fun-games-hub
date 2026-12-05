@@ -13,7 +13,7 @@
   function phase(next){if(state.phase===next)return;const before=state.phase;if(next==='GAME_OVER'&&COMBAT.has(before))defeatPhase=before;state.phase=next;event('phase',{before,phase:next});}
   function take(pool,fields){let p=pool.find(p=>!p.alive);if(!p){p={};pool.push(p);}for(const k of Object.keys(p))delete p[k];return Object.assign(p,fields,{alive:true,id:++sequence});}
   function clearShots(){for(const p of [...state.enemyShots,...state.playerShots])p.alive=false;}
-  function beginRound(round){if(!C.rounds[round-1])throw Error('Invalid cannon round');clearShots();state.pendingThrow=null;for(const t of state.throwers)t.lastRelease=-Infinity;state.round=round;state.roundStartScore=state.score;countdownReturn=defeatPhase=null;state.spawned=state.processed=state.roundInterceptions=state.roundMisses=0;state.fleetSeconds=0;state.holes=[];state.slamHoles=[];state.trapped=false;state.slamTarget=[null,null];state.slamWarn=state.slamHit='';state.boatHp=Array.from({length:Fleet.count},(_,i)=>Fleet.isBoss(i)?C.bossHpFor(state.round):C.rules.boatHp);state.sunk={};state.boatsSunk=state.boatsSunk||0;Fleet.shifts.length=0;state.roundSinks=0;state.sinkTarget=C.sinkTarget(round);state.bossPhase=false;state.bossCleared=false;state.victoryCinematic=false;state.finalBossRemaining=null;state.finalBossDeadline=null;state.timeOver=false;Fleet.state.bossAt=null;Fleet.state.midAt=null;state.midDone=false;Fleet.state.tactic=null;state.tacticVolleys=[];state.nextTactic=10;state.tacticsSeen=state.tacticsSeen||{};state.spawnRemaining=.5;state.hurtRemaining=state.fireRemaining=0;state.bonusMoles.forEach(m=>m.alive=false);state.bonusRemaining=4;state.countdown=C.countdown.duration;phase('COUNTDOWN');}
+  function beginRound(round){if(!C.rounds[round-1])throw Error('Invalid cannon round');clearShots();state.pendingThrow=null;for(const t of state.throwers)t.lastRelease=-Infinity;state.round=round;state.roundStartScore=state.score;countdownReturn=defeatPhase=null;state.spawned=state.processed=state.roundInterceptions=state.roundMisses=0;state.fleetSeconds=0;state.holes=[];state.slamHoles=[];state.trapped=false;state.slamTarget=[null,null];state.krakenWave=null;state.slamWarn=state.slamHit='';state.boatHp=Array.from({length:Fleet.count},(_,i)=>Fleet.isBoss(i)?C.bossHpFor(state.round):C.rules.boatHp);state.sunk={};state.boatsSunk=state.boatsSunk||0;Fleet.shifts.length=0;state.roundSinks=0;state.sinkTarget=C.sinkTarget(round);state.bossPhase=false;state.bossCleared=false;state.victoryCinematic=false;state.finalBossRemaining=null;state.finalBossDeadline=null;state.timeOver=false;Fleet.state.bossAt=null;Fleet.state.midAt=null;state.midDone=false;Fleet.state.tactic=null;state.tacticVolleys=[];state.nextTactic=10;state.tacticsSeen=state.tacticsSeen||{};state.spawnRemaining=.5;state.hurtRemaining=state.fireRemaining=0;state.bonusMoles.forEach(m=>m.alive=false);state.bonusRemaining=4;state.countdown=C.countdown.duration;phase('COUNTDOWN');}
   function start(skills=[],round=1,bossNow=false){/* V1785 C 임시: 라운드 선택(출시 전 삭제) */if(state.phase!=='PRE_GAME')return false;if(heartBalance)state.hearts=heartBalance.getHearts();if(!state.hearts)return false;if(!Array.isArray(skills))throw Error('Invalid loadout');state.skills=skills.filter(id=>C.proposals.skillCooldowns[id]).map(id=>({id,cooldown:0,active:0}));beginRound(Math.max(1,Math.min(8,round|0||1)));if(bossNow){state.bossPhase=true;Fleet.state.bossAt=state.fleetSeconds;for(const j of Fleet.bossSlots)state.boatHp[j]=C.bossHpFor(state.round);bossStarted();}return true;}
   function bossStarted(){
    if(state.round===C.rounds.length){
@@ -27,15 +27,17 @@
    const time=state.finalBossDeadline-state.combatSeconds;
    state.finalBossRemaining=time<=1e-8?0:Math.min(FINAL_BOSS_SECONDS,time);
   }
-  function damagePlayer(source='projectile'){if(!COMBAT.has(state.phase)||state.hurtRemaining>0)return false;
-   if(!heartBalance&&state.hearts<=0)return false;
-   // V1771 C shield: armed shield absorbs the first hit, then a 1 s bubble blocks everything.
-   if(state.shieldUntil>state.combatSeconds)return false;
-   if(state.shieldArmed){
-    state.shieldArmed=false;
-    state.shieldUntil=state.combatSeconds+C.rules.shieldBubble;
-    event('shieldBlock',{source});
-    return false;
+  function damagePlayer(source='projectile',fortressRam=false){
+   if(!COMBAT.has(state.phase)||(!heartBalance&&state.hearts<=0))return false;
+   if(!fortressRam){
+    // An armed shield absorbs the first hit, then provides a brief protective bubble.
+    if(state.hurtRemaining>0||state.shieldUntil>state.combatSeconds)return false;
+    if(state.shieldArmed){
+     state.shieldArmed=false;
+     state.shieldUntil=state.combatSeconds+C.rules.shieldBubble;
+     event('shieldBlock',{source});
+     return false;
+    }
    }
    if(heartBalance){
     const spent=heartBalance.spendHeart();
@@ -61,14 +63,73 @@
     state.bossCleared=true;
     state.bossClearAt=state.fleetSeconds;
     state.victoryCinematic=state.round===C.rounds.length&&state.finalBossRemaining!==0;
+    state.krakenWave=null;
     if(state.victoryCinematic)clearShots();
     return true;
    }const T=Fleet.state.tactic;if(T&&T.broken==null&&Fleet.isTactic(i)&&i-Fleet.tac0===T.flag){T.broken=state.fleetSeconds;state.score+=C.rules.formationBreakPoints;event('formationBroken',{kind:T.kind,name:T.name,en:T.en,points:C.rules.formationBreakPoints});}state.roundSinks++;/* V1782 C 사용자: 4라운드부터 격침 목표 절반에서 중간보스(짧은 잠수함, 발사대 2개) */if(state.round>=4&&!state.midDone&&Fleet.state.midAt==null&&!state.bossPhase&&state.roundSinks>=Math.floor(state.sinkTarget/2)&&state.roundSinks<state.sinkTarget){Fleet.state.midAt=state.fleetSeconds;state.boatHp[Fleet.mid]=10;event('midStart',{round:state.round});}if(!state.bossPhase&&state.roundSinks>=state.sinkTarget){state.bossPhase=true;Fleet.state.bossAt=state.fleetSeconds;if(Fleet.state.tactic&&Fleet.state.tactic.broken==null)Fleet.state.tactic.broken=state.fleetSeconds;state.tacticVolleys=[];state.boatHp[Fleet.boss]=C.bossHpFor(state.round);state.pendingThrow=null;bossStarted();}return true;}
   function fire(target,automated=false,targetId=null,boat=null){if(!COMBAT.has(state.phase)||state.victoryCinematic||(!automated&&state.fireRemaining>1e-8))return false;if(!Array.isArray(target)||target.length!==3||!target.every(Number.isFinite))return false;const origin=options.muzzleForTarget?options.muzzleForTarget(target):[0,2,1.8],seconds=typeof options.playerFlightSeconds==='function'?options.playerFlightSeconds(origin,target):options.playerFlightSeconds,velocity=P.directionFromFlight(origin,target,seconds);if(P.length(velocity)<1e-9)return false;const p=take(state.playerShots,{pos:[...origin],previous:[...origin],velocity,radius:options.playerProjectileRadius??.4,age:0,life:seconds,automated,targetId,boat,target:[...target],contactId:null});if(!automated)state.fireRemaining=C.rules.fireInterval;event('fire',{id:p.id,target:[...target],origin:[...origin],automated});return true;}
   function split(p){const r=C.rules,from=[...p.pos],aim=[...p.target],kind=p.kind,boat=p.boat,route=p.route,remaining=Math.max(.2,p.totalSeconds-p.age),n=r.clusterCount,id=p.id;p.alive=false;state.processed++;for(let i=0;i<n;i++){const c=take(state.enemyShots,{kind,boat,route,mini:true,direct:true,from:[...from],target:[aim[0]+(i-(n-1)/2)*r.clusterSpread,aim[1],aim[2]],age:0,previousAge:0,launchSeconds:.001,flightSeconds:remaining,totalSeconds:remaining,progress:0});c.pos=[...from];c.previous=[...from];c.visualRadius=weaponRadius(c)*r.clusterScale;c.radius=c.visualRadius;c.previousRadius=c.radius;}event('split',{id,pos:from});}
   /* V1785 C 사용자: 크라켄이 던진 배가 얼음판에 떨어져 터지면 엄청난 구멍(보스배·잠수함 반지름 5.5, 병사배 2.2). 늘 false 라 아래 피격/회피 처리는 그대로 */
-  // V1786 C 사용자: 크라켄 다리 2개가 높이 들렸다가 캐논 자리를 한 번씩 내려침(경고 1.5초 → 내려침, 맞으면 하트 1). 등장 9초 뒤부터 25초마다.
-  function krakenSlam(){if(!state.bossPhase||Fleet.bossKind(Fleet.boss,state.round)!=='kraken'||state.sunk[Fleet.boss]||Fleet.state.bossAt==null)return;const s=state.fleetSeconds-Fleet.state.bossAt;if(s<9)return;const cyc=Math.floor((s-9)/25),c=(s-9)%25;for(const j of [0,1]){const key=cyc+':'+j,warn=5+2*j,hit=6.5+2*j;/* V1786 C 사용자: 기어올라 걸친 뒤(0~5초) 내려치기 */if(c>=warn&&c<hit&&!state.slamWarn.includes('|'+key)){state.slamWarn+='|'+key;state.slamTarget[j]=[state.cannon[0],0,state.cannon[2]];event('slamWarn',{j,pos:[...state.slamTarget[j]]});}if(c>=hit&&c<hit+1&&!state.slamHit.includes('|'+key)&&state.slamTarget[j]){state.slamHit+='|'+key;const T=state.slamTarget[j];event('slam',{j,pos:[...T]});slamIce(T);if(Math.hypot(T[0]-state.cannon[0],T[2]-state.cannon[2])<2.6)damagePlayer('slam');}}}
+  // The first tentacle hits the water; the second keeps its aimed strike on the ice.
+  function krakenSlam(){
+   if(!state.bossPhase||Fleet.bossKind(Fleet.boss,state.round)!=='kraken'||state.sunk[Fleet.boss]||Fleet.state.bossAt==null)return;
+   const elapsed=state.fleetSeconds-Fleet.state.bossAt-9;
+   if(elapsed<0)return;
+   const cycle=Math.floor(elapsed/25),time=elapsed%25;
+   for(const j of [0,1]){
+    const key='|'+cycle+':'+j,warn=5+2*j,hit=6.5+2*j;
+    if(time>=warn&&time<hit&&!state.slamWarn.includes(key)){
+     state.slamWarn+=key;
+     if(j===0){
+      const pos=[0,-.18,29];
+      state.slamTarget[j]=pos;
+      state.krakenWave={pos,warnedAt:state.combatSeconds,startAt:null,resolved:false};
+      event('krakenWaveWarn',{pos});
+     }else{
+      state.slamTarget[j]=[state.cannon[0],0,state.cannon[2]];
+      event('slamWarn',{j,pos:[...state.slamTarget[j]]});
+     }
+    }
+    if(time<hit||time>=hit+1||!state.slamWarn.includes(key)||state.slamHit.includes(key))continue;
+    state.slamHit+=key;
+    if(j===0){
+     const wave=state.krakenWave;
+     if(wave){wave.startAt=state.combatSeconds;event('krakenWaveLaunch',{pos:wave.pos});}
+     continue;
+    }
+    const target=state.slamTarget[j];
+    event('slam',{j,pos:[...target]});
+    slamIce(target);
+    if(Math.hypot(target[0]-state.cannon[0],target[2]-state.cannon[2])<2.6)damagePlayer('slam');
+   }
+   advanceKrakenWave();
+  }
+  function advanceKrakenWave(){
+   const wave=state.krakenWave;
+   if(wave?.startAt==null)return;
+   const age=state.combatSeconds-wave.startAt;
+   const {seaSeconds,landSeconds,fadeSeconds,ringInterval}=C.krakenWave;
+   const landAge=age-seaSeconds;
+   if(landAge<0)return;
+   if(!wave.resolved){
+    const travel=cannonTravel(),shelter=M.krakenShelterZ(travel);
+    const front=shelter+(travel.zMin-shelter)*Math.min(1,landAge/landSeconds);
+    const z=state.cannon[2];
+    if(z<shelter&&z>=front-1e-6){
+     wave.resolved=true;
+     damagePlayer('shockwave');
+    }
+    if(landAge>=landSeconds)wave.resolved=true;
+   }
+   if(landAge>=landSeconds+fadeSeconds+2*ringInterval)state.krakenWave=null;
+  }
+  function krakenShelter(){
+   const wave=state.krakenWave;
+   if(!wave||!COMBAT.has(state.phase))return null;
+   if(wave.startAt!=null&&state.combatSeconds-wave.startAt>=C.krakenWave.seaSeconds+C.krakenWave.landSeconds)return null;
+   const travel=cannonTravel(),z=M.krakenShelterZ(travel);
+   return {z,front:travel.zMax,safe:state.cannon[2]>=z};
+  }
   function slamIce(target){
    const [x,,z]=target,now=state.combatSeconds;
    if(z>=C.rules.holeIceFrontZ)return;
@@ -131,7 +192,20 @@
    if(!T){if(state.bossPhase||state.phase!=='NORMAL_COMBAT'||now<state.nextTactic)return;const pool=Fleet.tacticPool(state.round),fresh=pool.filter(k=>!state.tacticsSeen[k]),kind=fresh.length?fresh[fresh.length-1]:pool[Math.floor(range(0,pool.length))];state.tacticsSeen[kind]=1;const P=Fleet.tacticPlan(kind);Fleet.state.tactic={...P,at:now,broken:null};for(let j=0;j<P.n;j++){delete state.sunk[t0+j];state.boatHp[t0+j]=j===P.flag?C.rules.flagshipHp:C.rules.boatHp;state.throwers[t0+j].lastRelease=-Infinity;}state.tacticVolleys=P.volleys.map(([t,j])=>({t:now+t,j}));state.rammed={};event('tactic',{kind,name:P.name,en:P.en});return;}
    if(now>T.at+T.dur){for(let j=0;j<T.n;j++)delete state.sunk[t0+j];for(let i=0;i<t0;i++){delete state.sunk[i];state.boatHp[i]=C.rules.boatHp;Fleet.shifts[i]=now+i*.35;}Fleet.state.tactic=null;state.tacticVolleys=[];state.nextTactic=now+10;return;}
    for(const v of state.tacticVolleys){if(v.done||now<v.t)continue;v.done=true;const i=t0+v.j;if(T.broken!=null||state.sunk[i]||live().length>=cap()*4)continue;if(!Fleet.sample(i,now,state.round).visible)continue;spawnWeapon(i,C.enemyWeapons[Math.floor(range(0,C.enemyWeapons.length))]);}
-   if(T.ram&&T.broken==null)for(let j=0;j<T.n;j++){const i=t0+j;if(state.sunk[i]||state.rammed[j]||now<T.at+T.ram*.97)continue;state.rammed[j]=1;const b=Fleet.sample(i,T.at+T.ram*.95,state.round);state.sunk[i]={at:now,rammed:true};event('ramHit',{pos:[b.x,b.waterY,b.z],fire:T.kind==='fireship'});damagePlayer('ram');}}
+   if(!T.ram||T.broken!=null||now<T.at+T.ram*.97)return;
+   let crashed=false;
+   for(let j=0;j<T.n;j++){
+    const i=t0+j;
+    if(state.sunk[i]||state.rammed[j])continue;
+    state.rammed[j]=1;
+    const b=Fleet.sample(i,T.at+T.ram*.95,state.round);
+    state.sunk[i]={at:now,rammed:true};
+    event('ramHit',{pos:[b.x,b.waterY,b.z],fire:T.kind==='fireship'});
+    crashed=true;
+   }
+   const fortressRam=T.kind==='ram';
+   if(crashed&&(!fortressRam||state.cannon[2]>ramShelterLimit()))damagePlayer('ram',fortressRam);
+  }
   // V1771 C skills: shield = arm; targeting = instant burst (controller fires); ai = 10 s auto-fire (controller fires while active>0).
   function useSkill(id){const sk=state.skills.find(s=>s.id===id);if(!sk||sk.cooldown>1e-8||state.victoryCinematic||!COMBAT.has(state.phase)||(id==='shield'&&state.shieldArmed))return false;sk.cooldown=C.proposals.skillCooldowns[id];if(id==='shield')state.shieldArmed=true;if(id==='ai')sk.active=C.rules.aiDuration;if(id==='targeting')sk.active=C.rules.targetingBurst;event('skill',{id});return true;}
   function tickSkills(dt){for(const sk of state.skills){sk.cooldown=Math.max(0,sk.cooldown-dt);sk.active=Math.max(0,sk.active-dt);}}
@@ -161,6 +235,20 @@
   }if(!COMBAT.has(state.phase))return;state.combatSeconds+=dt;updateFinalBossTimer();state.fleetSeconds=(state.fleetSeconds||0)+dt;if(state.victoryCinematic){krakenSinkSplash();resolve();return;}tickSkills(dt);tactics();if(state.phase==='GAME_OVER')return;for(const k in state.sunk){const i=+k;if(Fleet.isBoss(i)||Fleet.isTactic(i)||state.bossPhase||state.fleetSeconds<state.sunk[k].at+C.rules.boatRespawn)continue;delete state.sunk[k];state.boatHp[i]=C.rules.boatHp;Fleet.shifts[i]=state.fleetSeconds;}krakenSlam();if(state.phase==='GAME_OVER')return;while(state.slamHoles.length&&state.slamHoles[0].until<=state.combatSeconds)state.slamHoles.shift();if(state.holes.length&&state.holes[0].until<=state.combatSeconds)state.holes=state.holes.filter(h=>h.until>state.combatSeconds);state.hurtRemaining=Math.max(0,state.hurtRemaining-dt);state.fireRemaining=Math.max(0,state.fireRemaining-dt);state.spawnRemaining=Math.max(0,state.spawnRemaining-dt);if(state.phase==='NORMAL_COMBAT'&&!state.bossCleared&&!state.spawnRemaining&&live().length<cap())prepareThrow();advanceThrow(dt);advanceShots(dt);krakenSinkSplash();resolve();}
   function autoTarget(){const p=live().filter(p=>p.age>=(p.targetableAt??p.launchSeconds)&&!state.playerShots.some(s=>s.alive&&s.targetId===p.id)).sort((a,b)=>(a.totalSeconds-a.age)-(b.totalSeconds-b.age))[0];if(!p)return null;const lead=typeof options.playerFlightSeconds==='function'?options.playerFlightSeconds([0,2,1.8],p.pos):options.playerFlightSeconds;if(!(lead>0))return null;return{target:F.position(p,Math.min(p.totalSeconds,p.age+lead)),id:p.id};}
   const cannonTravel=()=>options.cannonTravel?.(state.cannon[1])||M.cannonTravel(M.camera(C.scene.aspect),state.cannon[1]);
+  function ramShelterLimit(){
+   const {zMin,zMax}=cannonTravel();
+   return zMin+(zMax-zMin)*.12;
+  }
+  function ramShelter(){
+   const tactic=Fleet.state.tactic;
+   if(!COMBAT.has(state.phase)||tactic?.kind!=='ram'||tactic.broken!=null)return null;
+   for(let j=0;j<tactic.n;j++){
+    if(state.sunk[Fleet.tac0+j]||state.rammed[j])continue;
+    const z=ramShelterLimit();
+    return {z,safe:state.cannon[2]<=z};
+   }
+   return null;
+  }
   const cannonBodyRadius=(x,z)=>C.rules.cannonBodyRadius*foregroundScale([x,state.cannon[1],z]);
   function cannonTouchesHole(h,x,z,radius){return Math.hypot(h.x-x,h.z-z)<h.r+radius;}
   function cannonBlocked(x,z){
@@ -225,7 +313,7 @@
   }
   function finalize(){if(!['GAME_OVER','ALL_CLEAR'].includes(state.phase))return false;state.finalResult=state.phase;state.rewardCoins=C.coins(state.score);phase('RESULT');return true;}
   function dispose(){clearShots();state.pendingThrow=null;state.bonusMoles.forEach(m=>m.alive=false);phase('PLAZA');}
-  return{state,start,step,fire,boatHit,moveCannon,autoTarget,pause,resume,nextRound,damagePlayer,requestContinue,completeContinue,finalize,dispose,useSkill,visible:()=>false,hitActor:()=>false};
+  return{state,start,step,fire,boatHit,moveCannon,ramShelter,krakenShelter,autoTarget,pause,resume,nextRound,damagePlayer,requestContinue,completeContinue,finalize,dispose,useSkill,visible:()=>false,hitActor:()=>false};
  }
  const api={create};if(node)module.exports=api;else root.MoleGame.PangCannonCore=api;
 })(typeof window!=='undefined'?window:globalThis);
