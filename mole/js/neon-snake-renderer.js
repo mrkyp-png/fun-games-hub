@@ -99,13 +99,13 @@
   }
   return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
  }
- async function create(canvas,onLost,signal){const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false;const buffers=[],vaos=[],shaders=[];let [data]=await Promise.all([geometry(signal),prepareRewardIcons(signal)]);if(!canvas.isConnected)throw Error('Game closed during model load');
+ async function create(canvas,onLost,signal){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false;const buffers=[],vaos=[],shaders=[];let [data]=await Promise.all([geometry(signal),prepareRewardIcons(signal)]);if(!canvas.isConnected)throw Error('Game closed during model load');
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;uniform vec2 span,camera;uniform float rowScale,boardLift;out vec3 N,C;out vec2 local;flat out vec2 cellCenter;
+precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;uniform vec2 span,camera;uniform float rowScale,boardLift,fieldRatio;out vec3 N,C;out vec2 local;flat out vec2 cellCenter;
 void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 v=p*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*normal.x+s*normal.z,normal.y,-s*normal.x+c*normal.z);C=color;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
-local=p.xz;cellCenter=instance.xy;v+=vec3(instance.x,height,instance.y);float row=v.z*rowScale-v.y*${viewHeight}+boardLift;float depth=v.y*${groundDepth}+v.z*${viewHeight};gl_Position=vec4((v.x-camera.x)*2./span.x,-(row-camera.y*rowScale)*2./span.y,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+local=p.xz;cellCenter=instance.xy;v+=vec3(instance.x,height,instance.y);float row=v.z*rowScale-v.y*${viewHeight}+boardLift;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y*rowScale)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;in vec3 N,C;in vec2 local;flat in vec2 cellCenter;uniform bool shadow,neonTiles;uniform vec2 mapEdge;out vec4 frag;
 void main(){
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.32;frag=vec4(.10,.16,.13,a);return;}
@@ -135,12 +135,23 @@ void main(){
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const tile=[[.65,.87,.74],[.58,.78,.92],[.86,.68,.86]].map(color=>mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(Array(6).fill(color).flat())}));data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
   const looksByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera'),boardLift=gl.getUniformLocation(program,'boardLift'),mapEdge=gl.getUniformLocation(program,'mapEdge');
+  const fieldRatio=gl.getUniformLocation(program,'fieldRatio');
   function draw(m,items){if(!items.length)return;const count=items.length*stride;instances.fill(0,0,count);for(let i=0;i<items.length;i++)instances.set(items[i],i*stride);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances.subarray(0,count));gl.bindVertexArray(m.vao);if(m.index)gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,items.length);else gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,items.length);drawCalls++;triangles+=m.count/3*items.length;}
   function render(s,time,fx={}){if(disposed)return;const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,1.5);
    const canvasWidth=Math.max(1,Math.round(r.width*dpr)),canvasHeight=Math.max(1,Math.round(r.height*dpr));
    if(canvas.width!==canvasWidth||canvas.height!==canvasHeight){canvas.width=canvasWidth;canvas.height=canvasHeight;}
    const first=arena.id===0,camera=fx.camera??cameraFor(arena,s.body[0],fx.previousBody?.[0],fx.progress);
-   gl.viewport(0,0,canvasWidth,canvasHeight);const bg=first?[.114,.125,.235]:arena.width<=7?[.66,.86,.72]:arena.width<=10?[.57,.77,.9]:[.83,.65,.86];gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);gl.uniform2f(span,view.width,view.height);gl.uniform2f(cameraUniform,camera.x,camera.y);gl.uniform1f(rowScale,view.rowScale);gl.uniform1f(boardLift,view.lift);drawCalls=0;triangles=0;
+   const fieldHeight=Math.max(1,Math.round((first?(canvas.parentElement?.getBoundingClientRect().height??r.height):r.height)*dpr));
+   const hasHeadroom=fieldHeight<canvasHeight;
+   gl.viewport(0,0,canvasWidth,canvasHeight);
+   if(hasHeadroom){
+    gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,canvasWidth,fieldHeight);
+   }
+   const bg=first?[.114,.125,.235]:arena.width<=7?[.66,.86,.72]:arena.width<=10?[.57,.77,.9]:[.83,.65,.86];
+   gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);
+   gl.uniform2f(span,view.width,view.height);gl.uniform2f(cameraUniform,camera.x,camera.y);gl.uniform1f(rowScale,view.rowScale);gl.uniform1f(boardLift,view.lift);
+   gl.uniform1f(fieldRatio,Math.min(1,fieldHeight/canvasHeight));drawCalls=0;triangles=0;
    const centerX=(arena.width-1)/2,centerZ=(arena.height-1)/2,tiles=[];
    if(first)gl.uniform2f(mapEdge,centerX,centerZ);
    const column=centerX+camera.x-(view.width-1)/2,row=centerZ+camera.y-(view.height-1)/2;
@@ -179,7 +190,9 @@ void main(){
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(shadowUniform,true);
    draw(floor,shadows);
    gl.uniform1i(shadowUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
+   if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
    for(const [pose,items] of groups)draw(pose,items);
+   if(hasHeadroom)gl.enable(gl.SCISSOR_TEST);
    const onBoard=candies.map(()=>[]);
    for(const food of s.foods){
     if(!foodStarts.has(food))foodStarts.set(food,time);
@@ -188,6 +201,7 @@ void main(){
     onBoard[color].push([food.x-centerX,food.y-centerZ,Math.sin(age*2)*.28,1.04+.20*pulse,.015]);
    }
    onBoard.forEach((items,i)=>draw(candies[i],items));
+   if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
   }
   function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};

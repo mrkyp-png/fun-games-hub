@@ -2,8 +2,8 @@
  async function open(options={}){
   if(document.querySelector('.neon-snake'))return false;
   const en=Settings.get('lang')==='en',t=(ko,eng)=>en?eng:ko,host=document.createElement('section');host.className='neon-snake';host.setAttribute('aria-label','NEON SNAKE');
-  host.innerHTML='<div class="ns-machine"><header class="ns-top"><div class="ns-objective" hidden><span class="ns-candy-icon" aria-hidden="true"></span><span class="ns-remaining"></span></div><div class="ns-tools"><div class="ns-heart-badge" hidden><img alt=""><span></span></div><button class="ns-small ns-help" aria-label="Help">?</button><button class="ns-small ns-pause" aria-label="Pause">Ⅱ</button></div></header><div class="ns-field-space"><div class="ns-board"><div class="ns-playfield"><canvas></canvas><div class="ns-arrow" hidden>➜</div><div class="ns-notice" aria-live="polite"></div></div></div></div><div class="ns-controls"><div class="ns-dpad"></div><button type="button" class="ns-punch" disabled></button></div><div class="ns-footer">MOLE PANG · NEON SNAKE</div></div><div class="ns-overlay"><div class="ns-dialog"></div></div><div class="ppc-overlay ns-result-overlay" role="dialog" aria-modal="true" hidden><div class="ppc-dialog"></div></div>';
-  document.body.appendChild(host);const $=sel=>host.querySelector(sel),overlay=$('.ns-overlay'),resultOverlay=$('.ns-result-overlay'),dialog=$('.ns-dialog'),board=$('.ns-board'),field=$('.ns-playfield'),machine=$('.ns-machine'),topBar=$('.ns-top'),heartBadge=$('.ns-heart-badge'),canvas=$('canvas'),controls=$('.ns-dpad'),arrow=$('.ns-arrow'),notice=$('.ns-notice');let state=null,renderer=null,closed=false,raf=0,last=0,accum=0,clock=0,countdown=0,resultDelay=0,seenEvent=0,eatUntil=0,noticeUntil=0,baseline=0,recordShown=false,settled=null,renderedState='',returnHelp=null,pendingExit=null,inAction=false,screenToken=0,storageBlocked=false,ready=false,foodFloats=[];
+  host.innerHTML='<div class="ns-machine"><header class="ns-top"><div class="ns-objective" hidden><span class="ns-candy-icon" aria-hidden="true"></span><span class="ns-remaining"></span></div><div class="ns-tools"><div class="ns-heart-badge" hidden><img alt=""><span></span></div><button class="ns-small ns-help" aria-label="Help">?</button><button class="ns-small ns-pause" aria-label="Pause">Ⅱ</button></div></header><div class="ns-field-space"><div class="ns-board"><div class="ns-playfield"><canvas></canvas><div class="ns-playfield-fx"><div class="ns-arrow" hidden>➜</div><div class="ns-notice" aria-live="polite"></div></div></div></div></div><div class="ns-controls"><div class="ns-dpad"></div><button type="button" class="ns-punch" disabled></button></div><div class="ns-footer">MOLE PANG · NEON SNAKE</div></div><div class="ns-overlay"><div class="ns-dialog"></div></div><div class="ppc-overlay ns-result-overlay" role="dialog" aria-modal="true" hidden><div class="ppc-dialog"></div></div>';
+  document.body.appendChild(host);const $=sel=>host.querySelector(sel),overlay=$('.ns-overlay'),resultOverlay=$('.ns-result-overlay'),dialog=$('.ns-dialog'),board=$('.ns-board'),fieldFx=$('.ns-playfield-fx'),machine=$('.ns-machine'),topBar=$('.ns-top'),heartBadge=$('.ns-heart-badge'),canvas=$('canvas'),controls=$('.ns-dpad'),arrow=$('.ns-arrow'),notice=$('.ns-notice');let state=null,renderer=null,closed=false,raf=0,last=0,accum=0,clock=0,countdown=0,resultDelay=0,seenEvent=0,eatUntil=0,noticeUntil=0,baseline=0,recordShown=false,settled=null,renderedState='',returnHelp=null,pendingExit=null,inAction=false,screenToken=0,storageBlocked=false,ready=false,foodFloats=[];
   const assetController=new AbortController();
   const bgmTracks=['audio/bgm-home-1.mp3','audio/bgm-home-3.mp3','audio/bgm-game-1.mp3'].map(src=>({src,audio:new Audio()}));
   const countVoice=new Audio(),defeatBgm=new Audio();
@@ -18,6 +18,12 @@
   function syncMusic(){if(document.hidden||state?.state!=='countdown'||!Settings.get('sound'))countVoice.pause();if(active()&&Settings.get('music'))bgm.play().catch(()=>{});else bgm.pause();if(!document.hidden&&Settings.get('music')&&state?.state==='results'&&state.finalResult==='gameOver')defeatBgm.play().catch(()=>{});else defeatBgm.pause();if(audioContext){const silent=!Settings.get('sound')||document.hidden||!state||['paused','clearConfirm','clearChoice','tutorial'].includes(state.state);if(silent)audioContext.suspend().catch(()=>{});else audioContext.resume().catch(()=>{});}}
   const controlBar=$('.ns-controls'),punch=$('.ns-punch'),punchLabel=document.createElement('span');
   punchLabel.textContent=t('펀치','PUNCH');punch.appendChild(punchLabel);
+  const minimap=document.createElement('canvas');
+  minimap.className='ns-minimap';minimap.width=120;minimap.height=120;minimap.hidden=true;
+  minimap.setAttribute('role','img');
+  minimap.setAttribute('aria-label',t('별사탕 위치와 현재 화면 범위','Map of candies and the current view'));
+  const miniContext=minimap.getContext?.('2d');
+  topBar.appendChild(minimap);
   const ninePad=document.createElement('div');ninePad.className='ns-nine-pad';ninePad.hidden=true;
   machine.insertBefore(ninePad,controlBar);
   const unsub=Settings.onChange(syncMusic);
@@ -68,7 +74,23 @@
    host.classList.toggle('ns-round-one',first);board.style.setProperty('--ns-board-ratio',view.width/view.height);
    if(first)board.prepend(topBar);else machine.prepend(topBar);
    ninePad.hidden=!first;controlBar.hidden=first;
-   heartBadge.hidden=!first;
+   heartBadge.hidden=!first;$('.ns-help').hidden=first;minimap.hidden=!first||!miniContext;
+  }
+  function drawMinimap(arena,head,camera){
+   if(minimap.hidden)return;
+   const ctx=miniContext,cell=minimap.width/arena.width;
+   ctx.fillStyle='#10182f';
+   ctx.fillRect(0,0,minimap.width,minimap.height);
+   const left=(arena.width-arena.visibleColumns)/2+camera.x;
+   const top=(arena.height-arena.visibleRows)/2+camera.y;
+   ctx.strokeStyle='#77a9ef';ctx.lineWidth=2;
+   ctx.strokeRect(left*cell+1,top*cell+1,arena.visibleColumns*cell-2,arena.visibleRows*cell-2);
+   for(const food of state.foods){
+    ctx.fillStyle=food.kind==='golden'?'#ffda62':'#8af5ef';
+    ctx.beginPath();ctx.arc((food.x+.5)*cell,(food.y+.5)*cell,cell*.36,0,Math.PI*2);ctx.fill();
+   }
+   ctx.fillStyle='#fff';
+   ctx.fillRect(head.x*cell+1,head.y*cell+1,cell-2,cell-2);
   }
   function updatePlayUi(){
    if(!state)return;
@@ -147,7 +169,7 @@
    updatePlayUi();
   }
   function transition(){if(!state||renderedState===state.state)return;renderedState=state.state;if(state.finalResult&&!settled){try{settleResult();}catch(e){error(e,()=>{renderedState='';transition();});return;}}if(state.state==='clearChoice')choice();else if(state.state==='paused')pauseMenu();else if(state.state==='collisionAnimation'){hide();resultDelay=.7;fx('collision');syncMusic();}else if(state.state==='perfectClear'){hide();resultDelay=1.5;fx('perfect');syncMusic();}else if(state.state==='stageClear')results();}
-  function events(){if(!state)return;for(const e of state.events){if(e.serial<=seenEvent)continue;seenEvent=e.serial;if(e.type==='eat'){eatUntil=clock+.55;fx(e.kind==='golden'?'golden':'eat');const el=document.createElement('span');el.className='ns-float';if(e.prize){const icon=document.createElement('img');icon.src=icons[e.prize];icon.alt='';el.classList.add('ns-pickup-float');el.textContent='+1';el.prepend(icon);}else el.textContent='+'+e.points;field.appendChild(el);foodFloats.push({el,start:clock,x:e.x,y:e.y});}}if(!recordShown&&state.score>baseline){recordShown=true;notify('NEW RECORD!');}updatePlayUi();}
+  function events(){if(!state)return;for(const e of state.events){if(e.serial<=seenEvent)continue;seenEvent=e.serial;if(e.type==='eat'){eatUntil=clock+.55;fx(e.kind==='golden'?'golden':'eat');const el=document.createElement('span');el.className='ns-float';if(e.prize){const icon=document.createElement('img');icon.src=icons[e.prize];icon.alt='';el.classList.add('ns-pickup-float');el.textContent='+1';el.prepend(icon);}else el.textContent='+'+e.points;fieldFx.appendChild(el);foodFloats.push({el,start:clock,x:e.x,y:e.y});}}if(!recordShown&&state.score>baseline){recordShown=true;notify('NEW RECORD!');}updatePlayUi();}
   function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;
    if(state?.state==='countdown'){countdown+=dt;if(countdown<countEnd)showCount();else{hide();C.go(state);accum=0;renderedState='playing';updatePlayUi();syncMusic();}}
    else if(state?.state==='playing'){
@@ -167,6 +189,7 @@
     const progress=motion&&!state.finalResult&&state.state!=='clearChoice'?Math.min(1,motion.elapsed/motion.duration):1;
     const arena=C.ARENAS[state.arenaId],head=state.body[0];
     const camera=MG.NeonSnakeRenderer.cameraFor(arena,head,motion?.previousBody[0],progress);
+    drawMinimap(arena,head,camera);
     if(!arrow.hidden){const direction=C.DIR[state.queued||state.direction];positionAtCell(arrow,head.x+direction.x,head.y+direction.y,arena,camera);}
     for(const item of foodFloats)positionAtCell(item.el,item.x,item.y,arena,camera);
     renderer.render(state,clock,{eatUntil,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
