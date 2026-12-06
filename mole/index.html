@@ -52,7 +52,7 @@
 <link rel="stylesheet" href="clay-round1-local.css?v=2008-G">
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=1910-G">
-<link rel="stylesheet" href="neon-snake.css?v=2011-G">
+<link rel="stylesheet" href="neon-snake.css?v=2012-G">
 <link rel="stylesheet" href="pang-cannon.css?v=1989-G">
 <link rel="stylesheet" href="rhythm-buttons-v1568.css?v=1910-G">
 <link rel="stylesheet" href="rhythm-type-lighting-v1569.css?v=1910-G">
@@ -844,7 +844,7 @@
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2011 G</div>
+        <div id="build-tag" aria-hidden="true">V 2012 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1114,7 +1114,7 @@ try {
   }
 } catch (_) {}
 </script>
-<script src="js/mole-appearances.js?v=1910-G"></script>
+<script src="js/mole-appearances.js?v=2012-G"></script>
 <script src="js/rhythm-beach-stunts.js?v=1910-G"></script>
 <script src="js/rhythm-beach-moles.js?v=1910-G"></script>
 <script src="js/rhythm-dance-beats.js?v=1910-G"></script>
@@ -1138,7 +1138,7 @@ try {
 <script src="js/home3d-layout.js?v=2011-G"></script>
 <script src="js/home3d-state.js?v=1939-G"></script>
 <script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
-<script src="js/home3d-renderer.js?v=1974-G"></script>
+<script src="js/home3d-renderer.js?v=2012-G"></script>
 <script src="js/home3d-ui.js?v=1974-G"></script>
 <script src="js/home3d-signs.js?v=2011-G"></script>
 <script src="js/home3d-intro.js?v=1910-G"></script>
@@ -1151,11 +1151,11 @@ try {
 <script src="js/golden-rewards.js?v=1910-G"></script>
 <script src="js/guide-actors.js?v=1910-G"></script>
 <script src="js/game-guide.js?v=1910-G"></script>
-<script src="js/neon-snake-core.js?v=2011-G"></script>
+<script src="js/neon-snake-core.js?v=2012-G"></script>
 <script src="js/neon-snake-input.js?v=1910-G"></script>
 <script src="js/neon-snake-store.js?v=2009-G"></script>
 <script src="js/neon-snake-renderer.js?v=2011-G"></script>
-<script src="js/neon-snake.js?v=2011-G"></script>
+<script src="js/neon-snake.js?v=2012-G"></script>
 <script src="js/pang-cannon-themes.js"></script><script src="js/pang-cannon-config.js?v=1974-G"></script>
 <script src="js/pang-cannon-physics.js?v=1974-G"></script>
 <script src="js/pang-cannon-beach.js?v=1974-G"></script><script src="js/pang-cannon-view-math.js?v=1974-G"></script>
@@ -1377,7 +1377,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2011-G';
+            var latest = 'v=2012-G';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1404,7 +1404,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2011-G').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2012-G').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {

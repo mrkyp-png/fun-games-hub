@@ -5,7 +5,6 @@
   return Object.freeze({id,width,height,visibleColumns:7,visibleRows:7,total,stepMs:500-id*30,candyGoal:20+id*5});
  }));
  const DIR=Object.freeze({up:{x:0,y:-1},right:{x:1,y:0},down:{x:0,y:1},left:{x:-1,y:0}}),opposite={up:'down',down:'up',left:'right',right:'left'};
- const comboWindow=5;
  const same=(a,b)=>a.x===b.x&&a.y===b.y,copy=p=>({x:p.x,y:p.y}),valid=(p,arena)=>p.x>=0&&p.y>=0&&p.x<arena.width&&p.y<arena.height;
  function candy(cell,index,arenaId){
   if((index+1)%6===0)return {...cell,kind:'golden'};
@@ -17,7 +16,7 @@
   const a=ARENAS[id];if(!a)throw Error('Unknown arena');
   const x=Math.floor(a.width/2),y=Math.floor(a.height/2);
   const s={playId,arenaId:id,state:'countdown',body:[{x,y}],facing:['right'],direction:'right',queued:null,startReserved:false,initialCountdown:true,score:0,foods:[],collected:0,loot:{coin:0,heart:0,ticket:0},pendingGrowth:0,choiceShown:false,perfectChallenge:false,finalResult:null,settlementComplete:false,tick:0,eventSerial:0,events:[]};
-  s.combo=0;s.bestCombo=0;s.lastCandyTick=null;
+  s.combo=0;
   const cells=emptyCells(s);
   for(let i=0;i<a.candyGoal;i++){
    const [cell]=cells.splice(randomIndex(cells,random),1);
@@ -61,10 +60,9 @@
   if(food){
    const points=food.kind==='golden'?50:10;
    if(prize)s.loot[prize]++;
-   s.combo++;s.bestCombo=Math.max(s.bestCombo,s.combo);s.lastCandyTick=s.tick;
+   s.combo++;
    s.score+=points;s.collected++;s.foods.splice(foodIndex,1);event(s,'eat',{kind:food.kind,points,prize,x:next.x,y:next.y});
   }
-  else if(s.combo&&s.tick-s.lastCandyTick>=comboWindow)s.combo=0;
   s.pendingGrowth=Math.max(0,Math.min(a.total-s.body.length,s.pendingGrowth+gain-(growing?1:0)));
   if(s.body.length===a.total){s.pendingGrowth=0;finish(s,'perfectClear');return true;}
   if(s.collected>=a.candyGoal&&!s.choiceShown){s.choiceShown=true;s.state='clearChoice';event(s,'clearChoice');}
@@ -79,10 +77,6 @@
  function rewardCoins(score,result,loot){return (loot?loot.coin:Math.floor(score/10))*({gameOver:1,stageClear:2,perfectClear:5,forfeit:0}[result]);}
  function coins(s,result=s.finalResult){return result?rewardCoins(s.score,result,s.arenaId===0?s.loot:null):0;}
  function finalScore(s){return s.score+Math.max(0,s.body.length-1)*10;}
- function comboTimeFraction(s,stepProgress){
-  if(!s?.combo)return 0;
-  return Math.max(0,1-(s.tick-s.lastCandyTick+stepProgress)/comboWindow);
- }
- const api={ARENAS,DIR,opposite,createState,reserve,startSafe,emptyCells,go,tick,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,comboTimeFraction,rewardCoins};
+ const api={ARENAS,DIR,opposite,createState,reserve,startSafe,emptyCells,go,tick,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;root.MoleGame=root.MoleGame||{};root.MoleGame.NeonSnakeCore=api;
 })(typeof window!=='undefined'?window:globalThis);

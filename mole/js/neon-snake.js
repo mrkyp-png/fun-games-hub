@@ -46,9 +46,6 @@
   }
   const arrows={up:'↑',left:'←',right:'→',down:'↓'};
   const keypadStats={};
-  const comboTrack=document.createElement('span'),comboFill=document.createElement('span');
-  comboTrack.className='ns-combo-track';comboTrack.setAttribute('aria-hidden','true');
-  comboFill.className='ns-combo-fill';comboTrack.append(comboFill);
   const nineKeys=[
    {stat:'score'},{direction:'up'},{stat:'combo'},
    {direction:'left'},{label:t('타격','HIT'),action:'hit'},{direction:'right'},
@@ -65,7 +62,6 @@
      title.className='ns-key-stat-label';title.textContent=stat.toUpperCase();
      value.className='ns-key-stat-value';value.textContent='0';
      button.querySelector('.lane-num').append(title,value);
-     if(stat==='combo')button.querySelector('.lane-num').append(comboTrack);
      keypadStats[stat]=value;
     }else if(action){
      button.dataset.action=action;
@@ -157,7 +153,7 @@
    dialog.textContent=step===3?'GO!':String(3-step);
    void dialog.offsetWidth;dialog.classList.add('pop');
   }
-  function start(id){
+  function start(id,previousCombo=0){
    if(!ready)return;
    const next=S.start(id),needsTutorial=!S.load().tutorial,hearts=MG.Economy.getHearts();
    if(!hearts||!MG.Economy.spendHeart()){
@@ -168,6 +164,7 @@
     return;
    }
    hideResult();defeatBgm.pause();defeatBgm.currentTime=0;
+   next.combo=previousCombo;
    state=next;heartBase=hearts-1;minimap.hidden=!miniContext;motion=null;camera=null;tailJoin=null;
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
    clearPickupFx();notice.textContent='';
@@ -179,7 +176,7 @@
    storageBlocked=false;state=null;settled=null;syncMusic();arrow.hidden=true;objective.hidden=true;moleCount.hidden=true;pauseButton.disabled=true;minimap.hidden=true;
    updateHeartBadge(MG.Economy.getHearts());
    keypadStats.score.textContent=keypadStats.combo.textContent='0';
-   comboFill.style.transform='scaleX(0)';clearPickupFx();
+   clearPickupFx();
   }
   function clearPickupFx(){foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();}
   async function claimEntryHeart(){
@@ -230,7 +227,7 @@
   function finishGoal(destination){
    if(state.state==='clearChoice')C.choose(state,false);
    try{settleResult();}catch(e){error(e,()=>finishGoal(destination));return;}
-   if(destination==='next')start(state.arenaId+1);else close();
+   if(destination==='next')start(state.arenaId+1,state.combo);else close();
   }
   function choice(){
    renderedState='clearChoice';
@@ -248,7 +245,7 @@
    const values=[
     [t('최종 점수','Final score'),C.finalScore(state).toLocaleString()],
     [t('획득 코인','Coins earned'),'+'+settled.coins.toLocaleString()],
-    [t('최고 콤보','Best combo'),state.bestCombo],
+    [t('최고 콤보','Best combo'),state.combo],
     [t('최종 두더지 수','Final mole count'),state.body.length]
    ];
    for(const [label,value] of values){
@@ -267,7 +264,7 @@
    const id=state.arenaId,win=state.finalResult!=='gameOver';
    const title=state.finalResult==='perfectClear'?t('완벽 클리어','PERFECT CLEAR'):win?t('성공','SUCCESS'):t('실패','FAIL');
    const next=win&&settled.records.arenas[id+1]?.unlocked;
-   const buttons=[[next?t('다음 라운드','Next round'):t('다시하기','Retry'),()=>start(next?id+1:id)],[t('광장 복귀','Back to plaza'),close]];
+   const buttons=[[next?t('다음 라운드','Next round'):t('다시하기','Retry'),()=>start(next?id+1:id,next?state.combo:0)],[t('광장 복귀','Back to plaza'),close]];
    if(state.perfectChallenge)showRecordResult(buttons);
    else showSharedResult({title,score:C.finalScore(state),coins:settled.coins,win,buttons});
    if(settled.unlocked>=0)fx('unlock');
@@ -335,9 +332,6 @@
    if(state&&renderer){
     const progress=motion&&!state.finalResult&&state.state!=='clearChoice'?Math.min(1,motion.elapsed/motion.duration):1;
     const arena=C.ARENAS[state.arenaId],head=state.body[0];
-    const comboFraction=C.comboTimeFraction(state,accum*1000/arena.stepMs);
-    comboFill.style.transform='scaleX('+comboFraction+')';
-    comboFill.classList.toggle('is-expiring',comboFraction<=.25);
     camera=MG.NeonSnakeRenderer.followCamera(arena,head,motion?.previousBody[0]??head,progress,camera,state.state==='playing'?dt:0);
     drawMinimap(arena,head,camera);
     if(!arrow.hidden){const direction=C.DIR[state.queued||state.direction];positionAtCell(arrow,head.x+direction.x,head.y+direction.y,arena,camera);}
