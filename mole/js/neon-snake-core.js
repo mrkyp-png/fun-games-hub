@@ -1,9 +1,8 @@
 /* NEON SNAKE v1.1: deterministic grid rules; no DOM, renderer or economy. */
 (function(root){'use strict';
  const ARENAS=Object.freeze(Array.from({length:8},(_,id)=>{
-  const width=id===0?15:id+5,height=id===0?15:width+3,total=width*height;
-  const visibleColumns=id===0?7:width,visibleRows=id===0?7:height;
-  return Object.freeze({id,width,height,visibleColumns,visibleRows,total,stepMs:500-id*30,candyGoal:10+id*5});
+  const width=15+id,height=width,total=width*height;
+  return Object.freeze({id,width,height,visibleColumns:7,visibleRows:7,total,stepMs:500-id*30,candyGoal:id===0?20:10+id*5});
  }));
  const DIR=Object.freeze({up:{x:0,y:-1},right:{x:1,y:0},down:{x:0,y:1},left:{x:-1,y:0}}),opposite={up:'down',down:'up',left:'right',right:'left'};
  const same=(a,b)=>a.x===b.x&&a.y===b.y,copy=p=>({x:p.x,y:p.y}),valid=(p,arena)=>p.x>=0&&p.y>=0&&p.x<arena.width&&p.y<arena.height;

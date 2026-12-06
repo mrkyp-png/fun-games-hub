@@ -1,9 +1,9 @@
 (function(root){'use strict';const MG=root.MoleGame,C=MG.NeonSnakeCore,S=MG.NeonSnakeStore,Settings=root.FGH.Settings;
  async function open(options={}){
   if(document.querySelector('.neon-snake'))return false;
-  const en=Settings.get('lang')==='en',t=(ko,eng)=>en?eng:ko,host=document.createElement('section');host.className='neon-snake';host.setAttribute('aria-label','NEON SNAKE');
-  host.innerHTML='<div class="ns-machine"><header class="ns-top"><div class="ns-objective" hidden><span class="ns-candy-icon" aria-hidden="true"></span><span class="ns-remaining"></span></div><div class="ns-tools"><div class="ns-heart-badge" hidden><img alt=""><span></span></div><button class="ns-small ns-help" aria-label="Help">?</button><button class="ns-small ns-pause" aria-label="Pause">Ⅱ</button></div></header><div class="ns-field-space"><div class="ns-board"><div class="ns-playfield"><canvas></canvas><div class="ns-playfield-fx"><div class="ns-arrow" hidden>➜</div><div class="ns-notice" aria-live="polite"></div></div></div></div></div><div class="ns-controls"><div class="ns-dpad"></div><button type="button" class="ns-punch" disabled></button></div><div class="ns-footer">MOLE PANG · NEON SNAKE</div></div><div class="ns-overlay"><div class="ns-dialog"></div></div><div class="ppc-overlay ns-result-overlay" role="dialog" aria-modal="true" hidden><div class="ppc-dialog"></div></div>';
-  document.body.appendChild(host);const $=sel=>host.querySelector(sel),overlay=$('.ns-overlay'),resultOverlay=$('.ns-result-overlay'),dialog=$('.ns-dialog'),board=$('.ns-board'),fieldFx=$('.ns-playfield-fx'),machine=$('.ns-machine'),topBar=$('.ns-top'),heartBadge=$('.ns-heart-badge'),canvas=$('canvas'),controls=$('.ns-dpad'),arrow=$('.ns-arrow'),notice=$('.ns-notice');let state=null,renderer=null,closed=false,raf=0,last=0,accum=0,clock=0,countdown=0,resultDelay=0,seenEvent=0,eatUntil=0,noticeUntil=0,baseline=0,recordShown=false,settled=null,renderedState='',returnHelp=null,pendingExit=null,inAction=false,screenToken=0,storageBlocked=false,ready=false,foodFloats=[];
+  const en=Settings.get('lang')==='en',t=(ko,eng)=>en?eng:ko,host=document.createElement('section');host.className='neon-snake ns-board-layout';host.setAttribute('aria-label','NEON SNAKE');
+  host.innerHTML="<div class=\"ns-machine\"><div class=\"ns-field-space\"><div class=\"ns-board\"><header class=\"ns-top\"><div class=\"ns-status-row\"><div class=\"ns-heart-badge\"><img alt=\"\"><span></span></div><div class=\"ns-objective\" hidden><span class=\"ns-candy-icon\" aria-hidden=\"true\"></span><span class=\"ns-remaining\"></span></div><button type=\"button\" class=\"ns-pause rb-pause-button rb-pause-button--a\" aria-label=\"Pause\"><span class=\"rb-pause-face\" aria-hidden=\"true\">II</span></button></div></header><div class=\"ns-playfield\"><canvas></canvas><div class=\"ns-playfield-fx\"><div class=\"ns-arrow\" hidden>➜</div><div class=\"ns-notice\" aria-live=\"polite\"></div></div></div></div></div><div class=\"ns-nine-pad\"></div></div><div class=\"ns-overlay\"><div class=\"ns-dialog\"></div></div><div class=\"ppc-overlay ns-result-overlay\" role=\"dialog\" aria-modal=\"true\" hidden><div class=\"ppc-dialog\"></div></div>";
+  document.body.appendChild(host);const $=sel=>host.querySelector(sel),overlay=$('.ns-overlay'),resultOverlay=$('.ns-result-overlay'),dialog=$('.ns-dialog'),fieldFx=$('.ns-playfield-fx'),machine=$('.ns-machine'),topBar=$('.ns-top'),heartBadge=$('.ns-heart-badge'),canvas=$('.ns-playfield canvas'),ninePad=$('.ns-nine-pad'),arrow=$('.ns-arrow'),notice=$('.ns-notice');let state=null,renderer=null,closed=false,raf=0,last=0,accum=0,clock=0,countdown=0,resultDelay=0,seenEvent=0,eatUntil=0,noticeUntil=0,baseline=0,recordShown=false,settled=null,renderedState='',returnHelp=null,pendingExit=null,inAction=false,screenToken=0,storageBlocked=false,ready=false,foodFloats=[];
   const assetController=new AbortController();
   const bgmTracks=['audio/bgm-home-1.mp3','audio/bgm-home-3.mp3','audio/bgm-game-1.mp3'].map(src=>({src,audio:new Audio()}));
   const countVoice=new Audio(),defeatBgm=new Audio();
@@ -13,23 +13,15 @@
   const countStep=.65,countGo=3*countStep,countEnd=countGo+.36;
   let countShown=-1;
   let motion=null,heartBase=0;
-  const icons=MG.NeonSnakeRenderer.rewardIcons;
+  const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
   function active(){return !document.hidden&&(state?.state==='playing'||state?.state==='clearChoice'||state?.state==='perfectClear'||state?.state==='results'&&state.finalResult!=='gameOver');}
   function syncMusic(){if(document.hidden||state?.state!=='countdown'||!Settings.get('sound'))countVoice.pause();if(active()&&Settings.get('music'))bgm.play().catch(()=>{});else bgm.pause();if(!document.hidden&&Settings.get('music')&&state?.state==='results'&&state.finalResult==='gameOver')defeatBgm.play().catch(()=>{});else defeatBgm.pause();if(audioContext){const silent=!Settings.get('sound')||document.hidden||!state||['paused','clearConfirm','clearChoice','tutorial'].includes(state.state);if(silent)audioContext.suspend().catch(()=>{});else audioContext.resume().catch(()=>{});}}
-  const controlBar=$('.ns-controls'),punch=$('.ns-punch'),punchLabel=document.createElement('span');
-  punchLabel.textContent=t('펀치','PUNCH');punch.appendChild(punchLabel);
-  const statusRow=document.createElement('div'),topTools=$('.ns-tools'),objective=$('.ns-objective'),pauseButton=$('.ns-pause');
-  statusRow.className='ns-status-row';statusRow.hidden=true;topBar.prepend(statusRow);
-  const pauseFace=document.createElement('span');
-  pauseFace.setAttribute('aria-hidden','true');pauseButton.replaceChildren(pauseFace);
   const minimap=document.createElement('canvas');
   minimap.className='ns-minimap';minimap.width=240;minimap.height=240;minimap.hidden=true;
   minimap.setAttribute('role','img');
   minimap.setAttribute('aria-label',t('별사탕 위치와 현재 화면 범위','Map of candies and the current view'));
   const miniContext=minimap.getContext?.('2d');
   topBar.appendChild(minimap);
-  const ninePad=document.createElement('div');ninePad.className='ns-nine-pad';ninePad.hidden=true;
-  machine.insertBefore(ninePad,controlBar);
   const unsub=Settings.onChange(syncMusic);
   function unlockAudio(){if(!Settings.get('sound'))return;try{audioContext=audioContext||new(root.AudioContext||root.webkitAudioContext)();audioContext.resume().catch(()=>{});}catch(e){/* Audio is optional. */}}
   function fx(type){const patterns={direction:8,eat:15,golden:30,collision:[22,45,35],perfect:[35,65,35],unlock:25};Settings.vibrate(patterns[type]||12);if(!Settings.get('sound'))return;try{audioContext=audioContext||new(root.AudioContext||root.webkitAudioContext)();audioContext.resume().catch(()=>{});const osc=audioContext.createOscillator(),gain=audioContext.createGain(),now=audioContext.currentTime,f={direction:460,eat:650,golden:990,collision:130,perfect:1150,unlock:880}[type]||600;osc.frequency.setValueAtTime(f,now);osc.frequency.exponentialRampToValueAtTime(type==='collision'?65:f*1.35,now+.09);gain.gain.setValueAtTime(.05,now);gain.gain.exponentialRampToValueAtTime(.001,now+.13);osc.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+.14);}catch(e){/* Audio unavailable; rules continue. */}}
@@ -45,10 +37,6 @@
    for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>down.delete(e.pointerId));
   }
   const arrows={up:'↑',left:'←',right:'→',down:'↓'};
-  for(const [direction,symbol] of Object.entries(arrows)){
-   const button=document.createElement('button');button.className='ns-direction';button.innerHTML='<span>'+symbol+'</span>';
-   bindDirection(button,direction);controls.appendChild(button);
-  }
   const nineKeys=[
    {},{direction:'up'}, {},
    {direction:'left'},{label:t('타격','HIT'),action:'hit'},{direction:'right'},
@@ -73,22 +61,6 @@
   function error(err,retry){storageBlocked=!!state?.finalResult;console.error('NEON SNAKE',err);show(t('저장 또는 불러오기를 완료하지 못했어요','Could not save or load'),t('진행 상태를 유지했습니다. 다시 시도해 주세요.','Your current session is preserved. Please retry.'),[[t('다시 시도','Retry'),retry||selection],[t('광장 복귀','Back to plaza'),close,true]]);}
   function notify(text,seconds=1.5){notice.textContent=text;noticeUntil=clock+seconds;}
   function positionAtCell(element,x,y,arena,camera){const [left,top]=MG.NeonSnakeRenderer.projectCell(x,y,arena,camera);element.style.left=left*100+'%';element.style.top=top*100+'%';}
-  function setBoardShape(arena){
-   const view=MG.NeonSnakeRenderer.viewport(arena),first=arena.id===0;
-   host.classList.toggle('ns-round-one',first);board.style.setProperty('--ns-board-ratio',view.width/view.height);
-   if(first){
-    board.prepend(topBar);statusRow.append(heartBadge,objective,pauseButton);
-   }else{
-    machine.prepend(topBar);topBar.insertBefore(objective,statusRow);topTools.prepend(heartBadge);topTools.appendChild(pauseButton);
-   }
-   statusRow.hidden=!first;
-   pauseButton.classList.toggle('ns-small',!first);
-   pauseButton.classList.toggle('rb-pause-button',first);
-   pauseButton.classList.toggle('rb-pause-button--a',first);
-   pauseFace.classList.toggle('rb-pause-face',first);pauseFace.textContent=first?'II':'Ⅱ';
-   ninePad.hidden=!first;controlBar.hidden=first;
-   heartBadge.hidden=!first;$('.ns-help').hidden=first;minimap.hidden=!first||!miniContext;
-  }
   function drawMinimap(arena,head,camera){
    if(minimap.hidden)return;
    const ctx=miniContext,cell=minimap.width/arena.width,inset=cell/8;
@@ -109,10 +81,9 @@
    if(!state)return;
    const arena=C.ARENAS[state.arenaId],remaining=Math.max(0,arena.candyGoal-state.collected);
    objective.hidden=false;objective.setAttribute('aria-label',t('남은 별사탕 '+remaining+'개',remaining+' star candies left'));
-   if(arena.id===0){const hearts=heartBase+(settled?0:state.loot.heart);$('.ns-heart-badge span').textContent=MG.Economy.formatK(hearts);heartBadge.setAttribute('aria-label',t('하트 '+hearts+'개',hearts+' hearts'));}
-   $('.ns-remaining').textContent=arena.id===0?String(remaining):t(remaining+'개',String(remaining));
-   board.dataset.theme=arena.id===0||arena.width<=7?'mint':arena.width<=10?'blue':'pink';
-   for(const b of (arena.id===0?ninePad:controls).children)b.classList.toggle('is-queued',state.queued===b.dataset.direction);
+   const hearts=heartBase+(settled?0:state.loot.heart);$('.ns-heart-badge span').textContent=MG.Economy.formatK(hearts);heartBadge.setAttribute('aria-label',t('하트 '+hearts+'개',hearts+' hearts'));
+   $('.ns-remaining').textContent=String(remaining);
+   for(const b of ninePad.children)b.classList.toggle('is-queued',state.queued===b.dataset.direction);
    arrow.hidden=!(state.state==='countdown'&&state.initialCountdown);
    if(!arrow.hidden){const d=state.queued||state.direction;arrow.style.rotate=({right:0,down:90,left:180,up:-90}[d])+'deg';}
   }
@@ -131,9 +102,9 @@
    dialog.textContent=step===3?'GO!':String(3-step);
    void dialog.offsetWidth;dialog.classList.add('pop');
   }
-  function start(id){if(!ready)return;hideResult();defeatBgm.pause();defeatBgm.currentTime=0;state=S.start(id);if(id===0)heartBase=MG.Economy.getHearts();setBoardShape(C.ARENAS[id]);motion=null;storageBlocked=false;$('.ns-pause').disabled=false;settled=null;baseline=S.load().arenas[id].best;recordShown=false;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;foodFloats.forEach(x=>x.el.remove());foodFloats=[];notice.textContent='';bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;if(!S.load().tutorial)tutorial(true);else startCountdown();updatePlayUi();}
+  function start(id){if(!ready)return;hideResult();defeatBgm.pause();defeatBgm.currentTime=0;state=S.start(id);heartBase=MG.Economy.getHearts();minimap.hidden=!miniContext;motion=null;storageBlocked=false;$('.ns-pause').disabled=false;settled=null;baseline=S.load().arenas[id].best;recordShown=false;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;foodFloats.forEach(x=>x.el.remove());foodFloats=[];notice.textContent='';bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;if(!S.load().tutorial)tutorial(true);else startCountdown();updatePlayUi();}
   function selection(){
-   storageBlocked=false;state=null;settled=null;syncMusic();arrow.hidden=true;$('.ns-objective').hidden=true;$('.ns-pause').disabled=true;
+   storageBlocked=false;state=null;settled=null;syncMusic();arrow.hidden=true;objective.hidden=true;pauseButton.disabled=true;minimap.hidden=true;
    const records=S.load(),grid=document.createElement('div');grid.className='ns-arenas';
    for(const arena of C.ARENAS){
     const record=records.arenas[arena.id],button=document.createElement('button');button.className='ns-arena';button.disabled=!record.unlocked;
@@ -210,7 +181,7 @@
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}
   function close(){if(closed)return;closed=true;assetController.abort();cancelAnimationFrame(raf);renderer?.dispose();if(!renderer)canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();for(const {audio} of audioAssets){audio.pause();audio.removeAttribute('src');audio.load();}audioContext?.close().catch(()=>{});unsub();document.removeEventListener('visibilitychange',background);root.removeEventListener('pagehide',pause);host.remove();options.onClose?.();}
-  $('.ns-pause').addEventListener('click',pause);$('.ns-help').addEventListener('click',()=>{if(!ready)return;if(!state){tutorial(false);return;}if(state.state==='playing'||state.state==='countdown'){pause();tutorial(false);}else if(state.state==='paused')tutorial(false);});document.addEventListener('visibilitychange',background);root.addEventListener('pagehide',pause);
+  pauseButton.addEventListener('click',pause);document.addEventListener('visibilitychange',background);root.addEventListener('pagehide',pause);
   const loading=document.createElement('div');loading.className='ppc-overlay ns-entry-loading';
   loading.setAttribute('role','status');
   const loadingPanel=document.createElement('div');loadingPanel.className='ppc-dialog ppc-dialog--loading';
@@ -244,7 +215,7 @@
     renderer??=await MG.NeonSnakeRenderer.create(canvas,()=>{pause();notify(t('화면 연결이 끊겼어요. 광장으로 돌아간 후 다시 입장해 주세요.','Graphics connection lost. Re-enter from the plaza.'),60);},assetController.signal);
     if(closed){renderer.dispose();return;}
     $('.ns-heart-badge img').src=icons.heart;
-    setBoardShape(C.ARENAS[0]);renderer.render(C.createState(0),0);
+    renderer.render(C.createState(0),0);
     await media;
     if(closed)return;
     ready=true;machine.classList.remove('ns-preparing');loading.hidden=true;

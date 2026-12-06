@@ -40,7 +40,7 @@
 @media(prefers-reduced-motion:reduce) { .clay-hole-shadow { animation:none; } }
 
 /* V1592: paired squares at 95% of their viewport fit; floating HUD. */
-#game-screen.clay-round-one:not(.is-start),.neon-snake.ns-round-one {
+#game-screen.clay-round-one:not(.is-start),.neon-snake.ns-board-layout {
   --clay-cross-length:100dvw; --clay-main-length:100dvh;
   --clay-pad-size:calc(min(var(--clay-cross-length) - 4px,(var(--clay-main-length) - 10px) / 2) * .95);
   --clay-cross-margin:calc((var(--clay-cross-length) - var(--clay-pad-size)) / 2);
@@ -53,7 +53,7 @@
   --cell-radius:6px; --cell-line:1px; --cell-bezel:2px; --cell-stroke:#565960;
 }
 @media(orientation:landscape) {
-  #game-screen.clay-round-one:not(.is-start),.neon-snake.ns-round-one {
+  #game-screen.clay-round-one:not(.is-start),.neon-snake.ns-board-layout {
     --clay-cross-length:100dvh; --clay-main-length:100dvw;
   }
 }

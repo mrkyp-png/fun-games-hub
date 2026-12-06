@@ -1,7 +1,7 @@
 /* The plaza rig's full-body poses are shared by instanced walkers. */
 (function(root){'use strict';const MG=root.MoleGame;
  const angle={up:Math.PI,right:Math.PI/2,down:0,left:-Math.PI/2};
- const groundDepth=.72,viewHeight=Math.sqrt(1-groundDepth**2),boardOffset=.37,sideMargin=.05,characterScale=.74*1.5;
+ const groundDepth=.72,viewHeight=Math.sqrt(1-groundDepth**2),characterScale=.74*1.5;
  const rewardIcons={coin:'assets/shop-ui-v1452/coin-option-06-bright20.png',heart:'assets/home2/ic-heart.png',ticket:'assets/ui-approved-v1476/ticket-single.webp'};
  const candyPalettes=[
   [[.66,.055,.19],[.96,.15,.34],[1,.34,.53]],
@@ -15,16 +15,15 @@
  const clothingColors=[[.13,.60,.46],[.78,.15,.31],[.20,.45,.83],[.68,.36,.12],[.48,.25,.73],[.46,.65,.14]];
  const stride=11;
  const stillCamera=Object.freeze({x:0,y:0});
- function viewport(arena){
-  if(arena.id===0)return {width:arena.visibleColumns,height:arena.visibleRows,rowScale:1,lift:0};
-  return {width:arena.visibleColumns+2*sideMargin,height:arena.visibleRows*groundDepth+.74,rowScale:groundDepth,lift:boardOffset};
- }
+ function viewport(arena){return {width:arena.visibleColumns,height:arena.visibleRows};}
  function cameraAxis(position,mapSize,visibleSize){
-  const fromCenter=position+.5-mapSize/2,limit=(mapSize-visibleSize)/2;
-  return Math.sign(fromCenter)*Math.min(limit,Math.round(Math.abs(fromCenter)*.5));
+  const center=Math.floor(mapSize/2),distance=position-center;
+  const target=center-Math.floor(visibleSize/2)+Math.sign(distance)*Math.round(Math.abs(distance)*.5);
+  const leadingVisible=Math.min(position-1,Math.max(position-visibleSize+2,target));
+  const start=Math.max(0,Math.min(mapSize-visibleSize,leadingVisible));
+  return start-(mapSize-visibleSize)/2;
  }
  function cameraFor(arena,head,previous=head,progress=1){
-  if(arena.id!==0)return stillCamera;
   const blend=progress*progress*(3-2*progress);
   const fromX=cameraAxis(previous.x,arena.width,arena.visibleColumns);
   const fromY=cameraAxis(previous.y,arena.height,arena.visibleRows);
@@ -35,7 +34,7 @@
    y:fromY+(toY-fromY)*blend
   };
  }
- function projectCell(x,y,arena,camera=stillCamera){const view=viewport(arena);return [.5+(x+.5-arena.width/2-camera.x)/view.width,.5+((y+.5-arena.height/2-camera.y)*view.rowScale+view.lift)/view.height];}
+ function projectCell(x,y,arena,camera=stillCamera){const view=viewport(arena);return [.5+(x+.5-arena.width/2-camera.x)/view.width,.5+(y+.5-arena.height/2-camera.y)/view.height];}
  function prepareRewardIcons(signal){
   return Promise.all(Object.entries(rewardIcons).map(([kind,src])=>new Promise((resolve,reject)=>{
    signal?.throwIfAborted();
@@ -102,11 +101,11 @@
  async function create(canvas,onLost,signal){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false;const buffers=[],vaos=[],shaders=[];let [data]=await Promise.all([geometry(signal),prepareRewardIcons(signal)]);if(!canvas.isConnected)throw Error('Game closed during model load');
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;uniform vec2 span,camera,objectScale;uniform float rowScale,boardLift,fieldRatio;out vec3 N,C;out vec2 local;
+precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;uniform vec2 span,camera,objectScale;uniform float fieldRatio;out vec3 N,C;out vec2 local;flat out vec2 cellCenter;
 void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 v=p*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*normal.x+s*normal.z,normal.y,-s*normal.x+c*normal.z);C=color;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
-local=p.xz;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z*rowScale-v.y*${viewHeight}+boardLift;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y*rowScale)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C;in vec2 local;uniform bool shadow,neonTiles;out vec4 frag;
+local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 N,C;in vec2 local;flat in vec2 cellCenter;uniform bool shadow,neonTiles;uniform vec2 mapEdge;out vec4 frag;
 void main(){
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.32;frag=vec4(.10,.16,.13,a);return;}
  if(neonTiles){
@@ -114,10 +113,14 @@ void main(){
   float light=smoothstep(.47,.5,rim);
   vec3 face=vec3(29.,32.,60.)/255.;
   vec3 edge=vec3(119.,169.,239.)/255.;
+  if(any(greaterThanEqual(abs(cellCenter),mapEdge))){
+   face=mix(vec3(.28,.105,.29),vec3(.34,.12,.33),local.y+.5);
+   edge=vec3(1.,.43,.78);
+  }
   frag=vec4(mix(face,edge,light*.82),1.);return;
  }
  float l=.48+.52*max(0.,dot(normalize(N),normalize(vec3(-.3,1.,.6))));frag=vec4(pow(max(C*l,vec3(0.)),vec3(1./2.2)),1.);
-}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),rowScale=gl.getUniformLocation(program,'rowScale'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
+}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
   const sharedBuffers=new WeakMap();function buffer(array,usage=gl.STATIC_DRAW){if(sharedBuffers.has(array)){const b=sharedBuffers.get(array);gl.bindBuffer(gl.ARRAY_BUFFER,b);return b;}const b=gl.createBuffer();sharedBuffers.set(array,b);buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,array,usage);return b;}
   const instances=new Float32Array(Math.max(...MG.NeonSnakeCore.ARENAS.map(a=>a.total))*stride),ib=buffer(instances,gl.DYNAMIC_DRAW);
   function mesh(d){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);[d.positions,d.normals,d.colors].forEach((a,i)=>{buffer(a);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);});
@@ -129,42 +132,42 @@ void main(){
    let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index};}
   const [leader,...followers]=data.cast.map(actor=>({walkDuration:actor.walkDuration,walk:actor.walk.map(mesh),idle:mesh(actor.idle),happy:mesh(actor.happy)}));
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
-  const tile=[[.65,.87,.74],[.58,.78,.92],[.86,.68,.86]].map(color=>mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(Array(6).fill(color).flat())}));data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
-  const looksByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera'),boardLift=gl.getUniformLocation(program,'boardLift');
-  const fieldRatio=gl.getUniformLocation(program,'fieldRatio'),objectScale=gl.getUniformLocation(program,'objectScale');
+  const floor=mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(18)});data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
+  const looksByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera');
+  const fieldRatio=gl.getUniformLocation(program,'fieldRatio'),objectScale=gl.getUniformLocation(program,'objectScale'),mapEdge=gl.getUniformLocation(program,'mapEdge');
   function draw(m,items){if(!items.length)return;const count=items.length*stride;instances.fill(0,0,count);for(let i=0;i<items.length;i++)instances.set(items[i],i*stride);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances.subarray(0,count));gl.bindVertexArray(m.vao);if(m.index)gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,items.length);else gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,items.length);drawCalls++;triangles+=m.count/3*items.length;}
   function render(s,time,fx={}){if(disposed)return;const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,1.5);
    const canvasWidth=Math.max(1,Math.round(r.width*dpr)),canvasHeight=Math.max(1,Math.round(r.height*dpr));
    if(canvas.width!==canvasWidth||canvas.height!==canvasHeight){canvas.width=canvasWidth;canvas.height=canvasHeight;}
-   const first=arena.id===0,camera=fx.camera??cameraFor(arena,s.body[0],fx.previousBody?.[0],fx.progress);
-   const fieldHeight=Math.max(1,Math.round((first?(canvas.parentElement?.getBoundingClientRect().height??r.height):r.height)*dpr));
+   const camera=fx.camera??cameraFor(arena,s.body[0],fx.previousBody?.[0],fx.progress);
+   const fieldHeight=Math.max(1,Math.round((canvas.parentElement?.getBoundingClientRect().height??r.height)*dpr));
    const hasHeadroom=fieldHeight<canvasHeight;
    gl.viewport(0,0,canvasWidth,canvasHeight);
    if(hasHeadroom){
     gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,canvasWidth,fieldHeight);
    }
-   const bg=first?[29/255,32/255,60/255]:arena.width<=7?[.66,.86,.72]:arena.width<=10?[.57,.77,.9]:[.83,.65,.86];
-   gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);
-   gl.uniform2f(span,view.width,view.height);gl.uniform2f(cameraUniform,camera.x,camera.y);gl.uniform1f(rowScale,view.rowScale);gl.uniform1f(boardLift,view.lift);
+   gl.clearColor(29/255,32/255,60/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);
+   gl.uniform2f(span,view.width,view.height);gl.uniform2f(cameraUniform,camera.x,camera.y);
    gl.uniform1f(fieldRatio,Math.min(1,fieldHeight/canvasHeight));drawCalls=0;triangles=0;
    const centerX=(arena.width-1)/2,centerZ=(arena.height-1)/2,tiles=[];
+   gl.uniform2f(mapEdge,centerX,centerZ);
    const column=centerX+camera.x-(view.width-1)/2,row=centerZ+camera.y-(view.height-1)/2;
-   const left=first?Math.floor(column):0,top=first?Math.floor(row):0;
-   const right=first?Math.ceil(column+view.width):arena.width,bottom=first?Math.ceil(row+view.height):arena.height;
-   for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)tiles.push([x-centerX,y-centerZ,0,first?1:.97,0]);
-   const floor=tile[first||arena.width<=7?0:arena.width<=10?1:2];
+   const left=Math.floor(column),top=Math.floor(row);
+   const right=Math.ceil(column+view.width),bottom=Math.ceil(row+view.height);
+   for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)tiles.push([x-centerX,y-centerZ,0,1,0]);
    gl.uniform2f(objectScale,1,1);
-   gl.uniform1i(neonTiles,first);draw(floor,tiles);gl.uniform1i(neonTiles,false);
-   if(first)gl.uniform2f(objectScale,Math.min(1,fieldHeight/canvasWidth),Math.min(1,canvasWidth/fieldHeight));
+   gl.uniform1i(neonTiles,true);draw(floor,tiles);gl.uniform1i(neonTiles,false);
+   gl.uniform2f(objectScale,Math.min(1,fieldHeight/canvasWidth),Math.min(1,canvasWidth/fieldHeight));
    const happy=s.finalResult==='perfectClear',eating=time<(fx.eatUntil||0),groups=new Map(),shadows=[];
+   let frontHead;
    const looks=arena.id===0?(looksByRun.get(s)||[]):null;
    if(looks)looksByRun.set(s,looks);
    const progress=fx.progress??1,turn=Math.min(1,progress*2.5);
    for(let i=0;i<s.body.length;i++){
     const point=s.body[i],previous=fx.previousBody?.[i]||point;
     const x=previous.x+(point.x-previous.x)*progress,z=previous.y+(point.y-previous.y)*progress;
-    if(first&&(x<left-1||x>right||z<top-1||z>bottom+1))continue;
+    if(x<left-1||x>right||z<top-1||z>bottom+1)continue;
     const facing=angle[s.facing[i]],oldFacing=angle[fx.previousFacing?.[i]]??facing;
     const difference=facing-oldFacing;
     const heading=oldFacing+Math.atan2(Math.sin(difference),Math.cos(difference))*turn;
@@ -174,22 +177,26 @@ void main(){
     if(happy)pose=style.happy;
     else if(i===0&&s.finalResult==='gameOver')pose=hurtPose;
     else if(i===0&&eating&&progress>=.8)pose=eatPose;
-    if(!groups.has(pose))groups.set(pose,[]);
     const bounce=happy?Math.sin(time*9+i*.4)*.035:0;
     const instance=[x-centerX,z-centerZ,heading,characterScale,.004+bounce];
     if(looks&&i>0){
      looks[i]??=[...hairColors[Math.floor(Math.random()*hairColors.length)],...clothingColors[Math.floor(Math.random()*clothingColors.length)]];
      instance.push(...looks[i]);
     }
-    groups.get(pose).push(instance);
+    if(hasHeadroom&&i===0)frontHead={pose,instance};
+    else{
+     if(!groups.has(pose))groups.set(pose,[]);
+     groups.get(pose).push(instance);
+    }
     shadows.push([x-centerX,z-centerZ,0,.85,.002]);
    }
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(shadowUniform,true);
    draw(floor,shadows);
    gl.uniform1i(shadowUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
-   if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
    for(const [pose,items] of groups)draw(pose,items);
-   if(hasHeadroom)gl.enable(gl.SCISSOR_TEST);
+   if(frontHead){
+    gl.disable(gl.SCISSOR_TEST);draw(frontHead.pose,[frontHead.instance]);gl.enable(gl.SCISSOR_TEST);
+   }
    const onBoard=candies.map(()=>[]);
    for(const food of s.foods){
     if(!foodStarts.has(food))foodStarts.set(food,time);
