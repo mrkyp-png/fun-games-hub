@@ -126,7 +126,7 @@ if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0
 local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;in vec3 N,C;in vec2 local;flat in vec2 cellCenter;uniform bool shadow,neonTiles;uniform vec2 mapEdge;out vec4 frag;
 void main(){
- if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.32;frag=vec4(.10,.16,.13,a);return;}
+ if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.48;frag=vec4(.035,.04,.08,a);return;}
  if(neonTiles){
   float rim=max(abs(local.x),abs(local.y));
   float feather=max(.03,max(fwidth(local.x),fwidth(local.y)));
@@ -184,6 +184,8 @@ void main(){
    const looks=arena.id===0?(looksByRun.get(s)||[]):null;
    if(looks)looksByRun.set(s,looks);
    const progress=fx.progress??1,turn=Math.min(1,progress*2.5);
+   const joinProgress=fx.tailJoin?Math.min(1,Math.max(0,(time-fx.tailJoin.start)/.26)):1;
+   const joinBounce=joinProgress<1?Math.sin(Math.PI*joinProgress)*.14:0;
    for(let i=0;i<s.body.length;i++){
     const point=s.body[i],previous=fx.previousBody?.[i]||point;
     const x=previous.x+(point.x-previous.x)*progress,z=previous.y+(point.y-previous.y)*progress;
@@ -197,8 +199,9 @@ void main(){
     if(happy)pose=style.happy;
     else if(i===0&&s.finalResult==='gameOver')pose=hurtPose;
     else if(i===0&&eating&&progress>=.8)pose=eatPose;
-    const bounce=happy?Math.sin(time*9+i*.4)*.035:0;
-    const instance=[x-centerX,z-centerZ,heading,characterScale,.004+bounce];
+    const bounce=happy?Math.sin(time*9+i*.4)*.035:i===fx.tailJoin?.index?joinBounce:0;
+    const size=i===0?characterScale:characterScale*.91;
+    const instance=[x-centerX,z-centerZ,heading,size,.004+bounce];
     if(looks&&i>0){
      looks[i]??=[...hairColors[Math.floor(Math.random()*hairColors.length)],...clothingColors[Math.floor(Math.random()*clothingColors.length)]];
      instance.push(...looks[i]);
@@ -208,7 +211,7 @@ void main(){
      if(!groups.has(pose))groups.set(pose,[]);
      groups.get(pose).push(instance);
     }
-    shadows.push([x-centerX,z-centerZ,0,.85,.002]);
+    shadows.push([x-centerX,z-centerZ,0,i===0?.85:.74,.002]);
    }
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(shadowUniform,true);
    draw(floor,shadows);

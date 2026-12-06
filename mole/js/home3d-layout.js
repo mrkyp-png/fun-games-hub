@@ -17,7 +17,7 @@
       scale: OBSERVATORY_SCALE, body: 0.332 * OBSERVATORY_SCALE * Math.SQRT2, enter: 1, faceYaw: Math.PI / 2,
       scopeYaw: Math.PI / 8, scopePitch: 32 * Math.PI / 180 },
     // User-assigned south island, on its existing central pad.
-    { id: 'neonSnake', action: 'neonSnake', labelKey: '', x: 0, z: 48, groundY: 1.48, island: 'south', ...B, body: .95 },
+    { id: 'neonSnake', action: 'neonSnake', labelKey: 'mole.pad.gameNeonSnake', x: 0, z: 48, groundY: 1.48, island: 'south', ...B, body: .95 },
     { id: 'pangCannon', action: 'pangCannon', labelKey: '', x: 0, z: -48, groundY: 1, island: 'north', ...B, body: 2.2 },
     /* V1776 C 사용자: 팡팡캐논 옆 스코어 게시판(칸 하나, home3d.js SCORE_BOARD2 와 같은 자리) — 닿으면 스코어 */
     { id: 'board2', action: 'score', labelKey: 'mole.pad.lblScore', x: -5.0, z: -46.7, groundY: 1, island: 'north', ...B, body: .8, noSign: true }

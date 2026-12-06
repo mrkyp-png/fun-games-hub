@@ -37,6 +37,36 @@
   }
   dialog.appendChild(actions);
  }
+ function rewardedAdAvailable(provider){
+  try{return typeof provider?.available==='function'&&provider.available()===true&&typeof provider.show==='function';}
+  catch(e){return false;}
+ }
+ async function runRewardedAd(dialog,show){
+  const buttons=[...dialog.querySelectorAll('button:not(:disabled)')];
+  buttons.forEach(button=>{button.disabled=true;});
+  dialog.setAttribute('aria-busy','true');
+  document.body.classList.add('ppc-ad-active');
+  try{return await show();}
+  finally{
+   document.body.classList.remove('ppc-ad-active');
+   dialog.removeAttribute('aria-busy');
+   buttons.forEach(button=>{button.disabled=false;});
+  }
+ }
+ function entryHeartLabel(t){
+  const label=document.createElement('span');
+  label.className='ppc-heart-reward';
+  label.setAttribute('role','img');
+  label.setAttribute('aria-label',t('광고 보고 하트 1개 받기','Watch ad for one heart'));
+  for(const src of ['assets/ui-approved-v1476/ad-icon.webp','assets/home2/ic-heart.png']){
+   const icon=document.createElement('img');
+   icon.src=src;
+   icon.alt='';
+   label.append(icon);
+  }
+  label.append('+1');
+  return label;
+ }
  function paintResult(dialog,{title,score,coins,win,source,buttons,t},dispatch){
   const stats=document.createElement('div');
   stats.className=win?'ppc-result ppc-clear-stats':'ppc-result ppc-defeat-stats';
@@ -762,7 +792,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    available:()=>typeof MG.Ads?.rewarded==='function',
    show:()=>MG.Ads.rewarded()
   };
-  function adAvailable(){try{return !!provider&&typeof provider.available==='function'&&provider.available()===true&&typeof provider.show==='function';}catch(e){return false;}}
+  function adAvailable(){return rewardedAdAvailable(provider);}
   function hide(){screenToken++;clearCelebration();overlay.hidden=true;dialog.innerHTML='';last=0;if(ready&&!closed&&!raf)raf=requestAnimationFrame(frame);}
   function beginModal(){
    const token=++screenToken;
@@ -785,17 +815,8 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   function notify(text,seconds=1){$('.ppc-notice').textContent=text;noticeUntil=clock+seconds;}
   async function showRewardedAd(){
    adBusy=true;
-   const buttons=[...dialog.querySelectorAll('button:not(:disabled)')];
-   buttons.forEach(button=>{button.disabled=true;});
-   dialog.setAttribute('aria-busy','true');
-   document.body.classList.add('ppc-ad-active');
-   try{return await provider.show();}
-   finally{
-    adBusy=false;
-    document.body.classList.remove('ppc-ad-active');
-    dialog.removeAttribute('aria-busy');
-    buttons.forEach(button=>{button.disabled=false;});
-   }
+   try{return await runRewardedAd(dialog,()=>provider.show());}
+   finally{adBusy=false;}
   }
   async function claimEntryHeart(){
    if(adBusy||!adAvailable())return;
@@ -807,20 +828,6 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    }catch(e){
     if(!closed)error(e,preGame);
    }
-  }
-  function entryHeartLabel(){
-   const label=document.createElement('span');
-   label.className='ppc-heart-reward';
-   label.setAttribute('role','img');
-   label.setAttribute('aria-label',t('광고 보고 하트 1개 받기','Watch ad for one heart'));
-   for(const src of ['assets/ui-approved-v1476/ad-icon.webp','assets/home2/ic-heart.png']){
-    const icon=document.createElement('img');
-    icon.src=src;
-    icon.alt='';
-    label.append(icon);
-   }
-   label.append('+1');
-   return label;
   }
   function resetToMenu(){
    clearNight();
@@ -853,7 +860,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
     [t('게임 시작','Start'),newGame],
     [t('라운드 선택','Round select'),roundPicker],
     [t('광장 복귀','Back to plaza'),close],
-    [entryHeartLabel(),claimEntryHeart,!adAvailable()]
+    [entryHeartLabel(t),claimEntryHeart,!adAvailable()]
    ],enhancement);
    dialog.classList.add('ppc-dialog--entry');
    audio();
@@ -1125,5 +1132,5 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   async function prepare(){try{loading();S.recover();if(!viewer)viewer=await MG.PangCannonRenderer.create(canvas,{signal:abort.signal,onLost(){pause();error(Error('Graphics context lost'),close);}});if(closed){viewer.dispose();return;}ready=true;blocked=false;viewer.render(controls.aim(),0);preGame();raf=requestAnimationFrame(frame);}catch(e){if(!closed)error(e,prepare);}}
   await prepare();return{close,state:()=>game?.state||null,stats:()=>viewer?.stats()};
  }
- MG.PangCannon={open,paintResult,paintMoleResult,clearMoleResult,createCelebration,moleResultArt:MOLE_RESULT_ART,isActive:()=>!!document.querySelector('.pang-cannon-screen')};
+ MG.PangCannon={open,paintDialog,paintResult,paintMoleResult,clearMoleResult,createCelebration,entryHeartLabel,rewardedAdAvailable,runRewardedAd,moleResultArt:MOLE_RESULT_ART,isActive:()=>!!document.querySelector('.pang-cannon-screen')};
 })(window);
