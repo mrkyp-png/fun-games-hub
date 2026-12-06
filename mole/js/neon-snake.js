@@ -18,6 +18,10 @@
   function syncMusic(){if(document.hidden||state?.state!=='countdown'||!Settings.get('sound'))countVoice.pause();if(active()&&Settings.get('music'))bgm.play().catch(()=>{});else bgm.pause();if(!document.hidden&&Settings.get('music')&&state?.state==='results'&&state.finalResult==='gameOver')defeatBgm.play().catch(()=>{});else defeatBgm.pause();if(audioContext){const silent=!Settings.get('sound')||document.hidden||!state||['paused','clearConfirm','clearChoice','tutorial'].includes(state.state);if(silent)audioContext.suspend().catch(()=>{});else audioContext.resume().catch(()=>{});}}
   const controlBar=$('.ns-controls'),punch=$('.ns-punch'),punchLabel=document.createElement('span');
   punchLabel.textContent=t('펀치','PUNCH');punch.appendChild(punchLabel);
+  const statusRow=document.createElement('div'),topTools=$('.ns-tools'),objective=$('.ns-objective'),pauseButton=$('.ns-pause');
+  statusRow.className='ns-status-row';statusRow.hidden=true;topBar.prepend(statusRow);
+  const pauseFace=document.createElement('span');
+  pauseFace.setAttribute('aria-hidden','true');pauseButton.replaceChildren(pauseFace);
   const minimap=document.createElement('canvas');
   minimap.className='ns-minimap';minimap.width=240;minimap.height=240;minimap.hidden=true;
   minimap.setAttribute('role','img');
@@ -72,7 +76,16 @@
   function setBoardShape(arena){
    const view=MG.NeonSnakeRenderer.viewport(arena),first=arena.id===0;
    host.classList.toggle('ns-round-one',first);board.style.setProperty('--ns-board-ratio',view.width/view.height);
-   if(first)board.prepend(topBar);else machine.prepend(topBar);
+   if(first){
+    board.prepend(topBar);statusRow.append(heartBadge,objective,pauseButton);
+   }else{
+    machine.prepend(topBar);topBar.insertBefore(objective,statusRow);topTools.prepend(heartBadge);topTools.appendChild(pauseButton);
+   }
+   statusRow.hidden=!first;
+   pauseButton.classList.toggle('ns-small',!first);
+   pauseButton.classList.toggle('rb-pause-button',first);
+   pauseButton.classList.toggle('rb-pause-button--a',first);
+   pauseFace.classList.toggle('rb-pause-face',first);pauseFace.textContent=first?'II':'Ⅱ';
    ninePad.hidden=!first;controlBar.hidden=first;
    heartBadge.hidden=!first;$('.ns-help').hidden=first;minimap.hidden=!first||!miniContext;
   }
@@ -95,9 +108,9 @@
   function updatePlayUi(){
    if(!state)return;
    const arena=C.ARENAS[state.arenaId],remaining=Math.max(0,arena.candyGoal-state.collected);
-   const objective=$('.ns-objective');objective.hidden=false;objective.setAttribute('aria-label',t('남은 별사탕 '+remaining+'개',remaining+' star candies left'));
+   objective.hidden=false;objective.setAttribute('aria-label',t('남은 별사탕 '+remaining+'개',remaining+' star candies left'));
    if(arena.id===0){const hearts=heartBase+(settled?0:state.loot.heart);$('.ns-heart-badge span').textContent=MG.Economy.formatK(hearts);heartBadge.setAttribute('aria-label',t('하트 '+hearts+'개',hearts+' hearts'));}
-   $('.ns-remaining').textContent=t(remaining+'개',String(remaining));
+   $('.ns-remaining').textContent=arena.id===0?String(remaining):t(remaining+'개',String(remaining));
    board.dataset.theme=arena.id===0||arena.width<=7?'mint':arena.width<=10?'blue':'pink';
    for(const b of (arena.id===0?ninePad:controls).children)b.classList.toggle('is-queued',state.queued===b.dataset.direction);
    arrow.hidden=!(state.state==='countdown'&&state.initialCountdown);
