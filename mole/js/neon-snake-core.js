@@ -5,6 +5,7 @@
   return Object.freeze({id,width,height,visibleColumns:7,visibleRows:7,total,stepMs:500-id*30,candyGoal:20+id*5});
  }));
  const DIR=Object.freeze({up:{x:0,y:-1},right:{x:1,y:0},down:{x:0,y:1},left:{x:-1,y:0}}),opposite={up:'down',down:'up',left:'right',right:'left'};
+ const comboWindow=5;
  const same=(a,b)=>a.x===b.x&&a.y===b.y,copy=p=>({x:p.x,y:p.y}),valid=(p,arena)=>p.x>=0&&p.y>=0&&p.x<arena.width&&p.y<arena.height;
  function candy(cell,index,arenaId){
   if((index+1)%6===0)return {...cell,kind:'golden'};
@@ -16,6 +17,7 @@
   const a=ARENAS[id];if(!a)throw Error('Unknown arena');
   const x=Math.floor(a.width/2),y=Math.floor(a.height/2);
   const s={playId,arenaId:id,state:'countdown',body:[{x,y}],facing:['right'],direction:'right',queued:null,startReserved:false,initialCountdown:true,score:0,foods:[],collected:0,loot:{coin:0,heart:0,ticket:0},pendingGrowth:0,choiceShown:false,perfectChallenge:false,finalResult:null,settlementComplete:false,tick:0,eventSerial:0,events:[]};
+  s.combo=0;s.lastCandyTick=null;
   const cells=emptyCells(s);
   for(let i=0;i<a.candyGoal;i++){
    const [cell]=cells.splice(randomIndex(cells,random),1);
@@ -51,12 +53,15 @@
   const prize=food&&s.arenaId===0?(food.kind==='golden'?goldenPrize(random):'coin'):null;
   const before=s.body.map(copy);s.body.unshift(next);if(!growing)s.body.pop();
   s.facing=s.body.map((p,i)=>{const oldIndex=Math.min(i,before.length-1),old=before[oldIndex];const dx=p.x-old.x,dy=p.y-old.y;return dx>0?'right':dx<0?'left':dy>0?'down':dy<0?'up':s.facing[oldIndex]||s.direction;});
+  s.tick++;
   if(food){
    const points=food.kind==='golden'?50:10;
    if(prize)s.loot[prize]++;
+   s.combo++;s.lastCandyTick=s.tick;
    s.score+=points;s.collected++;s.foods.splice(foodIndex,1);event(s,'eat',{kind:food.kind,points,prize,x:next.x,y:next.y});
   }
-  s.pendingGrowth=Math.max(0,Math.min(a.total-s.body.length,s.pendingGrowth+gain-(growing?1:0)));s.tick++;
+  else if(s.combo&&s.tick-s.lastCandyTick>=comboWindow)s.combo=0;
+  s.pendingGrowth=Math.max(0,Math.min(a.total-s.body.length,s.pendingGrowth+gain-(growing?1:0)));
   if(s.body.length===a.total){s.pendingGrowth=0;finish(s,'perfectClear');return true;}
   if(s.collected>=a.candyGoal&&!s.choiceShown){s.choiceShown=true;s.state='clearChoice';event(s,'clearChoice');}
   if(s.state==='playing')spawnChallengeCandy(s,random);event(s,'tick');return true;

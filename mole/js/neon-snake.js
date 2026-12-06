@@ -41,17 +41,25 @@
    for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>down.delete(e.pointerId));
   }
   const arrows={up:'↑',left:'←',right:'→',down:'↓'};
+  const keypadStats={};
   const nineKeys=[
-   {},{direction:'up'}, {},
+   {stat:'score'},{direction:'up'},{stat:'combo'},
    {direction:'left'},{label:t('타격','HIT'),action:'hit'},{direction:'right'},
    {label:t('장착','EQUIP'),action:'skill-left'},{direction:'down'},{label:t('장착','EQUIP'),action:'skill-right'}
   ];
-  nineKeys.forEach(({direction,label='',action},index)=>{
+  nineKeys.forEach(({direction,label='',action,stat},index)=>{
    const button=MG.LaneControls.makeSimpleKey(index,direction?arrows[direction]:label);
    if(direction)bindDirection(button,direction);
    else {
     button.disabled=true;
-    if(action){
+    if(stat){
+     button.dataset.stat=stat;
+     const title=document.createElement('span'),value=document.createElement('span');
+     title.className='ns-key-stat-label';title.textContent=stat.toUpperCase();
+     value.className='ns-key-stat-value';value.textContent='0';
+     button.querySelector('.lane-num').append(title,value);
+     keypadStats[stat]=value;
+    }else if(action){
      button.dataset.action=action;
      if(action!=='hit')button.setAttribute('aria-label',action==='skill-left'?t('왼쪽 스킬 장착','Equip left skill'):t('오른쪽 스킬 장착','Equip right skill'));
     }
@@ -83,6 +91,8 @@
   }
   function updatePlayUi(){
    if(!state)return;
+   keypadStats.score.textContent=String(C.finalScore(state));
+   keypadStats.combo.textContent=String(state.combo);
    const arena=C.ARENAS[state.arenaId],remaining=Math.max(0,arena.candyGoal-state.collected);
    objective.hidden=false;objective.setAttribute('aria-label',t('남은 별사탕 '+remaining+'개',remaining+' star candies left'));
    const hearts=heartBase+(settled?0:state.loot.heart);$('.ns-heart-badge span').textContent=MG.Economy.formatK(hearts);heartBadge.setAttribute('aria-label',t('하트 '+hearts+'개',hearts+' hearts'));
@@ -112,6 +122,7 @@
   function start(id){if(!ready)return;hideResult();defeatBgm.pause();defeatBgm.currentTime=0;state=S.start(id);heartBase=MG.Economy.getHearts();minimap.hidden=!miniContext;motion=null;camera=null;storageBlocked=false;$('.ns-pause').disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;foodFloats.forEach(x=>x.el.remove());foodFloats=[];notice.textContent='';bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;if(!S.load().tutorial)tutorial(true);else startCountdown();updatePlayUi();}
   function selection(){
    storageBlocked=false;state=null;settled=null;syncMusic();arrow.hidden=true;objective.hidden=true;moleCount.hidden=true;pauseButton.disabled=true;minimap.hidden=true;
+   keypadStats.score.textContent=keypadStats.combo.textContent='0';
    const records=S.load(),grid=document.createElement('div');grid.className='ns-arenas';
    for(const arena of C.ARENAS){
     const record=records.arenas[arena.id],button=document.createElement('button');button.className='ns-arena';button.disabled=!record.unlocked;

@@ -62,12 +62,13 @@
 .ns-board-layout .ns-heart-badge img{width:calc(var(--hud-icon-size) * 200 / 174)}
 .ns-board-layout .ns-mole-icon{
   position:relative;
+  width:calc(var(--hud-icon-size) * 1.245);
   filter:drop-shadow(0 0 1px #a5ffff) drop-shadow(0 0 3px #56dcff95);
 }
 .ns-mole-icon img{
-  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
+  position:absolute;top:50%;left:0;width:100%;height:124.5%;object-fit:contain;
   /* Offset the transparent padding above the straw hat. */
-  transform:translateY(-10.75%);
+  transform:translateY(-60.75%);
 }
 .ns-mole-blink{
   clip-path:inset(54% 28% 34% 29%);
@@ -125,6 +126,11 @@
   text-shadow:0 0 5px color-mix(in srgb,var(--ns-key-rim) 58%,transparent);
 }
 .ns-nine-pad [data-action] .lane-num{font-size:clamp(13px,4.8vw,22px)}
+.ns-nine-pad [data-stat] .lane-num{
+  display:grid;justify-items:center;gap:3px;font-variant-numeric:tabular-nums;
+}
+.ns-key-stat-label{font-size:clamp(9px,3.2vmin,16px)}
+.ns-key-stat-value{font-size:clamp(14px,4.8vmin,26px)}
 .ns-nine-pad .is-queued .lane-num{filter:drop-shadow(0 0 3px #fff)}
 @media(orientation:landscape){
   .ns-board-layout .ns-machine{
