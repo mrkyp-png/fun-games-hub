@@ -171,15 +171,15 @@
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
 precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;layout(location=9)in float armWeight;
-uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder,leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;out vec3 N,C,stoneLocal;out vec2 local,stoneUV;flat out vec2 cellCenter;
+uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;out vec3 N,C,stoneLocal;out vec2 local,stoneUV;flat out vec2 cellCenter;
 void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;
 float arm=stone?fistSide:armWeight;
-if(abs(arm)>.001){vec4 attack=arm<0.?leftAttack:rightAttack;vec2 shoulder=arm<0.?leftShoulder:rightShoulder;vec2 reach=arm<0.?leftReach:rightReach;mat2 turn=mat2(attack.x,attack.y,-attack.y,attack.x);float blend=abs(arm)*attack.w;
-point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach)+vec2(0.,attack.z),blend);n.yz=mix(n.yz,turn*n.yz,blend);}
+if(abs(arm)>.001){vec4 attack=arm<0.?leftAttack:rightAttack;vec2 shoulder=arm<0.?leftShoulder:rightShoulder;vec3 reach=arm<0.?leftReach:rightReach;mat2 turn=mat2(attack.x,attack.y,-attack.y,attack.x);float blend=abs(arm)*attack.w;
+point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach.xy)+vec2(0.,attack.z),blend);point.x+=reach.z*(.5-.5*attack.x)*blend;n.yz=mix(n.yz,turn*n.yz,blend);}
 vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;stoneLocal=p;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
 local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV;flat in vec2 cellCenter;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide;out vec4 frag;
+precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV;flat in vec2 cellCenter;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost;out vec4 frag;
 void main(){
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.48;frag=vec4(.035,.04,.08,a);return;}
  if(neonTiles){
@@ -207,6 +207,7 @@ void main(){
   color+=vein*vec3(.035,.48,1.)*(.34+.33*wave+.13*breath);
  }
  frag=vec4(pow(max(color,vec3(0.)),vec3(1./2.2)),1.);
+ if(ghost>0.)frag=vec4(mix(frag.rgb,vec3(.3,.75,1.),.55),ghost);
 }`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
   const sharedBuffers=new WeakMap();function buffer(array,usage=gl.STATIC_DRAW){if(sharedBuffers.has(array)){const b=sharedBuffers.get(array);gl.bindBuffer(gl.ARRAY_BUFFER,b);return b;}const b=gl.createBuffer();sharedBuffers.set(array,b);buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,array,usage);return b;}
   const instances=new Float32Array(Math.max(...MG.NeonSnakeCore.ARENAS.map(a=>a.total))*stride),ib=buffer(instances,gl.DYNAMIC_DRAW);
@@ -227,6 +228,10 @@ void main(){
   const attacks=['leftAttack','rightAttack'].map(name=>gl.getUniformLocation(program,name));
   // V2016 C: 팔 돌리기 때 손목 방향으로 팔을 뻗음(어깨→손목 길이의 0.6배 더 = 1.6배)
   const reaches=['leftReach','rightReach'].map(name=>gl.getUniformLocation(program,name));const SPIN_REACH=.6;
+  // V2017 C: 정면에서도 원이 보이도록 돌 때 주먹이 바깥 옆으로 벌어졌다 돌아옴(팔 길이의 0.5배)
+  const SPIN_SIDE=.5;
+  // V2017 C: 팔 돌리기 때 돌주먹 잔상(지나간 각도에 흐린 푸른 복사본)
+  const ghostUniform=gl.getUniformLocation(program,'ghost'),GHOSTS=4,GHOST_STEP=.45;
   const fistMesh=fists?mesh(fists.mesh):null;
   if(fists){
    stoneTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,stoneTexture);
@@ -313,7 +318,8 @@ void main(){
       const blend=punch?jab:Math.min(1,fx.spin/.075);
       gl.uniform2fv(shoulders[arm],pose.pivots[arm]);
       const w=pose.wrists?.[arm],k=punch||!w?0:SPIN_REACH;
-      gl.uniform2f(reaches[arm],w?(w[13]-pose.pivots[arm][0])*k:0,w?(w[14]-pose.pivots[arm][1])*k:0);
+      const dy=w?w[13]-pose.pivots[arm][0]:0,dz=w?w[14]-pose.pivots[arm][1]:0;
+      gl.uniform3f(reaches[arm],dy*k,dz*k,k?Math.sign(w[12])*Math.hypot(dy,dz)*SPIN_SIDE:0);
       gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),.21*jab,blend);
      }
     }
@@ -322,6 +328,19 @@ void main(){
      gl.uniform1i(stoneUniform,true);
      gl.uniform1f(stoneTime,reduceMotion?.matches?0:time);
      for(const [arm,wrist] of pose.wrists.entries()){gl.uniform1f(fistSide,arm===0?-1:1);gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);}
+     if(activeAttack&&!fx.punch&&!reduceMotion?.matches){
+      const blend=Math.min(1,fx.spin/.075);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+      for(let g=1;g<=GHOSTS;g++){
+       gl.uniform1f(ghostUniform,.42*(1-g/(GHOSTS+1)));
+       for(const [arm,wrist] of pose.wrists.entries()){
+        const phase=fx.spin*20+arm*Math.PI-g*GHOST_STEP;
+        gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),0,blend);
+        gl.uniform1f(fistSide,arm===0?-1:1);gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);
+       }
+      }
+      gl.uniform1f(ghostUniform,0);gl.depthMask(true);gl.disable(gl.BLEND);
+     }
      gl.uniform1i(stoneUniform,false);
     }
     if(activeAttack)for(const attack of attacks)gl.uniform4f(attack,1,0,0,0);
