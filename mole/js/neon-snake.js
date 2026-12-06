@@ -2,8 +2,8 @@
  async function open(options={}){
   if(document.querySelector('.neon-snake'))return false;
   const en=Settings.get('lang')==='en',t=(ko,eng)=>en?eng:ko,host=document.createElement('section');host.className='neon-snake ns-board-layout';host.setAttribute('aria-label','NEON SNAKE');
-  host.innerHTML="<div class=\"ns-machine\"><div class=\"ns-field-space\"><div class=\"ns-board\"><header class=\"ns-top\"><div class=\"ns-status-row\"><div class=\"ns-heart-badge\"><img alt=\"\"><span></span></div><div class=\"ns-objective\" hidden><span class=\"ns-candy-icon\" aria-hidden=\"true\"></span><span class=\"ns-remaining\"></span></div><button type=\"button\" class=\"ns-pause rb-pause-button rb-pause-button--a\" aria-label=\"Pause\"><span class=\"rb-pause-face\" aria-hidden=\"true\">II</span></button></div></header><div class=\"ns-playfield\"><canvas></canvas><div class=\"ns-playfield-fx\"><div class=\"ns-arrow\" hidden>➜</div><div class=\"ns-notice\" aria-live=\"polite\"></div></div></div></div></div><div class=\"ns-nine-pad\"></div></div><div class=\"ns-overlay\"><div class=\"ns-dialog\"></div></div><div class=\"ppc-overlay ns-result-overlay\" role=\"dialog\" aria-modal=\"true\" hidden><div class=\"ppc-dialog\"></div></div>";
-  document.body.appendChild(host);const $=sel=>host.querySelector(sel),overlay=$('.ns-overlay'),resultOverlay=$('.ns-result-overlay'),dialog=$('.ns-dialog'),fieldFx=$('.ns-playfield-fx'),machine=$('.ns-machine'),topBar=$('.ns-top'),heartBadge=$('.ns-heart-badge'),canvas=$('.ns-playfield canvas'),ninePad=$('.ns-nine-pad'),arrow=$('.ns-arrow'),notice=$('.ns-notice');let state=null,renderer=null,closed=false,raf=0,last=0,accum=0,clock=0,countdown=0,resultDelay=0,seenEvent=0,eatUntil=0,noticeUntil=0,baseline=0,recordShown=false,settled=null,renderedState='',returnHelp=null,pendingExit=null,inAction=false,screenToken=0,storageBlocked=false,ready=false,foodFloats=[];
+  host.innerHTML="<div class=\"ns-machine\"><div class=\"ns-field-space\"><div class=\"ns-board\"><header class=\"ns-top\"><div class=\"ns-status-row\"><div class=\"ns-heart-badge\"><img alt=\"\"><span></span></div><div class=\"ns-objective\" hidden><span class=\"ns-candy-icon\" aria-hidden=\"true\"></span><span class=\"ns-remaining\"></span></div><div class=\"ns-mole-count\" hidden><span class=\"ns-mole-icon\" aria-hidden=\"true\"><img alt=\"\"><img class=\"ns-mole-blink\" alt=\"\"></span><span class=\"ns-mole-count-value\"></span></div><button type=\"button\" class=\"ns-pause ppc-pause\"></button></div></header><div class=\"ns-playfield\"><canvas></canvas><div class=\"ns-playfield-fx\"><div class=\"ns-arrow\" hidden>➜</div><div class=\"ns-notice\" aria-live=\"polite\"></div></div></div></div></div><div class=\"ns-nine-pad\"></div></div><div class=\"ns-overlay\"><div class=\"ns-dialog\"></div></div><div class=\"ppc-overlay ns-result-overlay\" role=\"dialog\" aria-modal=\"true\" hidden><div class=\"ppc-dialog\"></div></div>";
+  document.body.appendChild(host);const $=sel=>host.querySelector(sel),overlay=$('.ns-overlay'),resultOverlay=$('.ns-result-overlay'),dialog=$('.ns-dialog'),fieldFx=$('.ns-playfield-fx'),machine=$('.ns-machine'),topBar=$('.ns-top'),heartBadge=$('.ns-heart-badge'),canvas=$('.ns-playfield canvas'),ninePad=$('.ns-nine-pad'),arrow=$('.ns-arrow'),notice=$('.ns-notice');let state=null,renderer=null,closed=false,raf=0,last=0,accum=0,clock=0,countdown=0,resultDelay=0,seenEvent=0,eatUntil=0,noticeUntil=0,settled=null,renderedState='',inAction=false,screenToken=0,storageBlocked=false,ready=false,foodFloats=[];
   const assetController=new AbortController();
   const bgmTracks=['audio/bgm-home-1.mp3','audio/bgm-home-3.mp3','audio/bgm-game-1.mp3'].map(src=>({src,audio:new Audio()}));
   const countVoice=new Audio(),defeatBgm=new Audio();
@@ -12,8 +12,12 @@
   let bgm=bgmTracks[0].audio,audioContext=null;
   const countStep=.65,countGo=3*countStep,countEnd=countGo+.36;
   let countShown=-1;
-  let motion=null,heartBase=0;
+  let motion=null,camera=null,heartBase=0;
   const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
+  const moleIcon='assets/neon-snake-plaza-mole.png',moleCount=$('.ns-mole-count'),moleCountValue=$('.ns-mole-count-value');
+  const moleBlinkIcon='assets/neon-snake-plaza-mole-blink.png';
+  pauseButton.setAttribute('aria-label',t('일시정지','Pause'));
+  pauseButton.textContent='Ⅱ';
   function active(){return !document.hidden&&(state?.state==='playing'||state?.state==='clearChoice'||state?.state==='perfectClear'||state?.state==='results'&&state.finalResult!=='gameOver');}
   function syncMusic(){if(document.hidden||state?.state!=='countdown'||!Settings.get('sound'))countVoice.pause();if(active()&&Settings.get('music'))bgm.play().catch(()=>{});else bgm.pause();if(!document.hidden&&Settings.get('music')&&state?.state==='results'&&state.finalResult==='gameOver')defeatBgm.play().catch(()=>{});else defeatBgm.pause();if(audioContext){const silent=!Settings.get('sound')||document.hidden||!state||['paused','clearConfirm','clearChoice','tutorial'].includes(state.state);if(silent)audioContext.suspend().catch(()=>{});else audioContext.resume().catch(()=>{});}}
   const minimap=document.createElement('canvas');
@@ -57,7 +61,7 @@
   });
   function hide(){screenToken++;overlay.hidden=true;dialog.innerHTML='';overlay.classList.remove('ns-count-shade');}
   function hideResult(){if(!resultOverlay.hidden)MG.PangCannon.clearMoleResult(resultOverlay);}
-  function show(title,description,buttons,extra){hideResult();const token=++screenToken;overlay.hidden=false;overlay.classList.remove('ns-count-shade');dialog.className='ns-dialog';dialog.innerHTML='';if(title){const h=document.createElement('h2');h.textContent=title;dialog.appendChild(h);}if(description){const p=document.createElement('p');p.textContent=description;dialog.appendChild(p);}if(extra)dialog.appendChild(extra);const actions=document.createElement('div');actions.className='ns-actions';for(const [label,fn,secondary]of buttons||[]){const b=document.createElement('button');b.className='ns-action'+(secondary?' secondary':'');b.textContent=label;b.addEventListener('click',()=>{if(inAction||closed||screenToken!==token)return;inAction=true;try{unlockAudio();fn();}catch(e){error(e,fn);}finally{inAction=false;}});actions.appendChild(b);}dialog.appendChild(actions);input.clear();down.clear();}
+  function show(title,description,buttons,extra,cannonStyle=false){hideResult();const token=++screenToken;overlay.hidden=false;overlay.classList.remove('ns-count-shade');dialog.className=cannonStyle?'ppc-dialog':'ns-dialog';dialog.innerHTML='';if(title){const h=document.createElement('h2');h.textContent=title;dialog.appendChild(h);}if(description){const p=document.createElement('p');p.textContent=description;dialog.appendChild(p);}if(extra)dialog.appendChild(extra);const actions=document.createElement('div');actions.className=cannonStyle?'ppc-actions':'ns-actions';for(const [label,fn,secondary]of buttons||[]){const b=document.createElement('button');b.className=cannonStyle?'ppc-action':'ns-action'+(secondary?' secondary':'');b.textContent=label;b.addEventListener('click',()=>{if(inAction||closed||screenToken!==token)return;inAction=true;try{unlockAudio();fn();}catch(e){error(e,fn);}finally{inAction=false;}});actions.appendChild(b);}dialog.appendChild(actions);input.clear();down.clear();}
   function error(err,retry){storageBlocked=!!state?.finalResult;console.error('NEON SNAKE',err);show(t('저장 또는 불러오기를 완료하지 못했어요','Could not save or load'),t('진행 상태를 유지했습니다. 다시 시도해 주세요.','Your current session is preserved. Please retry.'),[[t('다시 시도','Retry'),retry||selection],[t('광장 복귀','Back to plaza'),close,true]]);}
   function notify(text,seconds=1.5){notice.textContent=text;noticeUntil=clock+seconds;}
   function positionAtCell(element,x,y,arena,camera){const [left,top]=MG.NeonSnakeRenderer.projectCell(x,y,arena,camera);element.style.left=left*100+'%';element.style.top=top*100+'%';}
@@ -83,6 +87,9 @@
    objective.hidden=false;objective.setAttribute('aria-label',t('남은 별사탕 '+remaining+'개',remaining+' star candies left'));
    const hearts=heartBase+(settled?0:state.loot.heart);$('.ns-heart-badge span').textContent=MG.Economy.formatK(hearts);heartBadge.setAttribute('aria-label',t('하트 '+hearts+'개',hearts+' hearts'));
    $('.ns-remaining').textContent=String(remaining);
+   const moles=state.body.length;
+   moleCount.hidden=false;moleCountValue.textContent=String(moles);
+   moleCount.setAttribute('aria-label',t('두더지 '+moles+'마리',moles+(moles===1?' mole':' moles')));
    for(const b of ninePad.children)b.classList.toggle('is-queued',state.queued===b.dataset.direction);
    arrow.hidden=!(state.state==='countdown'&&state.initialCountdown);
    if(!arrow.hidden){const d=state.queued||state.direction;arrow.style.rotate=({right:0,down:90,left:180,up:-90}[d])+'deg';}
@@ -102,9 +109,9 @@
    dialog.textContent=step===3?'GO!':String(3-step);
    void dialog.offsetWidth;dialog.classList.add('pop');
   }
-  function start(id){if(!ready)return;hideResult();defeatBgm.pause();defeatBgm.currentTime=0;state=S.start(id);heartBase=MG.Economy.getHearts();minimap.hidden=!miniContext;motion=null;storageBlocked=false;$('.ns-pause').disabled=false;settled=null;baseline=S.load().arenas[id].best;recordShown=false;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;foodFloats.forEach(x=>x.el.remove());foodFloats=[];notice.textContent='';bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;if(!S.load().tutorial)tutorial(true);else startCountdown();updatePlayUi();}
+  function start(id){if(!ready)return;hideResult();defeatBgm.pause();defeatBgm.currentTime=0;state=S.start(id);heartBase=MG.Economy.getHearts();minimap.hidden=!miniContext;motion=null;camera=null;storageBlocked=false;$('.ns-pause').disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;foodFloats.forEach(x=>x.el.remove());foodFloats=[];notice.textContent='';bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;if(!S.load().tutorial)tutorial(true);else startCountdown();updatePlayUi();}
   function selection(){
-   storageBlocked=false;state=null;settled=null;syncMusic();arrow.hidden=true;objective.hidden=true;pauseButton.disabled=true;minimap.hidden=true;
+   storageBlocked=false;state=null;settled=null;syncMusic();arrow.hidden=true;objective.hidden=true;moleCount.hidden=true;pauseButton.disabled=true;minimap.hidden=true;
    const records=S.load(),grid=document.createElement('div');grid.className='ns-arenas';
    for(const arena of C.ARENAS){
     const record=records.arenas[arena.id],button=document.createElement('button');button.className='ns-arena';button.disabled=!record.unlocked;
@@ -113,10 +120,15 @@
    }
    show(t('경기장 선택','SELECT ARENA'),t('별사탕을 모아 두더지 친구들을 데려오세요','Collect star candies and bring more moles along'),[[t('게임 방법','How to play'),()=>tutorial(false)],[t('광장 복귀','Back to plaza'),close,true]],grid);
   }
-  function tutorial(first){returnHelp=first?'start':state?'paused':'selection';if(first)state.state='tutorial';const list=document.createElement('ol');list.className='ns-tutorial';for(const text of [t('방향 버튼으로 이동 방향을 바꿔요.','Use the direction buttons to turn.'),t('벽이나 몸체에 부딪히면 게임이 끝나요.','Hitting a wall or your body ends the game.'),t('별사탕을 모으면 점수가 오르고 두더지 친구들이 합류해요.','Collect star candies to score points and add moles to your line.'),t('남은 별사탕이 0개가 되면 라운드를 클리어할 수 있어요.','Clear the round when no goal candies remain.'),t('100%를 채우면 PERFECT CLEAR!','Fill 100% for a PERFECT CLEAR!')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}show(t('게임 방법','HOW TO PLAY'),'',[[t(first?'시작':'확인',first?'Start':'OK'),()=>{if(first){S.tutorial();state.state='countdown';startCountdown();}else if(state){renderedState='';pauseMenu();}else selection();}]],list);syncMusic();}
+  function tutorial(first){if(first)state.state='tutorial';const list=document.createElement('ol');list.className='ns-tutorial';for(const text of [t('방향 버튼으로 이동 방향을 바꿔요.','Use the direction buttons to turn.'),t('벽이나 몸체에 부딪히면 게임이 끝나요.','Hitting a wall or your body ends the game.'),t('별사탕을 모으면 점수가 오르고 두더지 친구들이 합류해요.','Collect star candies to score points and add moles to your line.'),t('남은 별사탕이 0개가 되면 라운드를 클리어할 수 있어요.','Clear the round when no goal candies remain.'),t('100%를 채우면 PERFECT CLEAR!','Fill 100% for a PERFECT CLEAR!')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}show(t('게임 방법','HOW TO PLAY'),'',[[t(first?'시작':'확인',first?'Start':'OK'),()=>{if(first){S.tutorial();state.state='countdown';startCountdown();}else selection();}]],list);syncMusic();}
   function pause(){if(!state||!C.pause(state))return;input.clear();down.clear();accum=0;last=0;arrow.hidden=true;pauseMenu();syncMusic();}
-  function pauseMenu(){renderedState='paused';const buttons=[[t('게임 재개','Resume'),()=>{if(C.resume(state)){if(state.state==='clearChoice')choice();else startCountdown();}}]];if(C.canClear(state))buttons.push([t('클리어 종료','Finish clear'),()=>{C.confirmClear(state);clearConfirm();}]);buttons.push([t('게임 방법','How to play'),()=>tutorial(false),true],[t('경기장 선택','Select arena'),()=>forfeit('selection'),true],[t('광장 복귀','Back to plaza'),()=>forfeit('home'),true]);show(t('일시정지','PAUSED'),'',buttons);}
-  function forfeit(destination){pendingExit=destination;show(t('게임을 그만할까요?','Leave this game?'),t('이번 점수와 보상은 저장되지 않아요.','This score and reward will not be saved.'),[[t('포기 확정','Forfeit'),()=>{C.finish(state,'forfeit');if(pendingExit==='home')close();else selection();}],[t('취소','Cancel'),pauseMenu,true]]);}
+  function pauseMenu(){
+   renderedState='paused';
+   const buttons=[[t('▶ 계속하기','▶ Continue'),()=>{if(C.resume(state)){if(state.state==='clearChoice')choice();else startCountdown();}}]];
+   if(C.canClear(state))buttons.push([t('클리어 종료','Finish clear'),()=>{C.confirmClear(state);clearConfirm();}]);
+   buttons.push([t('그만하기','Quit'),()=>{C.finish(state,'forfeit');selection();}]);
+   show(t('일시정지','PAUSED'),'',buttons,null,true);
+  }
   function showSharedResult({title,score,coins,win,buttons}){
    hide();const token=screenToken;
    MG.PangCannon.paintMoleResult(resultOverlay,{title,score,coins,win,buttons,t,
@@ -137,7 +149,7 @@
    const buttons=[];
    if(state.arenaId<C.ARENAS.length-1)buttons.push([t('다음 라운드','Next round'),()=>finishGoal('next')]);
    buttons.push([t('100% 도전','100% challenge'),()=>{if(C.choose(state,true))startCountdown();}],[t('광장 복귀','Back to plaza'),()=>finishGoal('home')]);
-   showSharedResult({title:t('성공','SUCCESS'),score:state.score,coins:C.coins(state,'stageClear'),win:true,buttons});
+   showSharedResult({title:t('성공','SUCCESS'),score:C.finalScore(state),coins:C.coins(state,'stageClear'),win:true,buttons});
    syncMusic();
   }
   function clearConfirm(){renderedState='clearConfirm';show(t('클리어 종료','FINISH CLEAR'),t('현재 점수로 코인 2배 보상을 받고 클리어하시겠습니까?','Clear now and receive double coins for your current score?'),[[t('클리어 확정','Confirm clear'),()=>{C.clearDecision(state,true);transition();}],[t('취소','Cancel'),()=>{C.clearDecision(state,false);pauseMenu();},true]]);}
@@ -148,12 +160,26 @@
    const title=state.finalResult==='perfectClear'?t('완벽 클리어','PERFECT CLEAR'):win?t('성공','SUCCESS'):t('실패','FAIL');
    const next=win&&settled.records.arenas[id+1]?.unlocked;
    const buttons=[[next?t('다음 라운드','Next round'):t('다시하기','Retry'),()=>start(next?id+1:id)],[t('광장 복귀','Back to plaza'),close]];
-   showSharedResult({title,score:state.score,coins:settled.coins,win,buttons});
+   showSharedResult({title,score:C.finalScore(state),coins:settled.coins,win,buttons});
    if(settled.unlocked>=0)fx('unlock');
    updatePlayUi();
   }
   function transition(){if(!state||renderedState===state.state)return;renderedState=state.state;if(state.finalResult&&!settled){try{settleResult();}catch(e){error(e,()=>{renderedState='';transition();});return;}}if(state.state==='clearChoice')choice();else if(state.state==='paused')pauseMenu();else if(state.state==='collisionAnimation'){hide();resultDelay=.7;fx('collision');syncMusic();}else if(state.state==='perfectClear'){hide();resultDelay=1.5;fx('perfect');syncMusic();}else if(state.state==='stageClear')results();}
-  function events(){if(!state)return;for(const e of state.events){if(e.serial<=seenEvent)continue;seenEvent=e.serial;if(e.type==='eat'){eatUntil=clock+.55;fx(e.kind==='golden'?'golden':'eat');const el=document.createElement('span');el.className='ns-float';if(e.prize){const icon=document.createElement('img');icon.src=icons[e.prize];icon.alt='';el.classList.add('ns-pickup-float');el.textContent='+1';el.prepend(icon);}else el.textContent='+'+e.points;fieldFx.appendChild(el);foodFloats.push({el,start:clock,x:e.x,y:e.y});}}if(!recordShown&&state.score>baseline){recordShown=true;notify('NEW RECORD!');}updatePlayUi();}
+  function events(){
+   if(!state)return;
+   for(const e of state.events){
+    if(e.serial<=seenEvent)continue;
+    seenEvent=e.serial;
+    if(e.type!=='eat')continue;
+    eatUntil=clock+.55;fx(e.kind==='golden'?'golden':'eat');
+    if(!e.prize)continue;
+    const el=document.createElement('span'),icon=document.createElement('img');
+    el.className='ns-float ns-pickup-float';el.textContent='+1';
+    icon.src=icons[e.prize];icon.alt='';el.prepend(icon);
+    fieldFx.appendChild(el);foodFloats.push({el,start:clock,x:e.x,y:e.y});
+   }
+   updatePlayUi();
+  }
   function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;
    if(state?.state==='countdown'){countdown+=dt;if(countdown<countEnd)showCount();else{hide();C.go(state);accum=0;renderedState='playing';updatePlayUi();syncMusic();}}
    else if(state?.state==='playing'){
@@ -172,7 +198,7 @@
    if(state&&renderer){
     const progress=motion&&!state.finalResult&&state.state!=='clearChoice'?Math.min(1,motion.elapsed/motion.duration):1;
     const arena=C.ARENAS[state.arenaId],head=state.body[0];
-    const camera=MG.NeonSnakeRenderer.cameraFor(arena,head,motion?.previousBody[0],progress);
+    camera=MG.NeonSnakeRenderer.followCamera(arena,head,motion?.previousBody[0]??head,progress,camera,state.state==='playing'?dt:0);
     drawMinimap(arena,head,camera);
     if(!arrow.hidden){const direction=C.DIR[state.queued||state.direction];positionAtCell(arrow,head.x+direction.x,head.y+direction.y,arena,camera);}
     for(const item of foodFloats)positionAtCell(item.el,item.x,item.y,arena,camera);
@@ -210,11 +236,13 @@
     S.recover();
     const media=Promise.all([
      ...audioAssets.map(warmAudio),
-     root.MoleAssetLoader?.preparePaths(MG.PangCannon.moleResultArt).catch(e=>console.warn('Neon Snake result artwork preparation',e))
+     root.MoleAssetLoader?.preparePaths([...MG.PangCannon.moleResultArt,moleIcon,moleBlinkIcon]).catch(e=>console.warn('Neon Snake result artwork preparation',e))
     ]);
     renderer??=await MG.NeonSnakeRenderer.create(canvas,()=>{pause();notify(t('화면 연결이 끊겼어요. 광장으로 돌아간 후 다시 입장해 주세요.','Graphics connection lost. Re-enter from the plaza.'),60);},assetController.signal);
     if(closed){renderer.dispose();return;}
     $('.ns-heart-badge img').src=icons.heart;
+    $('.ns-mole-icon img').src=moleIcon;
+    $('.ns-mole-blink').src=moleBlinkIcon;
     renderer.render(C.createState(0),0);
     await media;
     if(closed)return;

@@ -34,6 +34,25 @@
    y:fromY+(toY-fromY)*blend
   };
  }
+ function followAxis(position,current,mapSize,visibleSize,blend){
+  const center=Math.floor(mapSize/2),limit=(mapSize-visibleSize)/2;
+  const resting=center-Math.floor(visibleSize/2)-limit;
+  const target=resting+(position-center)*.68;
+  const next=current+(target-current)*blend;
+  const headFromCenter=position-(mapSize-1)/2;
+  const reach=(visibleSize-1)/2-.45;
+  return Math.max(-limit,Math.min(limit,Math.min(headFromCenter+reach,Math.max(headFromCenter-reach,next))));
+ }
+ function followCamera(arena,head,previous,progress,camera,dt){
+  if(!camera)return cameraFor(arena,head);
+  if(!dt)return camera;
+  const x=previous.x+(head.x-previous.x)*progress,y=previous.y+(head.y-previous.y)*progress;
+  const blend=-Math.expm1(-dt*5.5);
+  return {
+   x:followAxis(x,camera.x,arena.width,arena.visibleColumns,blend),
+   y:followAxis(y,camera.y,arena.height,arena.visibleRows,blend)
+  };
+ }
  function projectCell(x,y,arena,camera=stillCamera){const view=viewport(arena);return [.5+(x+.5-arena.width/2-camera.x)/view.width,.5+(y+.5-arena.height/2-camera.y)/view.height];}
  function prepareRewardIcons(signal){
   return Promise.all(Object.entries(rewardIcons).map(([kind,src])=>new Promise((resolve,reject)=>{
@@ -110,7 +129,8 @@ void main(){
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.32;frag=vec4(.10,.16,.13,a);return;}
  if(neonTiles){
   float rim=max(abs(local.x),abs(local.y));
-  float light=smoothstep(.47,.5,rim);
+  float feather=max(.03,max(fwidth(local.x),fwidth(local.y)));
+  float light=smoothstep(.5-feather,.5,rim);
   vec3 face=vec3(29.,32.,60.)/255.;
   vec3 edge=vec3(119.,169.,239.)/255.;
   if(any(greaterThanEqual(abs(cellCenter),mapEdge))){
@@ -211,5 +231,5 @@ void main(){
   function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
   }catch(e){vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(program)gl.deleteProgram(program);throw e;}
  }
- MG.NeonSnakeRenderer={create,projectCell,viewport,cameraFor,rewardIcons};
+ MG.NeonSnakeRenderer={create,projectCell,viewport,cameraFor,followCamera,rewardIcons};
 })(window);
