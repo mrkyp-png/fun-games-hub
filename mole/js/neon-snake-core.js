@@ -16,7 +16,7 @@
   const a=ARENAS[id];if(!a)throw Error('Unknown arena');
   const x=Math.floor(a.width/2),y=Math.floor(a.height/2);
   const s={playId,arenaId:id,state:'countdown',body:[{x,y}],facing:['right'],direction:'right',queued:null,startReserved:false,initialCountdown:true,score:0,foods:[],collected:0,loot:{coin:0,heart:0,ticket:0},pendingGrowth:0,choiceShown:false,perfectChallenge:false,finalResult:null,settlementComplete:false,tick:0,eventSerial:0,events:[]};
-  s.combo=0;
+  s.combo=0;s.rocks=[];s.weapons=[];s.weaponTicks=0;s.targetsEnabled=false;s.shield=false;
   const cells=emptyCells(s);
   for(let i=0;i<a.candyGoal;i++){
    const [cell]=cells.splice(randomIndex(cells,random),1);
@@ -35,6 +35,68 @@
  function emptyCells(s){const a=ARENAS[s.arenaId],occupied=new Set(s.body.map(p=>p.y*a.width+p.x)),out=[];for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++)if(!occupied.has(y*a.width+x))out.push({x,y});return out;}
  function roll(random){const r=random();if(!Number.isFinite(r)||r<0||r>=1)throw Error('Invalid random source');return r;}
  function randomIndex(cells,random){return Math.floor(roll(random)*cells.length);}
+ function placeTargets(s,random=Math.random){
+  s.targetsEnabled=true;
+  const a=ARENAS[s.arenaId],head=s.body[0];
+  const candidates=emptyCells(s).filter(p=>p.x>0&&p.y>0&&p.x<a.width-1&&p.y<a.height-1&&Math.abs(p.x-head.x)+Math.abs(p.y-head.y)>2&&!s.foods.some(f=>same(f,p)));
+  const count=s.arenaId?2+Math.floor(s.arenaId/2):0;
+  for(let i=0;i<count&&candidates.length;i++)s.rocks.push(candidates.splice(randomIndex(candidates,random),1)[0]);
+ }
+ function punch(s){
+  if(s.state!=='playing'||s.finalResult)return false;
+  const direction=s.queued||s.direction,target=nextPoint(s,direction);
+  const list=s.weapons.some(weapon=>same(weapon,target))?s.weapons:s.rocks,index=list.findIndex(item=>same(item,target));
+  if(index<0)return false;
+  list.splice(index,1);event(s,'rockBreak',{...target,direction});return true;
+ }
+ function targetForShot(s){
+  if(s.state!=='playing'||s.finalResult)return null;
+  const head=s.body[0],list=s.weapons.length?s.weapons:s.rocks;
+  return list.reduce((nearest,target)=>!nearest||Math.abs(target.x-head.x)+Math.abs(target.y-head.y)<Math.abs(nearest.x-head.x)+Math.abs(nearest.y-head.y)?target:nearest,null);
+ }
+ function launchFist(s,target){
+  if(s.state!=='playing'||s.finalResult||!target)return false;
+  const list=s.weapons.includes(target)?s.weapons:s.rocks,index=list.indexOf(target);
+  if(index<0)return false;
+  list.splice(index,1);event(s,'fistShot',{...target,origin:copy(s.body[0])});return true;
+ }
+ function advanceWeapons(s,head){
+  const a=ARENAS[s.arenaId];
+  if(s.targetsEnabled&&s.arenaId>=2&&!s.perfectChallenge&&++s.weaponTicks%20===0){
+   const direction=opposite[s.direction],v=DIR[direction];
+   const x=v.x?(v.x>0?0:a.width-1):head.x,y=v.y?(v.y>0?0:a.height-1):head.y;
+   if(Math.abs(x-head.x)+Math.abs(y-head.y)>3)s.weapons.push({x,y,direction});
+  }
+  let hit=false;
+  s.weapons=s.weapons.filter(weapon=>{
+   const v=DIR[weapon.direction],next={x:weapon.x+v.x,y:weapon.y+v.y};
+   if(same(weapon,head)||same(next,head)){
+    if(s.shield){s.shield=false;event(s,'shieldBlock',head);}else hit=true;
+    return false;
+   }
+   weapon.x=next.x;weapon.y=next.y;
+   return valid(weapon,a);
+  });
+  return hit;
+ }
+ function autoDirection(s){
+  const a=ARENAS[s.arenaId],head=s.body[0],key=p=>p.y*a.width+p.x;
+  const blocked=new Set([...s.body,...s.rocks,...s.weapons].map(key));
+  for(const weapon of s.weapons){const v=DIR[weapon.direction],p={x:weapon.x+v.x,y:weapon.y+v.y};if(valid(p,a))blocked.add(key(p));}
+  const candyCells=new Set(s.foods.map(key)),queue=[];
+  function visit(p,direction){
+   const id=key(p);
+   if(!valid(p,a)||blocked.has(id))return;
+   blocked.add(id);queue.push({...p,direction});
+  }
+  for(const direction of [s.direction,...Object.keys(DIR).filter(d=>d!==s.direction&&d!==opposite[s.direction])])visit(nextPoint(s,direction),direction);
+  for(let i=0;i<queue.length;i++){
+   const p=queue[i];
+   if(candyCells.has(key(p)))return p.direction;
+   for(const v of Object.values(DIR))visit({x:p.x+v.x,y:p.y+v.y},p.direction);
+  }
+  return queue[0]?.direction;
+ }
  function goldenPrize(random){const r=roll(random);return r<.70?'coin':r<.90?'heart':'ticket';}
  function spawnChallengeCandy(s,random){
   if(!s.perfectChallenge||s.foods.length||s.body.length+s.pendingGrowth>=ARENAS[s.arenaId].total)return;
@@ -48,11 +110,13 @@
  function tick(s,random=Math.random){if(s.state!=='playing'||s.finalResult)return false;
   if(s.queued)s.direction=s.queued;s.queued=null;
   const a=ARENAS[s.arenaId],next=nextPoint(s),foodIndex=s.foods.findIndex(p=>same(p,next)),food=s.foods[foodIndex],gain=food?(food.kind==='golden'?3:1):0,growing=s.body.length<a.total&&(s.pendingGrowth+gain>0),colliders=growing?s.body:s.body.slice(0,-1);
-  if(!valid(next,a)||colliders.some(p=>same(p,next))){
+  const blocked=s.rocks.some(rock=>same(rock,next));
+  if(!valid(next,a)||colliders.some(p=>same(p,next))||advanceWeapons(s,blocked?s.body[0]:next)){
    finish(s,s.perfectChallenge?'stageClear':'gameOver');
    s.state='collisionAnimation';
    return false;
   }
+  if(blocked){s.facing[0]=s.direction;return false;}
   const prize=food&&s.arenaId===0?(food.kind==='golden'?goldenPrize(random):'coin'):null;
   const before=s.body.map(copy);s.body.unshift(next);if(!growing)s.body.pop();
   s.facing=s.body.map((p,i)=>{const oldIndex=Math.min(i,before.length-1),old=before[oldIndex];const dx=p.x-old.x,dy=p.y-old.y;return dx>0?'right':dx<0?'left':dy>0?'down':dy<0?'up':s.facing[oldIndex]||s.direction;});
@@ -68,7 +132,7 @@
   if(s.collected>=a.candyGoal&&!s.choiceShown){s.choiceShown=true;s.state='clearChoice';event(s,'clearChoice');}
   if(s.state==='playing')spawnChallengeCandy(s,random);event(s,'tick');return true;
  }
- function choose(s,perfect){if(s.state!=='clearChoice'||s.finalResult)return false;if(!perfect)return finish(s,'stageClear');s.perfectChallenge=true;s.state='countdown';s.queued=null;return true;}
+ function choose(s,perfect){if(s.state!=='clearChoice'||s.finalResult)return false;if(!perfect)return finish(s,'stageClear');s.perfectChallenge=true;s.rocks.length=0;s.weapons.length=0;s.state='countdown';s.queued=null;return true;}
  function pause(s){if(!['playing','countdown','clearChoice','clearConfirm'].includes(s.state)||s.finalResult)return false;s.resumeState=s.state==='clearChoice'?'clearChoice':'playing';if(!s.initialCountdown)s.queued=null;s.state='paused';return true;}
  function resume(s){if(s.state!=='paused')return false;s.state=s.resumeState==='clearChoice'?'clearChoice':'countdown';return true;}
  function canClear(s){return s.choiceShown&&s.perfectChallenge&&!s.finalResult;}
@@ -77,6 +141,6 @@
  function rewardCoins(score,result,loot){return (loot?loot.coin:Math.floor(score/10))*({gameOver:1,stageClear:2,perfectClear:5,forfeit:0}[result]);}
  function coins(s,result=s.finalResult){return result?rewardCoins(s.score,result,s.arenaId===0?s.loot:null):0;}
  function finalScore(s){return s.score+Math.max(0,s.body.length-1)*10;}
- const api={ARENAS,DIR,opposite,createState,reserve,startSafe,emptyCells,go,tick,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
+ const api={ARENAS,DIR,opposite,createState,placeTargets,punch,targetForShot,launchFist,autoDirection,reserve,startSafe,emptyCells,go,tick,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;root.MoleGame=root.MoleGame||{};root.MoleGame.NeonSnakeCore=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -109,7 +109,24 @@
    kept.set(indices.subarray(from,cut),offset);offset+=cut-from;from=cut+pose.hands[i+1];
   }
   kept.set(indices.subarray(from),offset);
-  mesh.indices=kept;mesh.wrists=pose.wrists.map(matrix=>Float32Array.from(matrix));
+  if(pose.arms){
+   const {positions,normals}=mesh;
+   mesh.armWeight=new Float32Array(positions.length/3);
+   for(let i=0;i<pose.arms.length;i+=3){
+    const start=pose.arms[i],end=start+pose.arms[i+1],signed=pose.arms[i+2];
+    mesh.armWeight.fill(signed/15,start,end);
+    if(!pose.tuck)continue;
+    const [x,y,c,s]=pose.tuck[signed<0?0:1],weight=Math.abs(signed)/15;
+    for(let j=start*3;j<end*3;j+=3){
+     const dx=positions[j]-x,dy=positions[j+1]-y,nx=normals[j],ny=normals[j+1];
+     positions[j]+=weight*(c*dx-s*dy-dx);
+     positions[j+1]+=weight*(s*dx+c*dy-dy);
+     normals[j]+=weight*(c*nx-s*ny-nx);
+     normals[j+1]+=weight*(s*nx+c*ny-ny);
+    }
+   }
+  }
+  mesh.indices=kept;mesh.wrists=pose.wrists.map(matrix=>Float32Array.from(matrix));mesh.pivots=pose.pivots;
   return mesh;
  }
  async function geometry(signal,fistsReady){
@@ -153,10 +170,15 @@
   if(!canvas.isConnected){fists?.bitmap.close();throw Error('Game closed during model load');}
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;uniform vec2 span,camera,objectScale;uniform float fieldRatio;uniform bool stone;uniform mat4 wrist;out vec3 N,C;out vec2 local,stoneUV;flat out vec2 cellCenter;
-void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;
+precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;layout(location=9)in float armWeight;
+uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;out vec3 N,C;out vec2 local,stoneUV;flat out vec2 cellCenter;
+void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;
+float arm=stone?fistSide:armWeight;
+if(abs(arm)>.001){vec4 attack=arm<0.?leftAttack:rightAttack;vec2 shoulder=arm<0.?leftShoulder:rightShoulder;mat2 turn=mat2(attack.x,attack.y,-attack.y,attack.x);float blend=abs(arm)*attack.w;
+point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder)+vec2(0.,attack.z),blend);n.yz=mix(n.yz,turn*n.yz,blend);}
+vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
-local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;in vec3 N,C;in vec2 local,stoneUV;flat in vec2 cellCenter;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;out vec4 frag;
 void main(){
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.48;frag=vec4(.035,.04,.08,a);return;}
@@ -179,14 +201,18 @@ void main(){
   const instances=new Float32Array(Math.max(...MG.NeonSnakeCore.ARENAS.map(a=>a.total))*stride),ib=buffer(instances,gl.DYNAMIC_DRAW);
   function mesh(d){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);[d.positions,d.normals,d.colors].forEach((a,i)=>{if(a){buffer(a);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);}});
    if(d.uvs){buffer(d.uvs);gl.enableVertexAttribArray(8);gl.vertexAttribPointer(8,2,gl.FLOAT,false,0,0);}
+   if(d.armWeight){buffer(d.armWeight);gl.enableVertexAttribArray(9);gl.vertexAttribPointer(9,1,gl.FLOAT,false,0,0);}
    if(d.colorRole){buffer(d.colorRole);gl.enableVertexAttribArray(7);gl.vertexAttribPointer(7,1,gl.UNSIGNED_BYTE,false,0,0);}
    gl.bindBuffer(gl.ARRAY_BUFFER,ib);
    for(const [location,width,offset] of [[3,4,0],[4,1,4],[5,3,5],[6,3,8]]){
     gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,stride*4,offset*4);gl.vertexAttribDivisor(location,1);
    }
-   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists};}
+   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists,pivots:d.pivots};}
   const [leader,...followers]=data.cast.map(actor=>({walkDuration:actor.walkDuration,walk:actor.walk.map(mesh),idle:mesh(actor.idle),happy:mesh(actor.happy)}));
   const stoneUniform=gl.getUniformLocation(program,'stone'),wristUniform=gl.getUniformLocation(program,'wrist');
+  const fistSide=gl.getUniformLocation(program,'fistSide');
+  const shoulders=['leftShoulder','rightShoulder'].map(name=>gl.getUniformLocation(program,name));
+  const attacks=['leftAttack','rightAttack'].map(name=>gl.getUniformLocation(program,name));
   const fistMesh=fists?mesh(fists.mesh):null;
   if(fists){
    stoneTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,stoneTexture);
@@ -197,22 +223,24 @@ void main(){
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const floor=mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(18)});data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
   const looksByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera');
-  const fieldRatio=gl.getUniformLocation(program,'fieldRatio'),objectScale=gl.getUniformLocation(program,'objectScale'),mapEdge=gl.getUniformLocation(program,'mapEdge');
+  const fieldRatio=gl.getUniformLocation(program,'fieldRatio'),widthRatio=gl.getUniformLocation(program,'widthRatio'),objectScale=gl.getUniformLocation(program,'objectScale'),mapEdge=gl.getUniformLocation(program,'mapEdge');
   function draw(m,items){if(!items.length)return;const count=items.length*stride;instances.fill(0,0,count);for(let i=0;i<items.length;i++)instances.set(items[i],i*stride);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances.subarray(0,count));gl.bindVertexArray(m.vao);if(m.index)gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,items.length);else gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,items.length);drawCalls++;triangles+=m.count/3*items.length;}
-  function render(s,time,fx={}){if(disposed)return;const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,1.5);
+  function render(s,time,fx={}){if(disposed)return;const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,2);
    const canvasWidth=Math.max(1,Math.round(r.width*dpr)),canvasHeight=Math.max(1,Math.round(r.height*dpr));
    if(canvas.width!==canvasWidth||canvas.height!==canvasHeight){canvas.width=canvasWidth;canvas.height=canvasHeight;}
    const camera=fx.camera??cameraFor(arena,s.body[0],fx.previousBody?.[0],fx.progress);
-   const fieldHeight=Math.max(1,Math.round((canvas.parentElement?.getBoundingClientRect().height??r.height)*dpr));
-   const hasHeadroom=fieldHeight<canvasHeight;
+   const field=canvas.parentElement?.getBoundingClientRect();
+   const fieldHeight=Math.max(1,Math.round((field?.height??r.height)*dpr));
+   const fieldWidth=Math.max(1,Math.round((field?.width??r.width)*dpr));
+   const hasHeadroom=fieldHeight<canvasHeight||fieldWidth<canvasWidth;
    gl.viewport(0,0,canvasWidth,canvasHeight);
    if(hasHeadroom){
     gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,canvasWidth,fieldHeight);
+    gl.enable(gl.SCISSOR_TEST);gl.scissor(Math.round((canvasWidth-fieldWidth)/2),0,fieldWidth,fieldHeight);
    }
    gl.clearColor(29/255,32/255,60/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);
    gl.uniform2f(span,view.width,view.height);gl.uniform2f(cameraUniform,camera.x,camera.y);
-   gl.uniform1f(fieldRatio,Math.min(1,fieldHeight/canvasHeight));drawCalls=0;triangles=0;
+   gl.uniform1f(fieldRatio,Math.min(1,fieldHeight/canvasHeight));gl.uniform1f(widthRatio,Math.min(1,fieldWidth/canvasWidth));drawCalls=0;triangles=0;
    const centerX=(arena.width-1)/2,centerZ=(arena.height-1)/2,tiles=[];
    gl.uniform2f(mapEdge,centerX,centerZ);
    const column=centerX+camera.x-(view.width-1)/2,row=centerZ+camera.y-(view.height-1)/2;
@@ -221,7 +249,7 @@ void main(){
    for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)tiles.push([x-centerX,y-centerZ,0,1,0]);
    gl.uniform2f(objectScale,1,1);
    gl.uniform1i(neonTiles,true);draw(floor,tiles);gl.uniform1i(neonTiles,false);
-   gl.uniform2f(objectScale,Math.min(1,fieldHeight/canvasWidth),Math.min(1,canvasWidth/fieldHeight));
+   gl.uniform2f(objectScale,Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight));
    const happy=s.finalResult==='perfectClear',eating=time<(fx.eatUntil||0),groups=new Map(),shadows=[];
    let frontHead;
    const looks=arena.id===0?(looksByRun.get(s)||[]):null;
@@ -235,7 +263,7 @@ void main(){
     if(x<left-1||x>right||z<top-1||z>bottom+1)continue;
     const facing=angle[s.facing[i]],oldFacing=angle[fx.previousFacing?.[i]]??facing;
     const difference=facing-oldFacing;
-    const heading=oldFacing+Math.atan2(Math.sin(difference),Math.cos(difference))*turn;
+    const heading=i===0&&fx.punch?.direction?angle[fx.punch.direction]:oldFacing+Math.atan2(Math.sin(difference),Math.cos(difference))*turn;
     const style=i===0?leader:followers[(i-1)%followers.length];
     const phase=(time/style.walkDuration+(i%4)*.25)%1;
     let pose=fx.walking?style.walk[Math.floor(phase*style.walk.length)]:style.idle;
@@ -263,12 +291,23 @@ void main(){
    if(frontHead){
     if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
     const {pose,instance}=frontHead;
+    const activeAttack=pose.pivots&&(fx.punch||fx.spin!=null);
+    if(activeAttack){
+     for(let arm=0;arm<2;arm++){
+      const punch=fx.punch,phase=punch?(arm===punch.side?-1.25:0):fx.spin*20+arm*Math.PI;
+      const jab=punch&&arm===punch.side?Math.sin(Math.PI*Math.min(1,punch.progress)):0;
+      const blend=punch?jab:Math.min(1,fx.spin/.075);
+      gl.uniform2fv(shoulders[arm],pose.pivots[arm]);
+      gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),.21*jab,blend);
+     }
+    }
     draw(pose,[instance]);
     if(fistMesh&&pose.wrists){
      gl.uniform1i(stoneUniform,true);
-     for(const wrist of pose.wrists){gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);}
+     for(const [arm,wrist] of pose.wrists.entries()){gl.uniform1f(fistSide,arm===0?-1:1);gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);}
      gl.uniform1i(stoneUniform,false);
     }
+    if(activeAttack)for(const attack of attacks)gl.uniform4f(attack,1,0,0,0);
     if(hasHeadroom)gl.enable(gl.SCISSOR_TEST);
    }
    const onBoard=candies.map(()=>[]);

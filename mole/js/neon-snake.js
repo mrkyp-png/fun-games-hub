@@ -15,6 +15,11 @@
   const countStep=.65,countGo=3*countStep,countEnd=countGo+.36;
   let countShown=-1;
   let motion=null,camera=null,heartBase=0,candyPulse=null,tailJoin=null;
+  let hitButton,hitPointer=null,spinStart=0,strike=null,attackSide=0;
+  let activeSkills=[],aiRemaining=0,fistFlights=[];
+  const rockNodes=new Map(),strikeDuration=.22,skillButtons=[];
+  const shieldRing=document.createElement('span');
+  shieldRing.className='ns-shield-ring';shieldRing.setAttribute('aria-hidden','true');shieldRing.hidden=true;fieldFx.append(shieldRing);
   const reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
   const moleIcon='assets/neon-snake-plaza-mole.png',moleCount=$('.ns-mole-count'),moleCountValue=$('.ns-mole-count-value');
@@ -44,12 +49,29 @@
    });
    for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>down.delete(e.pointerId));
   }
+  function bindHit(button){
+   hitButton=button;
+   function press(id){
+    if(state?.state!=='playing'||hitPointer!==null)return;
+    hitPointer=id;spinStart=clock;hitButton.classList.add('is-attacking');unlockAudio();
+   }
+   function release(id){
+    if(hitPointer!==id)return;
+    hitPointer=null;hitButton.classList.remove('is-attacking');
+   }
+   button.addEventListener('pointerdown',e=>{e.preventDefault();if(e.button!==undefined&&e.button!==0)return;press(e.pointerId);if(hitPointer===e.pointerId)button.setPointerCapture?.(e.pointerId);});
+   for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>release(e.pointerId));
+   button.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();press('keyboard');}});
+   button.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();release('keyboard');}});
+   button.addEventListener('blur',()=>release('keyboard'));
+  }
+  function resetAttack(){hitPointer=null;strike=null;hitButton.classList.remove('is-attacking');hitButton.disabled=true;}
   const arrows={up:'↑',left:'←',right:'→',down:'↓'};
   const keypadStats={};
   const nineKeys=[
    {stat:'score'},{direction:'up'},{stat:'combo'},
    {direction:'left'},{label:t('타격','HIT'),action:'hit'},{direction:'right'},
-   {label:t('장착','EQUIP'),action:'skill-left'},{direction:'down'},{label:t('장착','EQUIP'),action:'skill-right'}
+   {action:'skill-left'},{direction:'down'},{action:'skill-right'}
   ];
   nineKeys.forEach(({direction,label='',action,stat},index)=>{
    const button=MG.LaneControls.makeSimpleKey(index,direction?arrows[direction]:label);
@@ -65,7 +87,17 @@
      keypadStats[stat]=value;
     }else if(action){
      button.dataset.action=action;
-     if(action!=='hit')button.setAttribute('aria-label',action==='skill-left'?t('왼쪽 스킬 장착','Equip left skill'):t('오른쪽 스킬 장착','Equip right skill'));
+     if(action==='hit')bindHit(button);
+     else {
+      const slot=document.createElement('span'),count=document.createElement('span');
+      slot.className='lane-item lane-item--empty ns-skill-slot';slot.setAttribute('aria-hidden','true');
+      count.className='ns-skill-count';count.hidden=true;
+      button.append(slot,count);
+      button.setAttribute('aria-label',action==='skill-left'?t('왼쪽 스킬 장착','Equip left skill'):t('오른쪽 스킬 장착','Equip right skill'));
+      const slotIndex=skillButtons.length;
+      skillButtons.push({button,slot,count});
+      button.addEventListener('click',()=>activateSkill(slotIndex));
+     }
     }
     else button.setAttribute('aria-hidden','true');
    }
@@ -78,7 +110,7 @@
    const token=++screenToken;
    overlay.hidden=false;overlay.classList.remove('ns-count-shade');overlay.classList.toggle('ppc-overlay',cannonStyle);
    dialog.className=cannonStyle?'ppc-dialog':'ns-dialog';
-   input.clear();down.clear();
+   input.clear();down.clear();resetAttack();
    function dispatch(fn,button){
     if(inAction||closed||button.disabled||screenToken!==token)return;
     inAction=true;
@@ -101,6 +133,45 @@
   function error(err,retry){storageBlocked=!!state?.finalResult;console.error('NEON SNAKE',err);show(t('저장 또는 불러오기를 완료하지 못했어요','Could not save or load'),t('진행 상태를 유지했습니다. 다시 시도해 주세요.','Your current session is preserved. Please retry.'),[[t('다시 시도','Retry'),retry||selection],[t('광장 복귀','Back to plaza'),close,true]]);}
   function notify(text,seconds=1.5){notice.textContent=text;noticeUntil=clock+seconds;}
   function positionAtCell(element,x,y,arena,camera){const [left,top]=MG.NeonSnakeRenderer.projectCell(x,y,arena,camera);element.style.left=left*100+'%';element.style.top=top*100+'%';}
+  function drawTargets(arena){
+   const targets=[...state.rocks,...state.weapons];
+   for(const [rock,element] of rockNodes){
+    if(!targets.includes(rock)){element.remove();rockNodes.delete(rock);}
+   }
+   for(const rock of targets){
+    if(!rockNodes.has(rock)){
+     const element=document.createElement('span');element.className=rock.direction?'ns-rock is-incoming':'ns-rock';element.setAttribute('aria-hidden','true');
+     fieldFx.prepend(element);rockNodes.set(rock,element);
+    }
+    positionAtCell(rockNodes.get(rock),rock.x,rock.y,arena,camera);
+   }
+  }
+  function updateSkills(){
+   const skills=MG.Skills;
+   for(const [i,{button,slot,count}] of skillButtons.entries()){
+    const id=activeSkills[i]||'',skill=id&&skills?.skillById(id),qty=skill?skills.getQuantity(id):0;
+    const active=id==='shield'&&state?.shield||id==='ai'&&aiRemaining>0;
+    if(slot.dataset.skill!==id){
+     slot.dataset.skill=id;slot.replaceChildren();slot.classList.toggle('lane-item--empty',!skill);
+     if(skill){const icon=document.createElement('img');icon.src=skill.icon;icon.alt='';slot.append(icon);}
+    }
+    count.hidden=!skill;count.textContent=active&&id==='ai'?String(Math.ceil(aiRemaining)):String(qty);
+    button.classList.toggle('is-skill-active',!!active);
+    button.disabled=state?.state!=='playing'||qty<=0||!!active;
+    const names={shield:t('실드 · 공격 한 번 방어','Shield · blocks one attack'),targeting:t('타겟팅 · 돌주먹 1회 발사','Targeting · launch one stone fist'),ai:t('AI · 20초 자동 조작','AI · 20 seconds of auto play')};
+    button.setAttribute('aria-label',skill?names[id]:i===0?t('왼쪽 스킬 장착','Equip left skill'):t('오른쪽 스킬 장착','Equip right skill'));
+   }
+  }
+  function activateSkill(index){
+   if(state?.state!=='playing'||skillButtons[index].button.disabled)return;
+   const id=activeSkills[index],target=id==='targeting'?C.targetForShot(state):null;
+   if(id==='targeting'&&!target){notify(t('타격할 표적이 없어요','No target available'));return;}
+   if(!MG.Skills?.consumeOne(id))return;
+   if(id==='shield')state.shield=true;
+   else if(id==='ai')aiRemaining=20;
+   else C.launchFist(state,target);
+   fx('direction');events();
+  }
   function drawMinimap(arena,head,camera){
    if(minimap.hidden)return;
    const ctx=miniContext,cell=minimap.width/arena.width,inset=cell/8;
@@ -123,6 +194,8 @@
   }
   function updatePlayUi(){
    if(!state)return;
+   hitButton.disabled=state.state!=='playing';
+   updateSkills();
    keypadStats.score.textContent=String(C.finalScore(state));
    keypadStats.combo.textContent=String(state.combo);
    const goal=C.ARENAS[state.arenaId].candyGoal,collected=Math.min(state.collected,goal);
@@ -156,6 +229,7 @@
   function start(id,previousCombo=0){
    if(!ready)return;
    const next=S.start(id),needsTutorial=!S.load().tutorial,hearts=MG.Economy.getHearts();
+   C.placeTargets(next);
    if(!hearts||!MG.Economy.spendHeart()){
     resetMenu();
     show(t('하트가 없어요','No hearts left'),t('하트가 충전되면 게임을 시작할 수 있어요.','You can start once a heart refills.'),[
@@ -166,8 +240,9 @@
    hideResult();defeatBgm.pause();defeatBgm.currentTime=0;
    next.combo=previousCombo;
    state=next;heartBase=hearts-1;minimap.hidden=!miniContext;motion=null;camera=null;tailJoin=null;
+   activeSkills=MG.Skills?.loadoutFor('alipunch').activeSkills||[];aiRemaining=0;
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
-   clearPickupFx();notice.textContent='';
+   clearPickupFx();resetAttack();attackSide=0;notice.textContent='';
    bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;
    if(needsTutorial)tutorial();else startCountdown();
    updatePlayUi();
@@ -176,9 +251,9 @@
    storageBlocked=false;state=null;settled=null;syncMusic();arrow.hidden=true;objective.hidden=true;moleCount.hidden=true;pauseButton.disabled=true;minimap.hidden=true;
    updateHeartBadge(MG.Economy.getHearts());
    keypadStats.score.textContent=keypadStats.combo.textContent='0';
-   clearPickupFx();
+   clearPickupFx();resetAttack();activeSkills=[];aiRemaining=0;updateSkills();
   }
-  function clearPickupFx(){foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();}
+  function clearPickupFx(){foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el})=>el.remove());fistFlights=[];shieldRing.hidden=true;}
   async function claimEntryHeart(){
    if(!MG.PangCannon.rewardedAdAvailable(adProvider))return;
    try{
@@ -273,7 +348,7 @@
   function transition(){if(!state||renderedState===state.state)return;renderedState=state.state;if(state.finalResult&&!settled){try{settleResult();}catch(e){error(e,()=>{renderedState='';transition();});return;}}if(state.state==='clearChoice')choice();else if(state.state==='paused')pauseMenu();else if(state.state==='collisionAnimation'){hide();resultDelay=.7;fx('collision');syncMusic();}else if(state.state==='perfectClear'){hide();resultDelay=1.5;fx('perfect');syncMusic();}else if(state.state==='stageClear')results();}
   function burstCandy(e){
    const el=document.createElement('span');
-   el.className='ns-candy-burst'+(e.kind==='golden'?' is-golden':'');
+   el.className='ns-candy-burst'+(e.type==='rockBreak'?' is-rock':e.kind==='golden'?' is-golden':'');
    el.setAttribute('aria-hidden','true');
    for(let i=0;i<7;i++){
     const spark=document.createElement('i');
@@ -287,6 +362,20 @@
    for(const e of state.events){
     if(e.serial<=seenEvent)continue;
     seenEvent=e.serial;
+    if(e.type==='rockBreak'){
+     attackSide=1-attackSide;
+     strike={at:clock,side:attackSide,direction:e.direction};
+     fx('collision');
+     if(!reduceMotion?.matches)burstCandy(e);
+     continue;
+    }
+    if(e.type==='fistShot'){
+     const el=document.createElement('img');
+     el.className='ns-fist-shot';el.alt='';el.src='assets/weapons/kingpunch-stone-idle.webp';
+     fieldFx.append(el);fistFlights.push({el,start:clock,event:e});
+     continue;
+    }
+    if(e.type==='shieldBlock'){fx('golden');continue;}
     if(e.type!=='eat')continue;
     eatUntil=clock+.55;fx(e.kind==='golden'?'golden':'eat');
     if(!reduceMotion?.matches){
@@ -308,11 +397,16 @@
   function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;
    if(state?.state==='countdown'){countdown+=dt;if(countdown<countEnd)showCount();else{hide();C.go(state);renderedState='playing';updatePlayUi();syncMusic();}}
    else if(state?.state==='playing'){
+    const previousAi=aiRemaining;aiRemaining=Math.max(0,aiRemaining-dt);
+    if(Math.ceil(previousAi)!==Math.ceil(aiRemaining))updateSkills();
+    if((hitPointer!==null||aiRemaining>0)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
     accum+=dt;
     if(motion)motion.elapsed+=dt;
     const step=C.ARENAS[state.arenaId].stepMs/1000;
     while(accum>=step&&state.state==='playing'){
      accum-=step;
+     if(aiRemaining>0&&!state.queued){const direction=C.autoDirection(state);if(direction)C.reserve(state,direction);}
+     if(aiRemaining>0&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
      const previousBody=state.body.slice(),previousFacing=state.facing;
      if(C.tick(state)){
       motion={previousBody,previousFacing,elapsed:accum,duration:step};
@@ -334,9 +428,26 @@
     const arena=C.ARENAS[state.arenaId],head=state.body[0];
     camera=MG.NeonSnakeRenderer.followCamera(arena,head,motion?.previousBody[0]??head,progress,camera,state.state==='playing'?dt:0);
     drawMinimap(arena,head,camera);
+    drawTargets(arena);
+    shieldRing.hidden=!state.shield;
+    if(state.shield){
+     const old=motion?.previousBody[0]??head;
+     positionAtCell(shieldRing,old.x+(head.x-old.x)*progress,old.y+(head.y-old.y)*progress,arena,camera);
+    }
+    fistFlights=fistFlights.filter(({el,start,event})=>{
+     const travel=(clock-start)/.24;
+     if(travel>=1){el.remove();if(!reduceMotion?.matches)burstCandy({...event,type:'rockBreak'});fx('collision');return false;}
+     const {origin,x,y}=event;
+     positionAtCell(el,origin.x+(x-origin.x)*travel,origin.y+(y-origin.y)*travel,arena,camera);
+     return true;
+    });
     if(!arrow.hidden){const direction=C.DIR[state.queued||state.direction];positionAtCell(arrow,head.x+direction.x,head.y+direction.y,arena,camera);}
     for(const item of foodFloats)positionAtCell(item.el,item.x,item.y,arena,camera);
-    renderer.render(state,clock,{eatUntil,tailJoin,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
+    const punch=state.state==='playing'&&strike&&clock-strike.at<strikeDuration
+     ?{progress:(clock-strike.at)/strikeDuration,side:strike.side,direction:strike.direction}
+     :null;
+    const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&aiRemaining>0?20-aiRemaining:null;
+    renderer.render(state,clock,{eatUntil,tailJoin,punch,spin,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}

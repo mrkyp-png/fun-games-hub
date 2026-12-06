@@ -28,7 +28,7 @@
   --upper-corner-radius:max(10px,var(--cell-radius));
   --top-strip:calc(var(--hud-height) + 4px);
   display:grid;grid-template-rows:minmax(var(--top-strip),1fr) auto;
-  width:100%;height:100%;container-type:size;aspect-ratio:auto;background:var(--ns-grid-background);isolation:isolate;
+  width:100%;height:100%;container-type:size;aspect-ratio:auto;background:var(--ns-grid-background);isolation:isolate;overflow:visible;
   border:var(--cell-bezel) solid var(--ns-rim-ink);border-radius:var(--upper-corner-radius) var(--upper-corner-radius) 0 0;
   box-shadow:inset 0 1px 6px #65efff35;
 }
@@ -36,6 +36,7 @@
   box-sizing:border-box;height:100%;padding:2px 3px;
   display:flex;align-items:center;gap:4px;
   min-height:0;container-type:size;background:#283857;color:#f0f6ff;
+  border-radius:var(--upper-corner-radius) var(--upper-corner-radius) 0 0;
 }
 .ns-status-row{
   --hud-icon-size:clamp(12px,14cqw,min(54px,calc(100cqh - 6px)));
@@ -94,9 +95,11 @@
   width:min(100cqw,max(0px,calc(100cqh - var(--top-strip))));height:auto;aspect-ratio:1;
   place-self:end center;min-height:0;
   --actor-headroom:calc(100% * 1.5 / 7);
+  --actor-sideroom:clamp(9px,2.7vmin,17px);
 }
 .ns-board-layout .ns-playfield canvas{
-  position:absolute;left:0;top:calc(-1 * var(--actor-headroom));z-index:1;
+  position:absolute;left:calc(-1 * var(--actor-sideroom));top:calc(-1 * var(--actor-headroom));z-index:1;
+  width:calc(100% + 2 * var(--actor-sideroom));max-width:none;
   height:calc(100% + var(--actor-headroom));border-radius:0;pointer-events:none;
 }
 .ns-board-layout .ns-playfield-fx{z-index:2;overflow:hidden}
@@ -126,6 +129,13 @@
 .ns-nine-pad .lane-button:disabled{opacity:1}
 .ns-nine-pad .lane-button[data-action^=skill-],
 .ns-nine-pad .lane-button[data-stat] > :is(.lane-cell-surface,.lane-cap-well){opacity:.5}
+.ns-nine-pad [data-action^=skill-] .lane-cap-well{visibility:hidden}
+.ns-nine-pad .ns-skill-slot{
+  position:relative;width:64%;z-index:1;
+  background:radial-gradient(circle at 38% 30%,#fff 0%,#cfe6ff 14%,#5aa8ff 42%,#1a5fd0 72%,#0b3a8c 100%);
+  box-shadow:inset 0 -5px 8px #0019508c,inset 0 4px 6px #ffffff8c,0 4px 0 #0a2f73,0 6px 8px #0006;
+}
+.ns-nine-pad [data-action=hit].is-attacking .lane-cap-well{box-shadow:0 0 10px #ffad6f}
 .ns-nine-pad .lane-num{
   position:relative;z-index:1;margin:0;line-height:1;text-align:center;
   font-size:clamp(18px,7.4vw,36px);color:var(--ns-key-ink);
@@ -157,6 +167,27 @@
 .ns-pickup-float img{width:24px;height:24px;object-fit:contain}
 .ns-candy-burst{position:absolute;color:#ff9ace;pointer-events:none}
 .ns-candy-burst.is-golden{color:#ffd869}
+.ns-candy-burst.is-rock{color:#f7bf83}
+.ns-rock{
+  position:absolute;width:calc(100% / 7 * .64);aspect-ratio:1.18;
+  transform:translate(-50%,-60%);pointer-events:none;
+  clip-path:polygon(3% 74%,9% 37%,31% 9%,66% 0,94% 30%,100% 68%,76% 94%,30% 100%);
+  background:conic-gradient(from 10deg at 52% 45%,#b09996,#70686f,#534e60,#887987,#ad999b,#b09996);
+}
+.ns-rock.is-incoming{
+  background:radial-gradient(circle at 36% 27%,#fff1b3,#ee721d 40%,#9d214a 72%,#481942);
+  clip-path:polygon(0 52%,21% 19%,52% 0,88% 14%,100% 54%,82% 82%,44% 100%,13% 84%);
+}
+.ns-fist-shot,.ns-shield-ring{
+  position:absolute;pointer-events:none;transform:translate(-50%,-50%);
+  width:calc(100% / 7);aspect-ratio:1;
+}
+.ns-fist-shot{object-fit:contain;filter:drop-shadow(0 0 4px #ffd589)}
+.ns-shield-ring{border:2px solid #83f4ff;border-radius:50%;box-shadow:inset 0 0 8px #8af2ff85,0 0 8px #8af2ff85}
+.ns-skill-slot img{width:100%;height:100%;object-fit:contain}
+.ns-skill-count{position:absolute;right:12%;bottom:9%;z-index:2;color:#fff;font-size:clamp(10px,3.5vmin,16px);text-shadow:0 1px 3px #000}
+.ns-nine-pad .lane-button[data-action^=skill-]:not(:disabled),.ns-nine-pad .lane-button.is-skill-active{opacity:1}
+.ns-nine-pad .lane-button.is-skill-active .ns-skill-slot{filter:drop-shadow(0 0 5px #7df9ff)}
 .ns-candy-burst i{
   position:absolute;inset:0 auto auto 0;width:5px;height:5px;
   border-radius:50%;background:currentColor;box-shadow:0 0 4px currentColor;
