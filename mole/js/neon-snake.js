@@ -19,7 +19,7 @@
   const controlBar=$('.ns-controls'),punch=$('.ns-punch'),punchLabel=document.createElement('span');
   punchLabel.textContent=t('펀치','PUNCH');punch.appendChild(punchLabel);
   const minimap=document.createElement('canvas');
-  minimap.className='ns-minimap';minimap.width=120;minimap.height=120;minimap.hidden=true;
+  minimap.className='ns-minimap';minimap.width=240;minimap.height=240;minimap.hidden=true;
   minimap.setAttribute('role','img');
   minimap.setAttribute('aria-label',t('별사탕 위치와 현재 화면 범위','Map of candies and the current view'));
   const miniContext=minimap.getContext?.('2d');
@@ -78,19 +78,19 @@
   }
   function drawMinimap(arena,head,camera){
    if(minimap.hidden)return;
-   const ctx=miniContext,cell=minimap.width/arena.width;
+   const ctx=miniContext,cell=minimap.width/arena.width,inset=cell/8;
    ctx.fillStyle='#10182f';
    ctx.fillRect(0,0,minimap.width,minimap.height);
    const left=(arena.width-arena.visibleColumns)/2+camera.x;
    const top=(arena.height-arena.visibleRows)/2+camera.y;
-   ctx.strokeStyle='#77a9ef';ctx.lineWidth=2;
-   ctx.strokeRect(left*cell+1,top*cell+1,arena.visibleColumns*cell-2,arena.visibleRows*cell-2);
+   ctx.strokeStyle='#77a9ef';ctx.lineWidth=inset*2;
+   ctx.strokeRect(left*cell+inset,top*cell+inset,arena.visibleColumns*cell-inset*2,arena.visibleRows*cell-inset*2);
    for(const food of state.foods){
     ctx.fillStyle=food.kind==='golden'?'#ffda62':'#8af5ef';
     ctx.beginPath();ctx.arc((food.x+.5)*cell,(food.y+.5)*cell,cell*.36,0,Math.PI*2);ctx.fill();
    }
    ctx.fillStyle='#fff';
-   ctx.fillRect(head.x*cell+1,head.y*cell+1,cell-2,cell-2);
+   ctx.fillRect(head.x*cell+inset,head.y*cell+inset,cell-inset*2,cell-inset*2);
   }
   function updatePlayUi(){
    if(!state)return;
