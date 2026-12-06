@@ -52,6 +52,7 @@
   if (recoverCoinAward()) initializeTestCoins();
 
   function _syncHearts() {
+    if (!recoverNeonSnakeRewards()) throw new Error('Neon Snake reward recovery pending');
     var now = Date.now();
     var stored = readInt(K.hearts, HEART_MAX);
     var at = readInt(K.heartsAt, now);
@@ -90,6 +91,7 @@
 
   // 챕터 입장권 — 하트와 같은 리젠 로직(regen 재사용, 2시간 스텝, 상한 TICKET_MAX).
   function _syncTickets() {
+    if (!recoverNeonSnakeRewards()) throw new Error('Neon Snake reward recovery pending');
     var now = Date.now();
     var stored = readInt(K.tickets, TICKET_MAX);          // 첫 실행 = 풀
     var at = readInt(K.ticketsAt, now);
@@ -170,6 +172,55 @@
       return recoverCoinAward();
     } catch (e) { return false; }
   }
+  var NEON_REWARD_JOURNAL = 'mole.neonSnake.walletReward.v1';
+  function recoverNeonSnakeRewards() {
+    try {
+      var storage = ls();
+      if (!storage) return true;
+      var raw = storage.getItem(NEON_REWARD_JOURNAL);
+      if (!raw) return true;
+      var reward = JSON.parse(raw);
+      if (!reward || typeof reward.id !== 'string' || !/^[a-zA-Z0-9:_-]{1,160}$/.test(reward.id)) return false;
+      var receipt = 'mole.neonSnake.walletReceipt.' + reward.id;
+      if (storage.getItem(receipt) == null) {
+        for (var currency of ['hearts', 'tickets']) {
+          var credit = reward[currency];
+          if (credit == null) continue;
+          if (![credit.amount, credit.balance, credit.at].every(x => Number.isSafeInteger(x) && x >= 0)) return false;
+        }
+        for (var kind of ['hearts', 'tickets']) {
+          var entry = reward[kind];
+          if (!entry) continue;
+          storage.setItem(K[kind], String(entry.balance));
+          storage.setItem(K[kind + 'At'], String(entry.at));
+        }
+        storage.setItem(receipt, JSON.stringify([reward.hearts?.amount || 0, reward.tickets?.amount || 0]));
+      }
+      storage.removeItem(NEON_REWARD_JOURNAL);
+      return true;
+    } catch (e) { return false; }
+  }
+  function awardNeonSnakeRewardsOnce(id, hearts, tickets) {
+    if (typeof id !== 'string' || !/^[a-zA-Z0-9:_-]{1,160}$/.test(id) || ![hearts, tickets].every(n => Number.isSafeInteger(n) && n >= 0)) return false;
+    if (!hearts && !tickets) return true;
+    try {
+      var storage = ls();
+      if (!storage || !recoverNeonSnakeRewards()) return false;
+      var receipt = storage.getItem('mole.neonSnake.walletReceipt.' + id);
+      if (receipt != null) return receipt === JSON.stringify([hearts, tickets]);
+      var now = Date.now(), reward = { id: id };
+      if (hearts) {
+        var current = getHearts(), balance = current + hearts;
+        reward.hearts = { amount: hearts, balance: balance, at: balance >= HEART_MAX ? now : readInt(K.heartsAt, now) };
+      }
+      if (tickets) {
+        var ticketBalance = getTickets() + tickets;
+        reward.tickets = { amount: tickets, balance: ticketBalance, at: ticketBalance >= TICKET_MAX ? now : readInt(K.ticketsAt, now) };
+      }
+      storage.setItem(NEON_REWARD_JOURNAL, JSON.stringify(reward));
+      return recoverNeonSnakeRewards();
+    } catch (e) { return false; }
+  }
   function getCoins() { if (!ls()) return 0; if (!recoverCoinAward()) throw new Error('Coin storage recovery pending'); return Math.max(0, readInt(K.coins, 0)); }
   function addCoins(n) {
     var v = getCoins() + Math.max(0, n | 0);
@@ -201,7 +252,7 @@
     getRhythmBTickets: getRhythmBTickets, addRhythmBTickets: addRhythmBTickets,
     rhythmFreeToday: rhythmFreeToday, spendRhythmPlay: spendRhythmPlay, refundRhythmPlay: refundRhythmPlay,
     getTickets: getTickets, spendTicket: spendTicket, addTickets: addTickets, nextTicketMs: nextTicketMs,
-    getCoins: getCoins, addCoins: addCoins, spendCoins: spendCoins, formatK: formatK, awardCoinsOnce: awardCoinsOnce
+    getCoins: getCoins, addCoins: addCoins, spendCoins: spendCoins, formatK: formatK, awardCoinsOnce: awardCoinsOnce, awardNeonSnakeRewardsOnce: awardNeonSnakeRewardsOnce
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = { Economy: api };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.Economy = api; }

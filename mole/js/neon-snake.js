@@ -2,12 +2,15 @@
  async function open(options={}){
   if(document.querySelector('.neon-snake'))return false;
   const en=Settings.get('lang')==='en',t=(ko,eng)=>en?eng:ko,host=document.createElement('section');host.className='neon-snake';host.setAttribute('aria-label','NEON SNAKE');
-  host.innerHTML='<div class="ns-machine"><header class="ns-top"><div class="ns-objective" hidden><span class="ns-candy-icon" aria-hidden="true"></span><span class="ns-remaining"></span></div><div class="ns-tools"><button class="ns-small ns-help" aria-label="Help">?</button><button class="ns-small ns-pause" aria-label="Pause">Ⅱ</button></div></header><div class="ns-field-space"><div class="ns-board"><canvas></canvas><div class="ns-arrow" hidden>➜</div><div class="ns-notice" aria-live="polite"></div></div></div><div class="ns-controls"><div class="ns-dpad"></div><button type="button" class="ns-punch" disabled></button></div><div class="ns-footer">MOLE PANG · NEON SNAKE</div></div><div class="ns-overlay"><div class="ns-dialog"></div></div><div class="ppc-overlay ns-result-overlay" role="dialog" aria-modal="true" hidden><div class="ppc-dialog"></div></div>';
-  document.body.appendChild(host);const $=sel=>host.querySelector(sel),overlay=$('.ns-overlay'),resultOverlay=$('.ns-result-overlay'),dialog=$('.ns-dialog'),board=$('.ns-board'),canvas=$('canvas'),controls=$('.ns-dpad'),arrow=$('.ns-arrow'),notice=$('.ns-notice');let state=null,renderer=null,closed=false,raf=0,last=0,accum=0,clock=0,countdown=0,resultDelay=0,seenEvent=0,eatUntil=0,noticeUntil=0,baseline=0,recordShown=false,settled=null,renderedState='',returnHelp=null,pendingExit=null,inAction=false,screenToken=0,storageBlocked=false,ready=false,foodFloats=[];
+  host.innerHTML='<div class="ns-machine"><header class="ns-top"><div class="ns-objective" hidden><span class="ns-candy-icon" aria-hidden="true"></span><img class="ns-coin-goal" alt="" hidden><span class="ns-remaining"></span></div><div class="ns-tools"><div class="ns-heart-badge" hidden><img alt=""><span></span></div><button class="ns-small ns-help" aria-label="Help">?</button><button class="ns-small ns-pause" aria-label="Pause">Ⅱ</button></div></header><div class="ns-field-space"><div class="ns-board"><div class="ns-playfield"><canvas></canvas><div class="ns-arrow" hidden>➜</div><div class="ns-notice" aria-live="polite"></div></div></div></div><div class="ns-controls"><div class="ns-dpad"></div><button type="button" class="ns-punch" disabled></button></div><div class="ns-footer">MOLE PANG · NEON SNAKE</div></div><div class="ns-overlay"><div class="ns-dialog"></div></div><div class="ppc-overlay ns-result-overlay" role="dialog" aria-modal="true" hidden><div class="ppc-dialog"></div></div>';
+  document.body.appendChild(host);const $=sel=>host.querySelector(sel),overlay=$('.ns-overlay'),resultOverlay=$('.ns-result-overlay'),dialog=$('.ns-dialog'),board=$('.ns-board'),field=$('.ns-playfield'),machine=$('.ns-machine'),topBar=$('.ns-top'),heartBadge=$('.ns-heart-badge'),canvas=$('canvas'),controls=$('.ns-dpad'),arrow=$('.ns-arrow'),notice=$('.ns-notice');let state=null,renderer=null,closed=false,raf=0,last=0,accum=0,clock=0,countdown=0,resultDelay=0,seenEvent=0,eatUntil=0,noticeUntil=0,baseline=0,recordShown=false,settled=null,renderedState='',returnHelp=null,pendingExit=null,inAction=false,screenToken=0,storageBlocked=false,ready=false,foodFloats=[];
   const assetController=new AbortController(),bgm=new Audio(),countVoice=new Audio('audio/mole-countdown-go.mp3'),defeatBgm=new Audio('audio/pang-cannon/defeat.mp3');defeatBgm.loop=true;defeatBgm.volume=.25;bgm.loop=true;bgm.volume=.25;countVoice.preload='auto';countVoice.volume=.28;let audioContext=null;
   const countStep=.65,countGo=3*countStep,countEnd=countGo+.36;
   let countShown=-1;
-  let motion=null;
+  let motion=null,heartBase=0;
+  const icons=MG.NeonSnakeRenderer.pickupIcons;
+  $('.ns-coin-goal').src=icons.coin;
+  $('.ns-heart-badge img').src=icons.heart;
   function active(){return !document.hidden&&(state?.state==='playing'||state?.state==='clearChoice'||state?.state==='perfectClear'||state?.state==='results'&&state.finalResult!=='gameOver');}
   function syncMusic(){if(document.hidden||state?.state!=='countdown'||!Settings.get('sound'))countVoice.pause();if(active()&&Settings.get('music'))bgm.play().catch(()=>{});else bgm.pause();if(!document.hidden&&Settings.get('music')&&state?.state==='results'&&state.finalResult==='gameOver')defeatBgm.play().catch(()=>{});else defeatBgm.pause();if(audioContext){const silent=!Settings.get('sound')||document.hidden||!state||['paused','clearConfirm','clearChoice','tutorial'].includes(state.state);if(silent)audioContext.suspend().catch(()=>{});else audioContext.resume().catch(()=>{});}}
   $('.ns-punch').textContent=t('펀치','PUNCH');
@@ -22,11 +25,17 @@
   function error(err,retry){storageBlocked=!!state?.finalResult;console.error('NEON SNAKE',err);show(t('저장 또는 불러오기를 완료하지 못했어요','Could not save or load'),t('진행 상태를 유지했습니다. 다시 시도해 주세요.','Your current session is preserved. Please retry.'),[[t('다시 시도','Retry'),retry||selection],[t('광장 복귀','Back to plaza'),close,true]]);}
   function notify(text,seconds=1.5){notice.textContent=text;noticeUntil=clock+seconds;}
   function positionAtCell(element,x,y,arena){const [left,top]=MG.NeonSnakeRenderer.projectCell(x,y,arena);element.style.left=left*100+'%';element.style.top=top*100+'%';}
-  function setBoardShape(arena){const view=MG.NeonSnakeRenderer.viewport(arena);board.style.setProperty('--ns-board-ratio',view.width/view.height);}
+  function setBoardShape(arena){
+   const view=MG.NeonSnakeRenderer.viewport(arena),first=arena.id===0;
+   host.classList.toggle('ns-round-one',first);board.style.setProperty('--ns-board-ratio',view.width/view.height);
+   if(first)board.prepend(topBar);else machine.prepend(topBar);
+   $('.ns-candy-icon').hidden=first;$('.ns-coin-goal').hidden=!first;heartBadge.hidden=!first;
+  }
   function updatePlayUi(){
    if(!state)return;
    const arena=C.ARENAS[state.arenaId],remaining=Math.max(0,arena.candyGoal-state.collected);
-   const objective=$('.ns-objective');objective.hidden=false;objective.setAttribute('aria-label',t('남은 별사탕 '+remaining+'개',remaining+' star candies left'));
+   const objective=$('.ns-objective');objective.hidden=false;objective.setAttribute('aria-label',arena.id===0?t('남은 아이템 '+remaining+'개',remaining+' pickups left'):t('남은 별사탕 '+remaining+'개',remaining+' star candies left'));
+   if(arena.id===0){const hearts=heartBase+(settled?0:state.loot.heart);$('.ns-heart-badge span').textContent=MG.Economy.formatK(hearts);heartBadge.setAttribute('aria-label',t('하트 '+hearts+'개',hearts+' hearts'));}
    $('.ns-remaining').textContent=t(remaining+'개',String(remaining));
    board.dataset.theme=arena.width<=7?'mint':arena.width<=10?'blue':'pink';
    for(const b of controls.children)b.classList.toggle('is-queued',state.queued===b.dataset.direction);
@@ -48,18 +57,18 @@
    dialog.textContent=step===3?'GO!':String(3-step);
    void dialog.offsetWidth;dialog.classList.add('pop');
   }
-  function start(id){if(!ready)return;hideResult();defeatBgm.pause();defeatBgm.currentTime=0;state=S.start(id);setBoardShape(C.ARENAS[id]);motion=null;storageBlocked=false;$('.ns-pause').disabled=false;settled=null;baseline=S.load().arenas[id].best;recordShown=false;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;foodFloats.forEach(x=>x.el.remove());foodFloats=[];notice.textContent='';bgm.src=['audio/bgm-home-1.mp3','audio/bgm-home-3.mp3','audio/bgm-game-1.mp3'][id<3?0:id<6?1:2];bgm.currentTime=0;if(!S.load().tutorial)tutorial(true);else startCountdown();updatePlayUi();}
+  function start(id){if(!ready)return;hideResult();defeatBgm.pause();defeatBgm.currentTime=0;state=S.start(id);if(id===0)heartBase=MG.Economy.getHearts();setBoardShape(C.ARENAS[id]);motion=null;storageBlocked=false;$('.ns-pause').disabled=false;settled=null;baseline=S.load().arenas[id].best;recordShown=false;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;foodFloats.forEach(x=>x.el.remove());foodFloats=[];notice.textContent='';bgm.src=['audio/bgm-home-1.mp3','audio/bgm-home-3.mp3','audio/bgm-game-1.mp3'][id<3?0:id<6?1:2];bgm.currentTime=0;if(!S.load().tutorial)tutorial(true);else startCountdown();updatePlayUi();}
   function selection(){
    storageBlocked=false;state=null;settled=null;syncMusic();arrow.hidden=true;$('.ns-objective').hidden=true;$('.ns-pause').disabled=true;
    const records=S.load(),grid=document.createElement('div');grid.className='ns-arenas';
    for(const arena of C.ARENAS){
     const record=records.arenas[arena.id],button=document.createElement('button');button.className='ns-arena';button.disabled=!record.unlocked;
-    button.innerHTML='<b>'+arena.width+' × '+arena.height+(record.unlocked?'':' 🔒')+'</b><small>'+t('별사탕 '+arena.candyGoal+'개',arena.candyGoal+' STAR CANDIES')+'</small><small>BEST '+record.best+'</small>';
+    button.innerHTML='<b>'+arena.width+' × '+arena.height+(record.unlocked?'':' 🔒')+'</b><small>'+t(arena.id===0?'아이템 '+arena.candyGoal+'개':'별사탕 '+arena.candyGoal+'개',arena.candyGoal+(arena.id===0?' PICKUPS':' STAR CANDIES'))+'</small><small>BEST '+record.best+'</small>';
     button.addEventListener('click',()=>{unlockAudio();if(!state)try{start(arena.id);}catch(e){error(e,()=>start(arena.id));}});grid.appendChild(button);
    }
    show(t('경기장 선택','SELECT ARENA'),t('별사탕을 모아 두더지 친구들을 데려오세요','Collect star candies and bring more moles along'),[[t('게임 방법','How to play'),()=>tutorial(false)],[t('광장 복귀','Back to plaza'),close,true]],grid);
   }
-  function tutorial(first){returnHelp=first?'start':state?'paused':'selection';if(first)state.state='tutorial';const list=document.createElement('ol');list.className='ns-tutorial';for(const text of [t('방향 버튼으로 이동 방향을 바꿔요.','Use the direction buttons to turn.'),t('벽이나 몸체에 부딪히면 게임이 끝나요.','Hitting a wall or your body ends the game.'),t('별사탕을 모으면 점수가 오르고 두더지 친구들이 합류해요.','Collect star candies to score points and add moles to your line.'),t('남은 별사탕이 0개가 되면 라운드를 클리어할 수 있어요.','Clear the round when no goal candies remain.'),t('100%를 채우면 PERFECT CLEAR!','Fill 100% for a PERFECT CLEAR!')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}show(t('게임 방법','HOW TO PLAY'),'',[[t(first?'시작':'확인',first?'Start':'OK'),()=>{if(first){S.tutorial();state.state='countdown';startCountdown();}else if(state){renderedState='';pauseMenu();}else selection();}]],list);syncMusic();}
+  function tutorial(first){returnHelp=first?'start':state?'paused':'selection';if(first)state.state='tutorial';const list=document.createElement('ol');list.className='ns-tutorial';for(const text of [t('방향 버튼으로 이동 방향을 바꿔요.','Use the direction buttons to turn.'),t('벽이나 몸체에 부딪히면 게임이 끝나요.','Hitting a wall or your body ends the game.'),state?.arenaId===0?t('코인, 하트, 티켓을 모으면 두더지 친구들이 합류해요.','Collect coins, hearts, and tickets to add moles to your line.'):t('별사탕을 모으면 점수가 오르고 두더지 친구들이 합류해요.','Collect star candies to score points and add moles to your line.'),state?.arenaId===0?t('남은 아이템이 0개가 되면 라운드를 클리어할 수 있어요.','Clear the round when no goal items remain.'):t('남은 별사탕이 0개가 되면 라운드를 클리어할 수 있어요.','Clear the round when no goal candies remain.'),t('100%를 채우면 PERFECT CLEAR!','Fill 100% for a PERFECT CLEAR!')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}show(t('게임 방법','HOW TO PLAY'),'',[[t(first?'시작':'확인',first?'Start':'OK'),()=>{if(first){S.tutorial();state.state='countdown';startCountdown();}else if(state){renderedState='';pauseMenu();}else selection();}]],list);syncMusic();}
   function pause(){if(!state||!C.pause(state))return;input.clear();down.clear();accum=0;last=0;arrow.hidden=true;pauseMenu();syncMusic();}
   function pauseMenu(){renderedState='paused';const buttons=[[t('게임 재개','Resume'),()=>{if(C.resume(state)){if(state.state==='clearChoice')choice();else startCountdown();}}]];if(C.canClear(state))buttons.push([t('클리어 종료','Finish clear'),()=>{C.confirmClear(state);clearConfirm();}]);buttons.push([t('게임 방법','How to play'),()=>tutorial(false),true],[t('경기장 선택','Select arena'),()=>forfeit('selection'),true],[t('광장 복귀','Back to plaza'),()=>forfeit('home'),true]);show(t('일시정지','PAUSED'),'',buttons);}
   function forfeit(destination){pendingExit=destination;show(t('게임을 그만할까요?','Leave this game?'),t('이번 점수와 보상은 저장되지 않아요.','This score and reward will not be saved.'),[[t('포기 확정','Forfeit'),()=>{C.finish(state,'forfeit');if(pendingExit==='home')close();else selection();}],[t('취소','Cancel'),pauseMenu,true]]);}
@@ -70,7 +79,7 @@
     action=>{if(closed||inAction||resultOverlay.hidden||token!==screenToken)return;inAction=true;try{unlockAudio();action();}catch(errorValue){error(errorValue,action);}finally{inAction=false;}});
   }
   function settleResult(){
-   if(!settled)settled=S.settle(state);
+   if(!settled){settled=S.settle(state);if(state.arenaId===0)heartBase=MG.Economy.getHearts();}
    storageBlocked=false;
   }
   function finishGoal(destination){
@@ -83,7 +92,7 @@
    const buttons=[];
    if(state.arenaId<C.ARENAS.length-1)buttons.push([t('다음 라운드','Next round'),()=>finishGoal('next')]);
    buttons.push([t('100% 도전','100% challenge'),()=>{if(C.choose(state,true))startCountdown();}],[t('광장 복귀','Back to plaza'),()=>finishGoal('home')]);
-   showSharedResult({title:t('성공','SUCCESS'),score:state.score,coins:Math.floor(state.score/10)*2,win:true,buttons});
+   showSharedResult({title:t('성공','SUCCESS'),score:state.score,coins:C.coins(state,'stageClear'),win:true,buttons});
    syncMusic();
   }
   function clearConfirm(){renderedState='clearConfirm';show(t('클리어 종료','FINISH CLEAR'),t('현재 점수로 코인 2배 보상을 받고 클리어하시겠습니까?','Clear now and receive double coins for your current score?'),[[t('클리어 확정','Confirm clear'),()=>{C.clearDecision(state,true);transition();}],[t('취소','Cancel'),()=>{C.clearDecision(state,false);pauseMenu();},true]]);}
@@ -98,8 +107,8 @@
    if(settled.unlocked>=0)fx('unlock');
    updatePlayUi();
   }
-  function transition(){if(!state||renderedState===state.state)return;renderedState=state.state;if(state.finalResult&&!settled){try{settled=S.settle(state);storageBlocked=false;}catch(e){error(e,()=>{renderedState='';transition();});return;}}if(state.state==='clearChoice')choice();else if(state.state==='paused')pauseMenu();else if(state.state==='collisionAnimation'){hide();resultDelay=.7;fx('collision');syncMusic();}else if(state.state==='perfectClear'){hide();resultDelay=1.5;fx('perfect');syncMusic();}else if(state.state==='stageClear')results();}
-  function events(){if(!state)return;for(const e of state.events){if(e.serial<=seenEvent)continue;seenEvent=e.serial;if(e.type==='eat'){eatUntil=clock+.55;fx(e.kind==='golden'?'golden':'eat');const el=document.createElement('span'),arena=C.ARENAS[state.arenaId];el.className='ns-float';el.textContent='+'+e.points;positionAtCell(el,e.x,e.y,arena);board.appendChild(el);foodFloats.push({el,start:clock});}}if(!recordShown&&state.score>baseline){recordShown=true;notify('NEW RECORD!');}updatePlayUi();}
+  function transition(){if(!state||renderedState===state.state)return;renderedState=state.state;if(state.finalResult&&!settled){try{settleResult();}catch(e){error(e,()=>{renderedState='';transition();});return;}}if(state.state==='clearChoice')choice();else if(state.state==='paused')pauseMenu();else if(state.state==='collisionAnimation'){hide();resultDelay=.7;fx('collision');syncMusic();}else if(state.state==='perfectClear'){hide();resultDelay=1.5;fx('perfect');syncMusic();}else if(state.state==='stageClear')results();}
+  function events(){if(!state)return;for(const e of state.events){if(e.serial<=seenEvent)continue;seenEvent=e.serial;if(e.type==='eat'){eatUntil=clock+.55;fx(e.kind==='golden'?'golden':'eat');const el=document.createElement('span'),arena=C.ARENAS[state.arenaId];el.className='ns-float';if(e.prize){const icon=document.createElement('img');icon.src=icons[e.prize];icon.alt='';el.classList.add('ns-pickup-float');el.textContent='+1';el.prepend(icon);}else el.textContent='+'+e.points;positionAtCell(el,e.x,e.y,arena);field.appendChild(el);foodFloats.push({el,start:clock});}}if(!recordShown&&state.score>baseline){recordShown=true;notify('NEW RECORD!');}updatePlayUi();}
   function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;
    if(state?.state==='countdown'){countdown+=dt;if(countdown<countEnd)showCount();else{hide();C.go(state);accum=0;renderedState='playing';updatePlayUi();syncMusic();}}
    else if(state?.state==='playing'){
