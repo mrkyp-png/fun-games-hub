@@ -1,11 +1,18 @@
 /* NEON SNAKE v1.1: deterministic grid rules; no DOM, renderer or economy. */
 (function(root){'use strict';
  const ARENAS=Object.freeze(Array.from({length:8},(_,id)=>{
-  const width=id===0?6:id+5,height=width+3,total=width*height;
-  return Object.freeze({id,width,height,total,stepMs:500-id*30,candyGoal:10+id*5});
+  const width=id===0?15:id+5,height=id===0?15:width+3,total=width*height;
+  const visibleColumns=id===0?7:width,visibleRows=id===0?7:height;
+  return Object.freeze({id,width,height,visibleColumns,visibleRows,total,stepMs:500-id*30,candyGoal:10+id*5});
  }));
  const DIR=Object.freeze({up:{x:0,y:-1},right:{x:1,y:0},down:{x:0,y:1},left:{x:-1,y:0}}),opposite={up:'down',down:'up',left:'right',right:'left'};
  const same=(a,b)=>a.x===b.x&&a.y===b.y,copy=p=>({x:p.x,y:p.y}),valid=(p,arena)=>p.x>=0&&p.y>=0&&p.x<arena.width&&p.y<arena.height;
+ function candy(cell,index,arenaId){
+  if((index+1)%6===0)return {...cell,kind:'golden'};
+  const food={...cell,kind:'normal'};
+  if(arenaId===0)food.color=(index-Math.floor(index/6))%4;
+  return food;
+ }
  function createState(id=0,playId='snake-'+Date.now(),random=Math.random){
   const a=ARENAS[id];if(!a)throw Error('Unknown arena');
   const x=Math.floor(a.width/2),y=Math.floor(a.height/2);
@@ -13,9 +20,8 @@
   const cells=emptyCells(s);
   for(let i=0;i<a.candyGoal;i++){
    const [cell]=cells.splice(randomIndex(cells,random),1);
-   s.foods.push({...cell,kind:(i+1)%6===0?'golden':'normal'});
+   s.foods.push(candy(cell,i,id));
   }
-  if(id===0)for(const item of s.foods)if(item.kind==='normal')item.kind=roundOnePickup(random);
   return s;
  }
  function event(s,type,data={}){s.events.push({type,serial:++s.eventSerial,...data});if(s.events.length>32)s.events.shift();}
@@ -29,13 +35,12 @@
  function emptyCells(s){const a=ARENAS[s.arenaId],occupied=new Set(s.body.map(p=>p.y*a.width+p.x)),out=[];for(let y=0;y<a.height;y++)for(let x=0;x<a.width;x++)if(!occupied.has(y*a.width+x))out.push({x,y});return out;}
  function roll(random){const r=random();if(!Number.isFinite(r)||r<0||r>=1)throw Error('Invalid random source');return r;}
  function randomIndex(cells,random){return Math.floor(roll(random)*cells.length);}
- function roundOnePickup(random){const r=roll(random);return r<.08?'heart':r<.12?'ticket':'coin';}
  function goldenPrize(random){const r=roll(random);return r<.70?'coin':r<.90?'heart':'ticket';}
  function spawnChallengeCandy(s,random){
   if(!s.perfectChallenge||s.foods.length||s.body.length+s.pendingGrowth>=ARENAS[s.arenaId].total)return;
   const cells=emptyCells(s);
   const cell=cells[randomIndex(cells,random)];
-  s.foods.push({...cell,kind:(s.collected+1)%6===0?'golden':s.arenaId===0?roundOnePickup(random):'normal'});
+  s.foods.push(candy(cell,s.collected,s.arenaId));
   event(s,'foodSpawn');
  }
  function go(s,random=Math.random){if(s.state!=='countdown'||s.finalResult)return false;if(s.initialCountdown){if(s.queued){s.direction=s.queued;s.facing[0]=s.direction;}s.queued=null;s.initialCountdown=false;}s.state='playing';spawnChallengeCandy(s,random);event(s,'go');return true;}
@@ -44,7 +49,7 @@
   if(s.queued)s.direction=s.queued;s.queued=null;
   const a=ARENAS[s.arenaId],next=nextPoint(s),foodIndex=s.foods.findIndex(p=>same(p,next)),food=s.foods[foodIndex],gain=food?(food.kind==='golden'?3:1):0,growing=s.body.length<a.total&&(s.pendingGrowth+gain>0),colliders=growing?s.body:s.body.slice(0,-1);
   if(!valid(next,a)||colliders.some(p=>same(p,next))){finish(s,'gameOver');return false;}
-  const prize=food&&s.arenaId===0?(food.kind==='golden'?goldenPrize(random):food.kind==='normal'?'coin':food.kind):null;
+  const prize=food&&s.arenaId===0?(food.kind==='golden'?goldenPrize(random):'coin'):null;
   const before=s.body.map(copy);s.body.unshift(next);if(!growing)s.body.pop();
   s.facing=s.body.map((p,i)=>{const oldIndex=Math.min(i,before.length-1),old=before[oldIndex];const dx=p.x-old.x,dy=p.y-old.y;return dx>0?'right':dx<0?'left':dy>0?'down':dy<0?'up':s.facing[oldIndex]||s.direction;});
   if(food){

@@ -202,6 +202,27 @@
     for (let i = 0; i < gridSize * gridSize; i++) faces.push(Object.assign({}, FACES[DIGIT_FACE_IDX[i]]));
     return faces;
   }
+  function makeKey(id, gridSize, simple, face) {
+    const row = Math.floor(id / gridSize), col = id % gridSize;
+    const button = document.createElement('button');
+    button.className = 'lane-button' + (simple ? ' lane-button--simple' : '');
+    button.type = 'button';
+    button.dataset.region = String(id);
+    button.dataset.boardTile = String(gridSize * gridSize + id);
+    button.dataset.tileRole = 'control';
+    button.dataset.checkerTone = (row + col + gridSize) % 2 ? 'dark' : 'light';
+    button.dataset.edgeTop = String(row === 0);
+    button.dataset.edgeBottom = String(row === gridSize - 1);
+    button.dataset.edgeLeft = String(col === 0);
+    button.dataset.edgeRight = String(col === gridSize - 1);
+    fillFace(button, face, id, simple);
+    return button;
+  }
+  function makeSimpleKey(id, label) {
+    const button = makeKey(id, 3, true, {num:''});
+    button.querySelector('.lane-num').textContent = label;
+    return button;
+  }
 
   function create({ buttonBar, gridSize, onCell, onTap, onHomeAction, isHome, simple }) {
     const buttons = [];
@@ -214,15 +235,7 @@
 
     for (let id = 0; id < cellCount; id++) {
       const row = Math.floor(id / gridSize), col = id % gridSize;
-      const b = document.createElement('button');
-      b.className = 'lane-button' + (simple ? ' lane-button--simple' : '');
-      b.type = 'button';
-      b.dataset.region = String(id);
-      b.dataset.boardTile = String(cellCount + id); b.dataset.tileRole = 'control';
-      b.dataset.checkerTone = (row + col + gridSize) % 2 ? 'dark' : 'light';
-      b.dataset.edgeTop = String(row === 0); b.dataset.edgeBottom = String(row === gridSize - 1);
-      b.dataset.edgeLeft = String(col === 0); b.dataset.edgeRight = String(col === gridSize - 1);
-      fillFace(b, faces[id], id, simple);
+      const b = makeKey(id, gridSize, simple, faces[id]);
       if (faces[id].call) b.insertAdjacentHTML('beforeend', '<span class="lane-call-idle" aria-hidden="true"></span>');
       b.addEventListener('contextmenu', (e) => e.preventDefault()); // 길게 눌러도 브라우저 메뉴 안 뜨게
       b.addEventListener('pointerdown', (e) => {
@@ -579,6 +592,6 @@
     return { setCellHot, setBombIndicator, setHudStat, flashBurst, flashQuakeArea, flashAi, setActiveNav, setGameTextless, clear, spinChannelsIn, spinBoardBlank, setFeverScoreboard };
   }
 
-  const api = { create };
+  const api = { create, makeSimpleKey };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.LaneControls = api; }
 })(typeof window !== 'undefined' ? window : null);

@@ -5676,7 +5676,7 @@ html, body, .cosmic-bg { background: #0a1230; }
 /* ===== v951(사용자 지정): 게임 중 버튼 알림 = 버튼 색 자체를 바꿈 — 두더지(아마추어) 초록 · 알리 판취 무적 노랑 · 폭탄 빨강+진한 💣 ·
    맞힘 분홍 0.3초 톡 · 실패 빨강+짧은 흔들림(사용자 지정). 폰 깜빡임 방지: 그림은 미리 읽어 두고, 색은 그림 교체·움직임은 transform/translate·opacity 만. ===== */
 .h2-preload { position: absolute; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none;
-  background: url('assets/home2/btn-green.png'), url('assets/home2/btn-orange.png'), url('assets/home2/btn-pink.png'), url('assets/home2/btn-red.png');
+  background: url('assets/home2/btn-green.png'), url('assets/home2/btn-orange.png'), url('assets/home2/btn-pink.png');
   background-size: 1px 1px; background-repeat: no-repeat; }
 /* 예전 하늘색·금색 빛 덮개·버튼 바탕 빛은 끔(버튼 색으로 대신) */
 #game-screen:not(.is-start) .lane-button > .lane-hotfx { opacity: 0; background: none; box-shadow: none; inset: 0; border-radius: 0; box-sizing: border-box;
@@ -5702,9 +5702,6 @@ html, body, .cosmic-bg { background: #0a1230; }
 #game-screen:not(.is-start) .lane-button:not(.lane-button--call).lane-button--flash:not(.lane-button--miss):not(.lane-button--burst) > .lane-hotfx {
   --fx: url('assets/home2/btn-pink.png'); animation: lane-hit-pink 0.3s ease-out; }
 @keyframes lane-hit-pink { 0% { opacity: 1; transform: scale(1.1); } 60% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
-#game-screen:not(.is-start) .lane-button:not(.lane-button--call).lane-button--flash.lane-button--miss > .lane-hotfx {
-  --fx: url('assets/home2/btn-red.png'); animation: lane-miss-grey 0.4s linear; }
-@keyframes lane-miss-grey { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
 #game-screen:not(.is-start) .lane-button:not(.lane-button--call).lane-button--flash.lane-button--miss { animation: lane-miss-shake 0.3s ease-out; }
 @keyframes lane-miss-shake { 0%, 100% { translate: 0 0; } 20% { translate: -5px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 2px 0; } }
 /* v951(사용자 지정): 게임 중 통화 칸(뿅망치일 때 15번 구멍)도 다른 칸과 같은 파란 사각 버튼 — 두더지면 초록·무적 노랑, 맞힘 분홍·실패 빨강 동일 */
@@ -5723,7 +5720,6 @@ html, body, .cosmic-bg { background: #0a1230; }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--flash::before,
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--flash::after { animation: none; }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--flash:not(.lane-button--miss):not(.lane-button--burst) > .lane-hotfx { inset: -13px -15px; --fx: url('assets/home2/btn-pink.png'); animation: lane-hit-pink 0.3s ease-out; }
-#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--flash.lane-button--miss > .lane-hotfx { inset: -13px -15px; --fx: url('assets/home2/btn-red.png'); animation: lane-miss-grey 0.4s linear; }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--flash.lane-button--miss { animation: lane-miss-shake 0.3s ease-out; }
 /* v952(사용자 지정): 게임 진입(인트로 시작)하면 ROUND 판·로고도 홈 화면과 같이 사라짐 */
 #game-screen .round-strip { transition: opacity 0.5s ease; }
@@ -5731,11 +5727,9 @@ html, body, .cosmic-bg { background: #0a1230; }
 /* v953(사용자 지정): 맞힘(분홍 0.3초)·실패(빨강 0.4초)에도 숫자·글자가 보이게 — 덮개 대신 버튼 그림 자체를 바꿈(글자는 원래대로 위). JS 가 is-tint-* 를 짧게 붙였다 뗌 */
 #game-screen:not(.is-start) .lane-button:not(.lane-button--burst) > .lane-hotfx { animation: none !important; opacity: 0 !important; }
 #game-screen:not(.is-start) .lane-button.is-tint-hit .lane-face--key { --cap: url('assets/home2/btn-pink.png'); }
-#game-screen:not(.is-start) .lane-button.is-tint-miss .lane-face--key { --cap: url('assets/home2/btn-red.png'); }
 #game-screen:not(.is-start) .lane-button--simple.is-tint-hit,
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-hit { border-image-source: url('assets/home2/btn-pink.png'); }
 #game-screen:not(.is-start) .lane-button--simple.is-tint-miss,
-#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-miss { border-image-source: url('assets/home2/btn-red.png'); }
 #game-screen:not(.is-start) .lane-button.is-tint-hit:not(.lane-button--call), #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-hit { animation: lane-hit-pop 0.3s ease-out; }
 @keyframes lane-hit-pop { 0% { scale: 1.08; } 100% { scale: 1; } }
 /* v954: 두더지 초록(.lane-button--hot) 규칙이 선택자가 더 강해 연타 두더지 맞힘 분홍·실패 빨강이 가려지던 것 — 분홍·빨강이 항상 이기게 */
@@ -5744,20 +5738,14 @@ html, body, .cosmic-bg { background: #0a1230; }
 #game-screen:not(.is-start).diff-legend .lane-button.lane-button.is-tint-hit .lane-face--key{ --cap: url('assets/home2/btn-pink.png'); }
 #game-screen:not(.is-start):not(.diff-mid):not(.diff-legend) .lane-button.lane-button.is-tint-miss .lane-face--key,
 #game-screen:not(.is-start).diff-mid .lane-button.lane-button.is-tint-miss .lane-face--key,
-#game-screen:not(.is-start).diff-legend .lane-button.lane-button.is-tint-miss .lane-face--key { --cap: url('assets/home2/btn-red.png'); }
 #game-screen:not(.is-start):not(.diff-mid):not(.diff-legend) .lane-button--simple.lane-button--simple.is-tint-hit{ border-image-source: url('assets/home2/btn-pink.png'); }
-#game-screen:not(.is-start):not(.diff-mid):not(.diff-legend) .lane-button--simple.lane-button--simple.is-tint-miss { border-image-source: url('assets/home2/btn-red.png'); }
 #game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--call.is-tint-hit{ border-image-source: url('assets/home2/btn-pink.png'); }
-#game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--call.is-tint-miss { border-image-source: url('assets/home2/btn-red.png'); }
 /* ===== v956(사용자 지정): 버튼보드 배경 = 새 나무판(바탕화면 "버튼보드 배경.png"), 게임 중 버튼 = 나무 테두리(바탕화면 "버튼 테두리.png") 씌움 — 색은 그대로 ===== */
 #lane-button-bar { border-width: 14px 14px calc(14px + env(safe-area-inset-bottom, 0px));
   border-image: url('assets/home2/board-bg.png') 64 fill / 14px stretch; }
 .dialpad { background: #5a2e10; }
 /* 게임 중 버튼: 나무 테두리 안에 파란 버튼(테두리 두께만큼 버튼을 안쪽으로) */
 #game-screen:not(.is-start) .lane-face--key::before { inset: 9%; }
-#game-screen:not(.is-start) .lane-face--key::after { content: ''; position: absolute; inset: 1px; z-index: -1; pointer-events: none;
-  border-style: solid; border-color: transparent; border-width: 15px; border-image: url('assets/home2/btn-frame.png') 80 fill / 15px stretch; }
-#game-screen:not(.is-start) .lane-button--simple { border-image: none; background: url('assets/home2/btn-frame.png') center / 100% 100% no-repeat; }
 #game-screen:not(.is-start) .lane-button--simple::before { content: ''; position: absolute; inset: 9%; z-index: -1; border-style: solid; border-color: transparent; border-width: 13px 15px;
   border-image: url('assets/home2/btn-blue.png') 62 66 fill / 13px 15px stretch; opacity: 1; animation: none; transform: none; border-radius: 0; }
 /* v956: 통화 칸(뿅망치)도 나무 테두리 — 칸 자체 테두리그림은 끄고, ::before = 색 버튼(--ccap), ::after = 나무 테두리 */
@@ -5765,15 +5753,10 @@ html, body, .cosmic-bg { background: #0a1230; }
 #game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--hot { --ccap: url('assets/home2/btn-green.png'); }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--hot-safe { --ccap: url('assets/home2/btn-orange.png'); }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-hit { --ccap: url('assets/home2/btn-pink.png'); }
-#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-miss { --ccap: url('assets/home2/btn-red.png'); }
 #game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--call.is-tint-hit { --ccap: url('assets/home2/btn-pink.png'); }
-#game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--call.is-tint-miss { --ccap: url('assets/home2/btn-red.png'); }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call::before {
   content: ''; display: block; position: absolute; inset: 9%; opacity: 1; animation: none !important; transform: none; border-radius: 0; z-index: 0; pointer-events: none;
   border-style: solid; border-color: transparent; border-width: 13px 15px; border-image: var(--ccap) 62 66 fill / 13px 15px stretch; }
-#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call::after {
-  content: ''; display: block; position: absolute; inset: 1px; opacity: 1; animation: none !important; box-shadow: none; border-radius: 0; z-index: 0; pointer-events: none;
-  border-style: solid; border-color: transparent; border-width: 15px; border-image: url('assets/home2/btn-frame.png') 80 / 15px stretch; }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call > .lane-ico, #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call > .lane-lbl { position: relative; z-index: 1; }
 /* ===== v956(사용자 지정): 스킬 칸 = 바탕화면 "스킬박스.png"(위 세모·아래 세모 나무 테두리) — 대각선 대신 위·아래로 나눔, 원은 각 세모 안 ===== */
 #game-screen.gs-laneskill:not(.is-start) .lane-button--call .lane-items::before,
@@ -5814,7 +5797,6 @@ html, body, .cosmic-bg { background: #0a1230; }
 /* v959(사용자 지정): 게임 화면 나무 테두리 → 금색 — 버튼보드 안쪽 테두리(바탕화면 "버튼보드 안쪽 테두리.png"), 버튼 테두리(바탕화면 "버튼 테두리.png") */
 #game-screen:not(.is-start) #lane-button-bar { border-image-source: url('assets/home2/board-bg-gold.png'); }
 #game-screen:not(.is-start) .lane-face--key::after,
-#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call::after { border-image-source: url('assets/home2/btn-frame-gold.png'); }
 /* v959: 라운드1(9칸) 버튼 안 보이던 버그 — ::before(z-index:-1)가 판 배경 뒤로 숨고, 초록/분홍/빨강이 칸 자체 border-image 라 모서리만 보이던 것.
    통화 칸 방식으로: 칸 테두리·배경 끄고 ::before = 색 버튼(--scap), ::after = 금테두리(칸에 꽉) */
 #game-screen:not(.is-start) .lane-button--simple { border: 0 !important; border-image: none !important; background: none !important; --scap: url('assets/home2/btn-blue.png'); }
@@ -5822,10 +5804,7 @@ html, body, .cosmic-bg { background: #0a1230; }
 #game-screen:not(.is-start).gs-invincible .lane-button--simple.lane-button--hot,
 #game-screen:not(.is-start) .lane-button--simple.lane-button--hot-safe { --scap: url('assets/home2/btn-orange.png'); }
 #game-screen:not(.is-start) .lane-button--simple.lane-button--simple.is-tint-hit { --scap: url('assets/home2/btn-pink.png'); }
-#game-screen:not(.is-start) .lane-button--simple.lane-button--simple.is-tint-miss { --scap: url('assets/home2/btn-red.png'); }
 #game-screen:not(.is-start) .lane-button--simple::before { z-index: 0; border-image: var(--scap) 62 66 fill / 13px 15px stretch; }
-#game-screen:not(.is-start) .lane-button--simple::after { content: ''; display: block; position: absolute; inset: 1px; opacity: 1; animation: none !important; box-shadow: none; border-radius: 0; z-index: 0; pointer-events: none;
-  border-style: solid; border-color: transparent; border-width: 15px; border-image: url('assets/home2/btn-frame-gold.png') 80 / 15px stretch; }
 #game-screen:not(.is-start) .lane-button--simple > .lane-num, #game-screen:not(.is-start) .lane-button--simple > .lane-sub { position: relative; z-index: 1; }
 /* v960(사용자 지정): 버튼 더 크게(겹침 없이) — 판 테두리 칸은 금테두리 그림 두께만큼만(그림 크기 11px 9px 유지), 버튼 테두리는 칸에 딱 맞게 */
 #game-screen:not(.is-start) #lane-button-bar { border-width: 6px 5px calc(6px + env(safe-area-inset-bottom, 0px)); border-image-width: 11px 9px; }
@@ -7669,8 +7648,6 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 #game-screen { background: linear-gradient(180deg, #d6f0fb 0%, #a9dcf3 55%, #8fcdee 100%); }
 #game-screen #mole-board, #game-screen .dialpad { box-shadow: 0 0 0 3px #ffffff, 0 0 0 5px #7cc3e6, 0 0 0 7px #f4fbff; }
 #game-screen:not(.is-start) #lane-button-bar { border-image-source: url('assets/home2/board-sky.png'); border-image-slice: 128; background-color: #a6dcf5 !important; background-clip: padding-box !important; } /* V1423 C 사용자: 나무 테두리는 그대로, 그 안쪽(버튼 사이·양끝)은 하늘색 */ /* V1423 C 사용자: 버튼 사이 틈 = 하늘색(테두리 그림 가운데 흰 채움 대신) */
-/* V1372 C 사용자 선택 B: 게임 중 버튼 테두리 = 하늘색 나무(GPT, 2배 해상도 → slice 160) */
-#game-screen:not(.is-start) .lane-button--simple::after, #game-screen:not(.is-start) .lane-face--key::after, #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call::after { border-image-source: url('assets/home2/btn-frame-sky-v1423.png'); border-image-slice: 160; }
 
 /* V1372 C 사용자: 두더지팡 박스 + GO 버튼 한 몸 눌림 효과 */
 #game-screen.is-start [data-region="12"] .lane-face--wide, #game-screen.is-start .lane-button--call .h2-start { transition: transform .08s ease-out, filter .08s ease-out; }
@@ -7686,33 +7663,24 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 #game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--hot { border-image-source: url('assets/home2/btn-green-deep.png'); border-image-slice: 124 132 fill; }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--hot-safe { border-image-source: url('assets/home2/btn-orange-deep.png'); border-image-slice: 124 132 fill; }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--flash:not(.lane-button--miss):not(.lane-button--burst) > .lane-hotfx { --fx: url('assets/home2/btn-pink-deep.png'); }
-#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--flash.lane-button--miss > .lane-hotfx { --fx: url('assets/home2/btn-red-deep.png'); }
 #game-screen:not(.is-start) .lane-button.is-tint-hit .lane-face--key { --cap: url('assets/home2/btn-pink-deep.png'); }
-#game-screen:not(.is-start) .lane-button.is-tint-miss .lane-face--key { --cap: url('assets/home2/btn-red-deep.png'); }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-hit { border-image-source: url('assets/home2/btn-pink-deep.png'); border-image-slice: 124 132 fill; }
-#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-miss { border-image-source: url('assets/home2/btn-red-deep.png'); border-image-slice: 124 132 fill; }
 #game-screen:not(.is-start).diff-legend .lane-button.lane-button.is-tint-hit .lane-face--key { --cap: url('assets/home2/btn-pink-deep.png'); }
-#game-screen:not(.is-start).diff-legend .lane-button.lane-button.is-tint-miss .lane-face--key { --cap: url('assets/home2/btn-red-deep.png'); }
 #game-screen:not(.is-start):not(.diff-mid):not(.diff-legend) .lane-button--simple.lane-button--simple.is-tint-hit { border-image-source: url('assets/home2/btn-pink-deep.png'); border-image-slice: 124 132 fill; }
-#game-screen:not(.is-start):not(.diff-mid):not(.diff-legend) .lane-button--simple.lane-button--simple.is-tint-miss { border-image-source: url('assets/home2/btn-red-deep.png'); border-image-slice: 124 132 fill; }
 #game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--call.is-tint-hit { border-image-source: url('assets/home2/btn-pink-deep.png'); border-image-slice: 124 132 fill; }
-#game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--call.is-tint-miss { border-image-source: url('assets/home2/btn-red-deep.png'); border-image-slice: 124 132 fill; }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--call { --ccap: url('assets/home2/btn-blue-deep.png'); }
 #game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--hot { --ccap: url('assets/home2/btn-green-deep.png'); }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--hot-safe { --ccap: url('assets/home2/btn-orange-deep.png'); }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-hit { --ccap: url('assets/home2/btn-pink-deep.png'); }
-#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-miss { --ccap: url('assets/home2/btn-red-deep.png'); }
 #game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--call.is-tint-hit { --ccap: url('assets/home2/btn-pink-deep.png'); }
-#game-screen:not(.is-start):not(.gs-laneskill):not(.diff-mid):not(.diff-legend) .lane-button--call.lane-button--call.is-tint-miss { --ccap: url('assets/home2/btn-red-deep.png'); }
 #game-screen:not(.is-start) .lane-button--simple { --scap: url('assets/home2/btn-blue-deep.png'); }
 #game-screen:not(.is-start):not(.diff-mid):not(.diff-legend) .lane-button--simple.lane-button--hot { --scap: url('assets/home2/btn-green-deep.png'); }
 #game-screen:not(.is-start) .lane-button--simple.lane-button--hot-safe { --scap: url('assets/home2/btn-orange-deep.png'); }
 #game-screen:not(.is-start) .lane-button--simple.lane-button--simple.is-tint-hit { --scap: url('assets/home2/btn-pink-deep.png'); }
-#game-screen:not(.is-start) .lane-button--simple.lane-button--simple.is-tint-miss { --scap: url('assets/home2/btn-red-deep.png'); }
 #game-screen:not(.is-start) .lane-face--key::before, #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call::before, #game-screen:not(.is-start) .lane-button--simple::before, #game-screen:not(.is-start) .lane-button > .lane-hotfx { border-image-slice: 124 132 fill; }
 #game-screen:not(.is-start) .lane-face--key { --cap: url('assets/home2/btn-blue-deep.png'); }
 #game-screen:not(.is-start) .lane-button:not(.lane-button--call).lane-button--hot, #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call:active, #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--hot { border-image-source: url('assets/home2/btn-blue-deep.png'); border-image-slice: 124 132 fill; }
-.h2-preload { background: url('assets/home2/btn-green-deep.png'), url('assets/home2/btn-orange-deep.png'), url('assets/home2/btn-pink-deep.png'), url('assets/home2/btn-red-deep.png'), url('assets/home2/btn-blue-deep.png'); background-size: 1px 1px; background-repeat: no-repeat; }
+.h2-preload { background: url('assets/home2/btn-green-deep.png'), url('assets/home2/btn-orange-deep.png'), url('assets/home2/btn-pink-deep.png'), url('assets/home2/btn-blue-deep.png'); background-size: 1px 1px; background-repeat: no-repeat; }
 /* V1372 C 사용자: 앨범 사진 크기 통일 — 긴 곡명이 왼쪽 칸을 넓히던 것(1fr 최소폭) → 두 칸 같은 폭, 곡명은 한 줄 */
 .sr-albums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .sr-album { min-width: 0; }
@@ -7845,16 +7813,13 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 #game-screen:not(.is-start).diff-legend .lane-button.lane-button.is-tint-hit .lane-face--key { --cap: url('assets/home2/btn-pink-deep.png'); }
 #game-screen:not(.is-start):not(.diff-mid):not(.diff-legend) .lane-button.lane-button.is-tint-miss .lane-face--key,
 #game-screen:not(.is-start).diff-mid .lane-button.lane-button.is-tint-miss .lane-face--key,
-#game-screen:not(.is-start).diff-legend .lane-button.lane-button.is-tint-miss .lane-face--key { --cap: url('assets/home2/btn-red-deep.png'); }
 
 /* V1373 C: 여러 줄 선택자 규칙도 딥톤 그림으로(2배 slice 와 짝) */
 #game-screen:not(.is-start).gs-invincible .lane-button.lane-button--hot .lane-face--key, #game-screen:not(.is-start) .lane-button.lane-button--hot-safe .lane-face--key { --cap: url('assets/home2/btn-orange-deep.png'); }
 #game-screen:not(.is-start).gs-invincible .lane-button--simple.lane-button--hot, #game-screen:not(.is-start) .lane-button--simple.lane-button--hot-safe { border-image-source: url('assets/home2/btn-orange-deep.png'); border-image-slice: 124 132 fill; }
 #game-screen:not(.is-start):not(.gs-laneskill).gs-invincible .lane-button--call.lane-button--hot, #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.lane-button--hot-safe { border-image-source: url('assets/home2/btn-orange-deep.png'); border-image-slice: 124 132 fill; }
 #game-screen:not(.is-start) .lane-button--simple.is-tint-hit, #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-hit { border-image-source: url('assets/home2/btn-pink-deep.png'); border-image-slice: 124 132 fill; }
-#game-screen:not(.is-start) .lane-button--simple.is-tint-miss, #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-tint-miss { border-image-source: url('assets/home2/btn-red-deep.png'); border-image-slice: 124 132 fill; }
 #game-screen:not(.is-start):not(.diff-mid):not(.diff-legend) .lane-button.lane-button.is-tint-hit .lane-face--key, #game-screen:not(.is-start).diff-mid .lane-button.lane-button.is-tint-hit .lane-face--key, #game-screen:not(.is-start).diff-legend .lane-button.lane-button.is-tint-hit .lane-face--key { --cap: url('assets/home2/btn-pink-deep.png'); }
-#game-screen:not(.is-start):not(.diff-mid):not(.diff-legend) .lane-button.lane-button.is-tint-miss .lane-face--key, #game-screen:not(.is-start).diff-mid .lane-button.lane-button.is-tint-miss .lane-face--key, #game-screen:not(.is-start).diff-legend .lane-button.lane-button.is-tint-miss .lane-face--key { --cap: url('assets/home2/btn-red-deep.png'); }
 #game-screen:not(.is-start).gs-invincible .lane-button--simple.lane-button--hot, #game-screen:not(.is-start) .lane-button--simple.lane-button--hot-safe { --scap: url('assets/home2/btn-orange-deep.png'); }
 /* V1374 C 사용자: 곡 카드 실행·광고 버튼 = 네모 그대로 고해상도(GPT, 빛번짐 없음). 그림 비율 그대로(늘림 없음) */
 #rhythm-screen .rb-song-actions .rb-song-play { background: url('assets/rhythm/ui/v1372/sq-yellow.png') center / 100% 100% no-repeat !important; }
@@ -8594,43 +8559,15 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 }
 
 /* Preserve full button brightness and opacity; adjust only hue and saturation. */
-#game-screen[data-button-palette="red"] { --round-button-sprite: url('assets/home2/btn-red-deep.png'); --round-button-filter: none; --skill-empty-top:#ffb0a6; --skill-empty-mid:#ed4135; --skill-empty-bottom:#941b18; --skill-empty-edge:#ff7667; --skill-empty-shadow:#58100e; }
-#game-screen[data-button-palette="yellow"] { --round-button-sprite: url('assets/home2/btn-orange-deep.png'); --round-button-filter: hue-rotate(24deg) saturate(1.08); --skill-empty-top:#fff4a8; --skill-empty-mid:#ffd833; --skill-empty-bottom:#d99200; --skill-empty-edge:#fff078; --skill-empty-shadow:#755000; }
-#game-screen[data-button-palette="blue"] { --round-button-sprite: url('assets/home2/btn-blue-deep.png'); --round-button-filter: saturate(1.06); --skill-empty-top:#a9deff; --skill-empty-mid:#218bfa; --skill-empty-bottom:#073f9d; --skill-empty-edge:#54c5ff; --skill-empty-shadow:#072b70; }
-#game-screen[data-button-palette="green"] { --round-button-sprite: url('assets/home2/btn-green-deep.png'); --round-button-filter: saturate(1.06); --skill-empty-top:#baffab; --skill-empty-mid:#2fcf5c; --skill-empty-bottom:#08752a; --skill-empty-edge:#82f26f; --skill-empty-shadow:#064a20; }
+#game-screen[data-button-palette="red"] { --skill-empty-top:#ffb0a6; --skill-empty-mid:#ed4135; --skill-empty-bottom:#941b18; --skill-empty-edge:#ff7667; --skill-empty-shadow:#58100e; }
+#game-screen[data-button-palette="yellow"] { --skill-empty-top:#fff4a8; --skill-empty-mid:#ffd833; --skill-empty-bottom:#d99200; --skill-empty-edge:#fff078; --skill-empty-shadow:#755000; }
+#game-screen[data-button-palette="blue"] { --skill-empty-top:#a9deff; --skill-empty-mid:#218bfa; --skill-empty-bottom:#073f9d; --skill-empty-edge:#54c5ff; --skill-empty-shadow:#072b70; }
+#game-screen[data-button-palette="green"] { --skill-empty-top:#baffab; --skill-empty-mid:#2fcf5c; --skill-empty-bottom:#08752a; --skill-empty-edge:#82f26f; --skill-empty-shadow:#064a20; }
 
-#game-screen:not(.is-start)[data-button-palette] .lane-button:not(.lane-button--hot):not(.lane-button--hot-safe):not(.is-tint-hit):not(.is-tint-miss) .lane-face--key {
-  --cap: var(--round-button-sprite);
-}
-#game-screen:not(.is-start)[data-button-palette] .lane-button--simple:not(.lane-button--hot):not(.lane-button--hot-safe):not(.is-tint-hit):not(.is-tint-miss) {
-  --scap: var(--round-button-sprite);
-}
-#game-screen:not(.is-start)[data-button-palette] .lane-button--call:not(.lane-button--hot):not(.lane-button--hot-safe):not(.is-tint-hit):not(.is-tint-miss) {
-  --ccap: var(--round-button-sprite);
-}
-#game-screen:not(.is-start)[data-button-palette] .lane-button:not(.lane-button--hot):not(.lane-button--hot-safe):not(.is-tint-hit):not(.is-tint-miss) .lane-face--key::before,
-#game-screen:not(.is-start)[data-button-palette] .lane-button--simple:not(.lane-button--hot):not(.lane-button--hot-safe):not(.is-tint-hit):not(.is-tint-miss)::before,
-#game-screen:not(.is-start)[data-button-palette] .lane-button--call:not(.lane-button--hot):not(.lane-button--hot-safe):not(.is-tint-hit):not(.is-tint-miss)::before {
-  filter: var(--round-button-filter) !important;
-}
-
-/* The two skill slots in the call button use the same round palette. */
-#game-screen.gs-laneskill:not(.is-start)[data-button-palette] .lane-button--call .lane-items::after,
-#game-screen.gs-alipunch:not(.is-start)[data-button-palette] [data-region="12"] .lane-items::after {
-  border-image-source: var(--round-button-sprite);
-  filter: var(--round-button-filter);
-}
 #game-screen.gs-laneskill:not(.is-start)[data-button-palette] .lane-button--call .lane-item--empty[data-slot="0"],
 #game-screen.gs-alipunch:not(.is-start)[data-button-palette] [data-region="12"] .lane-item--empty[data-slot="0"] {
   background: radial-gradient(circle at 38% 30%, var(--skill-empty-top) 0%, var(--skill-empty-mid) 42%, var(--skill-empty-bottom) 100%);
   box-shadow: inset 0 -5px 8px rgba(0,0,0,.4), inset 0 4px 6px rgba(255,255,255,.35), 0 4px 0 var(--skill-empty-shadow), 0 6px 8px rgba(0,0,0,.35);
-}
-
-/* In rounds 1–2, keep the existing miss sprite and bevel but tint it black. */
-#game-screen:not(.is-start)[data-button-fail="black"] .lane-button.is-tint-miss .lane-face--key::before,
-#game-screen:not(.is-start)[data-button-fail="black"] .lane-button--simple.is-tint-miss::before,
-#game-screen:not(.is-start):not(.gs-laneskill)[data-button-fail="black"] .lane-button--call.is-tint-miss::before {
-  filter: grayscale(1) brightness(.32) !important;
 }
 
 /* Gameplay labels are removed from the button DOM by lane-controls.js; keep numeric keys and icons centered. */
@@ -8640,16 +8577,13 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 #game-screen:not(.is-start) .lane-button--simple > .lane-num { margin: 0; text-align: center; line-height: 1; }
 #game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call { align-items: center; justify-content: center; }
 
-/* Local rectangular caps: stationary frames, solid sidewalls, spring release. */
+/* Clay button colors for idle, target, hit, and miss states. */
 #game-screen:not(.is-start) .lane-button {
   --cap-top: #218bfa;
   --cap-side: #073f9d;
   --cap-edge: #072b70;
-  --cap-drop: 10px;
   --cap-rim: #399bfc;
-  --cap-bevel: inset 2px 3px 3px var(--cap-rim), inset -4px -6px 5px color-mix(in srgb, var(--cap-top) 52%, var(--cap-side));
 }
-#game-screen[data-button-palette="red"] .lane-button { --cap-top: #ed3028; --cap-side: #9b171c; --cap-edge: #601015; --cap-rim: #f34b40; }
 #game-screen[data-button-palette="yellow"] .lane-button { --cap-top: #ffd833; --cap-side: #cc8e00; --cap-edge: #805300; --cap-rim: #ffe253; }
 #game-screen[data-button-palette="green"] .lane-button { --cap-top: #2fcf5c; --cap-side: #08752a; --cap-edge: #064a20; --cap-rim: #45d86c; }
 #game-screen:not(.is-start):where(:not(.diff-mid):not(.diff-legend)) .lane-button--hot { --cap-top: #2fcf5c; --cap-side: #08752a; --cap-edge: #064a20; --cap-rim: #45d86c; }
@@ -8658,68 +8592,6 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 #game-screen:not(.is-start) .lane-button.is-tint-hit { --cap-top: #fa499e; --cap-side: #a91e62; --cap-edge: #67113d; --cap-rim: #fb65ad; }
 #game-screen:not(.is-start) .lane-button.is-tint-miss { --cap-top: #ed3028; --cap-side: #9b171c; --cap-edge: #601015; --cap-rim: #f34b40; }
 #game-screen:not(.is-start)[data-button-fail="black"] .lane-button.is-tint-miss { --cap-top: #333; --cap-side: #171717; --cap-edge: #080808; --cap-rim: #414141; }
-
-#game-screen#game-screen:not(.is-start) .lane-face--key::before,
-#game-screen#game-screen:not(.is-start) .lane-button--simple::before,
-#game-screen#game-screen.gs-laneskill:not(.is-start) .lane-button--call .lane-items::after,
-#game-screen#game-screen.gs-alipunch:not(.is-start) [data-region="12"] .lane-items::after,
-#game-screen#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call::before {
-  inset: 7% 7% calc(7% + 13px) !important;
-  border: 1px solid var(--cap-top);
-  border-top-color: var(--cap-rim);
-  border-image: none;
-  border-radius: 13px;
-  background: var(--cap-top);
-  background-image:
-    linear-gradient(90deg, var(--cap-rim), color-mix(in srgb, var(--cap-top) 58%, white), var(--cap-rim)),
-    radial-gradient(ellipse at 40% 22%, color-mix(in srgb, var(--cap-top) 90%, white) 0%, var(--cap-top) 48%, color-mix(in srgb, var(--cap-top) 86%, black) 78%, color-mix(in srgb, var(--cap-top) 69%, black) 100%);
-  background-size: 40% 2px, 100% 100%;
-  background-position: 13% 2px, center;
-  background-repeat: no-repeat;
-  opacity: 1;
-  box-shadow: var(--cap-bevel), inset 0 1px 0 var(--cap-rim), 0 13px 0 var(--cap-side), 0 14px 0 var(--cap-edge);
-  filter: none !important;
-  translate: 0 0;
-  transition: translate 45ms ease-out, box-shadow 45ms ease-out;
-}
-#game-screen:not(.is-start) .lane-button.is-cap-rebound .lane-face--key::before,
-#game-screen:not(.is-start) .lane-button--simple.is-cap-rebound::before,
-#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-cap-rebound::before,
-#game-screen:not(.is-start) .lane-button.is-cap-rebound .lane-face--key > *,
-#game-screen:not(.is-start) .lane-button--simple.is-cap-rebound > .lane-num,
-#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-cap-rebound > :is(.lane-ico, .lane-lbl) {
-  animation: lane-cap-spring 220ms linear !important;
-}
-#game-screen#game-screen:not(.is-start) .lane-button .lane-face--key > *,
-#game-screen#game-screen:not(.is-start) .lane-button:active .lane-face--key > *,
-#game-screen#game-screen:not(.is-start) .lane-button--simple > .lane-num,
-#game-screen#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call > :is(.lane-ico, .lane-lbl),
-#game-screen#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call:active > :is(.lane-ico, .lane-lbl) { translate: 0 -6.5px !important; }
-#game-screen#game-screen:not(.is-start) .lane-button.is-cap-rebound .lane-face--key::before,
-#game-screen#game-screen:not(.is-start) .lane-button--simple.is-cap-rebound::before,
-#game-screen#game-screen.gs-laneskill:not(.is-start) .lane-button--call.is-cap-rebound .lane-items::after,
-#game-screen#game-screen.gs-alipunch:not(.is-start) [data-region="12"].is-cap-rebound .lane-items::after,
-#game-screen#game-screen:not(.is-start):not(.gs-laneskill) .lane-button--call.is-cap-rebound::before {
-  animation: lane-cap-spring 220ms linear, lane-cap-depth 220ms linear !important;
-}
-@keyframes lane-cap-spring {
-  0% { transform: translateY(0); }
-  20%, 30% { transform: translateY(var(--cap-drop)); }
-  60% { transform: translateY(-2.5px); }
-  80% { transform: translateY(1px); }
-  100% { transform: translateY(0); }
-}
-@keyframes lane-cap-depth {
-  0%, 100% { box-shadow: var(--cap-bevel), inset 0 1px 0 var(--cap-rim), 0 13px 0 var(--cap-side), 0 14px 0 var(--cap-edge); }
-  20%, 30% { box-shadow: var(--cap-bevel), inset 0 1px 0 var(--cap-rim), 0 3px 0 var(--cap-side), 0 4px 0 var(--cap-edge); }
-  60% { box-shadow: var(--cap-bevel), inset 0 1px 0 var(--cap-rim), 0 15px 0 var(--cap-side), 0 16px 0 var(--cap-edge); }
-}
-@media (prefers-reduced-motion: reduce) {
-  #game-screen#game-screen:not(.is-start) .lane-button.is-cap-rebound::before,
-  #game-screen#game-screen:not(.is-start) .lane-button.is-cap-rebound .lane-face--key::before,
-  #game-screen:not(.is-start) .lane-button.is-cap-rebound .lane-face--key > *,
-  #game-screen:not(.is-start) .lane-button.is-cap-rebound > :is(.lane-num, .lane-ico, .lane-lbl) { animation: none !important; }
-}
 
 /* Amateur target notifications recolor both the cap and its sidewall. */
 #game-screen:not(.is-start):not(.diff-mid):not(.diff-legend):not(.gs-invincible)[data-button-palette="red"] .lane-button--hot:not(.lane-button--hot-safe):not(.is-tint-hit):not(.is-tint-miss) {

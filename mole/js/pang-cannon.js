@@ -62,6 +62,8 @@
   dialog.prepend(hero);
  }
   const SUCCESS_ART = ['medal-clear', 'fireworks-clear', 'trophy-clear'];
+  const MOLE_RESULT_ART = Object.freeze([...SUCCESS_ART, 'three-hearts'].map(moleResultArtPath));
+  function moleResultArtPath(art) { return 'assets/result/mole-result-' + art + '.webp'; }
   function createMoleFailureRain() {
     if (root.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return null;
     const rain = document.createElement('div');
@@ -87,7 +89,7 @@
     clearMoleResult(overlay);
     const dialog = overlay.querySelector('.ppc-dialog');
     const art = win ? SUCCESS_ART[Math.floor(Math.random() * SUCCESS_ART.length)] : 'three-hearts';
-    const source = 'assets/result/mole-result-' + art + '.webp';
+    const source = moleResultArtPath(art);
     overlay.setAttribute('aria-label', title);
     paintResult(dialog, { title, score: score.toLocaleString(), coins: coins.toLocaleString(), win, source, buttons, t }, dispatch);
     const hero = document.createElement('div');
@@ -1123,5 +1125,5 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   async function prepare(){try{loading();S.recover();if(!viewer)viewer=await MG.PangCannonRenderer.create(canvas,{signal:abort.signal,onLost(){pause();error(Error('Graphics context lost'),close);}});if(closed){viewer.dispose();return;}ready=true;blocked=false;viewer.render(controls.aim(),0);preGame();raf=requestAnimationFrame(frame);}catch(e){if(!closed)error(e,prepare);}}
   await prepare();return{close,state:()=>game?.state||null,stats:()=>viewer?.stats()};
  }
- MG.PangCannon={open,paintResult,paintMoleResult,clearMoleResult,createCelebration,isActive:()=>!!document.querySelector('.pang-cannon-screen')};
+ MG.PangCannon={open,paintResult,paintMoleResult,clearMoleResult,createCelebration,moleResultArt:MOLE_RESULT_ART,isActive:()=>!!document.querySelector('.pang-cannon-screen')};
 })(window);

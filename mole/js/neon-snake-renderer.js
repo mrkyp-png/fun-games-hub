@@ -2,19 +2,47 @@
 (function(root){'use strict';const MG=root.MoleGame;
  const angle={up:Math.PI,right:Math.PI/2,down:0,left:-Math.PI/2};
  const groundDepth=.72,viewHeight=Math.sqrt(1-groundDepth**2),boardOffset=.37,sideMargin=.05,characterScale=.74*1.5;
- const pickupIcons={coin:'assets/shop-ui-v1452/coin-option-06-bright20.png',heart:'assets/home2/ic-heart.png',ticket:'assets/ui-approved-v1476/ticket-single.webp'};
+ const rewardIcons={coin:'assets/shop-ui-v1452/coin-option-06-bright20.png',heart:'assets/home2/ic-heart.png',ticket:'assets/ui-approved-v1476/ticket-single.webp'};
+ const candyPalettes=[
+  [[.66,.055,.19],[.96,.15,.34],[1,.34,.53]],
+  [[.03,.25,.64],[.08,.64,.98],[.36,.87,1]],
+  [[.035,.43,.12],[.16,.82,.31],[.54,1,.56]],
+  [[.36,.11,.68],[.69,.36,.98],[.87,.64,1]],
+  [[.56,.25,.014],[.93,.50,.038],[1,.76,.13]]
+ ];
+ const goldCandy=candyPalettes.length-1;
  const hairColors=[[.79,.08,.13],[.12,.34,.83],[.63,.22,.76],[.91,.48,.08],[.13,.55,.32],[.26,.14,.09]];
  const clothingColors=[[.13,.60,.46],[.78,.15,.31],[.20,.45,.83],[.68,.36,.12],[.48,.25,.73],[.46,.65,.14]];
  const stride=11;
- function viewport(arena){const rowScale=arena.id===0?1:groundDepth;return {width:arena.width+2*sideMargin,height:arena.height*rowScale+.74,rowScale};}
- function projectCell(x,y,arena){const view=viewport(arena);return [.5+(x+.5-arena.width/2)/view.width,.5+((y+.5-arena.height/2)*view.rowScale+boardOffset)/view.height];}
- function loadPickupIcons(signal){
-  return Promise.all(Object.entries(pickupIcons).map(([kind,src])=>new Promise((resolve,reject)=>{
+ const stillCamera=Object.freeze({x:0,y:0});
+ function viewport(arena){
+  if(arena.id===0)return {width:arena.visibleColumns,height:arena.visibleRows,rowScale:1,lift:0};
+  return {width:arena.visibleColumns+2*sideMargin,height:arena.visibleRows*groundDepth+.74,rowScale:groundDepth,lift:boardOffset};
+ }
+ function cameraAxis(position,mapSize,visibleSize){
+  const fromCenter=position+.5-mapSize/2,limit=(mapSize-visibleSize)/2;
+  return Math.sign(fromCenter)*Math.min(limit,Math.round(Math.abs(fromCenter)*.5));
+ }
+ function cameraFor(arena,head,previous=head,progress=1){
+  if(arena.id!==0)return stillCamera;
+  const blend=progress*progress*(3-2*progress);
+  const fromX=cameraAxis(previous.x,arena.width,arena.visibleColumns);
+  const fromY=cameraAxis(previous.y,arena.height,arena.visibleRows);
+  const toX=cameraAxis(head.x,arena.width,arena.visibleColumns);
+  const toY=cameraAxis(head.y,arena.height,arena.visibleRows);
+  return {
+   x:fromX+(toX-fromX)*blend,
+   y:fromY+(toY-fromY)*blend
+  };
+ }
+ function projectCell(x,y,arena,camera=stillCamera){const view=viewport(arena);return [.5+(x+.5-arena.width/2-camera.x)/view.width,.5+((y+.5-arena.height/2-camera.y)*view.rowScale+view.lift)/view.height];}
+ function prepareRewardIcons(signal){
+  return Promise.all(Object.entries(rewardIcons).map(([kind,src])=>new Promise((resolve,reject)=>{
    signal?.throwIfAborted();
    const image=new root.Image(),abort=()=>{image.src='';complete(signal.reason);};
-   function complete(error){signal?.removeEventListener('abort',abort);image.onload=image.onerror=null;if(error)reject(error);else resolve([kind,image]);}
+   function complete(error){signal?.removeEventListener('abort',abort);image.onload=image.onerror=null;if(error)reject(error);else resolve();}
    signal?.addEventListener('abort',abort,{once:true});
-   image.onload=()=>complete();image.onerror=()=>complete(Error('Snake collectible unavailable: '+kind));image.src=src;
+   image.onload=()=>complete();image.onerror=()=>complete(Error('Snake reward icon unavailable: '+kind));image.src=src;
   })));
  }
  async function readGeometry(directory,signal){
@@ -43,9 +71,8 @@
   const [followers,lead,looks]=await Promise.all([readGeometry('neon-snake-plaza-v2',signal),readGeometry('neon-snake-plaza-lead-v1',signal),fetch('assets/neon-snake-looks-v1.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake outfits '+r.status);return r.json();})]);
   return {cast:[lead.readActor(lead.manifest.cast[0]),...followers.manifest.cast.slice(1).map(actor=>followers.readActor(actor,looks))],eat:lead.readMesh('leader-eat'),hurt:lead.readMesh('leader-hurt')};
  }
- function starCandy(gold){
+ function starCandy(gold,shade){
   const positions=[],normals=[],colors=[];
-  const shade=gold?[[.56,.25,.014],[.93,.50,.038],[1,.76,.13]]:[[.66,.055,.19],[.96,.15,.34],[1,.34,.53]];
   const points=Array.from({length:10},(_,i)=>{
    const angle=i*Math.PI/5-Math.PI/2,radius=i%2?.169:.32;
    return [Math.cos(angle)*radius,Math.sin(angle)*radius];
@@ -72,22 +99,29 @@
   }
   return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
  }
- async function create(canvas,onLost,signal){const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false;const buffers=[],vaos=[],shaders=[],textures=[];let [data,images]=await Promise.all([geometry(signal),loadPickupIcons(signal)]);if(!canvas.isConnected)throw Error('Game closed during model load');
+ async function create(canvas,onLost,signal){const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false;const buffers=[],vaos=[],shaders=[];let [data]=await Promise.all([geometry(signal),prepareRewardIcons(signal)]);if(!canvas.isConnected)throw Error('Game closed during model load');
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;uniform vec2 span;uniform float rowScale,pickupAspect;uniform bool pickup;out vec3 N,C;out vec2 local;
+precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;uniform vec2 span,camera;uniform float rowScale,boardLift;out vec3 N,C;out vec2 local;flat out vec2 cellCenter;
 void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 v=p*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*normal.x+s*normal.z,normal.y,-s*normal.x+c*normal.z);C=color;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
-local=p.xz;v+=vec3(instance.x,height,instance.y);float row=(pickup?instance.y*rowScale+p.z*instance.w*pickupAspect:v.z*rowScale)-v.y*${viewHeight}+${boardOffset};float depth=v.y*${groundDepth}+(pickup?instance.y:v.z)*${viewHeight};gl_Position=vec4(v.x*2./span.x,-row*2./span.y,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C;in vec2 local;uniform bool shadow,pickup;uniform sampler2D pickupImage;out vec4 frag;
-void main(){if(pickup){vec4 item=texture(pickupImage,local+.5);if(item.a<.03)discard;frag=item;return;}if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.32;frag=vec4(.10,.16,.13,a);return;}float l=.48+.52*max(0.,dot(normalize(N),normalize(vec3(-.3,1.,.6))));frag=vec4(pow(max(C*l,vec3(0.)),vec3(1./2.2)),1.);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),rowScale=gl.getUniformLocation(program,'rowScale'),shadowUniform=gl.getUniformLocation(program,'shadow'),pickupUniform=gl.getUniformLocation(program,'pickup'),pickupAspect=gl.getUniformLocation(program,'pickupAspect');
-  const icons=Object.fromEntries(images.map(([kind,image])=>{
-   const texture=gl.createTexture();textures.push(texture);gl.bindTexture(gl.TEXTURE_2D,texture);
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
-   return [kind,{texture,aspect:image.naturalHeight/image.naturalWidth}];
-  }));images=null;
+local=p.xz;cellCenter=instance.xy;v+=vec3(instance.x,height,instance.y);float row=v.z*rowScale-v.y*${viewHeight}+boardLift;float depth=v.y*${groundDepth}+v.z*${viewHeight};gl_Position=vec4((v.x-camera.x)*2./span.x,-(row-camera.y*rowScale)*2./span.y,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 N,C;in vec2 local;flat in vec2 cellCenter;uniform bool shadow,neonTiles;uniform vec2 mapEdge;out vec4 frag;
+void main(){
+ if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.32;frag=vec4(.10,.16,.13,a);return;}
+ if(neonTiles){
+  float rim=max(abs(local.x),abs(local.y));
+  float light=smoothstep(.47,.5,rim);
+  vec3 face=mix(vec3(.10,.14,.23),vec3(.14,.11,.24),local.y+.5);
+  vec3 edge=mix(vec3(.40,.94,1.),vec3(.51,.44,.94),local.y+.5);
+  if(any(greaterThanEqual(abs(cellCenter),mapEdge))){
+   face=mix(vec3(.28,.105,.29),vec3(.34,.12,.33),local.y+.5);
+   edge=vec3(1.,.43,.78);
+  }
+  frag=vec4(mix(face,edge,light*.82),1.);return;
+ }
+ float l=.48+.52*max(0.,dot(normalize(N),normalize(vec3(-.3,1.,.6))));frag=vec4(pow(max(C*l,vec3(0.)),vec3(1./2.2)),1.);
+}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),rowScale=gl.getUniformLocation(program,'rowScale'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
   const sharedBuffers=new WeakMap();function buffer(array,usage=gl.STATIC_DRAW){if(sharedBuffers.has(array)){const b=sharedBuffers.get(array);gl.bindBuffer(gl.ARRAY_BUFFER,b);return b;}const b=gl.createBuffer();sharedBuffers.set(array,b);buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,array,usage);return b;}
   const instances=new Float32Array(Math.max(...MG.NeonSnakeCore.ARENAS.map(a=>a.total))*stride),ib=buffer(instances,gl.DYNAMIC_DRAW);
   function mesh(d){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);[d.positions,d.normals,d.colors].forEach((a,i)=>{buffer(a);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);});
@@ -98,23 +132,31 @@ void main(){if(pickup){vec4 item=texture(pickupImage,local+.5);if(item.a<.03)dis
    }
    let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index};}
   const [leader,...followers]=data.cast.map(actor=>({walkDuration:actor.walkDuration,walk:actor.walk.map(mesh),idle:mesh(actor.idle),happy:mesh(actor.happy)}));
-  const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=[mesh(starCandy(false)),mesh(starCandy(true))];
+  const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const tile=[[.65,.87,.74],[.58,.78,.92],[.86,.68,.86]].map(color=>mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(Array(6).fill(color).flat())}));data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
-  const looksByRun=new WeakMap();
+  const looksByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera'),boardLift=gl.getUniformLocation(program,'boardLift'),mapEdge=gl.getUniformLocation(program,'mapEdge');
   function draw(m,items){if(!items.length)return;const count=items.length*stride;instances.fill(0,0,count);for(let i=0;i<items.length;i++)instances.set(items[i],i*stride);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances.subarray(0,count));gl.bindVertexArray(m.vao);if(m.index)gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,items.length);else gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,items.length);drawCalls++;triangles+=m.count/3*items.length;}
   function render(s,time,fx={}){if(disposed)return;const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,1.5);
    const canvasWidth=Math.max(1,Math.round(r.width*dpr)),canvasHeight=Math.max(1,Math.round(r.height*dpr));
    if(canvas.width!==canvasWidth||canvas.height!==canvasHeight){canvas.width=canvasWidth;canvas.height=canvasHeight;}
-   gl.viewport(0,0,canvasWidth,canvasHeight);const bg=arena.width<=7?[.66,.86,.72]:arena.width<=10?[.57,.77,.9]:[.83,.65,.86];gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);gl.uniform2f(span,view.width,view.height);gl.uniform1f(rowScale,view.rowScale);drawCalls=0;triangles=0;
+   const first=arena.id===0,camera=fx.camera??cameraFor(arena,s.body[0],fx.previousBody?.[0],fx.progress);
+   gl.viewport(0,0,canvasWidth,canvasHeight);const bg=first?[.114,.125,.235]:arena.width<=7?[.66,.86,.72]:arena.width<=10?[.57,.77,.9]:[.83,.65,.86];gl.clearColor(...bg,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);gl.uniform2f(span,view.width,view.height);gl.uniform2f(cameraUniform,camera.x,camera.y);gl.uniform1f(rowScale,view.rowScale);gl.uniform1f(boardLift,view.lift);drawCalls=0;triangles=0;
    const centerX=(arena.width-1)/2,centerZ=(arena.height-1)/2,tiles=[];
-   for(let y=0;y<arena.height;y++)for(let x=0;x<arena.width;x++)tiles.push([x-centerX,y-centerZ,0,.97,0]);
-   const floor=tile[arena.width<=7?0:arena.width<=10?1:2];draw(floor,tiles);
+   if(first)gl.uniform2f(mapEdge,centerX,centerZ);
+   const column=centerX+camera.x-(view.width-1)/2,row=centerZ+camera.y-(view.height-1)/2;
+   const left=first?Math.floor(column):0,top=first?Math.floor(row):0;
+   const right=first?Math.ceil(column+view.width):arena.width,bottom=first?Math.ceil(row+view.height):arena.height;
+   for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)tiles.push([x-centerX,y-centerZ,0,first?1:.97,0]);
+   const floor=tile[first||arena.width<=7?0:arena.width<=10?1:2];
+   gl.uniform1i(neonTiles,first);draw(floor,tiles);gl.uniform1i(neonTiles,false);
    const happy=s.finalResult==='perfectClear',eating=time<(fx.eatUntil||0),groups=new Map(),shadows=[];
    const looks=arena.id===0?(looksByRun.get(s)||[]):null;
    if(looks)looksByRun.set(s,looks);
    const progress=fx.progress??1,turn=Math.min(1,progress*2.5);
    for(let i=0;i<s.body.length;i++){
     const point=s.body[i],previous=fx.previousBody?.[i]||point;
+    const x=previous.x+(point.x-previous.x)*progress,z=previous.y+(point.y-previous.y)*progress;
+    if(first&&(x<left-1||x>right||z<top-1||z>bottom+1))continue;
     const facing=angle[s.facing[i]],oldFacing=angle[fx.previousFacing?.[i]]??facing;
     const difference=facing-oldFacing;
     const heading=oldFacing+Math.atan2(Math.sin(difference),Math.cos(difference))*turn;
@@ -125,8 +167,6 @@ void main(){if(pickup){vec4 item=texture(pickupImage,local+.5);if(item.a<.03)dis
     else if(i===0&&s.finalResult==='gameOver')pose=hurtPose;
     else if(i===0&&eating&&progress>=.8)pose=eatPose;
     if(!groups.has(pose))groups.set(pose,[]);
-    const x=previous.x+(point.x-previous.x)*progress;
-    const z=previous.y+(point.y-previous.y)*progress;
     const bounce=happy?Math.sin(time*9+i*.4)*.035:0;
     const instance=[x-centerX,z-centerZ,heading,characterScale,.004+bounce];
     if(looks&&i>0){
@@ -140,23 +180,18 @@ void main(){if(pickup){vec4 item=texture(pickupImage,local+.5);if(item.a<.03)dis
    draw(floor,shadows);
    gl.uniform1i(shadowUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
    for(const [pose,items] of groups)draw(pose,items);
-   const onBoard=[[],[]],pickups={coin:[],heart:[],ticket:[]};
+   const onBoard=candies.map(()=>[]);
    for(const food of s.foods){
     if(!foodStarts.has(food))foodStarts.set(food,time);
     const age=time-foodStarts.get(food),pulse=Math.cos(age*Math.PI*2/1.25+(food.x+food.y*2)*.45);
-    if(icons[food.kind])pickups[food.kind].push([food.x-centerX,food.y-centerZ,0,.63+.105*pulse,.07]);
-    else onBoard[food.kind==='golden'?1:0].push([food.x-centerX,food.y-centerZ,Math.sin(age*2)*.28,1.04+.20*pulse,.015]);
+    const color=food.kind==='golden'?goldCandy:food.color??0;
+    onBoard[color].push([food.x-centerX,food.y-centerZ,Math.sin(age*2)*.28,1.04+.20*pulse,.015]);
    }
    onBoard.forEach((items,i)=>draw(candies[i],items));
-   if(arena.id===0){
-    gl.enable(gl.BLEND);gl.depthMask(false);gl.uniform1i(pickupUniform,true);gl.activeTexture(gl.TEXTURE0);
-    for(const [kind,items] of Object.entries(pickups))if(items.length){const {texture,aspect}=icons[kind];gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1f(pickupAspect,aspect);draw(floor,items);}
-    gl.uniform1i(pickupUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
-   }
   }
-  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));textures.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
+  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
-  }catch(e){vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));textures.forEach(x=>gl.deleteTexture(x));if(program)gl.deleteProgram(program);throw e;}
+  }catch(e){vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(program)gl.deleteProgram(program);throw e;}
  }
- MG.NeonSnakeRenderer={create,projectCell,viewport,pickupIcons};
+ MG.NeonSnakeRenderer={create,projectCell,viewport,cameraFor,rewardIcons};
 })(window);
