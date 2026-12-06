@@ -102,10 +102,10 @@
  async function create(canvas,onLost,signal){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false;const buffers=[],vaos=[],shaders=[];let [data]=await Promise.all([geometry(signal),prepareRewardIcons(signal)]);if(!canvas.isConnected)throw Error('Game closed during model load');
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;uniform vec2 span,camera;uniform float rowScale,boardLift,fieldRatio;out vec3 N,C;out vec2 local;flat out vec2 cellCenter;
+precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;uniform vec2 span,camera,objectScale;uniform float rowScale,boardLift,fieldRatio;out vec3 N,C;out vec2 local;flat out vec2 cellCenter;
 void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 v=p*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*normal.x+s*normal.z,normal.y,-s*normal.x+c*normal.z);C=color;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
-local=p.xz;cellCenter=instance.xy;v+=vec3(instance.x,height,instance.y);float row=v.z*rowScale-v.y*${viewHeight}+boardLift;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y*rowScale)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z*rowScale-v.y*${viewHeight}+boardLift;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y*rowScale)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;in vec3 N,C;in vec2 local;flat in vec2 cellCenter;uniform bool shadow,neonTiles;uniform vec2 mapEdge;out vec4 frag;
 void main(){
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.32;frag=vec4(.10,.16,.13,a);return;}
@@ -135,7 +135,7 @@ void main(){
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const tile=[[.65,.87,.74],[.58,.78,.92],[.86,.68,.86]].map(color=>mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(Array(6).fill(color).flat())}));data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
   const looksByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera'),boardLift=gl.getUniformLocation(program,'boardLift'),mapEdge=gl.getUniformLocation(program,'mapEdge');
-  const fieldRatio=gl.getUniformLocation(program,'fieldRatio');
+  const fieldRatio=gl.getUniformLocation(program,'fieldRatio'),objectScale=gl.getUniformLocation(program,'objectScale');
   function draw(m,items){if(!items.length)return;const count=items.length*stride;instances.fill(0,0,count);for(let i=0;i<items.length;i++)instances.set(items[i],i*stride);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances.subarray(0,count));gl.bindVertexArray(m.vao);if(m.index)gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,items.length);else gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,items.length);drawCalls++;triangles+=m.count/3*items.length;}
   function render(s,time,fx={}){if(disposed)return;const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,1.5);
    const canvasWidth=Math.max(1,Math.round(r.width*dpr)),canvasHeight=Math.max(1,Math.round(r.height*dpr));
@@ -159,7 +159,9 @@ void main(){
    const right=first?Math.ceil(column+view.width):arena.width,bottom=first?Math.ceil(row+view.height):arena.height;
    for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)tiles.push([x-centerX,y-centerZ,0,first?1:.97,0]);
    const floor=tile[first||arena.width<=7?0:arena.width<=10?1:2];
+   gl.uniform2f(objectScale,1,1);
    gl.uniform1i(neonTiles,first);draw(floor,tiles);gl.uniform1i(neonTiles,false);
+   if(first)gl.uniform2f(objectScale,Math.min(1,fieldHeight/canvasWidth),Math.min(1,canvasWidth/fieldHeight));
    const happy=s.finalResult==='perfectClear',eating=time<(fx.eatUntil||0),groups=new Map(),shadows=[];
    const looks=arena.id===0?(looksByRun.get(s)||[]):null;
    if(looks)looksByRun.set(s,looks);
