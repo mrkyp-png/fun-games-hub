@@ -63,6 +63,21 @@
    image.onload=()=>complete();image.onerror=()=>complete(Error('Snake reward icon unavailable: '+kind));image.src=src;
   })));
  }
+ async function stoneFists(signal){
+  const options={signal,headers:{'X-Mole-Asset-Preparation':'1'}};
+  const [source,poses]=await Promise.all([
+   fetch('assets/shop-models-v1509/kingpunch-stone.glb',options).then(r=>{if(!r.ok)throw Error('Snake stone fists '+r.status);return r.arrayBuffer();}),
+   fetch('assets/neon-snake-stone-fists.json',options).then(r=>{if(!r.ok)throw Error('Snake fist poses '+r.status);return r.json();})
+  ]);
+  const R=root.StudioRig,model=R.parseGLB(source),{primitive}=R.instances(model)[0],a=primitive.attributes;
+  const material=model.json.materials[primitive.material].pbrMetallicRoughness;
+  const image=model.json.images[model.json.textures[material.baseColorTexture.index].source],view=model.json.bufferViews[image.bufferView];
+  const bitmap=await root.createImageBitmap(new Blob([model.bin.subarray(view.byteOffset||0,(view.byteOffset||0)+view.byteLength)],{type:image.mimeType}));
+  return {poses,bitmap,mesh:{
+   positions:R.accessor(model,a.POSITION),normals:R.accessor(model,a.NORMAL),uvs:R.accessor(model,a.TEXCOORD_0),
+   indices:new Uint16Array(R.accessor(model,primitive.indices))
+  }};
+ }
  async function readGeometry(directory,signal){
   const options={signal,headers:{'X-Mole-Asset-Preparation':'1'}},base='assets/'+directory+'/',manifest=await fetch(base+'geometry.json',options).then(r=>{if(!r.ok)throw Error('Snake geometry '+r.status);return r.json();});
   let bytes;if(typeof DecompressionStream==='function'){const r=await fetch(base+'geometry.bin.gz',options);if(!r.ok)throw Error('Snake geometry '+r.status);bytes=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();}else{const r=await fetch(base+'geometry.bin',options);if(!r.ok)throw Error('Snake geometry '+r.status);bytes=await r.arrayBuffer();}
@@ -72,22 +87,35 @@
    const [Type,scale]=packing[name],values=new Type(bytes,offset,length);
    return [name,name==='indices'?values:Float32Array.from(values,value=>value/scale)];
   }));}
-  function readActor({id,walkFrames,walkDuration},looks){
+  function readActor({id,walkFrames,walkDuration},looks,fistPoses){
    function pose(name){
     const key=id+'-'+name,mesh=readMesh(key),ranges=looks?.[key];
     if(ranges){
      mesh.colorRole=new Uint8Array(mesh.positions.length/3);
      for(let i=0;i<ranges.length;i+=3)mesh.colorRole.fill(ranges[i+2],ranges[i],ranges[i+1]);
     }
-    return mesh;
+    return fitFists(mesh,fistPoses?.[key]);
    }
    return {walkDuration,walk:Array.from({length:walkFrames},(_,i)=>pose('walk-'+i)),idle:pose('idle'),happy:pose('happy')};
   }
   return {manifest,readActor,readMesh};
  }
- async function geometry(signal){
-  const [followers,lead,looks]=await Promise.all([readGeometry('neon-snake-plaza-v2',signal),readGeometry('neon-snake-plaza-lead-v1',signal),fetch('assets/neon-snake-looks-v1.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake outfits '+r.status);return r.json();})]);
-  return {cast:[lead.readActor(lead.manifest.cast[0]),...followers.manifest.cast.slice(1).map(actor=>followers.readActor(actor,looks))],eat:lead.readMesh('leader-eat'),hurt:lead.readMesh('leader-hurt')};
+ function fitFists(mesh,pose){
+  if(!pose)return mesh;
+  const indices=mesh.indices,kept=new Uint16Array(indices.length-pose.hands.filter((_,i)=>i%2).reduce((a,b)=>a+b,0));
+  let from=0,offset=0;
+  for(let i=0;i<pose.hands.length;i+=2){
+   const cut=pose.hands[i];
+   kept.set(indices.subarray(from,cut),offset);offset+=cut-from;from=cut+pose.hands[i+1];
+  }
+  kept.set(indices.subarray(from),offset);
+  mesh.indices=kept;mesh.wrists=pose.wrists.map(matrix=>Float32Array.from(matrix));
+  return mesh;
+ }
+ async function geometry(signal,fistsReady){
+  const [followers,lead,looks,fists]=await Promise.all([readGeometry('neon-snake-plaza-v2',signal),readGeometry('neon-snake-plaza-lead-v1',signal),fetch('assets/neon-snake-looks-v1.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake outfits '+r.status);return r.json();}),fistsReady]);
+  const poses=fists?.poses;
+  return {cast:[lead.readActor(lead.manifest.cast[0],null,poses),...followers.manifest.cast.slice(1).map(actor=>followers.readActor(actor,looks))],eat:fitFists(lead.readMesh('leader-eat'),poses?.['leader-eat']),hurt:fitFists(lead.readMesh('leader-hurt'),poses?.['leader-hurt'])};
  }
  function starCandy(gold,shade){
   const positions=[],normals=[],colors=[];
@@ -117,14 +145,19 @@
   }
   return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
  }
- async function create(canvas,onLost,signal){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false;const buffers=[],vaos=[],shaders=[];let [data]=await Promise.all([geometry(signal),prepareRewardIcons(signal)]);if(!canvas.isConnected)throw Error('Game closed during model load');
+ async function create(canvas,onLost,signal){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false,stoneTexture=null;const buffers=[],vaos=[],shaders=[];
+  const fistsReady=stoneFists(signal).catch(error=>{if(!signal?.aborted)console.warn('Snake stone fist preparation',error);return null;});
+  let data,fists;
+  try{[data,fists]=await Promise.all([geometry(signal,fistsReady),fistsReady,prepareRewardIcons(signal)]);}
+  catch(error){void fistsReady.then(loaded=>loaded?.bitmap.close());throw error;}
+  if(!canvas.isConnected){fists?.bitmap.close();throw Error('Game closed during model load');}
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;uniform vec2 span,camera,objectScale;uniform float fieldRatio;out vec3 N,C;out vec2 local;flat out vec2 cellCenter;
-void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 v=p*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*normal.x+s*normal.z,normal.y,-s*normal.x+c*normal.z);C=color;
+precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;uniform vec2 span,camera,objectScale;uniform float fieldRatio;uniform bool stone;uniform mat4 wrist;out vec3 N,C;out vec2 local,stoneUV;flat out vec2 cellCenter;
+void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
 local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C;in vec2 local;flat in vec2 cellCenter;uniform bool shadow,neonTiles;uniform vec2 mapEdge;out vec4 frag;
+precision highp float;in vec3 N,C;in vec2 local,stoneUV;flat in vec2 cellCenter;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;out vec4 frag;
 void main(){
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.48;frag=vec4(.035,.04,.08,a);return;}
  if(neonTiles){
@@ -139,18 +172,28 @@ void main(){
   }
   frag=vec4(mix(face,edge,light*.82),1.);return;
  }
- float l=.48+.52*max(0.,dot(normalize(N),normalize(vec3(-.3,1.,.6))));frag=vec4(pow(max(C*l,vec3(0.)),vec3(1./2.2)),1.);
+ vec3 color=stone?texture(stoneBase,stoneUV).rgb:C;
+ float l=.48+.52*max(0.,dot(normalize(N),normalize(vec3(-.3,1.,.6))));frag=vec4(pow(max(color*l,vec3(0.)),vec3(1./2.2)),1.);
 }`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
   const sharedBuffers=new WeakMap();function buffer(array,usage=gl.STATIC_DRAW){if(sharedBuffers.has(array)){const b=sharedBuffers.get(array);gl.bindBuffer(gl.ARRAY_BUFFER,b);return b;}const b=gl.createBuffer();sharedBuffers.set(array,b);buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,array,usage);return b;}
   const instances=new Float32Array(Math.max(...MG.NeonSnakeCore.ARENAS.map(a=>a.total))*stride),ib=buffer(instances,gl.DYNAMIC_DRAW);
-  function mesh(d){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);[d.positions,d.normals,d.colors].forEach((a,i)=>{buffer(a);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);});
+  function mesh(d){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);[d.positions,d.normals,d.colors].forEach((a,i)=>{if(a){buffer(a);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);}});
+   if(d.uvs){buffer(d.uvs);gl.enableVertexAttribArray(8);gl.vertexAttribPointer(8,2,gl.FLOAT,false,0,0);}
    if(d.colorRole){buffer(d.colorRole);gl.enableVertexAttribArray(7);gl.vertexAttribPointer(7,1,gl.UNSIGNED_BYTE,false,0,0);}
    gl.bindBuffer(gl.ARRAY_BUFFER,ib);
    for(const [location,width,offset] of [[3,4,0],[4,1,4],[5,3,5],[6,3,8]]){
     gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,stride*4,offset*4);gl.vertexAttribDivisor(location,1);
    }
-   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index};}
+   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists};}
   const [leader,...followers]=data.cast.map(actor=>({walkDuration:actor.walkDuration,walk:actor.walk.map(mesh),idle:mesh(actor.idle),happy:mesh(actor.happy)}));
+  const stoneUniform=gl.getUniformLocation(program,'stone'),wristUniform=gl.getUniformLocation(program,'wrist');
+  const fistMesh=fists?mesh(fists.mesh):null;
+  if(fists){
+   stoneTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,stoneTexture);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.SRGB8_ALPHA8,gl.RGBA,gl.UNSIGNED_BYTE,fists.bitmap);
+   gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+   fists.bitmap.close();fists=null;
+  }
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const floor=mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(18)});data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
   const looksByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera');
@@ -206,7 +249,7 @@ void main(){
      looks[i]??=[...hairColors[Math.floor(Math.random()*hairColors.length)],...clothingColors[Math.floor(Math.random()*clothingColors.length)]];
      instance.push(...looks[i]);
     }
-    if(hasHeadroom&&i===0)frontHead={pose,instance};
+    if(i===0)frontHead={pose,instance};
     else{
      if(!groups.has(pose))groups.set(pose,[]);
      groups.get(pose).push(instance);
@@ -218,7 +261,15 @@ void main(){
    gl.uniform1i(shadowUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
    for(const [pose,items] of groups)draw(pose,items);
    if(frontHead){
-    gl.disable(gl.SCISSOR_TEST);draw(frontHead.pose,[frontHead.instance]);gl.enable(gl.SCISSOR_TEST);
+    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
+    const {pose,instance}=frontHead;
+    draw(pose,[instance]);
+    if(fistMesh&&pose.wrists){
+     gl.uniform1i(stoneUniform,true);
+     for(const wrist of pose.wrists){gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);}
+     gl.uniform1i(stoneUniform,false);
+    }
+    if(hasHeadroom)gl.enable(gl.SCISSOR_TEST);
    }
    const onBoard=candies.map(()=>[]);
    for(const food of s.foods){
@@ -230,9 +281,9 @@ void main(){
    onBoard.forEach((items,i)=>draw(candies[i],items));
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
   }
-  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
+  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
-  }catch(e){vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(program)gl.deleteProgram(program);throw e;}
+  }catch(e){fists?.bitmap.close();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(program)gl.deleteProgram(program);throw e;}
  }
  MG.NeonSnakeRenderer={create,projectCell,viewport,cameraFor,followCamera,rewardIcons};
 })(window);

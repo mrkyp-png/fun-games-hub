@@ -802,7 +802,7 @@ void main(){
       const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
       return Object.assign({ vao, count: indices.length, indexed: true, color: [1, 1, 1, 1], floor: false, sign: null, sea: false }, extra);
     }
-    function mesh(model, p, indexOverride) {
+    function mesh(model, p) {
       const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
       for (const [key, attribute, width] of [['Position', 'POSITION', 3], ['Normal', 'NORMAL', 3], ['Color', 'COLOR_0', 4], ['Joints', 'JOINTS_0', 4], ['Weights', 'WEIGHTS_0', 4], ['UV', 'TEXCOORD_0', 2]]) {
         const index = p.attributes[attribute], loc = A[key];
@@ -814,7 +814,7 @@ void main(){
         gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
       }
       let count = model.json.accessors[p.attributes.POSITION].count; const indexed = p.indices !== undefined;
-      if (indexed) { const a = indexOverride??R.accessor(model, p.indices), b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(a), gl.STATIC_DRAW); count = a.length; }
+      if (indexed) { const a = R.accessor(model, p.indices), b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(a), gl.STATIC_DRAW); count = a.length; }
       const material = (model.json.materials && model.json.materials[p.material]) || {};
       const color = (material.pbrMetallicRoughness && material.pbrMetallicRoughness.baseColorFactor) || [1, 1, 1, 1];
       return { vao, count, indexed, color, matName: material.name || '', floor: material.name === 'Hub checker floor', sea: material.name === 'Home sea' };
@@ -861,10 +861,9 @@ void main(){
     return {
       async boot(plazaUrl, moleUrl, boatUrl, propList, playerCostumeUrl) {
         setup();
-        let [plaza, mole, boatModel, playerCostume, stoneFist] = await Promise.all([
+        let [plaza, mole, boatModel, playerCostume] = await Promise.all([
           load(plazaUrl), load(moleUrl), boatUrl ? load(boatUrl).catch(() => null) : null,
           playerCostumeUrl ? load(playerCostumeUrl).catch(() => null) : null,
-          load('assets/shop-models-v1509/kingpunch-stone.glb').catch(() => null),
         ]);
         const appearance = root.MoleGame.MoleAppearances;
         mole = await appearance.prepare(mole, ['mohawk']);
@@ -953,8 +952,6 @@ void main(){
         lightLens = mk(new Geo().cyl(0, .096, 0, .11, .012, [.64, .57, .44, 1], 20));
         rides = root.MoleGame.Home3DLayout.RIDES.map((rd) => { const pr = rideParts(rd.id), yaw = Math.atan2(-rd.x, -rd.z); return { id: rd.id, base: mk(pr.base), mov: mk(pr.mov), pivot: pr.pivot, world: R.transform({ translation: [rd.x, 0, rd.z], rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] }) }; });
         rig = R.prepare(mole); actor = [];
-        const fistJoints=stoneFist?appearance.stoneFistAttachments(rig):[];
-        const fistParts=fistJoints.length===2?R.instances(stoneFist):[];
         const smile = rig.animations.find((clip) => clip.name === 'Smile');
         smileFace = smile?.tracks.filter((track) => {
           const name = rig.model.json.nodes[track.node].name;
@@ -964,21 +961,9 @@ void main(){
         mole.json.nodes.forEach((n, node) => { // 일반 홈 = Mole_Clay_Skin 만(Carrier/CarryBomb 렌더 금지)
           if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk') || n.mesh === undefined) return;
           const shrink = hasHat && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk';
-          for (const p of mole.json.meshes[n.mesh].primitives) {
-            const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink });
-            const trimmed=fistParts.length&&n.name==='Mole_Clay_Skin'?appearance.handlessIndices(mole,n,p):null;
-            if(trimmed)m.handless={...m,...mesh(mole,p,trimmed)};
-            actor.push(m);
-            glbTexture(mole,p).then(t=>{m.texBase=t;if(m.handless)m.handless.texBase=t;}).catch(()=>{});
-          }
+          for (const p of mole.json.meshes[n.mesh].primitives) { const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink }); actor.push(m); glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {}); } /* V1655 C: 신규 두더지 = 그림(텍스처) 색 */
         });
         if (!actor.length) throw Error('Mole skin missing');
-        for(const {primitive,world} of fistParts){
-          const geometry=mesh(stoneFist,primitive);
-          const fitted=fistJoints.map(({node,local})=>({...geometry,node,glove:true,local:R.multiply(local,world),color:[.23,.16,.14,1]}));
-          actor.push(...fitted);
-          glbTexture(stoneFist,primitive).then(texture=>{for(const glove of fitted){glove.texBase=texture;glove.color=[1,1,1,glove.color[3]];glove.color0=null;}}).catch(()=>{});
-        }
         for (const { joint, primitive } of root.MoleGame.MoleAppearances.costumeParts(mole, playerCostume)) {
           if (hasHat && mole.json.nodes[joint].name === 'Head') continue;
           actor.push(Object.assign(mesh(playerCostume, primitive), { node: joint, vest: mole.json.nodes[joint].name === 'Body' })); if (mole.json.nodes[joint].name === 'Body') { const P = R.accessor(playerCostume, primitive.attributes.POSITION); let mn = 1e9; for (let i = 1; i < P.length; i += 3) mn = Math.min(mn, P[i]); let cx = 0, cz = 0, c = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < mn + .4) { cx += P[i]; cz += P[i + 2]; c++; } actor[actor.length - 1].hem = new Float32Array([mn + .4, mn, c ? cx / c : 0, c ? cz / c : 0]); } /* V1860 C: 밑단 = 가장 낮은 점부터 위로 0.4 */
@@ -1044,12 +1029,7 @@ void main(){
           if (body >= 0) playerClothLag = stepClothLag(clothState ||= {}, R.multiply(inst, worlds[body]), now);
         }
         const drawMole = (visibleSurfaceOnly = false) => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 && !pose.intro ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = R.multiply(R.transform({ translation: [0, hatOff, 0] }), pose.intro ? R.multiply(inst, HAT_SEAT) : inst); /* V1868 C 사용자: 첫 시작 화면(구멍에서 올라옴)에서만 모자를 더 깊이, 이후엔 원래대로(눈썹·뒤 챙 뚫림 없음) */ hatShadeK = 1 - Math.min(1, hatOff / (sc * 1.8 * .5)); hatLiftN = root.MoleGame.MoleAppearances.hairSpring(hairState, Math.min(1, hatOff / (sc * 1.8 * .35)), now); /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ const drawParts = () => {
-          for (const m of actor) {
-            const mesh=m.handless||m;
-            if(m.handless)mesh.color=m.color;
-            const joint=m.glove?R.multiply(worlds[m.node],m.local):worlds[m.node];
-            draw(mesh,R.multiply(m.vest?vestInst:m.hat?hatInst:inst,joint),m.glove?null:R.palette(rig,worlds,m.node),true,playerClothLag);
-          }
+          for (const m of actor) draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true, playerClothLag);
         };
         if (visibleSurfaceOnly && pose.fade) {
           gl.colorMask(false, false, false, false);
@@ -1219,7 +1199,7 @@ void main(){
             const mp = mh.pose || { clip: 'RimIdle', t: now, loop: true }, w2 = root.MoleGame.MoleAppearances.pose(rig, mp.clip, mp.t, mp.loop, smileFace, now), sc = 0.31; // 게임과 같은 구멍 동작. 손 간격 2.16 × 0.31 ≈ 구멍 지름
             const jumpUp = mp.clip === 'Appear' ? 1.1 * Math.sin(Math.PI * Math.min(1, mp.t / 0.8)) : 0; // 게임: 튀어오를 때 1.1 위로
             const i2 = R.transform({ translation: [mh.x, mh.y - 1.2 * sc + jumpUp * sc, mh.z], scale: [sc, sc, sc] }); // 사용자: 대기 = 두 손이 구멍 턱에 얹힘(RimIdle 손 높이 1.2)
-            { const keepLift = hatLiftN, keepShade = hatShadeK; hatLiftN = 0; hatShadeK = 1; /* V1864 C 사용자: 게임기 안착 두더지 = 모자 쓴 채(모히칸 안 나옴) */ for (const m of actor) if(!m.glove)draw(m, R.multiply(i2, w2[m.node]), R.palette(rig, w2, m.node), true); hatLiftN = keepLift; hatShadeK = keepShade; }
+            { const keepLift = hatLiftN, keepShade = hatShadeK; hatLiftN = 0; hatShadeK = 1; /* V1864 C 사용자: 게임기 안착 두더지 = 모자 쓴 채(모히칸 안 나옴) */ for (const m of actor) draw(m, R.multiply(i2, w2[m.node]), R.palette(rig, w2, m.node), true); hatLiftN = keepLift; hatShadeK = keepShade; }
           }
         }
         if (!view.rideCamera && !view.observatoryRoof) drawMole();

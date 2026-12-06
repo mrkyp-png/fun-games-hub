@@ -124,38 +124,6 @@ function hatHop(st,y,t,unit){
 // V1864 C 사용자: 모자 뜰 때 모히칸이 자연스럽게 — 용수철로 솟아 살짝 넘쳤다 출렁이며 제자리, 모자가 머리에 가까워지면 먼저 빠르게 눌림. lift = 모자 뜬 정도(0~1), 반환 = 모히칸 길이 비율(0=짧게, 1=원래, 넘침 1.15까지)
 function hairSpring(st,lift,t){const dt=st.t>=0&&t>st.t&&t-st.t<.25?t-st.t:0;st.t=t;st.k=st.k||0;st.v=st.v||0;if(dt>0){const target=lift>.2?1:0;st.v+=(320*(target-st.k)-18*st.v)*dt;st.k+=st.v*dt;}const cap=Math.max(0,(lift-.2)*1.6);/* V1899 C 사용자: 모자가 뜬 뒤 대머리로 있다가 늦게 나옴 → 모자가 조금(20%)만 떠도 바로 솟기 시작 */st.k=Math.max(0,Math.min(1.15,st.k,cap));if(st.k===cap&&st.v>0)st.v=0;/* V1868 C 사용자: 춤출 때 모자 위로 머리카락 삐져나옴 → 모자가 거의 다 떴을 때부터 자람 */return st.k;}
 function strawHat(model,hat){return hat?attachHead(model,hat,'Straw_Hat','Straw hat',{strawHat:true}):model;}
-function stoneFistAttachments(runtime){
- const nodes=runtime.model.json.nodes,rest=R.pose(runtime,null,0,false);
- return ['L','R'].flatMap(side=>{
-  const node=nodes.findIndex(n=>n.name==='Forearm.'+side),hand=nodes.findIndex(n=>n.name==='Hand.'+side);
-  if(node<0||hand<0)return [];
-  const wrist=R.multiply(R.inverse(rest[node]),rest[hand]);
-  const sign=side==='L'?1:-1,size=1.08;
-  const yaw=Math.atan2(sign*wrist[0],sign*wrist[2]);
-  // The forearm's +Y axis passes through the wrist. Keep the cuff on that axis.
-  const local=R.transform({translation:[wrist[12],wrist[13]-.045,wrist[14]],rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],scale:[sign*size,size,size]});
-  return [{side,node,local}];
- });
-}
-function handlessIndices(model,node,primitive){
- const attrs=primitive.attributes;
- if(primitive.indices===undefined||attrs.JOINTS_0===undefined)return null;
- const hands=model.json.skins[node.skin].joints.map(i=>/^(Hand|Finger\d+|Thumb)\.[LR]$/.test(model.json.nodes[i].name));
- const joints=R.accessor(model,attrs.JOINTS_0),weights=R.accessor(model,attrs.WEIGHTS_0),indices=R.accessor(model,primitive.indices);
- const mask=new Uint8Array(joints.length/4);
- for(let i=0;i<joints.length;i+=4){
-  let weight=0;
-  for(let k=0;k<4;k++)if(hands[joints[i+k]])weight+=weights[i+k];
-  mask[i/4]=+(weight>.55);
- }
- if(!mask.includes(1))return null;
- const kept=[];
- for(let i=0;i<indices.length;i+=3){
-  const a=indices[i],b=indices[i+1],c=indices[i+2];
-  if(mask[a]+mask[b]+mask[c]<2)kept.push(a,b,c);
- }
- return kept.length===indices.length?null:new Uint32Array(kept);
-}
 function rigidWorn(model,worn){
  if(!worn)return worn;const names=model.json.skins[0].joints.map(n=>model.json.nodes[n].name),body=names.indexOf('Body'),head=names.indexOf('Head');if(body<0||head<0)return worn;
  const g=JSON.parse(JSON.stringify(worn.json));let bin=worn.bin;
@@ -170,5 +138,5 @@ function rigidWorn(model,worn){
 const faces=new WeakMap();
 function face(runtime,hurt=false){if(!faces.has(runtime)){const clip=runtime.animations.find(c=>c.name==='Smile'),smile=clip?clip.tracks.filter(t=>{const name=runtime.model.json.nodes[t.node].name;return name==='Jaw'||/^(Brow|MouthCorner|HappyEye)\.[LR]$/.test(name)||(t.path==='scale'&&/^(Eye|PainEye)\.[LR]$/.test(name))}):[];const hidden=runtime.model.json.nodes.flatMap((n,i)=>/^HappyEye\.[LR]$/.test(n.name)?[{node:i,path:'scale',times:new Float32Array([0]),values:new Float32Array([0,0,0]),width:3}]:[]);faces.set(runtime,{smile,hidden})}return faces.get(runtime)[hurt?'hidden':'smile']}
 function pose(runtime,clip,time,loop,expression,windTime,id='mohawk'){return R.pose(runtime,clip,time,loop,expression,{animation:'HairWind_'+names[id],time:windTime})}
-MG.MoleAppearances={styles,palettes,random,load,prepare,paint,materialColor,vertexColors,hairStyle,face,pose,arcadeRepair,wornCostume,costumeParts,vestLift,rigidWorn,browShape,straightBrow,permHair,strawHat,hatHop,hairSpring,stoneFistAttachments,handlessIndices};
+MG.MoleAppearances={styles,palettes,random,load,prepare,paint,materialColor,vertexColors,hairStyle,face,pose,arcadeRepair,wornCostume,costumeParts,vestLift,rigidWorn,browShape,straightBrow,permHair,strawHat,hatHop,hairSpring};
 })(window);
