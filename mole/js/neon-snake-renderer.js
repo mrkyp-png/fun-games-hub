@@ -298,15 +298,20 @@ void main(){
     }
     if(i===0)frontHead={pose,instance};
     else{
-     if(!groups.has(pose))groups.set(pose,[]);
-     groups.get(pose).push(instance);
+     // V2018 C: 보이는 칸 안의 두더지는 잘라내지 않음(머리가 상황판 위로 보이게, 미니맵만 앞)
+     const inView=x>=column-.5&&x<=column+view.width-.5&&z>=row-.5;
+     if(!groups.has(pose))groups.set(pose,[[],[]]);
+     groups.get(pose)[inView?1:0].push(instance);
     }
     shadows.push([x-centerX,z-centerZ,0,i===0?.85:.74,.002]);
    }
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(shadowUniform,true);
    draw(floor,shadows);
    gl.uniform1i(shadowUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
-   for(const [pose,items] of groups)draw(pose,items);
+   for(const [pose,[clipped]] of groups)draw(pose,clipped);
+   if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
+   for(const [pose,[,free]] of groups)draw(pose,free);
+   if(hasHeadroom)gl.enable(gl.SCISSOR_TEST);
    if(frontHead){
     if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
     const {pose,instance}=frontHead;

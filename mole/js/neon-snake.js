@@ -16,6 +16,8 @@
   let countShown=-1;
   let motion=null,camera=null,heartBase=0,candyPulse=null,tailJoin=null;
   let hitButton,hitPointer=null,spinStart=0,strike=null,attackSide=0;
+  // V2019 C: 짧게 탭해도 최소 0.4초는 누른 것과 같게(회전+타격 판정)
+  const TAP_SPIN=.4;let releaseAt=null;
   let activeSkills=[],aiRemaining=0,fistFlights=[];
   const rockNodes=new Map(),strikeDuration=.22,skillButtons=[];
   const shieldRing=document.createElement('span');
@@ -52,11 +54,14 @@
   function bindHit(button){
    hitButton=button;
    function press(id){
-    if(state?.state!=='playing'||hitPointer!==null)return;
+    if(state?.state!=='playing')return;
+    if(releaseAt!==null){hitPointer=id;releaseAt=null;return;}
+    if(hitPointer!==null)return;
     hitPointer=id;spinStart=clock;hitButton.classList.add('is-attacking');unlockAudio();
    }
    function release(id){
     if(hitPointer!==id)return;
+    if(clock<spinStart+TAP_SPIN){hitPointer='tap';releaseAt=spinStart+TAP_SPIN;return;}
     hitPointer=null;hitButton.classList.remove('is-attacking');
    }
    button.addEventListener('pointerdown',e=>{e.preventDefault();if(e.button!==undefined&&e.button!==0)return;press(e.pointerId);if(hitPointer===e.pointerId)button.setPointerCapture?.(e.pointerId);});
@@ -65,7 +70,7 @@
    button.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();release('keyboard');}});
    button.addEventListener('blur',()=>release('keyboard'));
   }
-  function resetAttack(){hitPointer=null;strike=null;hitButton.classList.remove('is-attacking');hitButton.disabled=true;}
+  function resetAttack(){hitPointer=null;releaseAt=null;strike=null;hitButton.classList.remove('is-attacking');hitButton.disabled=true;}
   const arrows={up:'↑',left:'←',right:'→',down:'↓'};
   const keypadStats={};
   const nineKeys=[
@@ -394,7 +399,7 @@
    }
    updatePlayUi();
   }
-  function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;
+  function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;if(releaseAt!==null&&clock>=releaseAt){releaseAt=null;hitPointer=null;hitButton.classList.remove('is-attacking');}
    if(state?.state==='countdown'){countdown+=dt;if(countdown<countEnd)showCount();else{hide();C.go(state);renderedState='playing';updatePlayUi();syncMusic();}}
    else if(state?.state==='playing'){
     const previousAi=aiRemaining;aiRemaining=Math.max(0,aiRemaining-dt);
