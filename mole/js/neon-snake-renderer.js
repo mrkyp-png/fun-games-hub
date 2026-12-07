@@ -470,7 +470,9 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    const lastIndex=list=>{const m=new Map();list?.forEach((p,j)=>m.set(p.x+','+p.y,j));return m;};
    const crossNow=lastIndex(s.body),crossBefore=lastIndex(fx.previousBody);
    // V2044 C 사용자: 진짜 두더지 위로 뛰어넘기 — 넘는 두더지 머리보다 높게(1.3), 앞 칸에서 떠서 다음 칸에 내려앉는 포물선
-   const JUMP=1.3,aloft=(map,p,i)=>p&&(map.get(p.x+','+p.y)??-1)>i;
+   // V2050 C 사용자: 돌·넘은 불덩이 위를 지나는 두더지도 공중(연속으로 폴짝)
+   const hurdle=p=>s.rocks.some(r=>r.x===p.x&&r.y===p.y)||s.weapons.some(w=>w.jumped&&w.x===p.x&&w.y===p.y);
+   const JUMP=1.3,aloft=(map,p,i)=>p&&((map.get(p.x+','+p.y)??-1)>i||i>0&&hurdle(p));
    for(let i=0;i<s.body.length;i++){
     const point=s.body[i],previous=fx.previousBody?.[i]||point;
     const onNow=aloft(crossNow,point,i),onBefore=fx.previousBody&&aloft(crossBefore,previous,i),leap=i===0&&Math.abs(point.x-previous.x)+Math.abs(point.y-previous.y)>1;/* V2045 C 사용자: 다 같이 뛰지 말고 선두 → 2번째 → … 차례로 — 2칸 걸음 포물선은 선두만, 뒤쪽은 넘는 칸에 닿을 때 각자 */

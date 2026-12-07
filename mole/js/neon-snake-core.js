@@ -107,7 +107,7 @@
    if(!waiting&&!same(head,s.body[0])&&weapon.direction===opposite[s.direction]&&same(next,head)&&!same(weapon,head))return true;
    const spot=same(weapon,head)?weapon:!waiting&&same(next,head)?next:null;
    // V2042 C 사용자: 뒤 두더지가 불덩이에 맞으면 그 두더지만 없어지고 뒤쪽이 앞으로 붙음(칸 자리는 꼬리 한 칸이 줄고, 모습은 그리기에서 한 칸씩 당김). 실드·무적이면 막음
-   if(!spot){const tail=body.find(c=>same(c,weapon)||!waiting&&same(c,next));if(tail){
+   if(!spot&&!weapon.jumped){const tail=body.find(c=>same(c,weapon)||!waiting&&same(c,next));if(tail){
     const index=s.body.indexOf(tail);
     // 사용자: 실드는 선두 두더지만 지킴(뒤 두더지는 실드가 있어도 맞음). 무적은 몸 전체
     if(s.invincible)event(s,'invincibleBlock',tail);
@@ -195,16 +195,18 @@
   if(s.state!=='playing'||s.finalResult)return false;
   const a=ARENAS[s.arenaId],v=DIR[d],next=nextPoint(s,d),over={x:next.x+v.x,y:next.y+v.y};
   const food=s.foods.some(p=>same(p,next)),growing=s.body.length<a.total&&s.pendingGrowth+(food?1:0)>0,colliders=growing?s.body:s.body.slice(0,-1);
-  if(!colliders.some(p=>same(p,next)))return false;
+  // V2050 C 사용자: 점프 버튼 활용 — 바로 앞이 자기 몸뿐 아니라 돌·불덩이여도 넘음(착지 칸은 맵 안·돌·불덩이·남는 몸 아님)
+  if(!colliders.some(p=>same(p,next))&&!s.rocks.some(r=>same(r,next))&&!s.weapons.some(w=>same(w,next)))return false;
   const kept=s.body.slice(0,Math.max(0,s.body.length-2));
-  return valid(over,a)&&!kept.some(p=>same(p,over))&&!s.rocks.some(r=>same(r,over));
+  return valid(over,a)&&!kept.some(p=>same(p,over))&&!s.rocks.some(r=>same(r,over))&&!s.weapons.some(w=>same(w,over));
  }
  // V2048 C 사용자: 점프 성공 1점, 뒤따르는 두더지도 넘을 때마다 1점 — 뒤쪽 두더지와 같은 칸에 겹친(넘는 중인) 두더지 수
- function jumpersOver(s){const last=new Map();s.body.forEach((p,j)=>last.set(p.x+','+p.y,j));let n=0;for(let i=1;i<s.body.length;i++)if(last.get(s.body[i].x+','+s.body[i].y)>i)n++;return n;}
+ // V2050 C 사용자: 넘은 불덩이 위를 지나는 뒤 두더지도 연속으로 넘고 마리마다 1점. 돌은 넘어도 0점(사용자: 닿아도 안 죽으니 점프만 하는 꼼수 방지)
+ function jumpersOver(s){const last=new Map();s.body.forEach((p,j)=>last.set(p.x+','+p.y,j));let n=0;for(let i=1;i<s.body.length;i++){const p=s.body[i];if(last.get(p.x+','+p.y)>i||s.weapons.some(w=>w.jumped&&same(w,p)))n++;}return n;}
  // V2048 C 사용자: 벽·돌 앞에 막혀 10초 동안 못 움직이면 끝(무적 중엔 시간 멈춤). 한 칸이라도 움직이면 다시 셈. UI 는 stuckMs 로 마지막 3초 카운트다운
  const STUCK_LIMIT=10000;
  function stuck(s,a){if(s.invincible)return false;/* 사용자: 무적일 때는 유지(안 죽고 시간도 그대로 멈춤) */s.stuckMs=(s.stuckMs||0)+a.stepMs;if(s.stuckMs<STUCK_LIMIT)return false;event(s,'stuckOut',{x:s.body[0].x,y:s.body[0].y});finish(s,s.perfectChallenge?'stageClear':'gameOver');s.state='collisionAnimation';return true;}
- function jumperCell(s){const last=new Map();s.body.forEach((p,j)=>last.set(p.x+','+p.y,j));return s.body.find((p,i)=>i>0&&last.get(p.x+','+p.y)>i)||s.body[0];}
+ function jumperCell(s){const last=new Map();s.body.forEach((p,j)=>last.set(p.x+','+p.y,j));return s.body.find((p,i)=>i>0&&(last.get(p.x+','+p.y)>i||s.weapons.some(w=>w.jumped&&same(w,p))))||s.body[0];}
  function tick(s,random=Math.random){if(s.state!=='playing'||s.finalResult)return false;
   if(s.queued)s.direction=s.queued;s.queued=null;
   const a=ARENAS[s.arenaId],next=nextPoint(s),foodIndex=s.foods.findIndex(p=>same(p,next)),food=s.foods[foodIndex],gain=food?(food.kind==='golden'?3:1):0,growing=s.body.length<a.total&&(s.pendingGrowth+gain>0),colliders=growing?s.body:s.body.slice(0,-1);
@@ -225,14 +227,17 @@
   // 뒤따르는 두더지도 그 칸을 지날 때 차례로 넘음(겹친 칸 = 그리기에서 공중). 착지 칸이 맵 밖·돌·남는 몸이면 못 넘고 원래대로 끝
   // V2044 C 사용자: 광장·돌주먹 모두 넘을 수 있는 순간 '점프' 버튼을 눌러 둔 때(jumpArmed)만 넘음(AI 중엔 UI 가 알아서 누름)
   const armed=s.jumpArmed;s.jumpArmed=false;
-  if(armed&&colliders.some(p=>same(p,next))&&canJump(s)){
+  if(armed&&canJump(s)){
    const v=DIR[s.direction],over={x:next.x+v.x,y:next.y+v.y};
    {
+    // V2050 C 사용자: 넘은 불덩이는 두더지 줄 전체 밑으로 지나감(아무도 안 맞음)
+    for(const w of s.weapons)if(same(w,next))w.jumped=true;
+    const overRock=s.rocks.some(r=>same(r,next));
     if(advanceWeapons(s,over)){finish(s,s.perfectChallenge?'stageClear':'gameOver');s.state='collisionAnimation';return false;}
     const landIndex=s.foods.findIndex(p=>same(p,over)),land=s.foods[landIndex],landGain=land?(land.kind==='golden'?3:1):0,oldFacing=s.facing.slice();
     s.body.unshift(over,next);s.body.pop();s.body.pop();
     s.facing=[s.direction,s.direction,...oldFacing].slice(0,s.body.length);
-    s.wallBumped=false;s.stuckMs=0;s.tick++;const jumpPoints=1+jumpersOver(s);s.score+=jumpPoints;event(s,'selfJump',{x:over.x,y:over.y,points:jumpPoints});
+    s.wallBumped=false;s.stuckMs=0;s.tick++;const jumpPoints=(overRock?0:1)+jumpersOver(s);s.score+=jumpPoints;event(s,'selfJump',{x:over.x,y:over.y,points:jumpPoints});
     if(land){
      const points=land.kind==='golden'?50:10,prize=s.arenaId===0?(land.kind==='golden'?goldenPrize(random):'coin'):null;
      if(prize)s.loot[prize]++;

@@ -102,9 +102,10 @@
   }
   // V2049 C 사용자: 버튼판 = 리듬팡 네온 분위기의 네온 스네이크 전용 회로판(이미지젠) — 위 PUNCH·↑·JUMP / ←·무적 시간·→ / 스킬·↓·스킬
   const nineKeys=[
-   {action:'hit',label:'PUNCH'},{direction:'up'},{action:'jump',label:'JUMP'},
+   // V2050 C 사용자: 스킬과 PUNCH·JUMP 위치 바꿈 — 위 스킬·↑·스킬 / ←·무적 시간·→ / PUNCH·↓·JUMP
+   {action:'skill-left'},{direction:'up'},{action:'skill-right'},
    {direction:'left'},{action:'center'},{direction:'right'},
-   {action:'skill-left'},{direction:'down'},{action:'skill-right'}
+   {action:'hit',label:'PUNCH'},{direction:'down'},{action:'jump',label:'JUMP'}
   ];
   nineKeys.forEach(({direction,label='',action},index)=>{
    const button=MG.LaneControls.makeSimpleKey(index,'');
