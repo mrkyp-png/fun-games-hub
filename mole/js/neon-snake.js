@@ -151,7 +151,8 @@
   function notify(text,seconds=1.5){notice.textContent=text;noticeUntil=clock+seconds;}
   function positionAtCell(element,x,y,arena,camera){const [left,top]=MG.NeonSnakeRenderer.projectCell(x,y,arena,camera);element.style.left=left*100+'%';element.style.top=top*100+'%';}
   function drawTargets(arena){
-   const targets=[...state.rocks,...state.weapons];
+   // V2048 C 사용자: 돌 위 숫자 없앰(금 간 모습만) → 여기서는 불덩이 경고 점선만
+   const targets=state.weapons;
    for(const [rock,element] of rockNodes){
     if(!targets.includes(rock)){element.remove();rockNodes.delete(rock);}
    }
@@ -159,21 +160,18 @@
     if(!rockNodes.has(rock)){
      // V2035 C: 바위 그림은 3D 그림판에서 그림 → 여기서는 남은 횟수 숫자만(공격물은 기존 그대로)
      // V2038 C: 불덩이 광석 그림도 3D 판에서 → 여기서는 경고 대기 중 날아올 줄의 붉은 점선만
-     const element=document.createElement('span');element.className=rock.direction?'ns-weapon-warn':'ns-rock-hp';element.setAttribute('aria-hidden','true');
+     const element=document.createElement('span');element.className='ns-weapon-warn';element.setAttribute('aria-hidden','true');
      fieldFx.prepend(element);rockNodes.set(rock,element);
     }
     const element=rockNodes.get(rock);
-    if(rock.direction){
+    {
      element.hidden=!(rock.wait>0);if(element.hidden)continue;
      const v=C.DIR[rock.direction],end={x:v.x?(v.x>0?arena.width-1:0):rock.x,y:v.y?(v.y>0?arena.height-1:0):rock.y};
      const [x1,y1]=MG.NeonSnakeRenderer.projectCell(rock.x,rock.y,arena,camera),[x2,y2]=MG.NeonSnakeRenderer.projectCell(end.x,end.y,arena,camera);
      element.classList.toggle('is-vertical',!!v.y);
      element.style.left=Math.min(x1,x2)*100+'%';element.style.top=Math.min(y1,y2)*100+'%';
      element.style.width=Math.abs(x2-x1)*100+'%';element.style.height=Math.abs(y2-y1)*100+'%';
-     continue;
     }
-    if(element.textContent!==String(rock.hp??1))element.textContent=String(rock.hp??1);
-    positionAtCell(element,rock.x,rock.y,arena,camera);
    }
   }
   // V2036 C 사용자: 이펙트 영상 참고 — 공용 효과 그림(assets/fx-v1, GPT)을 칸 위에 잠깐 띄움(다른 게임에서도 같은 그림·클래스 사용 가능)
@@ -200,6 +198,23 @@
   function impactAt(x,y){
    if(!effectAt('assets/fx-v1/impact-burst.webp','ns-fx-impact',x,y))return;
    const field=$('.ns-playfield');field?.classList.remove('ns-shake');void field?.offsetWidth;field?.classList.add('ns-shake');
+  }
+  // V2048 C 사용자: 벽·돌 앞에 10초 막히면 끝 → 마지막 3초는 선두 위에 빨간 3·2·1(바뀔 때마다 통 커짐·진동)
+  let stuckNode=null,stuckShown=0;
+  function updateStuck(arena){
+   const left=state.state==='playing'&&!state.invincible?Math.ceil((C.STUCK_LIMIT-(state.stuckMs||0))/1000):9;
+   const show=left<=3&&left>0&&(state.stuckMs||0)>0;
+   if(!show){if(stuckNode)stuckNode.hidden=true;stuckShown=0;return;}
+   if(!stuckNode){stuckNode=document.createElement('span');stuckNode.className='ns-stuck-count';stuckNode.setAttribute('aria-hidden','true');fieldFx.append(stuckNode);}
+   stuckNode.hidden=false;
+   if(stuckShown!==left){stuckShown=left;stuckNode.textContent=String(left);stuckNode.classList.remove('is-tick');void stuckNode.offsetWidth;stuckNode.classList.add('is-tick');Settings.vibrate(30);}
+   positionAtCell(stuckNode,state.body[0].x,state.body[0].y,arena,camera);
+  }
+  // V2048 C 사용자: 점수 획득을 잘 보이게 — 얻은 자리에서 '+점수'가 통 튀어 올라 떠오르며 사라짐(돌=하늘, 불덩이=주황, 점프=연두)
+  function scoreFloat(x,y,points,kind){
+   if(!state||!points)return;
+   const el=document.createElement('span');el.className='ns-float ns-score-float is-'+kind;el.textContent='+'+points;el.setAttribute('aria-hidden','true');
+   fieldFx.appendChild(el);foodFloats.push({el,start:clock,x,y,dur:.9});
   }
   // V2035 C 사용자: 바위가 부서지면 연기(기존 제작소 연기 그림)가 피어오르며 사라짐
   function rockSmoke(e){
@@ -341,7 +356,7 @@
    keypadStats.score.textContent=keypadStats.combo.textContent='0';
    clearPickupFx();resetAttack();activeSkills=[];aiRemaining=0;updateSkills();
   }
-  function clearPickupFx(){foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el,trail})=>{el.remove();trail?.remove();});fistFlights=[];shieldOnAt=null;}
+  function clearPickupFx(){stuckNode?.remove();stuckNode=null;stuckShown=0;foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el,trail})=>{el.remove();trail?.remove();});fistFlights=[];shieldOnAt=null;}
   async function claimEntryHeart(){
    if(!MG.PangCannon.rewardedAdAvailable(adProvider))return;
    try{
@@ -455,7 +470,8 @@
      if(!e.shot){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};impactAt(e.x,e.y);}
      stoneFistSound();Settings.vibrate([22,45,35]);
      if(e.type==='rockHit'){renderer?.hitRock?.(e.x,e.y,clock);continue;}
-     if(e.rock){renderer?.breakRock?.(e.x,e.y,clock);if(!reduceMotion?.matches)rockSmoke(e);}
+     if(e.rock){renderer?.breakRock?.(e.x,e.y,clock);if(!reduceMotion?.matches)rockSmoke(e);scoreFloat(e.x,e.y,(e.maxHp??1)*5,'rock');}
+     else if(e.type==='rockBreak')scoreFloat(e.x,e.y,10,'fire');
      if(!reduceMotion?.matches)burstCandy(e);
      continue;
     }
@@ -472,6 +488,7 @@
     if(e.type==='shieldBlock'){fx('golden');continue;}
     if(e.type==='invincibleBlock'){fx('golden');continue;}
     // V2039 C 사용자: 맞은 칸·돌에 막힌 칸에서 바로 번쩍
+    if(e.type==='selfJump'||e.type==='jumpScore'){scoreFloat(e.x,e.y,e.points,'jump');continue;}
     if(e.type==='tailHit'){impactAt(e.x,e.y);stoneFistSound();Settings.vibrate([20,40,20]);continue;}
     if(e.type==='weaponHit'||e.type==='weaponBlocked'){impactAt(e.x,e.y);if(e.type==='weaponBlocked')stoneFistSound();continue;}
     // V2039 C 사용자(C안): 벽에 부딪히면 멈추고 꼬리 1마리 잃음 → 쿵(번쩍·흔들림·진동·소리)
@@ -537,8 +554,8 @@
    if(notice.textContent&&clock>=noticeUntil)notice.textContent='';
    foodFloats=foodFloats.filter(f=>{
     const age=clock-f.start;
-    if(age>=.5){f.el.remove();return false;}
-    if(!f.burst){f.el.style.translate='0 '+(-age*40)+'px';f.el.style.opacity=String(1-age*2);}
+    const life=f.dur||.5;if(age>=life){f.el.remove();return false;}
+    if(!f.burst){f.el.style.translate='0 '+(-age*40)+'px';f.el.style.opacity=String(Math.min(1,(1-age/life)*1.6));}
     return true;
    });
    if(state&&renderer){
@@ -548,6 +565,7 @@
     drawMinimap(arena,head,camera);
     drawTargets(arena);
     updateJumpKey();
+    updateStuck(arena);
     // V2032 C: 실드는 3D 판에서 그림(켜진 뒤 지난 시간만 넘김)
     if(state.shield&&!state.finalResult)shieldOnAt??=clock;else shieldOnAt=null;
     fistFlights=fistFlights.filter(({el,trail,start,event,face,side,dur})=>{
@@ -555,7 +573,7 @@
      const {origin,x,y}=event;
      if(raw>=1){
       el.remove();trail?.remove();
-      impactAt(x,y);stoneFistSound();/* 사용자: 위에서 내리는 빛기둥은 돌주먹과 안 어울림 → 뺌 */
+      impactAt(x,y);stoneFistSound();if(event.direction)scoreFloat(x,y,10,'fire');/* 사용자: 위에서 내리는 빛기둥은 돌주먹과 안 어울림 → 뺌 */
       if(!reduceMotion?.matches)burstCandy({...event,type:'rockBreak'});Settings.vibrate([22,45,35]);return false;
      }
      // V2038 C 사용자: 두더지 정면(바라보는 쪽 반 칸 앞)에서 발사, 목표까지 직선(점점 빨라짐, 가운데에서 1.25배)

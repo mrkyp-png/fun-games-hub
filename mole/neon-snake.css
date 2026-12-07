@@ -190,13 +190,7 @@
 .ns-weapon-warn[hidden]{display:none}
 @keyframes ns-weapon-warn{50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){.ns-weapon-warn{animation:none}}
-/* V2035 C: 광산 바위 남은 횟수 숫자(바위 위), 부서질 때 연기 */
-.ns-rock-hp{
-  position:absolute;pointer-events:none;transform:translate(-50%,-50%);margin-top:calc(-100% / 7 * .52);
-  min-width:1.6em;padding:.05em .35em;border-radius:1em;text-align:center;
-  font:700 clamp(12px,4.2vmin,20px)/1.15 Jua,sans-serif;color:#fff;background:#141a33cc;
-  box-shadow:0 0 0 2px #ffffff40;text-shadow:0 1px 2px #000;
-}
+/* V2035 C: 광산 바위 부서질 때 연기 (V2048 C 사용자: 남은 횟수 숫자는 없앰) */
 .ns-rock-smoke{
   position:absolute;pointer-events:none;width:calc(100% / 7 * 1.5);aspect-ratio:1;object-fit:contain;filter:brightness(2.4) drop-shadow(0 0 4px #fff8);
   transform:translate(calc(-50% + var(--dx,0%)),-75%) scale(.4);opacity:0;
@@ -259,3 +253,19 @@
 .ns-nine-pad [data-action=hit].is-jump{animation:ns-jump-key .32s ease-in-out infinite alternate;filter:drop-shadow(0 0 7px #6ff3ff) brightness(1.15)}
 @keyframes ns-jump-key{to{transform:scale(1.07);filter:drop-shadow(0 0 13px #6ff3ff) brightness(1.3)}}
 @media(prefers-reduced-motion:reduce){.ns-nine-pad [data-action=hit].is-jump{animation:none}}
+
+/* V2048 C 사용자: 점수 획득 표시 — 얻은 자리에서 '+점수'가 통 커졌다 떠오름(돌=하늘·불덩이=주황·점프=연두), 빛나는 테두리 */
+.ns-score-float{z-index:3;font:400 clamp(20px,6.2vmin,30px)/1 Jua,sans-serif;letter-spacing:.02em;-webkit-text-stroke:1.5px #1b1440;paint-order:stroke fill;animation:ns-score-pop .9s ease-out both}
+.ns-score-float.is-rock{color:#8ff3ff;text-shadow:0 0 8px #3fd8ff,0 2px 0 #0b3550}
+.ns-score-float.is-fire{color:#ffc35a;text-shadow:0 0 8px #ff6a1f,0 2px 0 #5a1d00}
+.ns-score-float.is-jump{color:#b9ff6a;text-shadow:0 0 8px #63e83a,0 2px 0 #1d4a10}
+@keyframes ns-score-pop{0%{scale:.3}18%{scale:1.45}32%{scale:1}100%{scale:1}}
+@media(prefers-reduced-motion:reduce){.ns-score-float{animation:none}}
+
+/* V2048 C 사용자: 벽·돌에 10초 막히면 끝 — 마지막 3초 선두 위 빨간 카운트다운(숫자 바뀔 때 통 커짐, 깜빡) */
+.ns-stuck-count{position:absolute;z-index:4;pointer-events:none;transform:translate(-50%,-50%);margin-top:calc(-100% / 7 * .95);font:400 clamp(30px,10vmin,48px)/1 Jua,sans-serif;color:#ff4a4a;-webkit-text-stroke:2px #fff;paint-order:stroke fill;text-shadow:0 0 12px #ff2020;animation:ns-stuck-blink .5s steps(2) infinite}
+.ns-stuck-count[hidden]{display:none}
+.ns-stuck-count.is-tick{animation:ns-stuck-pop .35s ease-out,ns-stuck-blink .5s steps(2) .35s infinite}
+@keyframes ns-stuck-pop{0%{scale:1.8}100%{scale:1}}
+@keyframes ns-stuck-blink{50%{opacity:.55}}
+@media(prefers-reduced-motion:reduce){.ns-stuck-count,.ns-stuck-count.is-tick{animation:none}}

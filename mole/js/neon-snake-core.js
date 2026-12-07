@@ -2,6 +2,8 @@
 (function(root){'use strict';
  // V2035 C 사용자: 광산 바위 부수는 횟수(라운드 2~8 = 1,1,2,3,3,4,5)
  const WEAPONS_ON=true;
+ // V2048 C 사용자: 불덩이를 직접 없애면 10점(정면 타격·부딪히는 순간 타격·타겟팅), 돌에 막히거나 실드·무적으로 막은 건 0점
+ const FIREBALL_POINTS=10;
  const ARENAS=Object.freeze(Array.from({length:8},(_,id)=>{
   const width=15+id,height=width,total=width*height;
   return Object.freeze({id,width,height,visibleColumns:7,visibleRows:7,total,stepMs:500-id*30,candyGoal:20+id*5});
@@ -51,6 +53,8 @@
  function hitRock(s,rock,extra){
   rock.hp=(rock.hp??1)-1;
   if(rock.hp>0){event(s,'rockHit',{x:rock.x,y:rock.y,hp:rock.hp,maxHp:rock.maxHp??1,...extra});return false;}
+  // V2048 C 사용자: 돌은 1타당 5점 — 다 부쉈을 때만 그 돌의 타수×5(못 부수면 0점, 타겟팅 포함)
+  s.score+=(rock.maxHp??1)*5;
   s.rocks.splice(s.rocks.indexOf(rock),1);return true;
  }
  function punch(s){
@@ -60,7 +64,7 @@
   // V2039 C: 정면에서 다가오는 불덩이는 서로 한 칸씩 움직여 거리가 2칸씩 줄어듦 → 바로 앞 칸만 치면 엇갈려 못 맞힘. 2칸 앞에서 다가오는 것도 침
   // V2040 C 사용자: 멀리서 치면 사라지는 게 이상 → 바로 앞 칸만(마주 오다 엇갈리는 경우는 advanceWeapons 의 '막기'가 코앞에서 부숨)
   const coming=s.weapons.find(w=>same(w,target));
-  if(coming){const at={x:coming.x,y:coming.y};s.weapons.splice(s.weapons.indexOf(coming),1);event(s,'rockBreak',{...at,direction});return true;}
+  if(coming){const at={x:coming.x,y:coming.y};s.weapons.splice(s.weapons.indexOf(coming),1);s.score+=FIREBALL_POINTS;event(s,'rockBreak',{...at,direction});return true;}
   const list=s.rocks,index=list.findIndex(item=>same(item,target));
   if(index<0)return false;
   if(list===s.rocks){const rock=list[index];if(!hitRock(s,rock,{direction}))return true;event(s,'rockBreak',{...target,direction,rock:true,maxHp:rock.maxHp??1});return true;}
@@ -77,7 +81,7 @@
   if(index<0)return false;
   event(s,'fistShot',{x:target.x,y:target.y,direction:target.direction,origin:copy(s.body[0])});
   if(list===s.rocks){if(hitRock(s,target,{shot:true}))event(s,'rockBreak',{x:target.x,y:target.y,rock:true,shot:true,maxHp:target.maxHp??1});return true;}
-  list.splice(index,1);return true;
+  list.splice(index,1);s.score+=FIREBALL_POINTS;return true;
  }
  function advanceWeapons(s,head){
   const a=ARENAS[s.arenaId];
@@ -111,7 +115,7 @@
     return false;}}
    // V2040 C 사용자: 앞에서 마주 오는 공격물은 타격 중(s.guarding: 버튼 누름·회전·AI)이면 두더지 코앞에서 부서짐
    // V2042 C 사용자: 멀리 있는 게 맞음 → 2칸 앞에서 엇갈리는 건 못 막음, 이미 바로 앞 칸에 들어온 것만
-   if(spot===weapon&&s.guarding&&weapon.direction===opposite[s.direction]&&same(spot,head)){event(s,'rockBreak',{x:spot.x,y:spot.y,direction:s.direction});return false;}
+   if(spot===weapon&&s.guarding&&weapon.direction===opposite[s.direction]&&same(spot,head)){s.score+=FIREBALL_POINTS;event(s,'rockBreak',{x:spot.x,y:spot.y,direction:s.direction});return false;}
    if(spot){
     event(s,'weaponHit',{x:spot.x,y:spot.y});
     if(s.shield){s.shield=false;event(s,'shieldBlock',head);}else if(s.invincible)event(s,'invincibleBlock',head);else hit=true;
@@ -195,6 +199,12 @@
   const kept=s.body.slice(0,Math.max(0,s.body.length-2));
   return valid(over,a)&&!kept.some(p=>same(p,over))&&!s.rocks.some(r=>same(r,over));
  }
+ // V2048 C 사용자: 점프 성공 1점, 뒤따르는 두더지도 넘을 때마다 1점 — 뒤쪽 두더지와 같은 칸에 겹친(넘는 중인) 두더지 수
+ function jumpersOver(s){const last=new Map();s.body.forEach((p,j)=>last.set(p.x+','+p.y,j));let n=0;for(let i=1;i<s.body.length;i++)if(last.get(s.body[i].x+','+s.body[i].y)>i)n++;return n;}
+ // V2048 C 사용자: 벽·돌 앞에 막혀 10초 동안 못 움직이면 끝(무적 중엔 시간 멈춤). 한 칸이라도 움직이면 다시 셈. UI 는 stuckMs 로 마지막 3초 카운트다운
+ const STUCK_LIMIT=10000;
+ function stuck(s,a){if(s.invincible)return false;/* 사용자: 무적일 때는 유지(안 죽고 시간도 그대로 멈춤) */s.stuckMs=(s.stuckMs||0)+a.stepMs;if(s.stuckMs<STUCK_LIMIT)return false;event(s,'stuckOut',{x:s.body[0].x,y:s.body[0].y});finish(s,s.perfectChallenge?'stageClear':'gameOver');s.state='collisionAnimation';return true;}
+ function jumperCell(s){const last=new Map();s.body.forEach((p,j)=>last.set(p.x+','+p.y,j));return s.body.find((p,i)=>i>0&&last.get(p.x+','+p.y)>i)||s.body[0];}
  function tick(s,random=Math.random){if(s.state!=='playing'||s.finalResult)return false;
   if(s.queued)s.direction=s.queued;s.queued=null;
   const a=ARENAS[s.arenaId],next=nextPoint(s),foodIndex=s.foods.findIndex(p=>same(p,next)),food=s.foods[foodIndex],gain=food?(food.kind==='golden'?3:1):0,growing=s.body.length<a.total&&(s.pendingGrowth+gain>0),colliders=growing?s.body:s.body.slice(0,-1);
@@ -204,6 +214,7 @@
   if(!valid(next,a)){
    s.facing[0]=s.direction;
    if(advanceWeapons(s,s.body[0])){finish(s,s.perfectChallenge?'stageClear':'gameOver');s.state='collisionAnimation';return false;}
+   if(stuck(s,a))return false;
    if(!s.invincible&&!s.wallBumped){
     s.wallBumped=true;const lost=s.body.length>1?s.body.pop():null;if(lost)s.facing.pop();
     event(s,'wallBump',{x:s.body[0].x,y:s.body[0].y,lost:!!lost,tail:lost});
@@ -221,7 +232,7 @@
     const landIndex=s.foods.findIndex(p=>same(p,over)),land=s.foods[landIndex],landGain=land?(land.kind==='golden'?3:1):0,oldFacing=s.facing.slice();
     s.body.unshift(over,next);s.body.pop();s.body.pop();
     s.facing=[s.direction,s.direction,...oldFacing].slice(0,s.body.length);
-    s.wallBumped=false;s.tick++;event(s,'selfJump',{x:over.x,y:over.y});
+    s.wallBumped=false;s.stuckMs=0;s.tick++;const jumpPoints=1+jumpersOver(s);s.score+=jumpPoints;event(s,'selfJump',{x:over.x,y:over.y,points:jumpPoints});
     if(land){
      const points=land.kind==='golden'?50:10,prize=s.arenaId===0?(land.kind==='golden'?goldenPrize(random):'coin'):null;
      if(prize)s.loot[prize]++;
@@ -237,12 +248,12 @@
    s.state='collisionAnimation';
    return false;
   }
-  if(blocked){s.facing[0]=s.direction;return false;}
+  if(blocked){s.facing[0]=s.direction;stuck(s,a);return false;}
   const prize=food&&s.arenaId===0?(food.kind==='golden'?goldenPrize(random):'coin'):null;
-  s.wallBumped=false;
+  s.wallBumped=false;s.stuckMs=0;
   const before=s.body.map(copy);s.body.unshift(next);if(!growing)s.body.pop();
   s.facing=s.body.map((p,i)=>{const oldIndex=Math.min(i,before.length-1),old=before[oldIndex];const dx=p.x-old.x,dy=p.y-old.y;return dx>0?'right':dx<0?'left':dy>0?'down':dy<0?'up':s.facing[oldIndex]||s.direction;});
-  s.tick++;
+  s.tick++;{const n=jumpersOver(s);if(n){s.score+=n;const p=jumperCell(s);event(s,'jumpScore',{x:p.x,y:p.y,points:n});}}
   if(food){
    const points=food.kind==='golden'?50:10;
    if(prize)s.loot[prize]++;
@@ -263,6 +274,6 @@
  function rewardCoins(score,result,loot){return (loot?loot.coin:Math.floor(score/10))*({gameOver:1,stageClear:2,perfectClear:5,forfeit:0}[result]);}
  function coins(s,result=s.finalResult){return result?rewardCoins(s.score,result,s.arenaId===0?s.loot:null):0;}
  function finalScore(s){return s.score+Math.max(0,s.body.length-1)*10;}
- const api={ARENAS,DIR,opposite,createState,placeTargets,punch,targetForShot,launchFist,autoDirection,reserve,startSafe,emptyCells,go,tick,canJump,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
+ const api={ARENAS,DIR,opposite,createState,placeTargets,punch,targetForShot,launchFist,autoDirection,reserve,startSafe,emptyCells,go,tick,canJump,STUCK_LIMIT,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;root.MoleGame=root.MoleGame||{};root.MoleGame.NeonSnakeCore=api;
 })(typeof window!=='undefined'?window:globalThis);
