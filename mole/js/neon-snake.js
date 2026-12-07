@@ -18,6 +18,8 @@
   let hitButton,hitPointer=null,spinStart=0,strike=null,attackSide=0;
   // V2019 C: 짧게 탭해도 최소 0.4초는 누른 것과 같게(회전+타격 판정)
   const TAP_SPIN=.4;let releaseAt=null;
+  // V2020 C: 돌주먹(킹판취) 구매 시에만 착용·타격·스킬, 미구매면 일반 광장 두더지(타격·스킬 꺼짐)
+  const hasFists=!!MG.ItemInventory?.owns('weapon','alipunch');
   let activeSkills=[],aiRemaining=0,fistFlights=[];
   const rockNodes=new Map(),strikeDuration=.22,skillButtons=[];
   const shieldRing=document.createElement('span');
@@ -199,7 +201,7 @@
   }
   function updatePlayUi(){
    if(!state)return;
-   hitButton.disabled=state.state!=='playing';
+   hitButton.disabled=!hasFists||state.state!=='playing';
    updateSkills();
    keypadStats.score.textContent=String(C.finalScore(state));
    keypadStats.combo.textContent=String(state.combo);
@@ -245,7 +247,7 @@
    hideResult();defeatBgm.pause();defeatBgm.currentTime=0;
    next.combo=previousCombo;
    state=next;heartBase=hearts-1;minimap.hidden=!miniContext;motion=null;camera=null;tailJoin=null;
-   activeSkills=MG.Skills?.loadoutFor('alipunch').activeSkills||[];aiRemaining=0;
+   activeSkills=hasFists&&MG.Skills?.loadoutFor('alipunch').activeSkills||[];aiRemaining=0;
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
    clearPickupFx();resetAttack();attackSide=0;notice.textContent='';
    bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;
@@ -488,7 +490,7 @@
      ...audioAssets.map(warmAudio),
      root.MoleAssetLoader?.preparePaths([...MG.PangCannon.moleResultArt,moleIcon,moleBlinkIcon,recordArt]).catch(e=>console.warn('Neon Snake result artwork preparation',e))
     ]);
-    renderer??=await MG.NeonSnakeRenderer.create(canvas,()=>{pause();notify(t('화면 연결이 끊겼어요. 광장으로 돌아간 후 다시 입장해 주세요.','Graphics connection lost. Re-enter from the plaza.'),60);},assetController.signal);
+    renderer??=await MG.NeonSnakeRenderer.create(canvas,()=>{pause();notify(t('화면 연결이 끊겼어요. 광장으로 돌아간 후 다시 입장해 주세요.','Graphics connection lost. Re-enter from the plaza.'),60);},assetController.signal,{fists:hasFists});
     if(closed){renderer.dispose();return;}
     $('.ns-heart-badge img').src=icons.heart;
     $('.ns-mole-icon img').src=moleIcon;

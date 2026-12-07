@@ -100,6 +100,13 @@
   }
   return {manifest,readActor,readMesh};
  }
+ const FIST_TWIST=-Math.PI/2,FIST_BEND_AXIS='x',FIST_BEND=Math.PI/6;
+ // 4x4(열 우선) 오른쪽에 축 회전을 곱함: 주먹 자기 기준으로 돌림
+ function turnLocal(m,axis,angle){
+  const c=Math.cos(angle),s=Math.sin(angle),[i,j]=axis==='x'?[1,2]:axis==='y'?[2,0]:[0,1];
+  for(let r=0;r<3;r++){const a=m[i*4+r],b=m[j*4+r];m[i*4+r]=c*a+s*b;m[j*4+r]=-s*a+c*b;}
+  return m;
+ }
  function fitFists(mesh,pose){
   if(!pose)return mesh;
   const indices=mesh.indices,kept=new Uint16Array(indices.length-pose.hands.filter((_,i)=>i%2).reduce((a,b)=>a+b,0));
@@ -126,13 +133,28 @@
     }
    }
   }
-  mesh.indices=kept;mesh.wrists=pose.wrists.map(matrix=>Float32Array.from(matrix));mesh.pivots=pose.pivots;
+  // V2021 C: 돌주먹을 아래팔(+Y) 축으로 비틀어 걸을 때 앞에서 엄지 쪽만 보이게(좌우 거울 대칭)
+  // V2021 C: 손목에서 주먹을 몸쪽으로 꺾음(사용자: 바깥으로 꺾여 보임 → 약 30°)
+  mesh.indices=kept;mesh.wrists=pose.wrists.map(matrix=>turnLocal(turnLocal(Float32Array.from(matrix),'y',FIST_TWIST),FIST_BEND_AXIS,FIST_BEND));mesh.pivots=pose.pivots;
   return mesh;
  }
  async function geometry(signal,fistsReady){
   const [followers,lead,looks,fists]=await Promise.all([readGeometry('neon-snake-plaza-v2',signal),readGeometry('neon-snake-plaza-lead-v1',signal),fetch('assets/neon-snake-looks-v1.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake outfits '+r.status);return r.json();}),fistsReady]);
   const poses=fists?.poses;
-  return {cast:[lead.readActor(lead.manifest.cast[0],null,poses),...followers.manifest.cast.slice(1).map(actor=>followers.readActor(actor,looks))],eat:fitFists(lead.readMesh('leader-eat'),poses?.['leader-eat']),hurt:fitFists(lead.readMesh('leader-hurt'),poses?.['leader-hurt'])};
+  // V2022 C: 선두 밀짚모자 꼭짓점 + 모자 밑 모히칸(없어도 게임은 그대로)
+  const hats=await fetch('assets/neon-snake-lead-hat-v1.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>r.ok?r.json():null).catch(error=>{if(signal?.aborted)throw error;console.warn('Snake lead hat',error);return null;});
+  const leadActor=lead.readActor(lead.manifest.cast[0],null,poses),leadId=lead.manifest.cast[0].id;
+  if(hats){leadActor.walk.forEach((m,i)=>withHat(m,hats[leadId+'-walk-'+i]));withHat(leadActor.idle,hats[leadId+'-idle']);withHat(leadActor.happy,hats[leadId+'-happy']);}
+  return {cast:[leadActor,...followers.manifest.cast.slice(1).map(actor=>followers.readActor(actor,looks))],eat:withHat(fitFists(lead.readMesh('leader-eat'),poses?.['leader-eat']),hats?.['leader-eat']),hurt:withHat(fitFists(lead.readMesh('leader-hurt'),poses?.['leader-hurt']),hats?.['leader-hurt'])};
+ }
+ function withHat(mesh,entry){
+  if(!entry)return mesh;
+  const weight=new Float32Array(mesh.positions.length/3),center=[0,0,0];let count=0;
+  for(let i=0;i<entry.hat.length;i+=2){const start=entry.hat[i],end=start+entry.hat[i+1];weight.fill(1,start,end);for(let v=start;v<end;v++){for(let k=0;k<3;k++)center[k]+=mesh.positions[v*3+k];count++;}}
+  const h=entry.hair;
+  mesh.hatWeight=weight;mesh.hatCenter=center.map(x=>x/Math.max(1,count));
+  mesh.hair={positions:Float32Array.from(h.positions,x=>x/8192),normals:Float32Array.from(h.normals,x=>x/127),colors:Float32Array.from(h.colors,x=>x/255),indices:Uint16Array.from(h.indices)};
+  return mesh;
  }
  function starCandy(gold,shade){
   const positions=[],normals=[],colors=[];
@@ -162,17 +184,17 @@
   }
   return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
  }
- async function create(canvas,onLost,signal){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false,stoneTexture=null;const buffers=[],vaos=[],shaders=[];
-  const fistsReady=stoneFists(signal).catch(error=>{if(!signal?.aborted)console.warn('Snake stone fist preparation',error);return null;});
+ async function create(canvas,onLost,signal,options={}){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false,stoneTexture=null;const buffers=[],vaos=[],shaders=[];
+  const fistsReady=(options.fists===false?Promise.resolve(null):stoneFists(signal)).catch(error=>{if(!signal?.aborted)console.warn('Snake stone fist preparation',error);return null;});
   let data,fists;
   try{[data,fists]=await Promise.all([geometry(signal,fistsReady),fistsReady,prepareRewardIcons(signal)]);}
   catch(error){void fistsReady.then(loaded=>loaded?.bitmap.close());throw error;}
   if(!canvas.isConnected){fists?.bitmap.close();throw Error('Game closed during model load');}
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;layout(location=9)in float armWeight;
+precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;layout(location=9)in float armWeight;layout(location=10)in float hatWeight;uniform mat4 hatMove;
 uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;out vec3 N,C,stoneLocal;out vec2 local,stoneUV;flat out vec2 cellCenter;
-void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;
+void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;if(hatWeight>.5){point=(hatMove*vec4(point,1.)).xyz;n=mat3(hatMove)*n;}
 float arm=stone?fistSide:armWeight;
 if(abs(arm)>.001){vec4 attack=arm<0.?leftAttack:rightAttack;vec2 shoulder=arm<0.?leftShoulder:rightShoulder;vec3 reach=arm<0.?leftReach:rightReach;mat2 turn=mat2(attack.x,attack.y,-attack.y,attack.x);float blend=abs(arm)*attack.w;
 point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach.xy)+vec2(0.,attack.z),blend);point.x+=reach.z*(.5-.5*attack.x)*blend;n.yz=mix(n.yz,turn*n.yz,blend);}
@@ -214,12 +236,13 @@ void main(){
   function mesh(d){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);[d.positions,d.normals,d.colors].forEach((a,i)=>{if(a){buffer(a);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);}});
    if(d.uvs){buffer(d.uvs);gl.enableVertexAttribArray(8);gl.vertexAttribPointer(8,2,gl.FLOAT,false,0,0);}
    if(d.armWeight){buffer(d.armWeight);gl.enableVertexAttribArray(9);gl.vertexAttribPointer(9,1,gl.FLOAT,false,0,0);}
+   if(d.hatWeight){buffer(d.hatWeight);gl.enableVertexAttribArray(10);gl.vertexAttribPointer(10,1,gl.FLOAT,false,0,0);}
    if(d.colorRole){buffer(d.colorRole);gl.enableVertexAttribArray(7);gl.vertexAttribPointer(7,1,gl.UNSIGNED_BYTE,false,0,0);}
    gl.bindBuffer(gl.ARRAY_BUFFER,ib);
    for(const [location,width,offset] of [[3,4,0],[4,1,4],[5,3,5],[6,3,8]]){
     gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,stride*4,offset*4);gl.vertexAttribDivisor(location,1);
    }
-   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists,pivots:d.pivots};}
+   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists,pivots:d.pivots,hatCenter:d.hatCenter,hair:d.hair?mesh(d.hair):null};}
   const [leader,...followers]=data.cast.map(actor=>({walkDuration:actor.walkDuration,walk:actor.walk.map(mesh),idle:mesh(actor.idle),happy:mesh(actor.happy)}));
   const stoneUniform=gl.getUniformLocation(program,'stone'),wristUniform=gl.getUniformLocation(program,'wrist');
   const fistSide=gl.getUniformLocation(program,'fistSide');
@@ -232,6 +255,22 @@ void main(){
   const SPIN_SIDE=.5;
   // V2017 C: 팔 돌리기 때 돌주먹 잔상(지나간 각도에 흐린 푸른 복사본)
   const ghostUniform=gl.getUniformLocation(program,'ghost'),GHOSTS=4,GHOST_STEP=.45;
+  // V2022 C: 선두 밀짚모자가 15~25초마다 바람에 날려 2.6초간 빙글 날아갔다 돌아옴(그동안 모히칸 보임, 리듬팡 비치와 같은 움직임)
+  const hatMoveUniform=gl.getUniformLocation(program,'hatMove'),IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),HAT_FLY=2.6,hatGap=()=>15+Math.random()*10;
+  let hatNext=null,hatPrev=0;
+  function hatFlight(time){
+   if(reduceMotion?.matches)return 0;
+   if(hatNext===null||time<hatPrev)hatNext=time+hatGap();
+   hatPrev=time;
+   if(time<hatNext)return 0;
+   const f=(time-hatNext)/HAT_FLY;
+   if(f>=1){hatNext+=HAT_FLY+hatGap();return 0;}
+   return f;
+  }
+  function hatMatrix([cx,cy,cz],f){
+   const k=Math.sin(Math.PI*f),a=-2.4*k,c=Math.cos(a),s=Math.sin(a),dx=.18*k,dy=.6*k;
+   return new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,cx+dx-(c*cx-s*cy),cy+dy-(s*cx+c*cy),0,1]);
+  }
   const fistMesh=fists?mesh(fists.mesh):null;
   if(fists){
    stoneTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,stoneTexture);
@@ -328,7 +367,10 @@ void main(){
       gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),.21*jab,blend);
      }
     }
+    const hatFly=pose.hatCenter?hatFlight(time):0;
+    gl.uniformMatrix4fv(hatMoveUniform,false,hatFly>0?hatMatrix(pose.hatCenter,hatFly):IDENTITY);
     draw(pose,[instance]);
+    if(hatFly>0&&pose.hair&&Math.sin(Math.PI*hatFly)>.35)draw(pose.hair,[instance]);
     if(fistMesh&&pose.wrists){
      gl.uniform1i(stoneUniform,true);
      gl.uniform1f(stoneTime,reduceMotion?.matches?0:time);

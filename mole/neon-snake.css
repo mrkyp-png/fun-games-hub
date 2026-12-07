@@ -37,6 +37,8 @@
   display:flex;align-items:center;gap:4px;
   min-height:0;container-type:size;background:#283857;color:#f0f6ff;
   border-radius:var(--upper-corner-radius) var(--upper-corner-radius) 0 0;
+  /* V2021 C: 상황판과 게임판 사이 선 = 바깥 테두리와 같은 굵기 */
+  border-bottom:var(--cell-bezel) solid var(--ns-rim-ink);
 }
 .ns-status-row{
   --hud-icon-size:clamp(12px,14cqw,min(54px,calc(100cqh - 6px)));
@@ -62,8 +64,9 @@
   display:block;flex:none;width:var(--hud-icon-size);height:var(--hud-icon-size);object-fit:contain;
 }
 .ns-board-layout .ns-heart-badge img{
-  height:calc(var(--hud-icon-size) * .92);
-  width:calc(var(--hud-icon-size) * .92 * 200 / 174);
+  /* V2021 C: 하트 10% 축소(.92 → .828) */
+  height:calc(var(--hud-icon-size) * .828);
+  width:calc(var(--hud-icon-size) * .828 * 200 / 174);
 }
 .ns-board-layout .ns-mole-icon{
   position:relative;
