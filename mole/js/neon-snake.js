@@ -25,6 +25,8 @@
   // V2030 C 사용자: 돌주먹 무적 — 별사탕 먹을 때 20%(+제작소 강화 단계×1%p, 강화5=25%) 발동, 5초, 벽·공격물에 안 죽음. 연출은 두더지팡 무적 그대로
   // V2032 C 사용자: 네온 스네이크 무적 시간 5 → 10초
   const INVINCIBLE_CHANCE=.2,INVINCIBLE_SECONDS=10;let invincibleRemaining=0;
+  // V2049 C 사용자: 스킬 칸 = 원래 스킬 그림만(금색 메달 테두리·색 바탕 지움, 이미지젠) + 보라 회로판, 그 외 스킬은 원래 아이콘
+  const NEON_SKILL_ART={shield:'assets/neon-snake-pad-v1/skill-shield.webp',targeting:'assets/neon-snake-pad-v1/skill-targeting.webp',ai:'assets/neon-snake-pad-v1/skill-ai.webp'};
   const invincibleCount=document.createElement('div');invincibleCount.className='invincible-countdown ns-invincible-count';invincibleCount.hidden=true;invincibleCount.setAttribute('aria-hidden','true');
   let activeSkills=[],aiRemaining=0,fistFlights=[];
   const rockNodes=new Map(),strikeDuration=.22,skillButtons=[],FIST_FLIGHT=.42,FIST_ROLLS=2;let shotSide=1;
@@ -61,9 +63,7 @@
   function bindHit(button){
    hitButton=button;
    function press(id){
-    // V2044 C 사용자: 가운데 버튼 — 자기 몸에 막혀 넘을 수 있는 순간엔 '점프'(광장·돌주먹 모두 켜짐, 누르면 다음 걸음에 넘음),
-    // 평소엔 '타격'(돌주먹만 켜짐, 광장 두더지는 꺼짐)
-    if(state?.state==='playing'&&C.canJump(state)){state.jumpArmed=true;unlockAudio();return;}
+    // V2049 C 사용자: PUNCH 와 JUMP 를 따로 — 이 버튼은 PUNCH(돌주먹 착용 시만), 점프는 오른쪽 위 JUMP 버튼
     if(!hasFists||state?.state!=='playing')return;
     if(releaseAt!==null){hitPointer=id;releaseAt=null;return;}
     if(hitPointer!==null)return;
@@ -80,29 +80,43 @@
    button.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();release('keyboard');}});
    button.addEventListener('blur',()=>release('keyboard'));
   }
-  function resetAttack(){hitPointer=null;releaseAt=null;strike=null;hitButton.classList.remove('is-attacking');hitButton.disabled=true;}
+  // V2049 C 사용자: 점프 버튼(오른쪽 위) — 자기 몸에 막혀 넘을 수 있는 순간만 켜짐, 누르면 다음 걸음에 넘음
+  let jumpButton;
+  function bindJump(button){
+   jumpButton=button;
+   button.addEventListener('pointerdown',e=>{e.preventDefault();if(state?.state==='playing'&&C.canJump(state)){state.jumpArmed=true;button.classList.add('is-pressed');unlockAudio();}});
+   for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>button.classList.remove('is-pressed'));
+  }
+  function resetAttack(){hitPointer=null;releaseAt=null;strike=null;hitButton.classList.remove('is-attacking');hitButton.disabled=true;if(jumpButton)jumpButton.disabled=true;}
   const arrows={up:'↑',left:'←',right:'→',down:'↓'};
+  // V2049 C 사용자: 점수·콤보는 버튼판에서 빼서 위 상황판 아래 한 줄(영어)로
   const keypadStats={};
+  {
+   const row=document.createElement('div');row.className='ns-score-row';
+   for(const stat of ['score','combo']){
+    const box=document.createElement('span'),title=document.createElement('span'),value=document.createElement('span');
+    box.className='ns-score-item is-'+stat;title.className='ns-key-stat-label';title.textContent=stat.toUpperCase();
+    value.className='ns-key-stat-value';value.textContent='0';box.append(title,value);row.append(box);keypadStats[stat]=value;
+   }
+   const statusRow=$('.ns-status-row'),col=document.createElement('div');col.className='ns-hud-col';topBar.insertBefore(col,statusRow);col.append(statusRow,row);
+  }
+  // V2049 C 사용자: 버튼판 = 리듬팡 네온 분위기의 네온 스네이크 전용 회로판(이미지젠) — 위 PUNCH·↑·JUMP / ←·무적 시간·→ / 스킬·↓·스킬
   const nineKeys=[
-   {stat:'score'},{direction:'up'},{stat:'combo'},
-   {direction:'left'},{label:t('타격','HIT'),action:'hit'},{direction:'right'},
+   {action:'hit',label:'PUNCH'},{direction:'up'},{action:'jump',label:'JUMP'},
+   {direction:'left'},{action:'center'},{direction:'right'},
    {action:'skill-left'},{direction:'down'},{action:'skill-right'}
   ];
-  nineKeys.forEach(({direction,label='',action,stat},index)=>{
-   const button=MG.LaneControls.makeSimpleKey(index,direction?arrows[direction]:label);
-   if(direction)bindDirection(button,direction);
+  nineKeys.forEach(({direction,label='',action},index)=>{
+   const button=MG.LaneControls.makeSimpleKey(index,'');
+   if(direction){bindDirection(button,direction);button.setAttribute('aria-label',arrows[direction]);}
    else {
     button.disabled=true;
-    if(stat){
-     button.dataset.stat=stat;
-     const title=document.createElement('span'),value=document.createElement('span');
-     title.className='ns-key-stat-label';title.textContent=stat.toUpperCase();
-     value.className='ns-key-stat-value';value.textContent='0';
-     button.querySelector('.lane-num').append(title,value);
-     keypadStats[stat]=value;
-    }else if(action){
+    if(action){
      button.dataset.action=action;
+     if(label)button.setAttribute('aria-label',label);
      if(action==='hit')bindHit(button);
+     else if(action==='jump')bindJump(button);
+     else if(action==='center')button.setAttribute('aria-hidden','true');
      else {
       const slot=document.createElement('span'),count=document.createElement('span'),time=document.createElement('span');
       slot.className='lane-item lane-item--empty ns-skill-slot';slot.setAttribute('aria-hidden','true');
@@ -229,7 +243,7 @@
   function updateInvincibleFx(){
    const on=!!state?.invincible&&!state.finalResult;
    // V2036 C 사용자: 무적 카운트다운은 가운데 타격 버튼 안에('타격' 글자는 그대로)
-   if(!invincibleCount.isConnected)hitButton.append(invincibleCount);
+   if(!invincibleCount.isConnected)(ninePad.querySelector('[data-action=center]')||hitButton).append(invincibleCount);/* V2049 C 사용자: 무적 남은 시간 = 버튼판 가운데 칸 */
    invincibleCount.hidden=!on;
    const label=on?String(Math.max(1,Math.ceil(invincibleRemaining))):'';
    if(invincibleCount.textContent!==label)invincibleCount.textContent=label;
@@ -241,7 +255,7 @@
     const active=id==='shield'&&state?.shield||id==='ai'&&aiRemaining>0;
     if(slot.dataset.skill!==id){
      slot.dataset.skill=id;slot.replaceChildren();slot.classList.toggle('lane-item--empty',!skill);
-     if(skill){const icon=document.createElement('img');icon.src=skill.icon;icon.alt='';slot.append(icon);}
+     if(skill){const icon=document.createElement('img');icon.src=NEON_SKILL_ART[id]||skill.icon;icon.alt='';slot.append(icon);}
     }
     count.hidden=!skill;count.textContent=String(qty);
     const timed=!!active&&id==='ai';time.hidden=!timed;time.textContent=timed?String(Math.ceil(aiRemaining)):'';
@@ -291,8 +305,9 @@
   function updateJumpKey(){
    if(!state||!hitButton)return;
    const can=state.state==='playing'&&C.canJump(state);
-   if(can!==jumpShown){jumpShown=can;hitButton.querySelector('.lane-num').firstChild.textContent=can?t('점프','JUMP'):t('타격','HIT');hitButton.classList.toggle('is-jump',can);}
-   hitButton.disabled=can?false:!hasFists||state.state!=='playing';
+   if(can!==jumpShown){jumpShown=can;jumpButton?.classList.toggle('is-jump',can);}
+   if(jumpButton)jumpButton.disabled=!can;
+   hitButton.disabled=!hasFists||state.state!=='playing';
   }
   function updatePlayUi(){
    if(!state)return;

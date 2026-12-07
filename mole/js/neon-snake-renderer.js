@@ -211,8 +211,9 @@ void main(){
   float rim=max(abs(local.x),abs(local.y));
   float feather=max(.03,max(fwidth(local.x),fwidth(local.y)));
   float light=smoothstep(.5-feather,.5,rim);
-  vec3 face=vec3(29.,32.,60.)/255.;
-  vec3 edge=vec3(119.,169.,239.)/255.;
+  // V2049 C 사용자: 리듬팡 네온 분위기 — 바닥 거의 검정, 격자선 하늘 네온 + 선 안쪽으로 은은한 빛 번짐(halo)
+  vec3 face=vec3(6.,8.,18.)/255.+vec3(.08,.32,.42)*smoothstep(.41,.5,rim)*.55;
+  vec3 edge=vec3(80.,210.,255.)/255.;
   if(any(greaterThanEqual(abs(cellCenter),mapEdge))){
    face=mix(vec3(.28,.105,.29),vec3(.34,.12,.33),local.y+.5);
    edge=vec3(1.,.43,.78);
