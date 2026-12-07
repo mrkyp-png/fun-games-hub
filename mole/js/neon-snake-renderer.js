@@ -184,7 +184,8 @@
  }
  async function create(canvas,onLost,signal,options={}){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false,stoneTexture=null;const buffers=[],vaos=[],shaders=[];
   // V2035 C: 광산 바위 그림 5장(기본 + 금 간 1~4단계, GPT 생성, 배경 지움)
-  const rockReady=Promise.all([0,1,2,3,4].map(i=>fetch('assets/neon-snake-rock-v1/stage-'+i+'.webp',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake rock '+r.status);return r.blob();}).then(b=>root.createImageBitmap(b)))).catch(error=>{if(!signal?.aborted)console.warn('Snake rock',error);return null;});
+  // V2037 C: 6번째 = AI 번개(공용 fx-v1) — 선두 몸 위 작은 번개를 3D 판에서(2번째 두더지 뒤)
+  const rockReady=Promise.all(['neon-snake-rock-v1/stage-0','neon-snake-rock-v1/stage-1','neon-snake-rock-v1/stage-2','neon-snake-rock-v1/stage-3','neon-snake-rock-v1/stage-4','fx-v1/lightning-arc'].map(i=>fetch('assets/'+i+'.webp',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake rock '+r.status);return r.blob();}).then(b=>root.createImageBitmap(b)))).catch(error=>{if(!signal?.aborted)console.warn('Snake rock',error);return null;});
   const fistsReady=(options.fists===false?Promise.resolve(null):stoneFists(signal)).catch(error=>{if(!signal?.aborted)console.warn('Snake stone fist preparation',error);return null;});
   let data,fists;
   try{[data,fists]=await Promise.all([geometry(signal,fistsReady),fistsReady,prepareRewardIcons(signal)]);}
@@ -321,7 +322,7 @@ float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight}
 precision highp float;in vec2 uv;uniform sampler2D map;uniform vec3 crystal;uniform float glow,alpha;out vec4 frag;
 void main(){vec4 t=texture(map,uv);if(t.a<.05)discard;
 float k=smoothstep(.25,.45,min(t.g,t.b)-t.r)*step(.55,t.b);float v=max(t.g,t.b);
-vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow;frag=vec4(mix(t.rgb,min(cr,vec3(1.)),k),t.a*alpha);}`));
+vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.));frag=vec4(mix(t.rgb,min(cr,vec3(1.)),k),t.a*alpha);}`));
    gl.linkProgram(rockProgram);if(!gl.getProgramParameter(rockProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(rockProgram));
    rockU=Object.fromEntries(['span','camera','objectScale','center','size','shift','piece','fieldRatio','widthRatio','spin','front','map','crystal','glow','alpha'].map(n=>[n,gl.getUniformLocation(rockProgram,n)]));
    rockVao=gl.createVertexArray();vaos.push(rockVao);gl.bindVertexArray(rockVao);buffer(new Float32Array([0,0,1,0,1,1,0,0,1,1,0,1]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);
@@ -343,7 +344,8 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow;frag=vec4(mix(t.rgb,m
     gl.bindTexture(gl.TEXTURE_2D,rockTextures[rockStage(rock)]);
     gl.uniform2f(rockU.center,rock.x-centerX,rock.y-centerZ);gl.uniform4f(rockU.piece,0,0,1,1);gl.uniform1f(rockU.spin,0);
     gl.uniform2f(rockU.shift,still?0:Math.sin(hitAge*70)*.05*hit,0);
-    gl.uniform1f(rockU.glow,(still?1.5:1.45+.35*Math.sin(time*3+rock.x))+.8*hit);gl.uniform1f(rockU.alpha,1);
+    // V2037 C 사용자: 크리스탈 밝아졌다 어두워지는 효과가 안 보임(밝기가 이미 최대라 잘림) → 45%~120%, 100% 넘으면 하얗게 반짝, 1.6초 주기
+    gl.uniform1f(rockU.glow,(still?.95:.45+.75*(.5+.5*Math.sin(time*3.9+rock.x*1.7+rock.y)))+.8*hit);gl.uniform1f(rockU.alpha,1);
     gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;
    }
    // 부서진 조각: 4등분해서 바깥으로 튀고 떨어지며 사라짐(0.55초)
@@ -358,6 +360,23 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow;frag=vec4(mix(t.rgb,m
      gl.uniform1f(rockU.glow,1.4);gl.uniform1f(rockU.alpha,1-age/.55);gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;
     }
    }
+   gl.depthMask(true);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);gl.useProgram(program);
+  }
+  // V2037 C 사용자: AI 스킬 중 작은 번개 여러 개가 선두 몸(팔·몸통·모자) 위에서 찌릿찌릿 — 0.12초마다 2개, 0.18초 깜빡, 선두 몸 앞(깊이)이라 2번째 두더지 뒤
+  const bolts=[];let nextBolt=0;
+  function drawBolts(lead,on,time,view,camera,os,fr,wr){
+   if(!rockProgram||!rockTextures[5])return;
+   if(on&&!reduceMotion?.matches&&time>=nextBolt){nextBolt=time+.12;/* 사용자: 모자에는 안 나오게, 주먹과 몸에만 → 1개는 몸통 가운데, 1개는 왼쪽/오른쪽 주먹 자리(아래쪽 높이만) */
+   bolts.push({ox:(Math.random()-.5)*.3,oy:.1+Math.random()*.35,rot:Math.random()*Math.PI*2,start:time},{ox:(Math.random()<.5?-1:1)*(.28+Math.random()*.1),oy:.05+Math.random()*.3,rot:Math.random()*Math.PI*2,start:time});}
+   if(!on||time<nextBolt-1)nextBolt=Math.min(nextBolt,time);
+   for(let i=bolts.length-1;i>=0;i--)if(time-bolts[i].start>.18||time<bolts[i].start)bolts.splice(i,1);
+   if(!bolts.length||!lead)return;
+   gl.useProgram(rockProgram);gl.bindVertexArray(rockVao);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,rockTextures[5]);gl.uniform1i(rockU.map,2);
+   gl.uniform2f(rockU.span,view.width,view.height);gl.uniform2f(rockU.camera,camera.x,camera.y);gl.uniform2fv(rockU.objectScale,os);
+   gl.uniform1f(rockU.fieldRatio,fr);gl.uniform1f(rockU.widthRatio,wr);gl.uniform2f(rockU.size,.55,.55*241/1024);gl.uniform1f(rockU.front,.35);
+   gl.uniform3f(rockU.crystal,.2,.9,1);gl.uniform4f(rockU.piece,0,0,1,1);gl.uniform2f(rockU.center,lead[0],lead[1]);
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
+   for(const b of bolts){const age=time-b.start;gl.uniform1f(rockU.spin,b.rot);gl.uniform2f(rockU.shift,b.ox,b.oy);gl.uniform1f(rockU.glow,1.7);gl.uniform1f(rockU.alpha,age<.09?1:age<.135?.4:1);gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;}
    gl.depthMask(true);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);gl.useProgram(program);
   }
   // V2033 C 사용자: 실드 = 두더지 원래 색 그대로, 바깥 테두리에만 하늘색 빛(몸을 부풀린 뒷면 3겹: 안쪽 진하고 얇게 → 바깥 넓고 흐리게) — 팔 동작도 그대로 따라감
@@ -515,6 +534,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow;frag=vec4(mix(t.rgb,m
     onBoard[color].push([food.x-centerX,food.y-centerZ,Math.sin(age*2)*.28,1.04+.20*pulse,.015]);
    }
    onBoard.forEach((items,i)=>draw(candies[i],items));
+   drawBolts(frontHead?.instance,!!fx.aiBolts,time,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth));
    drawRocks(s,time,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);  }
   function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);gl.deleteProgram(ringProgram);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}

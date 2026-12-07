@@ -27,7 +27,7 @@
   const invincibleCount=document.createElement('div');invincibleCount.className='invincible-countdown ns-invincible-count';invincibleCount.hidden=true;invincibleCount.setAttribute('aria-hidden','true');
   let activeSkills=[],aiRemaining=0,fistFlights=[];
   const rockNodes=new Map(),strikeDuration=.22,skillButtons=[];
-  let shieldOnAt=null,nextBoltAt=0;
+  let shieldOnAt=null;
   const reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
   const moleIcon='assets/neon-snake-plaza-mole.png',moleCount=$('.ns-mole-count'),moleCountValue=$('.ns-mole-count-value');
@@ -231,12 +231,17 @@
    const top=(arena.height-arena.visibleRows)/2+camera.y;
    ctx.strokeStyle='#77a9ef';ctx.lineWidth=inset*2;
    ctx.strokeRect(left*cell+inset,top*cell+inset,arena.visibleColumns*cell-inset*2,arena.visibleRows*cell-inset*2);
+   // V2037 C 사용자: 미니맵 별사탕 = 별 모양, 두더지 = 동그라미
    for(const food of state.foods){
     ctx.fillStyle=food.kind==='golden'?'#ffda62':'#8af5ef';
-    ctx.beginPath();ctx.arc((food.x+.5)*cell,(food.y+.5)*cell,cell*.36,0,Math.PI*2);ctx.fill();
+    const cx=(food.x+.5)*cell,cy=(food.y+.5)*cell;ctx.beginPath();
+    for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=cell*(i%2?.2:.5);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);}
+    ctx.closePath();ctx.fill();
    }
-   ctx.fillStyle='#fff';
-   ctx.fillRect(head.x*cell+inset,head.y*cell+inset,cell-inset*2,cell-inset*2);
+   // V2037 C 사용자: 미니맵에 두더지 길이 전체 표시(몸 = 하늘색, 선두 = 흰색 맨 위)
+   const dot=(p,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc((p.x+.5)*cell,(p.y+.5)*cell,cell*.42,0,Math.PI*2);ctx.fill();};
+   for(const part of state.body.slice(1))dot(part,'#7fd4ff');
+   dot(head,'#fff');
   }
   function updateHeartBadge(hearts){
    $('.ns-heart-badge span').textContent=MG.Economy.formatK(hearts);
@@ -291,7 +296,7 @@
    hideResult();defeatBgm.pause();defeatBgm.currentTime=0;
    next.combo=previousCombo;
    state=next;heartBase=advance?hearts:hearts-1;minimap.hidden=!miniContext;motion=null;camera=null;tailJoin=null;
-   activeSkills=hasFists&&MG.Skills?.loadoutFor('alipunch').activeSkills||[];aiRemaining=0;aiSpinUntil=0;nextBoltAt=0;if(hasFists&&MG.HitFx?.warmup)asStoneFist(()=>MG.HitFx.warmup());
+   activeSkills=hasFists&&MG.Skills?.loadoutFor('alipunch').activeSkills||[];aiRemaining=0;aiSpinUntil=0;if(hasFists&&MG.HitFx?.warmup)asStoneFist(()=>MG.HitFx.warmup());
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
    clearPickupFx();resetAttack();attackSide=0;notice.textContent='';
    bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;
@@ -493,11 +498,6 @@
     camera=MG.NeonSnakeRenderer.followCamera(arena,head,motion?.previousBody[0]??head,progress,camera,state.state==='playing'?dt:0);
     drawMinimap(arena,head,camera);
     drawTargets(arena);
-    // V2036 C: AI 스킬 중 선두 주위로 번개가 튐(0.4초마다)
-    if(state.state==='playing'&&aiRemaining>0&&clock>=nextBoltAt){
-     nextBoltAt=clock+.4;const old=motion?.previousBody[0]??head;
-     effectAt('assets/fx-v1/lightning-arc.webp','ns-fx-bolt',old.x+(head.x-old.x)*progress,old.y+(head.y-old.y)*progress,{'--rot':Math.round(Math.random()*360)+'deg'});
-    }
     // V2032 C: 실드는 3D 판에서 그림(켜진 뒤 지난 시간만 넘김)
     if(state.shield&&!state.finalResult)shieldOnAt??=clock;else shieldOnAt=null;
     fistFlights=fistFlights.filter(({el,start,event})=>{
@@ -519,7 +519,7 @@
     }
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
     // V2036 C 사용자: 4~5타 바위를 칠 때 회전이 안 보임 → 팔이 도는 중에는 뻗기 대신 회전을 보여 줌(번쩍·소리·흔들림은 그대로)
-    renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
+    renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,aiBolts:state.state==='playing'&&aiRemaining>0,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}
