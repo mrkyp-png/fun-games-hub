@@ -22,12 +22,12 @@
   // V2020 C: 돌주먹(킹판취) 구매 시에만 착용·타격·스킬, 미구매면 일반 광장 두더지(타격·스킬 꺼짐)
   const hasFists=!!MG.ItemInventory?.owns('weapon','alipunch');
   // V2030 C 사용자: 돌주먹 무적 — 별사탕 먹을 때 20%(+제작소 강화 단계×1%p, 강화5=25%) 발동, 5초, 벽·공격물에 안 죽음. 연출은 두더지팡 무적 그대로
-  const INVINCIBLE_CHANCE=.2,INVINCIBLE_SECONDS=5;let invincibleRemaining=0;
+  // V2032 C 사용자: 네온 스네이크 무적 시간 5 → 10초
+  const INVINCIBLE_CHANCE=.2,INVINCIBLE_SECONDS=10;let invincibleRemaining=0;
   const invincibleCount=document.createElement('div');invincibleCount.className='invincible-countdown ns-invincible-count';invincibleCount.hidden=true;invincibleCount.setAttribute('aria-hidden','true');
   let activeSkills=[],aiRemaining=0,fistFlights=[];
   const rockNodes=new Map(),strikeDuration=.22,skillButtons=[];
-  const shieldRing=document.createElement('span');
-  shieldRing.className='ns-shield-ring';shieldRing.setAttribute('aria-hidden','true');shieldRing.hidden=true;fieldFx.append(shieldRing);
+  let shieldOnAt=null;
   const reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
   const moleIcon='assets/neon-snake-plaza-mole.png',moleCount=$('.ns-mole-count'),moleCountValue=$('.ns-mole-count-value');
@@ -161,7 +161,6 @@
   }
   function updateInvincibleFx(){
    const on=!!state?.invincible&&!state.finalResult;
-   $('.ns-playfield')?.classList.toggle('mole-board--invincible',on);
    if(!invincibleCount.isConnected)ninePad.append(invincibleCount);
    invincibleCount.hidden=!on;
    const label=on?String(Math.max(1,Math.ceil(invincibleRemaining))):'';
@@ -276,7 +275,7 @@
    keypadStats.score.textContent=keypadStats.combo.textContent='0';
    clearPickupFx();resetAttack();activeSkills=[];aiRemaining=0;updateSkills();
   }
-  function clearPickupFx(){foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el})=>el.remove());fistFlights=[];shieldRing.hidden=true;}
+  function clearPickupFx(){foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el})=>el.remove());fistFlights=[];shieldOnAt=null;}
   async function claimEntryHeart(){
    if(!MG.PangCannon.rewardedAdAvailable(adProvider))return;
    try{
@@ -458,11 +457,8 @@
     camera=MG.NeonSnakeRenderer.followCamera(arena,head,motion?.previousBody[0]??head,progress,camera,state.state==='playing'?dt:0);
     drawMinimap(arena,head,camera);
     drawTargets(arena);
-    shieldRing.hidden=!state.shield;
-    if(state.shield){
-     const old=motion?.previousBody[0]??head;
-     positionAtCell(shieldRing,old.x+(head.x-old.x)*progress,old.y+(head.y-old.y)*progress,arena,camera);
-    }
+    // V2032 C: 실드는 3D 판에서 그림(켜진 뒤 지난 시간만 넘김)
+    if(state.shield&&!state.finalResult)shieldOnAt??=clock;else shieldOnAt=null;
     fistFlights=fistFlights.filter(({el,start,event})=>{
      const travel=(clock-start)/.24;
      if(travel>=1){el.remove();if(!reduceMotion?.matches)burstCandy({...event,type:'rockBreak'});fx('collision');return false;}
@@ -481,7 +477,7 @@
      if([...state.rocks,...state.weapons].some(o=>ahead.some(p=>p.x===o.x&&p.y===o.y))){if(clock>=aiSpinUntil)aiSpinStart=clock;aiSpinUntil=clock+TAP_SPIN;}
     }
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
-    renderer.render(state,clock,{eatUntil,tailJoin,punch,spin,golden:!!state.invincible&&!state.finalResult,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
+    renderer.render(state,clock,{eatUntil,tailJoin,punch,spin,golden:!!state.invincible&&!state.finalResult,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}

@@ -181,34 +181,12 @@
   background:radial-gradient(circle at 36% 27%,#fff1b3,#ee721d 40%,#9d214a 72%,#481942);
   clip-path:polygon(0 52%,21% 19%,52% 0,88% 14%,100% 54%,82% 82%,44% 100%,13% 84%);
 }
-.ns-fist-shot,.ns-shield-ring{
+.ns-fist-shot{
   position:absolute;pointer-events:none;transform:translate(-50%,-50%);
   width:calc(100% / 7);aspect-ratio:1;
 }
 .ns-fist-shot{object-fit:contain;filter:sepia(1) saturate(3.2) hue-rotate(175deg) drop-shadow(0 0 4px #4fbfff)}
-/* V2029 C 사용자: 실드 = GPT 육각 보호막 그림 + 움직임·빛(켜질 때 퐁, 숨쉬듯 빛남, 빛줄기 훑기) */
-/* V2031 C 사용자: 실드가 너무 큼 → 가로는 한 칸 안, 높이는 두더지 키만큼(모자 포함 약 1.75칸), 바닥은 칸 아래쪽 */
-.ns-shield-ring{width:calc(100% / 7 * .92);aspect-ratio:.92/2.1;transform:translate(-50%,-76%)}
-.ns-shield-ring::before,.ns-shield-ring::after{content:'';position:absolute;inset:0}
-.ns-shield-ring::before{
-  background:url('assets/neon-snake-shield-v1.webp') center bottom/100% 100% no-repeat;
-  animation:ns-shield-in .35s cubic-bezier(.2,1.6,.4,1) both,ns-shield-pulse 1.6s .35s ease-in-out infinite;
-}
-.ns-shield-ring::after{
-  -webkit-mask:url('assets/neon-snake-shield-v1.webp') center bottom/100% 100% no-repeat;mask:url('assets/neon-snake-shield-v1.webp') center bottom/100% 100% no-repeat;
-  background:linear-gradient(115deg,transparent 38%,#ffffffb3 50%,transparent 62%) 0 0/300% 100% no-repeat;
-  mix-blend-mode:screen;animation:ns-shield-sweep 2.2s .35s linear infinite;
-}
-@keyframes ns-shield-in{0%{scale:.2;opacity:0}100%{scale:1;opacity:.62}}
-@keyframes ns-shield-pulse{
-  0%,100%{scale:1;opacity:.62;filter:brightness(1) drop-shadow(0 0 3px #4fdcff)}
-  50%{scale:1.05;opacity:.82;filter:brightness(1.4) drop-shadow(0 0 10px #7ff3ff)}
-}
-@keyframes ns-shield-sweep{0%{background-position:100% 0}60%,100%{background-position:0 0}}
-@media(prefers-reduced-motion:reduce){
-  .ns-shield-ring::before{animation:none;filter:brightness(1.2) drop-shadow(0 0 6px #6ff0ff)}
-  .ns-shield-ring::after{animation:none;opacity:0}
-}
+/* V2032 C: 실드는 3D 판(neon-snake-renderer.js drawShield)에서 그림 — 카메라 쪽 두더지가 실드 앞에 보이게 */
 .ns-skill-slot img{width:100%;height:100%;object-fit:contain}
 .ns-skill-count{position:absolute;right:12%;bottom:9%;z-index:2;color:#fff;font-size:clamp(10px,3.5vmin,16px);text-shadow:0 1px 3px #000}
 .ns-invincible-count{pointer-events:none}

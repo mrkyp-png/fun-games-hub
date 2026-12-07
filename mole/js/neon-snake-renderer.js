@@ -2,6 +2,8 @@
 (function(root){'use strict';const MG=root.MoleGame;
  const angle={up:Math.PI,right:Math.PI/2,down:0,left:-Math.PI/2};
  const groundDepth=.72,viewHeight=Math.sqrt(1-groundDepth**2),characterScale=.74*1.5;
+ // V2032 C: 실드 가로 = 칸의 92%(숨쉬기 4% 포함 칸 안), 높이 = 모자까지 1.95칸
+ const SHIELD_WIDTH=.92,SHIELD_HEIGHT=1.95;
  const rewardIcons={coin:'assets/shop-ui-v1452/coin-option-06-bright20.png',heart:'assets/home2/ic-heart.png',ticket:'assets/ui-approved-v1476/ticket-single.webp'};
  const candyPalettes=[
   [[.66,.055,.19],[.96,.15,.34],[1,.34,.53]],
@@ -183,6 +185,8 @@
   return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
  }
  async function create(canvas,onLost,signal,options={}){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false,stoneTexture=null;const buffers=[],vaos=[],shaders=[];
+  // V2032 C: 실드 그림(GPT 육각 돔)을 3D 판 안에서 그려 앞에 있는 두더지가 실드 앞에 보이게
+  const shieldReady=options.fists===false?Promise.resolve(null):fetch('assets/neon-snake-shield-v1.webp',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake shield '+r.status);return r.blob();}).then(b=>root.createImageBitmap(b)).catch(error=>{if(!signal?.aborted)console.warn('Snake shield',error);return null;});
   const fistsReady=(options.fists===false?Promise.resolve(null):stoneFists(signal)).catch(error=>{if(!signal?.aborted)console.warn('Snake stone fist preparation',error);return null;});
   let data,fists;
   try{[data,fists]=await Promise.all([geometry(signal,fistsReady),fistsReady,prepareRewardIcons(signal)]);}
@@ -280,6 +284,55 @@ void main(){
    gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
    fists.bitmap.close();fists=null;
   }
+  // V2032 C 사용자: 실드 = 선두 칸 앞쪽에 세운 판(깊이 계산 → 카메라 쪽 두더지가 앞에), 위 뚜껑·가운데 벽·아래 테두리 3단으로 나눠 가운데만 늘림(꼭대기 볼록 방지)
+  const shieldBitmap=await shieldReady;let shieldProgram=null,shieldTexture=null,shieldVao=null,shieldU=null;
+  if(shieldBitmap&&!disposed){
+   shieldProgram=gl.createProgram();
+   gl.attachShader(shieldProgram,shader(gl.VERTEX_SHADER,`#version 300 es
+precision highp float;layout(location=0)in vec3 p;uniform vec2 span,camera,objectScale,center;uniform float fieldRatio,widthRatio,scale,width;out vec2 uv;
+void main(){uv=vec2(p.x,p.z);vec3 v=vec3(center.x+(p.x-.5)*width*scale*objectScale.x,p.y*scale/${viewHeight}*objectScale.y,center.y+.45*objectScale.y);
+float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));
+   gl.attachShader(shieldProgram,shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec2 uv;uniform sampler2D map;uniform float alpha,bright,sweep;out vec4 frag;
+void main(){vec4 t=texture(map,uv);vec3 c=t.rgb*bright;float band=uv.x*.6+(1.-uv.y)*.4;c+=vec3(.7)*smoothstep(.09,0.,abs(band-sweep));frag=vec4(min(c,vec3(1.)),t.a*alpha);}`));
+   gl.linkProgram(shieldProgram);if(!gl.getProgramParameter(shieldProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(shieldProgram));
+   shieldU=Object.fromEntries(['span','camera','objectScale','center','fieldRatio','widthRatio','scale','width','map','alpha','bright','sweep'].map(n=>[n,gl.getUniformLocation(shieldProgram,n)]));
+   // 행(화면 높이 칸, 그림 v): 아래 테두리 v .75~1 · 가운데 벽 v .5~.75(늘림) · 위 뚜껑 v .15~.5 — 뚜껑·테두리는 그림 비율 그대로
+   const W=SHIELD_WIDTH,rows=[[0,1],[.25*W,.75],[SHIELD_HEIGHT-.35*W,.5],[SHIELD_HEIGHT,.15]],tri=[];
+   for(let i=0;i<3;i++){const [h0,v0]=rows[i],[h1,v1]=rows[i+1];tri.push(0,h0,v0,1,h0,v0,1,h1,v1,0,h0,v0,1,h1,v1,0,h1,v1);}
+   shieldVao=gl.createVertexArray();vaos.push(shieldVao);gl.bindVertexArray(shieldVao);buffer(new Float32Array(tri));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.bindVertexArray(null);
+   shieldTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shieldTexture);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,shieldBitmap);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.activeTexture(gl.TEXTURE0);shieldBitmap.close();
+  }else shieldBitmap?.close();
+  // V2032 C 사용자: 무적 황금 테두리는 두더지보다 뒤 → 3D 판에서 바닥 다음·두더지 전에 그림(두더지팡 mole-board--invincible 과 같은 색·6px·1.4초 회전)
+  const ringProgram=gl.createProgram();
+  gl.attachShader(ringProgram,shader(gl.VERTEX_SHADER,`#version 300 es
+void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}`));
+  gl.attachShader(ringProgram,shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;uniform vec4 rect;uniform float thick,turn;out vec4 frag;
+void main(){vec2 f=gl_FragCoord.xy-rect.xy;float d=min(min(f.x,rect.z-f.x),min(f.y,rect.w-f.y));if(d>thick||d<0.)discard;
+float a=fract(atan(f.y-rect.w*.5,f.x-rect.z*.5)/6.2831853+turn);
+vec3 c0=vec3(.6,.416,.016),c1=vec3(1.,.808,.2),c2=vec3(1.,.953,.69);float k=a*4.;
+vec3 c=k<1.?mix(c0,c1,k):k<2.?mix(c1,c2,k-1.):k<3.?mix(c2,c1,k-2.):mix(c1,c0,k-3.);frag=vec4(c,1.);}`));
+  gl.linkProgram(ringProgram);if(!gl.getProgramParameter(ringProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(ringProgram));
+  const ringU={rect:gl.getUniformLocation(ringProgram,'rect'),thick:gl.getUniformLocation(ringProgram,'thick'),turn:gl.getUniformLocation(ringProgram,'turn')};
+  function drawRing(x,y,w,h,dpr,time){
+   gl.useProgram(ringProgram);gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);
+   gl.uniform4f(ringU.rect,x,y,w,h);gl.uniform1f(ringU.thick,6*dpr);gl.uniform1f(ringU.turn,reduceMotion?.matches?0:-(time/1.4%1));
+   gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(program);drawCalls++;
+  }
+  function drawShield(lead,age,view,camera,os,fr,wr){
+   // 켜질 때 0.35초 퐁(크기 .2→1), 그다음 1.6초 숨쉬기(크기 +4%, 투명 .62→.82, 밝기 1→1.4), 빛줄기 2.2초
+   const still=reduceMotion?.matches,t=Math.min(1,age/.35),pop=t<1&&!still?.2+.8*(1+2.7*(t-1)**3+1.7*(t-1)**2):1;
+   const k=still?.5:age<.35?0:.5-.5*Math.cos(Math.PI*2*(age-.35)/1.6);
+   gl.useProgram(shieldProgram);gl.bindVertexArray(shieldVao);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shieldTexture);gl.uniform1i(shieldU.map,1);
+   gl.uniform2f(shieldU.span,view.width,view.height);gl.uniform2f(shieldU.camera,camera.x,camera.y);gl.uniform2fv(shieldU.objectScale,os);gl.uniform2f(shieldU.center,lead[0],lead[1]);
+   gl.uniform1f(shieldU.fieldRatio,fr);gl.uniform1f(shieldU.widthRatio,wr);gl.uniform1f(shieldU.width,SHIELD_WIDTH);gl.uniform1f(shieldU.scale,pop*(1+.04*k));
+   gl.uniform1f(shieldU.alpha,(t<1&&!still?t:1)*(.62+.2*k));gl.uniform1f(shieldU.bright,1+.4*k);gl.uniform1f(shieldU.sweep,still?-9:((age-.35)/2.2%1)*2.2-.6);
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,18);gl.depthMask(true);gl.disable(gl.BLEND);
+   gl.activeTexture(gl.TEXTURE0);gl.useProgram(program);drawCalls++;
+  }
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const floor=mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(18)});data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
   const looksByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera');
@@ -309,6 +362,7 @@ void main(){
    for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)tiles.push([x-centerX,y-centerZ,0,1,0]);
    gl.uniform2f(objectScale,1,1);
    gl.uniform1i(neonTiles,true);draw(floor,tiles);gl.uniform1i(neonTiles,false);
+   if(fx.golden)drawRing(Math.round((canvasWidth-fieldWidth)/2),0,fieldWidth,fieldHeight,dpr,time);
    gl.uniform2f(objectScale,Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight));
    const happy=s.finalResult==='perfectClear',eating=time<(fx.eatUntil||0),groups=new Map(),shadows=[];
    let frontHead;
@@ -404,8 +458,9 @@ void main(){
    }
    onBoard.forEach((items,i)=>draw(candies[i],items));
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
+   if(shieldProgram&&frontHead&&fx.shieldAge!=null)drawShield(frontHead.instance,fx.shieldAge,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth));
   }
-  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
+  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(shieldTexture)gl.deleteTexture(shieldTexture);if(shieldProgram)gl.deleteProgram(shieldProgram);gl.deleteProgram(ringProgram);gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
   }catch(e){fists?.bitmap.close();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(program)gl.deleteProgram(program);throw e;}
  }
