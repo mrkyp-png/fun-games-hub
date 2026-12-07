@@ -1,7 +1,7 @@
 /* NEON SNAKE v1.1: deterministic grid rules; no DOM, renderer or economy. */
 (function(root){'use strict';
  // V2035 C 사용자: 광산 바위 부수는 횟수(라운드 2~8 = 1,1,2,3,3,4,5)
- const WEAPONS_ON=true,PRANKSTERS=['thief','drink','smoke','phone'];
+ const WEAPONS_ON=true;
  const ARENAS=Object.freeze(Array.from({length:8},(_,id)=>{
   const width=15+id,height=width,total=width*height;
   return Object.freeze({id,width,height,visibleColumns:7,visibleRows:7,total,stepMs:500-id*30,candyGoal:20+id*5});
@@ -18,7 +18,7 @@
   const a=ARENAS[id];if(!a)throw Error('Unknown arena');
   const x=Math.floor(a.width/2),y=Math.floor(a.height/2);
   const s={playId,arenaId:id,state:'countdown',body:[{x,y}],facing:['right'],direction:'right',queued:null,startReserved:false,initialCountdown:true,score:0,foods:[],collected:0,loot:{coin:0,heart:0,ticket:0},pendingGrowth:0,choiceShown:false,perfectChallenge:false,finalResult:null,settlementComplete:false,tick:0,eventSerial:0,events:[]};
-  s.combo=0;s.rocks=[];s.holes=[];s.weapons=[];s.weaponTicks=0;s.targetsEnabled=false;s.shield=false;s.invincible=false;
+  s.combo=0;s.rocks=[];s.weapons=[];s.weaponTicks=0;s.targetsEnabled=false;s.shield=false;s.invincible=false;
   const cells=emptyCells(s);
   for(let i=0;i<a.candyGoal;i++){
    const [cell]=cells.splice(randomIndex(cells,random),1);
@@ -45,22 +45,6 @@
   const count=s.arenaId?s.arenaId+4:0;
   // V2039 C 사용자: 바위는 2라운드부터 1~5타 무작위(방해보다 타격용)
   for(let i=0;i<count&&candidates.length;i++){const hp=1+Math.floor(roll(random)*5);s.rocks.push({...candidates.splice(randomIndex(candidates,random),1)[0],hp,maxHp:hp});}
-  // V2039 C 사용자: 3라운드부터 두더지 구멍 4개 — 두더지팡 장난꾸러기 두더지 4종(도둑·콜라·방귀·게임)이 폭탄을 들고 올라옴
-  if(s.arenaId>=2)PRANKSTERS.forEach((kind,i)=>{if(candidates.length)s.holes.push({...candidates.splice(randomIndex(candidates,random),1)[0],kind,phase:'down',timer:ticksFor(a,1500+i*1700),dir:null});});
- }
- // V2039 C 사용자: 구멍 두더지 — 구멍은 늘 막힘(뚫고 지나가면 안 됨), 숨어 있을 땐 못 침. 던지는 방향은 동서남북 무작위(90°씩 몸을 돌려 던짐)
- // (옛 설명) 숨어 있을 땐 지나갈 수 있고 못 침 → 폭탄 들고 올라와 3초(이때만 정면 타격으로 없앰, 맞으면 그 두더지·구멍 사라짐)
- // → 선두 쪽 가로/세로 직선으로 폭탄 던짐(던지기 0.7초 전부터 날아갈 줄 경고) → 다시 숨었다가 2.5~5초 뒤 또 올라옴. 폭탄은 펀치로 부숨, 벽에 닿으면 펑
- function ticksFor(a,ms){return Math.max(1,Math.round(ms/a.stepMs));}
- function standing(h){return h.phase!=='down';}
- function advanceHoles(s,head){
-  const a=ARENAS[s.arenaId];
-  for(const h of s.holes){
-   if(--h.timer>0){if(h.phase==='up'&&!h.dir&&h.timer<=ticksFor(a,700)){const open=Object.keys(DIR).filter(d=>{const p={x:h.x+DIR[d].x,y:h.y+DIR[d].y};return valid(p,a)&&!s.rocks.some(r=>same(r,p))&&!s.holes.some(o=>same(o,p));});h.dir=open[Math.floor(Math.random()*open.length)]||'down';}continue;}
-   if(h.phase==='down'){if(same(head,h)||s.body.some(p=>same(p,h))){h.timer=1;continue;}h.phase='up';h.timer=ticksFor(a,3000);h.dir=null;event(s,'molePop',{x:h.x,y:h.y,kind:h.kind});}
-   else if(h.phase==='up'){const d=h.dir||'left',v=DIR[d];if(valid({x:h.x+v.x,y:h.y+v.y},a))s.weapons.push({x:h.x,y:h.y,direction:d,kind:'bomb',wait:0});h.phase='throw';h.timer=ticksFor(a,900);event(s,'moleThrow',{x:h.x,y:h.y,direction:d});}
-   else{h.phase='down';h.dir=null;h.timer=ticksFor(a,2500+Math.random()*2500);}
-  }
  }
  // V2035 C 사용자: 광산 바위 = 라운드별 부수는 횟수(2라운드 1번 … 8라운드 5번), 칠 때마다 1 줄고 0이면 부서짐
  function hitRock(s,rock,extra){
@@ -72,11 +56,9 @@
   if(s.state!=='playing'||s.finalResult)return false;
   const direction=s.queued||s.direction,target=nextPoint(s,direction);
   // V2039 C: 정면에서 다가오는 불덩이는 서로 한 칸씩 움직여 거리가 2칸씩 줄어듦 → 바로 앞 칸만 치면 엇갈려 못 맞힘. 2칸 앞에서 다가오는 것도 침
-  const v=DIR[direction],far={x:target.x+v.x,y:target.y+v.y};
-  const coming=s.weapons.find(w=>same(w,target))||s.weapons.find(w=>same(w,far)&&!(w.wait>0)&&w.direction===opposite[direction]);
-  if(coming){const at={x:coming.x,y:coming.y};s.weapons.splice(s.weapons.indexOf(coming),1);event(s,'rockBreak',{...at,direction,bomb:coming.kind==='bomb'});return true;}
-  const mole=s.holes.find(h=>h.phase==='up'&&same(h,target));
-  if(mole){s.holes.splice(s.holes.indexOf(mole),1);event(s,'moleBonk',{x:mole.x,y:mole.y,kind:mole.kind,direction});return true;}
+  // V2040 C 사용자: 멀리서 치면 사라지는 게 이상 → 바로 앞 칸만(마주 오다 엇갈리는 경우는 advanceWeapons 의 '막기'가 코앞에서 부숨)
+  const coming=s.weapons.find(w=>same(w,target));
+  if(coming){const at={x:coming.x,y:coming.y};s.weapons.splice(s.weapons.indexOf(coming),1);event(s,'rockBreak',{...at,direction});return true;}
   const list=s.rocks,index=list.findIndex(item=>same(item,target));
   if(index<0)return false;
   if(list===s.rocks){const rock=list[index];if(!hitRock(s,rock,{direction}))return true;event(s,'rockBreak',{...target,direction,rock:true,maxHp:rock.maxHp??1});return true;}
@@ -104,7 +86,6 @@
    // V2038 C: 불덩이 광석 — 나타나서 약 0.6초 가장자리에서 경고(wait) 후 직선으로 날아옴
    if(Math.abs(x-head.x)+Math.abs(y-head.y)>3)s.weapons.push({x,y,direction,wait:Math.max(2,Math.round(600/a.stepMs))});
   }
-  advanceHoles(s,head);
   const body=s.body.slice(0,-1);
   let hit=false;
   s.weapons=s.weapons.filter(weapon=>{
@@ -112,24 +93,27 @@
    const waiting=weapon.wait>0;
    if(waiting)weapon.wait--;
    // V2039 C 사용자: 폭탄이 몸을 지나가도 안 죽고 떨어진 곳에서 죽음 → 선두뿐 아니라 몸 어느 칸이든 실제로 닿은 칸에서 맞음(그 칸에서 펑)
-   const touch=p=>same(p,head)||body.some(c=>same(c,p)),spot=touch(weapon)?weapon:!waiting&&touch(next)?next:null;
+   // V2040 C 사용자: 맞으면 끝나는 건 앞칸(선두) 두더지만 — 뒤따르는 몸통에 닿으면 그 자리에서 터지기만 함
+   const spot=same(weapon,head)?weapon:!waiting&&same(next,head)?next:null;
+   if(!spot){const tail=body.find(c=>same(c,weapon)||!waiting&&same(c,next));if(tail){event(s,'weaponBlocked',{x:tail.x,y:tail.y});return false;}}
+   // V2040 C 사용자: 앞에서 마주 오는 공격물은 타격 중(s.guarding: 버튼 누름·회전·AI)이면 두더지 코앞에서 부서짐
+   if(spot&&s.guarding&&weapon.direction===opposite[s.direction]&&(same(spot,head)||same(next,head))){event(s,'rockBreak',{x:spot.x,y:spot.y,direction:s.direction});return false;}
    if(spot){
-    event(s,'weaponHit',{x:spot.x,y:spot.y,bomb:weapon.kind==='bomb'});
+    event(s,'weaponHit',{x:spot.x,y:spot.y});
     if(s.shield){s.shield=false;event(s,'shieldBlock',head);}else if(s.invincible)event(s,'invincibleBlock',head);else hit=true;
     return false;
    }
    if(waiting)return true;
    // V2039 C 사용자: 돌 앞에 멈춰 있는데 불덩이가 돌을 뚫고 와서 죽음 → 돌·구멍에 부딪히면 막혀서 터짐
-   if(s.rocks.some(r=>same(r,next))||s.holes.some(h=>same(h,next))){event(s,'weaponBlocked',{x:weapon.x,y:weapon.y,bomb:weapon.kind==='bomb'});return false;}
+   if(s.rocks.some(r=>same(r,next))){event(s,'weaponBlocked',{x:weapon.x,y:weapon.y});return false;}
    weapon.x=next.x;weapon.y=next.y;
-   const inside=valid(weapon,a);if(!inside&&weapon.kind==='bomb')event(s,'bombOut',{x:weapon.x-v.x,y:weapon.y-v.y});
-   return inside;
+   return valid(weapon,a);
   });
   return hit;
  }
  function autoDirection(s){
   const a=ARENAS[s.arenaId],head=s.body[0],key=p=>p.y*a.width+p.x;
-  const blocked=new Set([...s.body,...s.rocks,...s.weapons,...s.holes].map(key));
+  const blocked=new Set([...s.body,...s.rocks,...s.weapons].map(key));
   for(const weapon of s.weapons){const v=DIR[weapon.direction],p={x:weapon.x+v.x,y:weapon.y+v.y};if(valid(p,a))blocked.add(key(p));}
   const candyCells=new Set(s.foods.map(key)),queue=[];
   function visit(p,direction,parent=-1){
@@ -191,7 +175,7 @@
  function tick(s,random=Math.random){if(s.state!=='playing'||s.finalResult)return false;
   if(s.queued)s.direction=s.queued;s.queued=null;
   const a=ARENAS[s.arenaId],next=nextPoint(s),foodIndex=s.foods.findIndex(p=>same(p,next)),food=s.foods[foodIndex],gain=food?(food.kind==='golden'?3:1):0,growing=s.body.length<a.total&&(s.pendingGrowth+gain>0),colliders=growing?s.body:s.body.slice(0,-1);
-  const blocked=s.rocks.some(rock=>same(rock,next))||s.holes.some(h=>same(h,next));
+  const blocked=s.rocks.some(rock=>same(rock,next));
   // V2030 C: 돌주먹 무적 중 벽 = 멈춰 대기. V2039 C 사용자(C안): 무적 아니어도 벽에 닿으면 죽지 않고 벽 앞에서 멈춤 +
   // 부딪힌 순간 1번만 꼬리 1마리 잃음(무적 중엔 벌칙 없음, 다시 움직이면 초기화). 기다리는 동안 공격물은 계속 진행
   if(!valid(next,a)){
@@ -225,7 +209,7 @@
   if(s.collected>=a.candyGoal&&!s.choiceShown){s.choiceShown=true;s.state='clearChoice';event(s,'clearChoice');}
   if(s.state==='playing')spawnChallengeCandy(s,random);event(s,'tick');return true;
  }
- function choose(s,perfect){if(s.state!=='clearChoice'||s.finalResult)return false;if(!perfect)return finish(s,'stageClear');s.perfectChallenge=true;s.rocks.length=0;s.holes.length=0;s.weapons.length=0;s.state='countdown';s.queued=null;return true;}
+ function choose(s,perfect){if(s.state!=='clearChoice'||s.finalResult)return false;if(!perfect)return finish(s,'stageClear');s.perfectChallenge=true;s.rocks.length=0;s.weapons.length=0;s.state='countdown';s.queued=null;return true;}
  function pause(s){if(!['playing','countdown','clearChoice','clearConfirm'].includes(s.state)||s.finalResult)return false;s.resumeState=s.state==='clearChoice'?'clearChoice':'playing';if(!s.initialCountdown)s.queued=null;s.state='paused';return true;}
  function resume(s){if(s.state!=='paused')return false;s.state=s.resumeState==='clearChoice'?'clearChoice':'countdown';return true;}
  function canClear(s){return s.choiceShown&&s.perfectChallenge&&!s.finalResult;}
