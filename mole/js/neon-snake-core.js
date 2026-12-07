@@ -84,18 +84,51 @@
   const blocked=new Set([...s.body,...s.rocks,...s.weapons].map(key));
   for(const weapon of s.weapons){const v=DIR[weapon.direction],p={x:weapon.x+v.x,y:weapon.y+v.y};if(valid(p,a))blocked.add(key(p));}
   const candyCells=new Set(s.foods.map(key)),queue=[];
-  function visit(p,direction){
+  function visit(p,direction,parent=-1){
    const id=key(p);
    if(!valid(p,a)||blocked.has(id))return;
-   blocked.add(id);queue.push({...p,direction});
+   blocked.add(id);queue.push({...p,direction,parent});
   }
-  for(const direction of [s.direction,...Object.keys(DIR).filter(d=>d!==s.direction&&d!==opposite[s.direction])])visit(nextPoint(s,direction),direction);
-  for(let i=0;i<queue.length;i++){
+  const firstBlocked=new Set(blocked),choices=[s.direction,...Object.keys(DIR).filter(d=>d!==s.direction&&d!==opposite[s.direction])];
+  for(const direction of choices)visit(nextPoint(s,direction),direction);
+  let candyDirection,candyAt=-1;
+  for(let i=0;i<queue.length&&!candyDirection;i++){
    const p=queue[i];
-   if(candyCells.has(key(p)))return p.direction;
-   for(const v of Object.values(DIR))visit({x:p.x+v.x,y:p.y+v.y},p.direction);
+   if(candyCells.has(key(p))){candyDirection=p.direction;candyAt=i;break;}
+   for(const v of Object.values(DIR))visit({x:p.x+v.x,y:p.y+v.y},p.direction,i);
   }
-  return queue[0]?.direction;
+  // 별사탕까지 실제로 따라간 뒤의 몸으로 꼬리까지 길이 남는지 확인(남지 않으면 그 별사탕은 미룸)
+  if(candyDirection){
+   const path=[];for(let i=candyAt;i>=0;i=queue[i].parent)path.push(queue[i]);
+   const grown=s.body.length+Math.max(1,s.pendingGrowth),virtual=[...path,...s.body].slice(0,Math.min(grown,path.length+s.body.length));
+   const vTail=virtual[virtual.length-1],wall=new Set([...virtual.slice(0,-1),...s.rocks].map(key)),seen=new Set([key(virtual[0])]),list=[virtual[0]];let ok=virtual.length<3;
+   for(let i=0;i<list.length&&!ok;i++)for(const v of Object.values(DIR)){
+    const p={x:list[i].x+v.x,y:list[i].y+v.y},id=key(p);
+    if(same(p,vTail)){ok=true;break;}
+    if(!valid(p,a)||seen.has(id)||wall.has(id))continue;
+    seen.add(id);list.push(p);
+   }
+   if(!ok)candyDirection=undefined;
+  }
+  // V2031 C 사용자: AI가 별사탕만 쫓다 자기 몸에 갇혀 죽음(480판 중 175번) → 그 방향으로 간 뒤 꼬리까지 길이 남는지(빠져나올 수 있는지) 확인
+  const tail=s.body[s.body.length-1],tailId=key(tail);
+  function room(start){
+   const seen=new Set(firstBlocked);seen.delete(tailId);const list=[start];seen.add(key(start));let tailReached=false;
+   for(let i=0;i<list.length;i++){
+    for(const v of Object.values(DIR)){
+     const p={x:list[i].x+v.x,y:list[i].y+v.y},id=key(p);
+     if(id===tailId&&s.body.length>1)tailReached=true;
+     if(!valid(p,a)||seen.has(id))continue;
+     seen.add(id);list.push(p);
+    }
+   }
+   return {area:list.length,safe:tailReached||s.body.length<3&&list.length>3};
+  }
+  const options=choices.map(direction=>({direction,p:nextPoint(s,direction)})).filter(o=>valid(o.p,a)&&!firstBlocked.has(key(o.p))).map(o=>({...o,...room(o.p)}));
+  const candy=options.find(o=>o.direction===candyDirection);
+  if(candy?.safe)return candy.direction;
+  const safe=options.filter(o=>o.safe).sort((x,y)=>y.area-x.area)[0];
+  return (safe||options.sort((x,y)=>y.area-x.area)[0])?.direction;
  }
  function goldenPrize(random){const r=roll(random);return r<.70?'coin':r<.90?'heart':'ticket';}
  function spawnChallengeCandy(s,random){

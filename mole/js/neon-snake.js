@@ -18,7 +18,7 @@
   let hitButton,hitPointer=null,spinStart=0,strike=null,attackSide=0;
   // V2019 C: 짧게 탭해도 최소 0.4초는 누른 것과 같게(회전+타격 판정)
   // V2025 C 사용자: 한 번 누르면 약 0.94초 회전(6π/20). V2027 C: 회전 속도 3배(렌더러 SPIN_SPEED=60) → 9바퀴
-  const TAP_SPIN=3*2*Math.PI/20;let releaseAt=null;
+  const TAP_SPIN=3*2*Math.PI/20;let releaseAt=null,aiSpinStart=0,aiSpinUntil=0;
   // V2020 C: 돌주먹(킹판취) 구매 시에만 착용·타격·스킬, 미구매면 일반 광장 두더지(타격·스킬 꺼짐)
   const hasFists=!!MG.ItemInventory?.owns('weapon','alipunch');
   // V2030 C 사용자: 돌주먹 무적 — 별사탕 먹을 때 20%(+제작소 강화 단계×1%p, 강화5=25%) 발동, 5초, 벽·공격물에 안 죽음. 연출은 두더지팡 무적 그대로
@@ -263,7 +263,7 @@
    hideResult();defeatBgm.pause();defeatBgm.currentTime=0;
    next.combo=previousCombo;
    state=next;heartBase=advance?hearts:hearts-1;minimap.hidden=!miniContext;motion=null;camera=null;tailJoin=null;
-   activeSkills=hasFists&&MG.Skills?.loadoutFor('alipunch').activeSkills||[];aiRemaining=0;
+   activeSkills=hasFists&&MG.Skills?.loadoutFor('alipunch').activeSkills||[];aiRemaining=0;aiSpinUntil=0;
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
    clearPickupFx();resetAttack();attackSide=0;notice.textContent='';
    bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;
@@ -475,7 +475,12 @@
     const punch=state.state==='playing'&&strike&&clock-strike.at<strikeDuration
      ?{progress:(clock-strike.at)/strikeDuration,side:strike.side,direction:strike.direction}
      :null;
-    const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&aiRemaining>0?20-aiRemaining:null;
+    // V2031 C 사용자: AI 중에는 앞 2칸에 방해물(돌·공격물)이 있을 때만 팔 회전(한 번 0.94초=9바퀴, 계속 있으면 이어서)
+    if(state.state==='playing'&&aiRemaining>0){
+     const v=C.DIR[state.queued||state.direction],h=state.body[0],ahead=[1,2].map(k=>({x:h.x+v.x*k,y:h.y+v.y*k}));
+     if([...state.rocks,...state.weapons].some(o=>ahead.some(p=>p.x===o.x&&p.y===o.y))){if(clock>=aiSpinUntil)aiSpinStart=clock;aiSpinUntil=clock+TAP_SPIN;}
+    }
+    const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
     renderer.render(state,clock,{eatUntil,tailJoin,punch,spin,golden:!!state.invincible&&!state.finalResult,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
    }
   }

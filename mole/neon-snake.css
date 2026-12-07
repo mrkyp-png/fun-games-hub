@@ -187,14 +187,15 @@
 }
 .ns-fist-shot{object-fit:contain;filter:sepia(1) saturate(3.2) hue-rotate(175deg) drop-shadow(0 0 4px #4fbfff)}
 /* V2029 C 사용자: 실드 = GPT 육각 보호막 그림 + 움직임·빛(켜질 때 퐁, 숨쉬듯 빛남, 빛줄기 훑기) */
-.ns-shield-ring{width:calc(100% / 7 * 2);transform:translate(-50%,-66%)}
+/* V2031 C 사용자: 실드가 너무 큼 → 가로는 한 칸 안, 높이는 두더지 키만큼(모자 포함 약 1.75칸), 바닥은 칸 아래쪽 */
+.ns-shield-ring{width:calc(100% / 7 * .92);aspect-ratio:.92/2.1;transform:translate(-50%,-76%)}
 .ns-shield-ring::before,.ns-shield-ring::after{content:'';position:absolute;inset:0}
 .ns-shield-ring::before{
-  background:url('assets/neon-snake-shield-v1.webp') center/contain no-repeat;
+  background:url('assets/neon-snake-shield-v1.webp') center bottom/100% 100% no-repeat;
   animation:ns-shield-in .35s cubic-bezier(.2,1.6,.4,1) both,ns-shield-pulse 1.6s .35s ease-in-out infinite;
 }
 .ns-shield-ring::after{
-  -webkit-mask:url('assets/neon-snake-shield-v1.webp') center/contain no-repeat;mask:url('assets/neon-snake-shield-v1.webp') center/contain no-repeat;
+  -webkit-mask:url('assets/neon-snake-shield-v1.webp') center bottom/100% 100% no-repeat;mask:url('assets/neon-snake-shield-v1.webp') center bottom/100% 100% no-repeat;
   background:linear-gradient(115deg,transparent 38%,#ffffffb3 50%,transparent 62%) 0 0/300% 100% no-repeat;
   mix-blend-mode:screen;animation:ns-shield-sweep 2.2s .35s linear infinite;
 }
