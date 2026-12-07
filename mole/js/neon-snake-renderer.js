@@ -186,7 +186,7 @@
   // V2035 C: 광산 바위 그림 5장(기본 + 금 간 1~4단계, GPT 생성, 배경 지움)
   // V2037 C: 6번째 = AI 번개(공용 fx-v1) — 선두 몸 위 작은 번개를 3D 판에서(2번째 두더지 뒤)
   // V2038 C: 7번째 = 불덩이 광석, 8번째 = 불꽃 꼬리(공용 fx-v1)
-  const rockReady=Promise.all(['neon-snake-rock-v1/stage-0','neon-snake-rock-v1/stage-1','neon-snake-rock-v1/stage-2','neon-snake-rock-v1/stage-3','neon-snake-rock-v1/stage-4','fx-v1/lightning-arc','neon-snake-fireball-v1/ore','fx-v1/fire-trail'].map(i=>fetch('assets/'+i+'.webp',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake rock '+r.status);return r.blob();}).then(b=>root.createImageBitmap(b)))).catch(error=>{if(!signal?.aborted)console.warn('Snake rock',error);return null;});
+  const rockReady=Promise.all(['neon-snake-rock-v1/stage-0','neon-snake-rock-v1/stage-1','neon-snake-rock-v1/stage-2','neon-snake-rock-v1/stage-3','neon-snake-rock-v1/stage-4','fx-v1/lightning-arc','neon-snake-fireball-v1/ore','fx-v1/fire-trail','neon-snake-prank-v1/moles','neon-snake-prank-v1/bomb','neon-snake-prank-v1/hole-back','neon-snake-prank-v1/hole-front'].map(i=>fetch('assets/'+i+'.webp',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake rock '+r.status);return r.blob();}).then(b=>root.createImageBitmap(b)))).catch(error=>{if(!signal?.aborted)console.warn('Snake rock',error);return null;});
   const fistsReady=(options.fists===false?Promise.resolve(null):stoneFists(signal)).catch(error=>{if(!signal?.aborted)console.warn('Snake stone fist preparation',error);return null;});
   let data,fists;
   try{[data,fists]=await Promise.all([geometry(signal,fistsReady),fistsReady,prepareRewardIcons(signal)]);}
@@ -379,13 +379,21 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     const [dx,dy]=WEAPON_DIR[w.direction]||[0,0],moving=!(w.wait>0),back=moving?1-progress:0,x=w.x-dx*back,y=w.y-dy*back;
     if(!inView({x,y}))continue;
     const cx=x-centerX,cz=y-centerZ;gl.uniform2f(rockU.center,cx,cz);
-    if(moving){
+    if(moving&&w.kind!=='bomb'){
      // 불꽃 꼬리: 바닥에 눕혀 진행 반대쪽으로, 길이·밝기 일렁임
      const len=1.7*(1+(still?0:.07*Math.sin(time*31+w.x))),angle=Math.atan2(-dy,dx);
      gl.bindTexture(gl.TEXTURE_2D,rockTextures[7]);gl.uniform1i(rockU.lay,1);gl.uniform1f(rockU.lava,0);
      gl.uniform2f(rockU.size,len,len*196/1024*1.7);gl.uniform1f(rockU.spin,angle);gl.uniform2f(rockU.shift,-dx*len*.42,dy*len*.42);
      gl.uniform1f(rockU.alpha,still?.9:.8+.2*Math.sin(time*23));gl.blendFunc(gl.SRC_ALPHA,gl.ONE);gl.depthMask(false);
      gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;gl.depthMask(true);
+    }
+    // V2039 C: 구멍 두더지 폭탄(두더지팡 폭탄 Blender 렌더) — 데굴데굴 굴러가며 심지가 이글이글, 불꽃 꼬리 없음
+    if(w.kind==='bomb'){
+     if(!rockTextures[9]){continue;}
+     gl.bindTexture(gl.TEXTURE_2D,rockTextures[9]);gl.uniform1i(rockU.lay,0);gl.uniform1f(rockU.front,.3);
+     gl.uniform2f(rockU.size,.85,.85);gl.uniform1f(rockU.spin,still?0:-(dx||-dy)*time*8);gl.uniform2f(rockU.shift,0,.05+(still?0:.05*Math.abs(Math.sin(time*13))));
+     gl.uniform1f(rockU.lava,still?1.4:1.2+.9*(.5+.5*Math.sin(time*30)));gl.uniform1f(rockU.alpha,1);
+     gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;continue;
     }
     // 광석: 세운 판, 굴러가는 회전 + 통통 튐, 용암빛(대기 중엔 빠르게 깜빡여 경고)
     const roll=still?0:-(dx||-dy)*time*9,bob=moving&&!still?.04*Math.abs(Math.sin(time*14)):0;
@@ -396,6 +404,57 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    }
    gl.uniform1f(rockU.lava,0);gl.uniform1i(rockU.lay,0);
    gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);gl.useProgram(program);
+  }
+  // V2039 C 사용자: 3라운드~ 두더지 구멍 — 두더지팡 구멍 그림(뒤/앞 2장) 사이로 장난꾸러기 두더지 4종(두더지팡 GLB 를 Blender 로 렌더한 시트:
+  // 줄=도둑·콜라·방귀·게임, 칸 0~7 폭탄 들고 흔들기, 8~13 두 손 번쩍 던지기)이 솟아오름. 세운 판끼리 앞뒤는 front(앞)·shift(높이) 조합으로 정함
+  const PRANK_ROW={thief:0,drink:1,smoke:2,phone:3},PRANK_COLS=14,HOLE_SIZE=1.2,MOLE_W=1.95,MOLE_H=1.95,MOLE_UP=.8;
+  const moleBonks=[];
+  function drawHoles(holes,time,view,camera,os,fr,wr,centerX,centerZ,inView){
+   if(!rockProgram||!rockTextures[8]||!rockTextures[11]||!holes?.length&&!moleBonks.length)return;
+   const still=reduceMotion?.matches;
+   gl.useProgram(rockProgram);gl.bindVertexArray(rockVao);gl.activeTexture(gl.TEXTURE2);gl.uniform1i(rockU.map,2);
+   gl.uniform2f(rockU.span,view.width,view.height);gl.uniform2f(rockU.camera,camera.x,camera.y);gl.uniform2fv(rockU.objectScale,os);
+   gl.uniform1f(rockU.fieldRatio,fr);gl.uniform1f(rockU.widthRatio,wr);gl.uniform1f(rockU.lava,0);gl.uniform1i(rockU.lay,0);gl.uniform1f(rockU.spin,0);gl.uniform1f(rockU.glow,1);gl.uniform3f(rockU.crystal,.2,.9,1);
+   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+   // 판 하나: 화면 높이(row)는 그대로 두고 front·shift 를 같이 올려 앞(깊이)만 바꿈
+   function plate(tex,x,y,w,h,piece,lift,nearer,alpha=1,dx=0){gl.bindTexture(gl.TEXTURE_2D,rockTextures[tex]);gl.uniform2f(rockU.center,x-centerX,y-centerZ);gl.uniform2f(rockU.size,w,h);gl.uniform4f(rockU.piece,...piece);gl.uniform1f(rockU.front,lift+nearer);gl.uniform2f(rockU.shift,dx,nearer);gl.uniform1f(rockU.alpha,alpha);gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;}
+   // 두더지 한 장: frame 칸, rise=보이는 윗부분 비율(아래는 구멍 속으로 잘림)
+   function mole(h,frame,rise,dx=0,alpha=1){
+    if(rise<=.01)return;
+    const row=PRANK_ROW[h.kind]??0,u0=frame/PRANK_COLS,v0=row/4,v1=v0+rise/4,W=MOLE_W*PRANK_COLS,H=MOLE_H*4;
+    gl.bindTexture(gl.TEXTURE_2D,rockTextures[8]);gl.uniform2f(rockU.center,h.x-centerX,h.y-centerZ);
+    gl.uniform2f(rockU.size,W,H);gl.uniform4f(rockU.piece,u0,v0,u0+1/PRANK_COLS,v1);
+    const near=.6;gl.uniform1f(rockU.front,.05+near);gl.uniform2f(rockU.shift,-((u0+.5/PRANK_COLS)-.5)*W+dx,-(1-v1)*H+near);gl.uniform1f(rockU.alpha,alpha);
+    gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;
+   }
+   const holeFront=HOLE_SIZE*.48;
+   for(const h of holes||[]){
+    if(!inView(h))continue;
+    plate(10,h.x,h.y,HOLE_SIZE,HOLE_SIZE,[0,0,1,1],holeFront,0);
+    const age=h.age||0;
+    if(h.phase==='up'){
+     // 솟아오름 0.22초(통 튀어 오름) → 폭탄 들고 흔들기(12장/초), 던지기 0.7초 전부터 부들부들 떨며 경고
+     const pop=Math.min(1,age/.22),rise=MOLE_UP*(still?1:Math.min(1.08,pop*1.08)-(pop>=1?Math.max(0,.08-(age-.22)*.6):0));
+     const frame=still?0:Math.floor(age*12)%8,shake=!still&&h.dir?Math.sin(time*70)*.035:0;
+     mole(h,frame,Math.max(0,rise),shake);
+    }else if(h.phase==='throw'){
+     // 두 손 번쩍 던지기(6장, 0.3초) → 쏙 들어감
+     const frame=8+Math.min(5,Math.floor(age/.05)),sink=still?1:age<.3?1:Math.max(0,1-(age-.3)/.18);
+     mole(h,frame,MOLE_UP*sink);
+    }
+    plate(11,h.x,h.y,HOLE_SIZE,HOLE_SIZE,[0,0,1,1],holeFront,.75);
+   }
+   // 정면 타격으로 사라짐: 두더지가 납작하게 찌그러지며 쏙 들어가고 구멍도 흐려지며 사라짐(0.5초)
+   for(let i=moleBonks.length-1;i>=0;i--){
+    const b=moleBonks[i],age=time-b.start;
+    if(age<0||age>.5){moleBonks.splice(i,1);continue;}
+    if(!inView(b))continue;
+    const fade=1-age/.5;
+    plate(10,b.x,b.y,HOLE_SIZE,HOLE_SIZE,[0,0,1,1],holeFront,0,fade);
+    mole(b,13,MOLE_UP*Math.max(0,1-age/.25),still?0:Math.sin(age*90)*.05*fade);
+    plate(11,b.x,b.y,HOLE_SIZE,HOLE_SIZE,[0,0,1,1],holeFront,.75,fade);
+   }
+   gl.uniform4f(rockU.piece,0,0,1,1);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);gl.useProgram(program);
   }
   // V2037 C 사용자: AI 스킬 중 작은 번개 여러 개가 선두 몸(팔·몸통·모자) 위에서 찌릿찌릿 — 0.12초마다 2개, 0.18초 깜빡, 선두 몸 앞(깊이)이라 2번째 두더지 뒤
   const bolts=[];let nextBolt=0;
@@ -571,11 +630,12 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    }
    onBoard.forEach((items,i)=>draw(candies[i],items));
    drawBolts(frontHead?.instance,!!fx.aiBolts,time,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth));
+   drawHoles(fx.holes,time,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
    drawWeapons(s,time,progress,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
    drawRocks(s,time,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);  }
   function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);gl.deleteProgram(ringProgram);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
-  function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,hitRock:(x,y,time)=>rockShakes.set(x+','+y,time),breakRock:(x,y,time)=>{rockShakes.delete(x+','+y);rockDebris.push({x,y,start:time});},stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
+  function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,hitRock:(x,y,time)=>rockShakes.set(x+','+y,time),breakRock:(x,y,time)=>{rockShakes.delete(x+','+y);rockDebris.push({x,y,start:time});},bonkMole:(x,y,kind,time)=>moleBonks.push({x,y,kind,start:time}),stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
   }catch(e){fists?.bitmap.close();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(program)gl.deleteProgram(program);throw e;}
  }
  MG.NeonSnakeRenderer={create,projectCell,viewport,cameraFor,followCamera,rewardIcons};
