@@ -20,7 +20,8 @@
   // V2025 C 사용자: 한 번 누르면 약 0.94초 회전(6π/20). V2027 C: 회전 속도 3배(렌더러 SPIN_SPEED=60) → 9바퀴
   const TAP_SPIN=3*2*Math.PI/20;let releaseAt=null,aiSpinStart=0,aiSpinUntil=0;
   // V2020 C: 돌주먹(킹판취) 구매 시에만 착용·타격·스킬, 미구매면 일반 광장 두더지(타격·스킬 꺼짐)
-  const hasFists=!!MG.ItemInventory?.owns('weapon','alipunch');
+  // V2043 C 사용자: 갖고 있어도 착용하지 않으면 광장 두더지 → 보유(owns)가 아니라 착용 무기(equippedWeapon)로 판단
+  const hasFists=MG.ItemInventory?.equippedWeapon?.()==='alipunch';
   // V2030 C 사용자: 돌주먹 무적 — 별사탕 먹을 때 20%(+제작소 강화 단계×1%p, 강화5=25%) 발동, 5초, 벽·공격물에 안 죽음. 연출은 두더지팡 무적 그대로
   // V2032 C 사용자: 네온 스네이크 무적 시간 5 → 10초
   const INVINCIBLE_CHANCE=.2,INVINCIBLE_SECONDS=10;let invincibleRemaining=0;
@@ -496,14 +497,15 @@
     if(Math.ceil(previousAi)!==Math.ceil(aiRemaining))updateSkills();
     // V2042 C 사용자: 멀리 있는 게 맞음 → 그림의 선두는 규칙 위치보다 한 칸 뒤에서 걸어오는 중이라, 칸에 거의 닿았을 때(80%)만 침(화면에서도 바로 앞)
     const arrived=!motion||motion.elapsed>=motion.duration*.8;
-    if(arrived&&(hitPointer!==null||aiRemaining>0)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
+    if(arrived&&(hitPointer!==null||aiRemaining>0||state.invincible)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
     accum+=dt;
     if(motion)motion.elapsed+=dt;
     const step=C.ARENAS[state.arenaId].stepMs/1000;
     while(accum>=step&&state.state==='playing'){
      accum-=step;
      if(aiRemaining>0&&!state.queued){const direction=C.autoDirection(state);if(direction)C.reserve(state,direction);}
-     if(aiRemaining>0&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
+     // V2043 C 사용자: 무적(돌주먹 효과) 중에는 앞에 돌·불덩이가 있으면 자동 타격(AI 와 같이)
+     if((aiRemaining>0||state.invincible)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
      state.guarding=hitPointer!==null||releaseAt!==null||aiRemaining>0;
      const previousBody=state.body.slice(),previousFacing=state.facing;
      const moved=C.tick(state);
@@ -561,7 +563,7 @@
      ?{progress:(clock-strike.at)/strikeDuration,side:strike.side,direction:strike.direction}
      :null;
     // V2031 C 사용자: AI 중에는 앞 2칸에 방해물(돌·공격물)이 있을 때만 팔 회전(한 번 0.94초=9바퀴, 계속 있으면 이어서)
-    if(state.state==='playing'&&aiRemaining>0){
+    if(state.state==='playing'&&(aiRemaining>0||state.invincible)){
      const v=C.DIR[state.queued||state.direction],h=state.body[0],ahead=[1,2].map(k=>({x:h.x+v.x*k,y:h.y+v.y*k}));
      if([...state.rocks,...state.weapons].some(o=>ahead.some(p=>p.x===o.x&&p.y===o.y))){if(clock>=aiSpinUntil)aiSpinStart=clock;aiSpinUntil=clock+TAP_SPIN;}
     }
