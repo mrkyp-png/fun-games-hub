@@ -468,7 +468,8 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    // 2칸 뛰는 걸음(선두가 넘는 순간)은 포물선. 몸이 다 지나가면 겹침이 없어져 그냥 걸음
    const lastIndex=list=>{const m=new Map();list?.forEach((p,j)=>m.set(p.x+','+p.y,j));return m;};
    const crossNow=lastIndex(s.body),crossBefore=lastIndex(fx.previousBody);
-   const JUMP=.55,aloft=(map,p,i)=>p&&(map.get(p.x+','+p.y)??-1)>i;
+   // V2044 C 사용자: 진짜 두더지 위로 뛰어넘기 — 넘는 두더지 머리보다 높게(1.3), 앞 칸에서 떠서 다음 칸에 내려앉는 포물선
+   const JUMP=1.3,aloft=(map,p,i)=>p&&(map.get(p.x+','+p.y)??-1)>i;
    for(let i=0;i<s.body.length;i++){
     const point=s.body[i],previous=fx.previousBody?.[i]||point;
     const onNow=aloft(crossNow,point,i),onBefore=fx.previousBody&&aloft(crossBefore,previous,i),leap=Math.abs(point.x-previous.x)+Math.abs(point.y-previous.y)>1;

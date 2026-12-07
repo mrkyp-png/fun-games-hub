@@ -61,7 +61,10 @@
   function bindHit(button){
    hitButton=button;
    function press(id){
-    if(state?.state!=='playing')return;
+    // V2044 C 사용자: 가운데 버튼 — 자기 몸에 막혀 넘을 수 있는 순간엔 '점프'(광장·돌주먹 모두 켜짐, 누르면 다음 걸음에 넘음),
+    // 평소엔 '타격'(돌주먹만 켜짐, 광장 두더지는 꺼짐)
+    if(state?.state==='playing'&&C.canJump(state)){state.jumpArmed=true;unlockAudio();return;}
+    if(!hasFists||state?.state!=='playing')return;
     if(releaseAt!==null){hitPointer=id;releaseAt=null;return;}
     if(hitPointer!==null)return;
     hitPointer=id;spinStart=clock;hitButton.classList.add('is-attacking');unlockAudio();
@@ -268,9 +271,17 @@
    $('.ns-heart-badge span').textContent=MG.Economy.formatK(hearts);
    heartBadge.setAttribute('aria-label',t('하트 '+hearts+'개',hearts+' hearts'));
   }
+  // V2044 C 사용자: 점프할 수 있는 순간만 글자 '점프' + 켜짐(반짝), 아니면 '타격'(돌주먹만 켜짐)
+  let jumpShown=false;
+  function updateJumpKey(){
+   if(!state||!hitButton)return;
+   const can=state.state==='playing'&&C.canJump(state);
+   if(can!==jumpShown){jumpShown=can;hitButton.querySelector('.lane-num').firstChild.textContent=can?t('점프','JUMP'):t('타격','HIT');hitButton.classList.toggle('is-jump',can);}
+   hitButton.disabled=can?false:!hasFists||state.state!=='playing';
+  }
   function updatePlayUi(){
    if(!state)return;
-   hitButton.disabled=!hasFists||state.state!=='playing';
+   updateJumpKey();
    updateSkills();
    keypadStats.score.textContent=String(C.finalScore(state));
    keypadStats.combo.textContent=String(state.combo);
@@ -497,7 +508,7 @@
     if(Math.ceil(previousAi)!==Math.ceil(aiRemaining))updateSkills();
     // V2042 C 사용자: 멀리 있는 게 맞음 → 그림의 선두는 규칙 위치보다 한 칸 뒤에서 걸어오는 중이라, 칸에 거의 닿았을 때(80%)만 침(화면에서도 바로 앞)
     const arrived=!motion||motion.elapsed>=motion.duration*.8;
-    if(arrived&&(hitPointer!==null||aiRemaining>0||state.invincible)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
+    if(hasFists&&arrived&&(hitPointer!==null||aiRemaining>0||state.invincible)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
     accum+=dt;
     if(motion)motion.elapsed+=dt;
     const step=C.ARENAS[state.arenaId].stepMs/1000;
@@ -505,8 +516,9 @@
      accum-=step;
      if(aiRemaining>0&&!state.queued){const direction=C.autoDirection(state);if(direction)C.reserve(state,direction);}
      // V2043 C 사용자: 무적(돌주먹 효과) 중에는 앞에 돌·불덩이가 있으면 자동 타격(AI 와 같이)
-     if((aiRemaining>0||state.invincible)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
+     if(hasFists&&(aiRemaining>0||state.invincible)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
      state.guarding=hitPointer!==null||releaseAt!==null||aiRemaining>0;
+     if(aiRemaining>0&&C.canJump(state))state.jumpArmed=true;
      const previousBody=state.body.slice(),previousFacing=state.facing;
      const moved=C.tick(state);
      // V2042 C 사용자: 불덩이에 맞은 뒤 두더지는 없어지고 뒤쪽이 앞으로 붙음 → 그 번호를 빼고 이어 그려 뒤쪽이 한 칸씩 당겨 오게
@@ -535,6 +547,7 @@
     camera=MG.NeonSnakeRenderer.followCamera(arena,head,motion?.previousBody[0]??head,progress,camera,state.state==='playing'?dt:0);
     drawMinimap(arena,head,camera);
     drawTargets(arena);
+    updateJumpKey();
     // V2032 C: 실드는 3D 판에서 그림(켜진 뒤 지난 시간만 넘김)
     if(state.shield&&!state.finalResult)shieldOnAt??=clock;else shieldOnAt=null;
     fistFlights=fistFlights.filter(({el,trail,start,event,face,side,dur})=>{

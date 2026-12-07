@@ -180,6 +180,15 @@
  }
  function go(s,random=Math.random){if(s.state!=='countdown'||s.finalResult)return false;if(s.initialCountdown){if(s.queued){s.direction=s.queued;s.facing[0]=s.direction;}s.queued=null;s.initialCountdown=false;}s.state='playing';spawnChallengeCandy(s,random);event(s,'go');return true;}
  function finish(s,result){if(s.finalResult||!['gameOver','stageClear','perfectClear','forfeit'].includes(result))return false;s.finalResult=result;s.queued=null;s.state=result==='gameOver'?'collisionAnimation':result;if(result==='perfectClear')s.foods=[];event(s,'finished',{result});return true;}
+ // V2042 C: 다음 칸이 자기 몸이고 그 너머(착지 칸)가 맵 안·돌 아님·남는 몸 아님이면 한 칸 뛰어넘을 수 있음(d 없으면 다음 걸음 방향)
+ function canJump(s,d=s.queued||s.direction){
+  if(s.state!=='playing'||s.finalResult)return false;
+  const a=ARENAS[s.arenaId],v=DIR[d],next=nextPoint(s,d),over={x:next.x+v.x,y:next.y+v.y};
+  const food=s.foods.some(p=>same(p,next)),growing=s.body.length<a.total&&s.pendingGrowth+(food?1:0)>0,colliders=growing?s.body:s.body.slice(0,-1);
+  if(!colliders.some(p=>same(p,next)))return false;
+  const kept=s.body.slice(0,Math.max(0,s.body.length-2));
+  return valid(over,a)&&!kept.some(p=>same(p,over))&&!s.rocks.some(r=>same(r,over));
+ }
  function tick(s,random=Math.random){if(s.state!=='playing'||s.finalResult)return false;
   if(s.queued)s.direction=s.queued;s.queued=null;
   const a=ARENAS[s.arenaId],next=nextPoint(s),foodIndex=s.foods.findIndex(p=>same(p,next)),food=s.foods[foodIndex],gain=food?(food.kind==='golden'?3:1):0,growing=s.body.length<a.total&&(s.pendingGrowth+gain>0),colliders=growing?s.body:s.body.slice(0,-1);
@@ -197,9 +206,11 @@
   }
   // V2042 C 사용자: 자기 몸에 막혀 갈 수 없을 때 그 몸 한 칸을 폴짝 뛰어넘음(이번 걸음에 2칸: 몸 칸에 겹쳐 지나 바로 다음 칸에 착지).
   // 뒤따르는 두더지도 그 칸을 지날 때 차례로 넘음(겹친 칸 = 그리기에서 공중). 착지 칸이 맵 밖·돌·남는 몸이면 못 넘고 원래대로 끝
-  if(colliders.some(p=>same(p,next))){
-   const v=DIR[s.direction],over={x:next.x+v.x,y:next.y+v.y},kept=s.body.slice(0,Math.max(0,s.body.length-2));
-   if(valid(over,a)&&!kept.some(p=>same(p,over))&&!s.rocks.some(r=>same(r,over))){
+  // V2044 C 사용자: 광장·돌주먹 모두 넘을 수 있는 순간 '점프' 버튼을 눌러 둔 때(jumpArmed)만 넘음(AI 중엔 UI 가 알아서 누름)
+  const armed=s.jumpArmed;s.jumpArmed=false;
+  if(armed&&colliders.some(p=>same(p,next))&&canJump(s)){
+   const v=DIR[s.direction],over={x:next.x+v.x,y:next.y+v.y};
+   {
     if(advanceWeapons(s,over)){finish(s,s.perfectChallenge?'stageClear':'gameOver');s.state='collisionAnimation';return false;}
     const landIndex=s.foods.findIndex(p=>same(p,over)),land=s.foods[landIndex],landGain=land?(land.kind==='golden'?3:1):0,oldFacing=s.facing.slice();
     s.body.unshift(over,next);s.body.pop();s.body.pop();
@@ -246,6 +257,6 @@
  function rewardCoins(score,result,loot){return (loot?loot.coin:Math.floor(score/10))*({gameOver:1,stageClear:2,perfectClear:5,forfeit:0}[result]);}
  function coins(s,result=s.finalResult){return result?rewardCoins(s.score,result,s.arenaId===0?s.loot:null):0;}
  function finalScore(s){return s.score+Math.max(0,s.body.length-1)*10;}
- const api={ARENAS,DIR,opposite,createState,placeTargets,punch,targetForShot,launchFist,autoDirection,reserve,startSafe,emptyCells,go,tick,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
+ const api={ARENAS,DIR,opposite,createState,placeTargets,punch,targetForShot,launchFist,autoDirection,reserve,startSafe,emptyCells,go,tick,canJump,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;root.MoleGame=root.MoleGame||{};root.MoleGame.NeonSnakeCore=api;
 })(typeof window!=='undefined'?window:globalThis);
