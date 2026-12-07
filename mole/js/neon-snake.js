@@ -17,10 +17,13 @@
   let motion=null,camera=null,heartBase=0,candyPulse=null,tailJoin=null;
   let hitButton,hitPointer=null,spinStart=0,strike=null,attackSide=0;
   // V2019 C: 짧게 탭해도 최소 0.4초는 누른 것과 같게(회전+타격 판정)
-  // V2025 C 사용자: 한 번 누르면 팔 3바퀴(회전 속도 20rad/s → 6π/20 ≈ 0.94초)
+  // V2025 C 사용자: 한 번 누르면 약 0.94초 회전(6π/20). V2027 C: 회전 속도 3배(렌더러 SPIN_SPEED=60) → 9바퀴
   const TAP_SPIN=3*2*Math.PI/20;let releaseAt=null;
   // V2020 C: 돌주먹(킹판취) 구매 시에만 착용·타격·스킬, 미구매면 일반 광장 두더지(타격·스킬 꺼짐)
   const hasFists=!!MG.ItemInventory?.owns('weapon','alipunch');
+  // V2030 C 사용자: 돌주먹 무적 — 별사탕 먹을 때 20%(+제작소 강화 단계×1%p, 강화5=25%) 발동, 5초, 벽·공격물에 안 죽음. 연출은 두더지팡 무적 그대로
+  const INVINCIBLE_CHANCE=.2,INVINCIBLE_SECONDS=5;let invincibleRemaining=0;
+  const invincibleCount=document.createElement('div');invincibleCount.className='invincible-countdown ns-invincible-count';invincibleCount.hidden=true;invincibleCount.setAttribute('aria-hidden','true');
   let activeSkills=[],aiRemaining=0,fistFlights=[];
   const rockNodes=new Map(),strikeDuration=.22,skillButtons=[];
   const shieldRing=document.createElement('span');
@@ -97,13 +100,15 @@
      button.dataset.action=action;
      if(action==='hit')bindHit(button);
      else {
-      const slot=document.createElement('span'),count=document.createElement('span');
+      const slot=document.createElement('span'),count=document.createElement('span'),time=document.createElement('span');
       slot.className='lane-item lane-item--empty ns-skill-slot';slot.setAttribute('aria-hidden','true');
       count.className='ns-skill-count';count.hidden=true;
-      button.append(slot,count);
+      // V2028 C 사용자: 스킬 남은 시간은 왼쪽 아래, 개수는 오른쪽 아래 그대로
+      time.className='ns-skill-time';time.hidden=true;
+      button.append(slot,count,time);
       button.setAttribute('aria-label',action==='skill-left'?t('왼쪽 스킬 장착','Equip left skill'):t('오른쪽 스킬 장착','Equip right skill'));
       const slotIndex=skillButtons.length;
-      skillButtons.push({button,slot,count});
+      skillButtons.push({button,slot,count,time});
       button.addEventListener('click',()=>activateSkill(slotIndex));
      }
     }
@@ -154,16 +159,25 @@
     positionAtCell(rockNodes.get(rock),rock.x,rock.y,arena,camera);
    }
   }
+  function updateInvincibleFx(){
+   const on=!!state?.invincible&&!state.finalResult;
+   $('.ns-playfield')?.classList.toggle('mole-board--invincible',on);
+   if(!invincibleCount.isConnected)ninePad.append(invincibleCount);
+   invincibleCount.hidden=!on;
+   const label=on?String(Math.max(1,Math.ceil(invincibleRemaining))):'';
+   if(invincibleCount.textContent!==label)invincibleCount.textContent=label;
+  }
   function updateSkills(){
    const skills=MG.Skills;
-   for(const [i,{button,slot,count}] of skillButtons.entries()){
+   for(const [i,{button,slot,count,time}] of skillButtons.entries()){
     const id=activeSkills[i]||'',skill=id&&skills?.skillById(id),qty=skill?skills.getQuantity(id):0;
     const active=id==='shield'&&state?.shield||id==='ai'&&aiRemaining>0;
     if(slot.dataset.skill!==id){
      slot.dataset.skill=id;slot.replaceChildren();slot.classList.toggle('lane-item--empty',!skill);
      if(skill){const icon=document.createElement('img');icon.src=skill.icon;icon.alt='';slot.append(icon);}
     }
-    count.hidden=!skill;count.textContent=active&&id==='ai'?String(Math.ceil(aiRemaining)):String(qty);
+    count.hidden=!skill;count.textContent=String(qty);
+    const timed=!!active&&id==='ai';time.hidden=!timed;time.textContent=timed?String(Math.ceil(aiRemaining)):'';
     button.classList.toggle('is-skill-active',!!active);
     button.disabled=state?.state!=='playing'||qty<=0||!!active;
     const names={shield:t('실드 · 공격 한 번 방어','Shield · blocks one attack'),targeting:t('타겟팅 · 돌주먹 1회 발사','Targeting · launch one stone fist'),ai:t('AI · 20초 자동 조작','AI · 20 seconds of auto play')};
@@ -385,8 +399,12 @@
      continue;
     }
     if(e.type==='shieldBlock'){fx('golden');continue;}
+    if(e.type==='invincibleBlock'){fx('golden');continue;}
     if(e.type!=='eat')continue;
     eatUntil=clock+.55;fx(e.kind==='golden'?'golden':'eat');
+    if(hasFists&&state.state==='playing'&&!state.invincible&&Math.random()<INVINCIBLE_CHANCE+(MG.Workshop?MG.Workshop.weaponChanceBonus('alipunch'):0)){
+     state.invincible=true;invincibleRemaining=INVINCIBLE_SECONDS;MG.HitFx?.powerUpWord(fieldFx);
+    }
     if(!reduceMotion?.matches){
      candyPulse?.cancel();
      candyPulse=candyIcon.animate?.([
@@ -406,6 +424,7 @@
   function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;if(releaseAt!==null&&clock>=releaseAt){releaseAt=null;hitPointer=null;hitButton.classList.remove('is-attacking');}
    if(state?.state==='countdown'){countdown+=dt;if(countdown<countEnd)showCount();else{hide();C.go(state);renderedState='playing';updatePlayUi();syncMusic();}}
    else if(state?.state==='playing'){
+    if(state.invincible){invincibleRemaining=Math.max(0,invincibleRemaining-dt);if(!invincibleRemaining)state.invincible=false;}
     const previousAi=aiRemaining;aiRemaining=Math.max(0,aiRemaining-dt);
     if(Math.ceil(previousAi)!==Math.ceil(aiRemaining))updateSkills();
     if((hitPointer!==null||aiRemaining>0)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
@@ -425,6 +444,7 @@
     }
    }
    else if(state&&['collisionAnimation','perfectClear'].includes(state.state)){resultDelay-=dt;if(resultDelay<=0)results();}
+   updateInvincibleFx();
    if(notice.textContent&&clock>=noticeUntil)notice.textContent='';
    foodFloats=foodFloats.filter(f=>{
     const age=clock-f.start;
@@ -456,7 +476,7 @@
      ?{progress:(clock-strike.at)/strikeDuration,side:strike.side,direction:strike.direction}
      :null;
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&aiRemaining>0?20-aiRemaining:null;
-    renderer.render(state,clock,{eatUntil,tailJoin,punch,spin,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
+    renderer.render(state,clock,{eatUntil,tailJoin,punch,spin,golden:!!state.invincible&&!state.finalResult,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}

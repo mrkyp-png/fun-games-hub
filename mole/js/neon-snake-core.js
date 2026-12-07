@@ -16,7 +16,7 @@
   const a=ARENAS[id];if(!a)throw Error('Unknown arena');
   const x=Math.floor(a.width/2),y=Math.floor(a.height/2);
   const s={playId,arenaId:id,state:'countdown',body:[{x,y}],facing:['right'],direction:'right',queued:null,startReserved:false,initialCountdown:true,score:0,foods:[],collected:0,loot:{coin:0,heart:0,ticket:0},pendingGrowth:0,choiceShown:false,perfectChallenge:false,finalResult:null,settlementComplete:false,tick:0,eventSerial:0,events:[]};
-  s.combo=0;s.rocks=[];s.weapons=[];s.weaponTicks=0;s.targetsEnabled=false;s.shield=false;
+  s.combo=0;s.rocks=[];s.weapons=[];s.weaponTicks=0;s.targetsEnabled=false;s.shield=false;s.invincible=false;
   const cells=emptyCells(s);
   for(let i=0;i<a.candyGoal;i++){
    const [cell]=cells.splice(randomIndex(cells,random),1);
@@ -71,7 +71,7 @@
   s.weapons=s.weapons.filter(weapon=>{
    const v=DIR[weapon.direction],next={x:weapon.x+v.x,y:weapon.y+v.y};
    if(same(weapon,head)||same(next,head)){
-    if(s.shield){s.shield=false;event(s,'shieldBlock',head);}else hit=true;
+    if(s.shield){s.shield=false;event(s,'shieldBlock',head);}else if(s.invincible)event(s,'invincibleBlock',head);else hit=true;
     return false;
    }
    weapon.x=next.x;weapon.y=next.y;
@@ -111,6 +111,8 @@
   if(s.queued)s.direction=s.queued;s.queued=null;
   const a=ARENAS[s.arenaId],next=nextPoint(s),foodIndex=s.foods.findIndex(p=>same(p,next)),food=s.foods[foodIndex],gain=food?(food.kind==='golden'?3:1):0,growing=s.body.length<a.total&&(s.pendingGrowth+gain>0),colliders=growing?s.body:s.body.slice(0,-1);
   const blocked=s.rocks.some(rock=>same(rock,next));
+  // V2030 C 사용자: 돌주먹 무적 중 벽(외곽)에 닿으면 죽지 않고 벽 앞에서 멈춰 대기(공격물도 무적이 막음)
+  if(s.invincible&&!valid(next,a)){advanceWeapons(s,s.body[0]);s.facing[0]=s.direction;return false;}
   if(!valid(next,a)||colliders.some(p=>same(p,next))||advanceWeapons(s,blocked?s.body[0]:next)){
    finish(s,s.perfectChallenge?'stageClear':'gameOver');
    s.state='collisionAnimation';

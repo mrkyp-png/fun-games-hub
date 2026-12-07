@@ -151,14 +151,7 @@
   if(!entry)return mesh;
   const weight=new Float32Array(mesh.positions.length/3),center=[0,0,0];let count=0;
   for(let i=0;i<entry.hat.length;i+=2){const start=entry.hat[i],end=start+entry.hat[i+1];weight.fill(1,start,end);for(let v=start;v<end;v++){for(let k=0;k<3;k++)center[k]+=mesh.positions[v*3+k];count++;}}
-  const h=entry.hair;
   mesh.hatWeight=weight;mesh.hatCenter=center.map(x=>x/Math.max(1,count));
-  // 모히칸이 모자를 뚫어 보이지 않게: 모자 반지름·반높이, 모히칸 꼭대기 높이
-  let hatRadius=0,hatHalf=0,hairTop=-Infinity;
-  for(let i=0;i<entry.hat.length;i+=2)for(let v=entry.hat[i];v<entry.hat[i]+entry.hat[i+1];v++){hatRadius=Math.max(hatRadius,Math.abs(mesh.positions[v*3]-mesh.hatCenter[0]));hatHalf=Math.max(hatHalf,Math.abs(mesh.positions[v*3+1]-mesh.hatCenter[1]));}
-  for(let i=1;i<entry.hair.positions.length;i+=3)hairTop=Math.max(hairTop,entry.hair.positions[i]/8192);
-  Object.assign(mesh,{hatRadius,hatHalf,hairTop});
-  mesh.hair={positions:Float32Array.from(h.positions,x=>x/8192),normals:Float32Array.from(h.normals,x=>x/127),colors:Float32Array.from(h.colors,x=>x/255),indices:Uint16Array.from(h.indices)};
   return mesh;
  }
  function starCandy(gold,shade){
@@ -206,7 +199,7 @@ point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach.xy)+vec2(0.,attack.
 vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;stoneLocal=p;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
 local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV;flat in vec2 cellCenter;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost;out vec4 frag;
+precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV;flat in vec2 cellCenter;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden;out vec4 frag;
 void main(){
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.48;frag=vec4(.035,.04,.08,a);return;}
  if(neonTiles){
@@ -232,6 +225,8 @@ void main(){
   vec3 stoneColor=mix(vec3(.014,.03,.09),vec3(.07,.24,.46),smoothstep(.035,.48,tone));
   color=stoneColor*l+stoneColor*(.09+.16*breath);
   color+=vein*vec3(.035,.48,1.)*(.34+.33*wave+.13*breath);
+  /* V2030 C: 무적 중 돌주먹 황금빛(두더지팡 무적 글러브 황금색과 같은 연출) */
+  if(golden>0.){vec3 gold=mix(vec3(.30,.18,.02),vec3(1.,.80,.22),smoothstep(.035,.48,tone))*l+vec3(.18,.12,.02)*breath;gold+=vein*vec3(1.,.86,.35)*(.45+.35*wave);color=mix(color,gold,golden);}
  }
  frag=vec4(pow(max(color,vec3(0.)),vec3(1./2.2)),1.);
  if(ghost>0.)frag=vec4(mix(frag.rgb,vec3(.3,.75,1.),.55),ghost);
@@ -247,7 +242,7 @@ void main(){
    for(const [location,width,offset] of [[3,4,0],[4,1,4],[5,3,5],[6,3,8]]){
     gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,stride*4,offset*4);gl.vertexAttribDivisor(location,1);
    }
-   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists,pivots:d.pivots,hatCenter:d.hatCenter,hatRadius:d.hatRadius,hatHalf:d.hatHalf,hairTop:d.hairTop,hair:d.hair?mesh(d.hair):null};}
+   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists,pivots:d.pivots,hatCenter:d.hatCenter};}
   const [leader,...followers]=data.cast.map(actor=>({walkDuration:actor.walkDuration,walk:actor.walk.map(mesh),idle:mesh(actor.idle),happy:mesh(actor.happy)}));
   const stoneUniform=gl.getUniformLocation(program,'stone'),wristUniform=gl.getUniformLocation(program,'wrist');
   const fistSide=gl.getUniformLocation(program,'fistSide');
@@ -259,12 +254,11 @@ void main(){
   // V2017 C: 정면에서도 원이 보이도록 돌 때 주먹이 바깥 옆으로 벌어졌다 돌아옴(팔 길이의 0.5배)
   const SPIN_SIDE=.5;
   // V2017 C: 팔 돌리기 때 돌주먹 잔상(지나간 각도에 흐린 푸른 복사본)
-  const ghostUniform=gl.getUniformLocation(program,'ghost'),GHOSTS=4,GHOST_STEP=.45;
-  // V2022 C: 선두 밀짚모자가 15~25초마다 바람에 날려 2.6초간 빙글 날아갔다 돌아옴(그동안 모히칸 보임, 리듬팡 비치와 같은 움직임)
-  const hatMoveUniform=gl.getUniformLocation(program,'hatMove'),IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),HAT_FLY=2.6,hatGap=()=>15+Math.random()*10;
-  // V2023 C: 모히칸(꼭대기 1.15)이 모자보다 높아 0.6으로는 못 벗어남 → 1.0 위·0.3 옆, 모자 챙 가장 낮은 곳이 모히칸 위일 때만 모히칸 그림
-  const HAT_LIFT=1,HAT_SIDE=.3;
-  function hatClear(pose,f){const k=Math.sin(Math.PI*f),a=2.4*k;return pose.hatCenter[1]+HAT_LIFT*k-pose.hatRadius*Math.abs(Math.sin(a))-pose.hatHalf*Math.abs(Math.cos(a))>pose.hairTop+.02;}
+  const ghostUniform=gl.getUniformLocation(program,'ghost'),GHOSTS=8,GHOST_STEP=.25,SPIN_SPEED=60;/* V2027 C: 3배 속도에서 한 화면당 약 1rad씩 돌아 끊겨 보이지 않게 잔상 8개·간격 .25rad(약 2rad 원호) */
+  // V2027 C 사용자: 모자 벗겨지면 대머리로 보임 → 날려 보내지 않고 15~25초마다 0.6초간 위로 살짝 통 튀었다 얹힘(모히칸 안 보임)
+  const goldenUniform=gl.getUniformLocation(program,'golden');
+  const hatMoveUniform=gl.getUniformLocation(program,'hatMove'),IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),HAT_FLY=.6,hatGap=()=>15+Math.random()*10;
+  const HAT_LIFT=.12,HAT_SIDE=0,HAT_TILT=.2;
   let hatNext=null,hatPrev=0;
   function hatFlight(time){
    if(reduceMotion?.matches)return 0;
@@ -276,7 +270,7 @@ void main(){
    return f;
   }
   function hatMatrix([cx,cy,cz],f){
-   const k=Math.sin(Math.PI*f),a=-2.4*k,c=Math.cos(a),s=Math.sin(a),dx=HAT_SIDE*k,dy=HAT_LIFT*k;
+   const k=Math.sin(Math.PI*f),a=-HAT_TILT*k,c=Math.cos(a),s=Math.sin(a),dx=HAT_SIDE*k,dy=HAT_LIFT*k;
    return new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,cx+dx-(c*cx-s*cy),cy+dy-(s*cx+c*cy),0,1]);
   }
   const fistMesh=fists?mesh(fists.mesh):null;
@@ -365,7 +359,9 @@ void main(){
     const activeAttack=pose.pivots&&(fx.punch||fx.spin!=null);
     if(activeAttack){
      for(let arm=0;arm<2;arm++){
-      const punch=fx.punch,phase=punch?(arm===punch.side?-1.25:0):fx.spin*20+arm*Math.PI;
+      // V2027 C 사용자: 팔 회전 속도 3배(20 → 60rad/s) — 한 번 누르면(0.94초) 9바퀴
+      // V2028 C 사용자: 좌우 팔 같은 타이밍으로 회전(전에는 반 바퀴 어긋남)
+      const punch=fx.punch,phase=punch?(arm===punch.side?-1.25:0):fx.spin*SPIN_SPEED;
       const jab=punch&&arm===punch.side?Math.sin(Math.PI*Math.min(1,punch.progress)):0;
       const blend=punch?jab:Math.min(1,fx.spin/.075);
       gl.uniform2fv(shoulders[arm],pose.pivots[arm]);
@@ -377,11 +373,9 @@ void main(){
     }
     const hatFly=pose.hatCenter?hatFlight(time):0;
     gl.uniformMatrix4fv(hatMoveUniform,false,hatFly>0?hatMatrix(pose.hatCenter,hatFly):IDENTITY);
-    draw(pose,[instance]);
-    if(hatFly>0&&pose.hair&&hatClear(pose,hatFly))draw(pose.hair,[instance]);
-    if(fistMesh&&pose.wrists){
+    draw(pose,[instance]);    if(fistMesh&&pose.wrists){
      gl.uniform1i(stoneUniform,true);
-     gl.uniform1f(stoneTime,reduceMotion?.matches?0:time);
+     gl.uniform1f(stoneTime,reduceMotion?.matches?0:time);gl.uniform1f(goldenUniform,fx.golden?1:0);
      for(const [arm,wrist] of pose.wrists.entries()){gl.uniform1f(fistSide,arm===0?-1:1);gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);}
      if(activeAttack&&!fx.punch&&!reduceMotion?.matches){
       const blend=Math.min(1,fx.spin/.075);
@@ -389,7 +383,7 @@ void main(){
       for(let g=1;g<=GHOSTS;g++){
        gl.uniform1f(ghostUniform,.42*(1-g/(GHOSTS+1)));
        for(const [arm,wrist] of pose.wrists.entries()){
-        const phase=fx.spin*20+arm*Math.PI-g*GHOST_STEP;
+        const phase=fx.spin*SPIN_SPEED-g*GHOST_STEP;
         gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),0,blend);
         gl.uniform1f(fistSide,arm===0?-1:1);gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);
        }
