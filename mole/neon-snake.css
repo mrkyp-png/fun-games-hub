@@ -177,6 +177,23 @@
   clip-path:polygon(3% 74%,9% 37%,31% 9%,66% 0,94% 30%,100% 68%,76% 94%,30% 100%);
   background:conic-gradient(from 10deg at 52% 45%,#b09996,#70686f,#534e60,#887987,#ad999b,#b09996);
 }
+/* V2035 C: 광산 바위 남은 횟수 숫자(바위 위), 부서질 때 연기 */
+.ns-rock-hp{
+  position:absolute;pointer-events:none;transform:translate(-50%,-50%);margin-top:calc(-100% / 7 * .78);
+  min-width:1.6em;padding:.05em .35em;border-radius:1em;text-align:center;
+  font:700 clamp(12px,4.2vmin,20px)/1.15 Jua,sans-serif;color:#fff;background:#141a33cc;
+  box-shadow:0 0 0 2px #ffffff40;text-shadow:0 1px 2px #000;
+}
+.ns-rock-smoke{
+  position:absolute;pointer-events:none;width:calc(100% / 7 * 1.5);aspect-ratio:1;object-fit:contain;filter:brightness(2.4) drop-shadow(0 0 4px #fff8);
+  transform:translate(calc(-50% + var(--dx,0%)),-75%) scale(.4);opacity:0;
+  animation:ns-rock-smoke .7s ease-out both;
+}
+@keyframes ns-rock-smoke{
+  0%{opacity:0;transform:translate(calc(-50% + var(--dx,0%)),-60%) scale(.4)}
+  25%{opacity:.9}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx,0%)),-110%) scale(1.25)}
+}
 .ns-rock.is-incoming{
   background:radial-gradient(circle at 36% 27%,#fff1b3,#ee721d 40%,#9d214a 72%,#481942);
   clip-path:polygon(0 52%,21% 19%,52% 0,88% 14%,100% 54%,82% 82%,44% 100%,13% 84%);

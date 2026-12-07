@@ -153,10 +153,23 @@
    }
    for(const rock of targets){
     if(!rockNodes.has(rock)){
-     const element=document.createElement('span');element.className=rock.direction?'ns-rock is-incoming':'ns-rock';element.setAttribute('aria-hidden','true');
+     // V2035 C: 바위 그림은 3D 그림판에서 그림 → 여기서는 남은 횟수 숫자만(공격물은 기존 그대로)
+     const element=document.createElement('span');element.className=rock.direction?'ns-rock is-incoming':'ns-rock-hp';element.setAttribute('aria-hidden','true');
      fieldFx.prepend(element);rockNodes.set(rock,element);
     }
-    positionAtCell(rockNodes.get(rock),rock.x,rock.y,arena,camera);
+    const element=rockNodes.get(rock);
+    if(!rock.direction&&element.textContent!==String(rock.hp??1))element.textContent=String(rock.hp??1);
+    positionAtCell(element,rock.x,rock.y,arena,camera);
+   }
+  }
+  // V2035 C 사용자: 바위가 부서지면 연기(기존 제작소 연기 그림)가 피어오르며 사라짐
+  function rockSmoke(e){
+   const arena=C.ARENAS[state.arenaId];
+   for(let i=0;i<3;i++){
+    const el=document.createElement('img');el.className='ns-rock-smoke';el.alt='';el.src='assets/workshop/enhance-clay-v1741/smoke-'+(1+(i+e.x+e.y)%4)+'.png';
+    el.style.setProperty('--dx',((i-1)*38)+'%');el.style.animationDelay=(i*60)+'ms';
+    fieldFx.append(el);positionAtCell(el,e.x,e.y,arena,camera);
+    el.addEventListener('animationend',()=>el.remove(),{once:true});
    }
   }
   function updateInvincibleFx(){
@@ -384,10 +397,12 @@
    for(const e of state.events){
     if(e.serial<=seenEvent)continue;
     seenEvent=e.serial;
-    if(e.type==='rockBreak'){
-     attackSide=1-attackSide;
-     strike={at:clock,side:attackSide,direction:e.direction};
+    // V2035 C: 광산 바위 — 맞으면 흔들림(남은 횟수 숫자·금 간 단계는 그리기에서), 부서지면 조각 + 연기
+    if(e.type==='rockHit'||e.type==='rockBreak'){
+     if(!e.shot){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};}
      fx('collision');
+     if(e.type==='rockHit'){renderer?.hitRock?.(e.x,e.y,clock);continue;}
+     if(e.rock){renderer?.breakRock?.(e.x,e.y,clock);if(!reduceMotion?.matches)rockSmoke(e);}
      if(!reduceMotion?.matches)burstCandy(e);
      continue;
     }

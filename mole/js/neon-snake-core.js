@@ -1,5 +1,7 @@
 /* NEON SNAKE v1.1: deterministic grid rules; no DOM, renderer or economy. */
 (function(root){'use strict';
+ // V2035 C 사용자: 광산 바위 부수는 횟수(라운드 2~8 = 1,1,2,3,3,4,5)
+ const ROCK_HP=[0,1,1,2,3,3,4,5];
  const ARENAS=Object.freeze(Array.from({length:8},(_,id)=>{
   const width=15+id,height=width,total=width*height;
   return Object.freeze({id,width,height,visibleColumns:7,visibleRows:7,total,stepMs:500-id*30,candyGoal:20+id*5});
@@ -40,13 +42,21 @@
   const a=ARENAS[s.arenaId],head=s.body[0];
   const candidates=emptyCells(s).filter(p=>p.x>0&&p.y>0&&p.x<a.width-1&&p.y<a.height-1&&Math.abs(p.x-head.x)+Math.abs(p.y-head.y)>2&&!s.foods.some(f=>same(f,p)));
   const count=s.arenaId?2+Math.floor(s.arenaId/2):0;
-  for(let i=0;i<count&&candidates.length;i++)s.rocks.push(candidates.splice(randomIndex(candidates,random),1)[0]);
+  const hp=ROCK_HP[s.arenaId]||1;
+  for(let i=0;i<count&&candidates.length;i++)s.rocks.push({...candidates.splice(randomIndex(candidates,random),1)[0],hp,maxHp:hp});
+ }
+ // V2035 C 사용자: 광산 바위 = 라운드별 부수는 횟수(2라운드 1번 … 8라운드 5번), 칠 때마다 1 줄고 0이면 부서짐
+ function hitRock(s,rock,extra){
+  rock.hp=(rock.hp??1)-1;
+  if(rock.hp>0){event(s,'rockHit',{x:rock.x,y:rock.y,hp:rock.hp,maxHp:rock.maxHp??1,...extra});return false;}
+  s.rocks.splice(s.rocks.indexOf(rock),1);return true;
  }
  function punch(s){
   if(s.state!=='playing'||s.finalResult)return false;
   const direction=s.queued||s.direction,target=nextPoint(s,direction);
   const list=s.weapons.some(weapon=>same(weapon,target))?s.weapons:s.rocks,index=list.findIndex(item=>same(item,target));
   if(index<0)return false;
+  if(list===s.rocks){const rock=list[index];if(!hitRock(s,rock,{direction}))return true;event(s,'rockBreak',{...target,direction,rock:true,maxHp:rock.maxHp??1});return true;}
   list.splice(index,1);event(s,'rockBreak',{...target,direction});return true;
  }
  function targetForShot(s){
@@ -58,7 +68,9 @@
   if(s.state!=='playing'||s.finalResult||!target)return false;
   const list=s.weapons.includes(target)?s.weapons:s.rocks,index=list.indexOf(target);
   if(index<0)return false;
-  list.splice(index,1);event(s,'fistShot',{...target,origin:copy(s.body[0])});return true;
+  event(s,'fistShot',{x:target.x,y:target.y,direction:target.direction,origin:copy(s.body[0])});
+  if(list===s.rocks){if(hitRock(s,target,{shot:true}))event(s,'rockBreak',{x:target.x,y:target.y,rock:true,shot:true,maxHp:target.maxHp??1});return true;}
+  list.splice(index,1);return true;
  }
  function advanceWeapons(s,head){
   const a=ARENAS[s.arenaId];
