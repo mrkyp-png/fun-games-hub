@@ -26,7 +26,7 @@
   const INVINCIBLE_CHANCE=.2,INVINCIBLE_SECONDS=10;let invincibleRemaining=0;
   const invincibleCount=document.createElement('div');invincibleCount.className='invincible-countdown ns-invincible-count';invincibleCount.hidden=true;invincibleCount.setAttribute('aria-hidden','true');
   let activeSkills=[],aiRemaining=0,fistFlights=[];
-  const rockNodes=new Map(),strikeDuration=.22,skillButtons=[];
+  const rockNodes=new Map(),strikeDuration=.22,skillButtons=[],FIST_FLIGHT=.42,FIST_ROLLS=2;let shotSide=1;
   let shieldOnAt=null;
   const reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
@@ -154,11 +154,21 @@
    for(const rock of targets){
     if(!rockNodes.has(rock)){
      // V2035 C: 바위 그림은 3D 그림판에서 그림 → 여기서는 남은 횟수 숫자만(공격물은 기존 그대로)
-     const element=document.createElement('span');element.className=rock.direction?'ns-rock is-incoming':'ns-rock-hp';element.setAttribute('aria-hidden','true');
+     // V2038 C: 불덩이 광석 그림도 3D 판에서 → 여기서는 경고 대기 중 날아올 줄의 붉은 점선만
+     const element=document.createElement('span');element.className=rock.direction?'ns-weapon-warn':'ns-rock-hp';element.setAttribute('aria-hidden','true');
      fieldFx.prepend(element);rockNodes.set(rock,element);
     }
     const element=rockNodes.get(rock);
-    if(!rock.direction&&element.textContent!==String(rock.hp??1))element.textContent=String(rock.hp??1);
+    if(rock.direction){
+     element.hidden=!(rock.wait>0);if(element.hidden)continue;
+     const v=C.DIR[rock.direction],end={x:v.x?(v.x>0?arena.width-1:0):rock.x,y:v.y?(v.y>0?arena.height-1:0):rock.y};
+     const [x1,y1]=MG.NeonSnakeRenderer.projectCell(rock.x,rock.y,arena,camera),[x2,y2]=MG.NeonSnakeRenderer.projectCell(end.x,end.y,arena,camera);
+     element.classList.toggle('is-vertical',!!v.y);
+     element.style.left=Math.min(x1,x2)*100+'%';element.style.top=Math.min(y1,y2)*100+'%';
+     element.style.width=Math.abs(x2-x1)*100+'%';element.style.height=Math.abs(y2-y1)*100+'%';
+     continue;
+    }
+    if(element.textContent!==String(rock.hp??1))element.textContent=String(rock.hp??1);
     positionAtCell(element,rock.x,rock.y,arena,camera);
    }
   }
@@ -309,7 +319,7 @@
    keypadStats.score.textContent=keypadStats.combo.textContent='0';
    clearPickupFx();resetAttack();activeSkills=[];aiRemaining=0;updateSkills();
   }
-  function clearPickupFx(){foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el})=>el.remove());fistFlights=[];shieldOnAt=null;}
+  function clearPickupFx(){foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el,trail})=>{el.remove();trail?.remove();});fistFlights=[];shieldOnAt=null;}
   async function claimEntryHeart(){
    if(!MG.PangCannon.rewardedAdAvailable(adProvider))return;
    try{
@@ -428,11 +438,13 @@
      continue;
     }
     if(e.type==='fistShot'){
-     // V2036 C: 타겟팅 = 목표 칸에 하늘에서 빛기둥 + 번쩍
-     effectAt('assets/fx-v1/light-pillar.webp','ns-fx-pillar',e.x,e.y);setTimeout(()=>{if(!closed&&state)impactAt(e.x,e.y);},180);
-     const el=document.createElement('img');
-     el.className='ns-fist-shot';el.alt='';el.src='assets/weapons/kingpunch-stone-idle.webp';
-     fieldFx.append(el);fistFlights.push({el,start:clock,event:e});
+     // V2038 C 사용자: 타겟팅 효과가 초라함·주먹 방향 이상 → 로켓 펀치: 주먹이 목표 쪽으로 머리를 돌려 포물선으로 가속, 뒤에 불꽃 꼬리, 맞는 순간 번쩍·흔들림·타격음(빛기둥은 사용자 요청으로 뺌)
+     // V2038 C 사용자: 펀치 모양(마디 앞·팔찌 뒤, 진짜 3D 돌주먹 Blender 렌더 12장)이 진행 방향 축으로 돌며 날아감, 첫 발 왼쪽·두 번째 발 오른쪽 번갈아
+     const el=document.createElement('span'),trail=document.createElement('img');
+     el.className='ns-fist-shot';el.setAttribute('aria-hidden','true');
+     trail.className='ns-fx ns-fist-trail';trail.alt='';trail.src='assets/fx-v1/fire-trail.webp';
+     shotSide=-shotSide;
+     fieldFx.append(trail,el);fistFlights.push({el,trail,start:clock,event:e,face:C.DIR[state.direction],side:shotSide});
      continue;
     }
     if(e.type==='shieldBlock'){fx('golden');continue;}
@@ -500,11 +512,22 @@
     drawTargets(arena);
     // V2032 C: 실드는 3D 판에서 그림(켜진 뒤 지난 시간만 넘김)
     if(state.shield&&!state.finalResult)shieldOnAt??=clock;else shieldOnAt=null;
-    fistFlights=fistFlights.filter(({el,start,event})=>{
-     const travel=(clock-start)/.24;
-     if(travel>=1){el.remove();if(!reduceMotion?.matches)burstCandy({...event,type:'rockBreak'});fx('collision');return false;}
+    fistFlights=fistFlights.filter(({el,trail,start,event,face,side})=>{
+     const raw=(clock-start)/FIST_FLIGHT;
      const {origin,x,y}=event;
-     positionAtCell(el,origin.x+(x-origin.x)*travel,origin.y+(y-origin.y)*travel,arena,camera);
+     if(raw>=1){
+      el.remove();trail?.remove();
+      impactAt(x,y);stoneFistSound();/* 사용자: 위에서 내리는 빛기둥은 돌주먹과 안 어울림 → 뺌 */
+      if(!reduceMotion?.matches)burstCandy({...event,type:'rockBreak'});Settings.vibrate([22,45,35]);return false;
+     }
+     // V2038 C 사용자: 두더지 정면(바라보는 쪽 반 칸 앞)에서 발사, 목표까지 직선(점점 빨라짐, 가운데에서 1.25배)
+     // 왼쪽 주먹(side -1)은 정면 왼쪽 자리, 오른쪽 주먹(+1)은 오른쪽 자리에서 출발. 화면 기준 '오른쪽' = 바라보는 방향을 시계방향 90°
+     const travel=raw*raw,f=face||{x:0,y:-1},px=-f.y,py=f.x,sx=origin.x+f.x*.5+px*.3*(side||1),sy=origin.y+f.y*.5+py*.3*(side||1);
+     const [ax,ay]=MG.NeonSnakeRenderer.projectCell(sx,sy,arena,camera),[bx,by]=MG.NeonSnakeRenderer.projectCell(x,y,arena,camera);
+     const angle=Math.atan2(by-ay,bx-ax)*180/Math.PI,frame=Math.floor(raw*FIST_ROLLS*12)%12;
+     for(const node of [el,trail]){if(!node)continue;node.style.left=(ax+(bx-ax)*travel)*100+'%';node.style.top=(ay+(by-ay)*travel)*100+'%';}
+     el.style.setProperty('--rot',angle+'deg');el.style.setProperty('--flip',side||1);el.style.setProperty('--s',(1+.25*Math.sin(Math.PI*travel)).toFixed(3));el.style.backgroundPositionX=(frame/11*100)+'%';
+     trail?.style.setProperty('--rot',angle+'deg');trail?.style.setProperty('--len',(.4+.6*Math.min(1,raw*2.5)).toFixed(3));
      return true;
     });
     if(!arrow.hidden){const direction=C.DIR[state.queued||state.direction];positionAtCell(arrow,head.x+direction.x,head.y+direction.y,arena,camera);}

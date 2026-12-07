@@ -181,11 +181,15 @@
 .ns-fx{position:absolute;pointer-events:none;mix-blend-mode:screen;object-fit:contain}
 .ns-fx-impact{width:calc(100% / 7 * 1.6);aspect-ratio:1;transform:translate(-50%,-55%) scale(.3);animation:ns-fx-impact .38s ease-out both}
 @keyframes ns-fx-impact{0%{opacity:1;transform:translate(-50%,-55%) scale(.3)}60%{opacity:1}100%{opacity:0;transform:translate(-50%,-55%) scale(1.35)}}
-.ns-fx-pillar{width:calc(100% / 7 * .8);aspect-ratio:154/512;transform-origin:50% 100%;transform:translate(-50%,-92%) scaleY(0);animation:ns-fx-pillar .55s ease-out both}
-@keyframes ns-fx-pillar{0%{opacity:1;transform:translate(-50%,-92%) scaleY(0)}22%{opacity:1;transform:translate(-50%,-92%) scaleY(1)}100%{opacity:0;transform:translate(-50%,-92%) scaleY(1) scaleX(.4)}}
 .ns-playfield.ns-shake{animation:ns-shake .2s linear}
 @keyframes ns-shake{0%,100%{translate:0 0}20%{translate:-3px 2px}40%{translate:3px -2px}60%{translate:-2px -1px}80%{translate:2px 1px}}
 @media(prefers-reduced-motion:reduce){.ns-playfield.ns-shake{animation:none}}
+/* V2038 C: 불덩이 광석 경고 — 날아올 줄에 붉은 점선(깜빡) */
+.ns-weapon-warn{position:absolute;pointer-events:none;z-index:1;border-top:3px dashed #ff4a3a;filter:drop-shadow(0 0 4px #ff3b2b);animation:ns-weapon-warn .22s steps(2) infinite}
+.ns-weapon-warn.is-vertical{border-top:0;border-left:3px dashed #ff4a3a}
+.ns-weapon-warn[hidden]{display:none}
+@keyframes ns-weapon-warn{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){.ns-weapon-warn{animation:none}}
 /* V2035 C: 광산 바위 남은 횟수 숫자(바위 위), 부서질 때 연기 */
 .ns-rock-hp{
   position:absolute;pointer-events:none;transform:translate(-50%,-50%);margin-top:calc(-100% / 7 * .52);
@@ -207,11 +211,14 @@
   background:radial-gradient(circle at 36% 27%,#fff1b3,#ee721d 40%,#9d214a 72%,#481942);
   clip-path:polygon(0 52%,21% 19%,52% 0,88% 14%,100% 54%,82% 82%,44% 100%,13% 84%);
 }
+/* V2038 C: 로켓 펀치 — 진짜 돌주먹 Blender 렌더 12장(마디가 오른쪽) 한 줄 그림을 넘기며 진행 방향 축으로 회전,
+   날아가는 방향으로 돌림(--rot), 왼쪽 주먹은 위아래 뒤집기(--flip -1), 가운데에서 커짐(--s), 뒤에 불꽃 꼬리. 게임 돌주먹처럼 푸른 빛 */
 .ns-fist-shot{
-  position:absolute;pointer-events:none;transform:translate(-50%,-50%);
-  width:calc(100% / 7);aspect-ratio:1;
+  position:absolute;pointer-events:none;z-index:3;transform:translate(-50%,-50%) rotate(var(--rot,0deg)) scale(var(--s,1)) scaleY(var(--flip,1));
+  width:calc(100% / 7);aspect-ratio:1;background:url('assets/neon-snake-fist-roll-v1/strip.webp') 0 0/1200% 100% no-repeat;
+  filter:sepia(1) saturate(3.2) hue-rotate(175deg) drop-shadow(0 0 6px #4fbfff) drop-shadow(0 0 2px #fff);
 }
-.ns-fist-shot{object-fit:contain;filter:sepia(1) saturate(3.2) hue-rotate(175deg) drop-shadow(0 0 4px #4fbfff)}
+.ns-fist-trail{z-index:2;width:calc(100% / 7 * 2.4);aspect-ratio:1024/196;transform-origin:100% 50%;transform:translate(-100%,-50%) rotate(var(--rot,0deg)) scaleX(var(--len,1))}
 /* V2032 C: 실드는 3D 판(neon-snake-renderer.js drawShield)에서 그림 — 카메라 쪽 두더지가 실드 앞에 보이게 */
 .ns-skill-slot img{width:100%;height:100%;object-fit:contain}
 .ns-skill-count{position:absolute;right:12%;bottom:9%;z-index:2;color:#fff;font-size:clamp(10px,3.5vmin,16px);text-shadow:0 1px 3px #000}

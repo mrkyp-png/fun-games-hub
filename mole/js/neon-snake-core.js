@@ -2,6 +2,7 @@
 (function(root){'use strict';
  // V2035 C 사용자: 광산 바위 부수는 횟수(라운드 2~8 = 1,1,2,3,3,4,5)
  const ROCK_HP=[0,1,1,2,3,3,4,5];
+ const WEAPONS_ON=true;
  const ARENAS=Object.freeze(Array.from({length:8},(_,id)=>{
   const width=15+id,height=width,total=width*height;
   return Object.freeze({id,width,height,visibleColumns:7,visibleRows:7,total,stepMs:500-id*30,candyGoal:20+id*5});
@@ -74,18 +75,23 @@
  }
  function advanceWeapons(s,head){
   const a=ARENAS[s.arenaId];
-  if(s.targetsEnabled&&s.arenaId>=2&&!s.perfectChallenge&&++s.weaponTicks%20===0){
+  // V2038 C 사용자: 주황 공격물 삭제 → 불덩이 광석으로 교체 완료 후 다시 켬(WEAPONS_ON)
+  if(WEAPONS_ON&&s.targetsEnabled&&s.arenaId>=2&&!s.perfectChallenge&&++s.weaponTicks%20===0){
    const direction=opposite[s.direction],v=DIR[direction];
    const x=v.x?(v.x>0?0:a.width-1):head.x,y=v.y?(v.y>0?0:a.height-1):head.y;
-   if(Math.abs(x-head.x)+Math.abs(y-head.y)>3)s.weapons.push({x,y,direction});
+   // V2038 C: 불덩이 광석 — 나타나서 약 0.6초 가장자리에서 경고(wait) 후 직선으로 날아옴
+   if(Math.abs(x-head.x)+Math.abs(y-head.y)>3)s.weapons.push({x,y,direction,wait:Math.max(2,Math.round(600/a.stepMs))});
   }
   let hit=false;
   s.weapons=s.weapons.filter(weapon=>{
    const v=DIR[weapon.direction],next={x:weapon.x+v.x,y:weapon.y+v.y};
-   if(same(weapon,head)||same(next,head)){
+   const waiting=weapon.wait>0;
+   if(waiting)weapon.wait--;
+   if(same(weapon,head)||!waiting&&same(next,head)){
     if(s.shield){s.shield=false;event(s,'shieldBlock',head);}else if(s.invincible)event(s,'invincibleBlock',head);else hit=true;
     return false;
    }
+   if(waiting)return true;
    weapon.x=next.x;weapon.y=next.y;
    return valid(weapon,a);
   });
