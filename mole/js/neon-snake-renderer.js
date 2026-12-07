@@ -425,7 +425,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
   }
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const floor=mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(18)});data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
-  const looksByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera');
+  const looksByRun=new WeakMap(),styleByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera');
   const fieldRatio=gl.getUniformLocation(program,'fieldRatio'),widthRatio=gl.getUniformLocation(program,'widthRatio'),objectScale=gl.getUniformLocation(program,'objectScale'),mapEdge=gl.getUniformLocation(program,'mapEdge');
   function draw(m,items){if(!items.length)return;const count=items.length*stride;instances.fill(0,0,count);for(let i=0;i<items.length;i++)instances.set(items[i],i*stride);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances.subarray(0,count));gl.bindVertexArray(m.vao);if(m.index)gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,items.length);else gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,items.length);drawCalls++;triangles+=m.count/3*items.length;}
   function render(s,time,fx={}){if(disposed)return;const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,2);
@@ -459,17 +459,27 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    let frontHead;
    const looks=arena.id===0?(looksByRun.get(s)||[]):null;
    if(looks)looksByRun.set(s,looks);
+   // V2042 C: 뒤 두더지가 빠지면 뒤쪽이 앞으로 붙어도 각자 모습 유지 — 칸 번호 대신 두더지마다 모양 번호를 기억
+   const styleOf=styleByRun.get(s)||[];styleByRun.set(s,styleOf);
    const progress=fx.progress??1,turn=Math.min(1,progress*2.5);
    const joinProgress=fx.tailJoin?Math.min(1,Math.max(0,(time-fx.tailJoin.start)/.26)):1;
    const joinBounce=joinProgress<1?Math.sin(Math.PI*joinProgress)*.14:0;
+   // V2042 C 사용자: 자기 몸에 막히면 한 칸 폴짝 — 뒤쪽 두더지와 같은 칸에 겹친 두더지(넘는 중)는 공중에. 도착 걸음엔 올라가고, 떠나는 걸음엔 내려옴,
+   // 2칸 뛰는 걸음(선두가 넘는 순간)은 포물선. 몸이 다 지나가면 겹침이 없어져 그냥 걸음
+   const lastIndex=list=>{const m=new Map();list?.forEach((p,j)=>m.set(p.x+','+p.y,j));return m;};
+   const crossNow=lastIndex(s.body),crossBefore=lastIndex(fx.previousBody);
+   const JUMP=.55,aloft=(map,p,i)=>p&&(map.get(p.x+','+p.y)??-1)>i;
    for(let i=0;i<s.body.length;i++){
     const point=s.body[i],previous=fx.previousBody?.[i]||point;
+    const onNow=aloft(crossNow,point,i),onBefore=fx.previousBody&&aloft(crossBefore,previous,i),leap=Math.abs(point.x-previous.x)+Math.abs(point.y-previous.y)>1;
+    const jump=JUMP*(leap&&!onNow?Math.sin(Math.PI*progress):onNow&&onBefore?1:onNow?Math.sin(Math.PI/2*progress):onBefore?Math.cos(Math.PI/2*progress):0);
     const x=previous.x+(point.x-previous.x)*progress,z=previous.y+(point.y-previous.y)*progress;
     if(x<left-1||x>right||z<top-1||z>bottom+1)continue;
     const facing=angle[s.facing[i]],oldFacing=angle[fx.previousFacing?.[i]]??facing;
     const difference=facing-oldFacing;
     const heading=i===0&&fx.punch?.direction?angle[fx.punch.direction]:oldFacing+Math.atan2(Math.sin(difference),Math.cos(difference))*turn;
-    const style=i===0?leader:followers[(i-1)%followers.length];
+    if(i>0)styleOf[i]??=i-1;
+    const style=i===0?leader:followers[styleOf[i]%followers.length];
     const phase=(time/style.walkDuration+(i%4)*.25)%1;
     let pose=fx.walking?style.walk[Math.floor(phase*style.walk.length)]:style.idle;
     if(happy)pose=style.happy;
@@ -477,7 +487,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     else if(i===0&&eating&&progress>=.8)pose=eatPose;
     const bounce=happy?Math.sin(time*9+i*.4)*.035:i===fx.tailJoin?.index?joinBounce:0;
     const size=i===0?characterScale:characterScale*.91;
-    const instance=[x-centerX,z-centerZ,heading,size,.004+bounce];
+    const instance=[x-centerX,z-centerZ,heading,size,.004+bounce+jump];
     if(looks&&i>0){
      looks[i]??=[...hairColors[Math.floor(Math.random()*hairColors.length)],...clothingColors[Math.floor(Math.random()*clothingColors.length)]];
      instance.push(...looks[i]);
@@ -575,7 +585,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    drawRocks(s,time,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);  }
   function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);gl.deleteProgram(ringProgram);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
-  function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,hitRock:(x,y,time)=>rockShakes.set(x+','+y,time),breakRock:(x,y,time)=>{rockShakes.delete(x+','+y);rockDebris.push({x,y,start:time});},stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
+  function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,hitRock:(x,y,time)=>rockShakes.set(x+','+y,time),breakRock:(x,y,time)=>{rockShakes.delete(x+','+y);rockDebris.push({x,y,start:time});},dropFollower:(s,index)=>{looksByRun.get(s)?.splice(index,1);styleByRun.get(s)?.splice(index,1);},stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
   }catch(e){fists?.bitmap.close();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(program)gl.deleteProgram(program);throw e;}
  }
  MG.NeonSnakeRenderer={create,projectCell,viewport,cameraFor,followCamera,rewardIcons};

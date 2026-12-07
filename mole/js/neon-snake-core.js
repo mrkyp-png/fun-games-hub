@@ -54,7 +54,8 @@
  }
  function punch(s){
   if(s.state!=='playing'||s.finalResult)return false;
-  const direction=s.queued||s.direction,target=nextPoint(s,direction);
+  // V2042 C 사용자: 정면 한 칸 앞만 — 미리 눌러 둔 방향(queued)이 아니라 지금 바라보는 쪽
+  const direction=s.direction,target=nextPoint(s,direction);
   // V2039 C: 정면에서 다가오는 불덩이는 서로 한 칸씩 움직여 거리가 2칸씩 줄어듦 → 바로 앞 칸만 치면 엇갈려 못 맞힘. 2칸 앞에서 다가오는 것도 침
   // V2040 C 사용자: 멀리서 치면 사라지는 게 이상 → 바로 앞 칸만(마주 오다 엇갈리는 경우는 advanceWeapons 의 '막기'가 코앞에서 부숨)
   const coming=s.weapons.find(w=>same(w,target));
@@ -95,9 +96,16 @@
    // V2039 C 사용자: 폭탄이 몸을 지나가도 안 죽고 떨어진 곳에서 죽음 → 선두뿐 아니라 몸 어느 칸이든 실제로 닿은 칸에서 맞음(그 칸에서 펑)
    // V2040 C 사용자: 맞으면 끝나는 건 앞칸(선두) 두더지만 — 뒤따르는 몸통에 닿으면 그 자리에서 터지기만 함
    const spot=same(weapon,head)?weapon:!waiting&&same(next,head)?next:null;
-   if(!spot){const tail=body.find(c=>same(c,weapon)||!waiting&&same(c,next));if(tail){event(s,'weaponBlocked',{x:tail.x,y:tail.y});return false;}}
+   // V2042 C 사용자: 뒤 두더지가 불덩이에 맞으면 그 두더지만 없어지고 뒤쪽이 앞으로 붙음(칸 자리는 꼬리 한 칸이 줄고, 모습은 그리기에서 한 칸씩 당김). 실드·무적이면 막음
+   if(!spot){const tail=body.find(c=>same(c,weapon)||!waiting&&same(c,next));if(tail){
+    const index=s.body.indexOf(tail);
+    // 사용자: 실드는 선두 두더지만 지킴(뒤 두더지는 실드가 있어도 맞음). 무적은 몸 전체
+    if(s.invincible)event(s,'invincibleBlock',tail);
+    else if(index>0){s.body.pop();s.facing.pop();event(s,'tailHit',{index,x:tail.x,y:tail.y});}
+    return false;}}
    // V2040 C 사용자: 앞에서 마주 오는 공격물은 타격 중(s.guarding: 버튼 누름·회전·AI)이면 두더지 코앞에서 부서짐
-   if(spot&&s.guarding&&weapon.direction===opposite[s.direction]&&(same(spot,head)||same(next,head))){event(s,'rockBreak',{x:spot.x,y:spot.y,direction:s.direction});return false;}
+   // V2042 C 사용자: 멀리 있는 게 맞음 → 2칸 앞에서 엇갈리는 건 못 막음, 이미 바로 앞 칸에 들어온 것만
+   if(spot===weapon&&s.guarding&&weapon.direction===opposite[s.direction]&&same(spot,head)){event(s,'rockBreak',{x:spot.x,y:spot.y,direction:s.direction});return false;}
    if(spot){
     event(s,'weaponHit',{x:spot.x,y:spot.y});
     if(s.shield){s.shield=false;event(s,'shieldBlock',head);}else if(s.invincible)event(s,'invincibleBlock',head);else hit=true;
@@ -186,6 +194,26 @@
     event(s,'wallBump',{x:s.body[0].x,y:s.body[0].y,lost:!!lost,tail:lost});
    }
    return false;
+  }
+  // V2042 C 사용자: 자기 몸에 막혀 갈 수 없을 때 그 몸 한 칸을 폴짝 뛰어넘음(이번 걸음에 2칸: 몸 칸에 겹쳐 지나 바로 다음 칸에 착지).
+  // 뒤따르는 두더지도 그 칸을 지날 때 차례로 넘음(겹친 칸 = 그리기에서 공중). 착지 칸이 맵 밖·돌·남는 몸이면 못 넘고 원래대로 끝
+  if(colliders.some(p=>same(p,next))){
+   const v=DIR[s.direction],over={x:next.x+v.x,y:next.y+v.y},kept=s.body.slice(0,Math.max(0,s.body.length-2));
+   if(valid(over,a)&&!kept.some(p=>same(p,over))&&!s.rocks.some(r=>same(r,over))){
+    if(advanceWeapons(s,over)){finish(s,s.perfectChallenge?'stageClear':'gameOver');s.state='collisionAnimation';return false;}
+    const landIndex=s.foods.findIndex(p=>same(p,over)),land=s.foods[landIndex],landGain=land?(land.kind==='golden'?3:1):0,oldFacing=s.facing.slice();
+    s.body.unshift(over,next);s.body.pop();s.body.pop();
+    s.facing=[s.direction,s.direction,...oldFacing].slice(0,s.body.length);
+    s.wallBumped=false;s.tick++;event(s,'selfJump',{x:over.x,y:over.y});
+    if(land){
+     const points=land.kind==='golden'?50:10,prize=s.arenaId===0?(land.kind==='golden'?goldenPrize(random):'coin'):null;
+     if(prize)s.loot[prize]++;
+     s.combo++;s.score+=points;s.collected++;s.foods.splice(landIndex,1);event(s,'eat',{kind:land.kind,points,prize,x:over.x,y:over.y});
+     s.pendingGrowth=Math.min(a.total-s.body.length,s.pendingGrowth+landGain);
+    }
+    if(s.collected>=a.candyGoal&&!s.choiceShown){s.choiceShown=true;s.state='clearChoice';event(s,'clearChoice');}
+    if(s.state==='playing')spawnChallengeCandy(s,random);event(s,'tick');return true;
+   }
   }
   if(colliders.some(p=>same(p,next))||advanceWeapons(s,blocked?s.body[0]:next)){
    finish(s,s.perfectChallenge?'stageClear':'gameOver');

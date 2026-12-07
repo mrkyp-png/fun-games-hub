@@ -460,6 +460,7 @@
     if(e.type==='shieldBlock'){fx('golden');continue;}
     if(e.type==='invincibleBlock'){fx('golden');continue;}
     // V2039 C 사용자: 맞은 칸·돌에 막힌 칸에서 바로 번쩍
+    if(e.type==='tailHit'){impactAt(e.x,e.y);stoneFistSound();Settings.vibrate([20,40,20]);continue;}
     if(e.type==='weaponHit'||e.type==='weaponBlocked'){impactAt(e.x,e.y);if(e.type==='weaponBlocked')stoneFistSound();continue;}
     // V2039 C 사용자(C안): 벽에 부딪히면 멈추고 꼬리 1마리 잃음 → 쿵(번쩍·흔들림·진동·소리)
     if(e.type==='wallBump'){fx('collision');impactAt(e.x,e.y);if(e.lost)notify(t('벽에 부딪혀 꼬리 1마리를 잃었어요','Hit the wall: lost one tail mole'),1.2);continue;}
@@ -486,14 +487,16 @@
   }
   function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;
    // V2036 C 사용자: 치다가 막힘(탭 0.94초에 4번만 침) → 탭으로 치던 바위가 바로 앞에 남아 있으면 부서질 때까지 계속 돌며 침
-   if(releaseAt!==null&&clock>=releaseAt&&state?.state==='playing'){const v=C.DIR[state.queued||state.direction],h=state.body[0];if(state.rocks.some(r=>r.x===h.x+v.x&&r.y===h.y+v.y))releaseAt=clock+strikeDuration;}
+   if(releaseAt!==null&&clock>=releaseAt&&state?.state==='playing'){const v=C.DIR[state.direction],h=state.body[0];if(state.rocks.some(r=>r.x===h.x+v.x&&r.y===h.y+v.y))releaseAt=clock+strikeDuration;}
    if(releaseAt!==null&&clock>=releaseAt){releaseAt=null;hitPointer=null;hitButton.classList.remove('is-attacking');}
    if(state?.state==='countdown'){countdown+=dt;if(countdown<countEnd)showCount();else{hide();C.go(state);renderedState='playing';updatePlayUi();syncMusic();}}
    else if(state?.state==='playing'){
     if(state.invincible){invincibleRemaining=Math.max(0,invincibleRemaining-dt);if(!invincibleRemaining)state.invincible=false;}
     const previousAi=aiRemaining;aiRemaining=Math.max(0,aiRemaining-dt);
     if(Math.ceil(previousAi)!==Math.ceil(aiRemaining))updateSkills();
-    if((hitPointer!==null||aiRemaining>0)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
+    // V2042 C 사용자: 멀리 있는 게 맞음 → 그림의 선두는 규칙 위치보다 한 칸 뒤에서 걸어오는 중이라, 칸에 거의 닿았을 때(80%)만 침(화면에서도 바로 앞)
+    const arrived=!motion||motion.elapsed>=motion.duration*.8;
+    if(arrived&&(hitPointer!==null||aiRemaining>0)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
     accum+=dt;
     if(motion)motion.elapsed+=dt;
     const step=C.ARENAS[state.arenaId].stepMs/1000;
@@ -503,9 +506,14 @@
      if(aiRemaining>0&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
      state.guarding=hitPointer!==null||releaseAt!==null||aiRemaining>0;
      const previousBody=state.body.slice(),previousFacing=state.facing;
-     if(C.tick(state)){
-      motion={previousBody,previousFacing,elapsed:accum,duration:step};
-      if(state.body.length>previousBody.length&&!reduceMotion?.matches)tailJoin={index:state.body.length-1,start:clock-accum};
+     const moved=C.tick(state);
+     // V2042 C 사용자: 불덩이에 맞은 뒤 두더지는 없어지고 뒤쪽이 앞으로 붙음 → 그 번호를 빼고 이어 그려 뒤쪽이 한 칸씩 당겨 오게
+     const lost=state.events.find(e=>e.type==='tailHit'&&e.serial>seenEvent);
+     if(moved||lost){
+      const fromBody=previousBody.slice(),fromFacing=previousFacing.slice();
+      if(lost){fromBody.splice(lost.index,1);fromFacing.splice(lost.index,1);renderer?.dropFollower?.(state,lost.index);}
+      motion={previousBody:fromBody,previousFacing:fromFacing,elapsed:accum,duration:step};
+      if(moved&&state.body.length>previousBody.length&&!reduceMotion?.matches)tailJoin={index:state.body.length-1,start:clock-accum};
      }
      events();transition();
     }
