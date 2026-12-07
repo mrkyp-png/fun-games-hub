@@ -17,7 +17,8 @@
   let motion=null,camera=null,heartBase=0,candyPulse=null,tailJoin=null;
   let hitButton,hitPointer=null,spinStart=0,strike=null,attackSide=0;
   // V2019 C: 짧게 탭해도 최소 0.4초는 누른 것과 같게(회전+타격 판정)
-  const TAP_SPIN=.4;let releaseAt=null;
+  // V2025 C 사용자: 한 번 누르면 팔 3바퀴(회전 속도 20rad/s → 6π/20 ≈ 0.94초)
+  const TAP_SPIN=3*2*Math.PI/20;let releaseAt=null;
   // V2020 C: 돌주먹(킹판취) 구매 시에만 착용·타격·스킬, 미구매면 일반 광장 두더지(타격·스킬 꺼짐)
   const hasFists=!!MG.ItemInventory?.owns('weapon','alipunch');
   let activeSkills=[],aiRemaining=0,fistFlights=[];
@@ -233,11 +234,12 @@
    dialog.textContent=step===3?'GO!':String(3-step);
    void dialog.offsetWidth;dialog.classList.add('pop');
   }
-  function start(id,previousCombo=0){
+  // V2024 C: 라운드 클리어 후 '다음 라운드'는 하트 없이 진출(advance=true), 처음·다시하기·라운드 선택은 하트 1개
+  function start(id,previousCombo=0,advance=false){
    if(!ready)return;
    const next=S.start(id),needsTutorial=!S.load().tutorial,hearts=MG.Economy.getHearts();
    C.placeTargets(next);
-   if(!hearts||!MG.Economy.spendHeart()){
+   if(!advance&&(!hearts||!MG.Economy.spendHeart())){
     resetMenu();
     show(t('하트가 없어요','No hearts left'),t('하트가 충전되면 게임을 시작할 수 있어요.','You can start once a heart refills.'),[
      [t('뒤로','Back'),entryMenu],[t('광장 복귀','Back to plaza'),close]
@@ -246,7 +248,7 @@
    }
    hideResult();defeatBgm.pause();defeatBgm.currentTime=0;
    next.combo=previousCombo;
-   state=next;heartBase=hearts-1;minimap.hidden=!miniContext;motion=null;camera=null;tailJoin=null;
+   state=next;heartBase=advance?hearts:hearts-1;minimap.hidden=!miniContext;motion=null;camera=null;tailJoin=null;
    activeSkills=hasFists&&MG.Skills?.loadoutFor('alipunch').activeSkills||[];aiRemaining=0;
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
    clearPickupFx();resetAttack();attackSide=0;notice.textContent='';
@@ -309,7 +311,7 @@
   function finishGoal(destination){
    if(state.state==='clearChoice')C.choose(state,false);
    try{settleResult();}catch(e){error(e,()=>finishGoal(destination));return;}
-   if(destination==='next')start(state.arenaId+1,state.combo);else close();
+   if(destination==='next')start(state.arenaId+1,state.combo,true);else close();
   }
   function choice(){
    renderedState='clearChoice';
@@ -346,7 +348,7 @@
    const id=state.arenaId,win=state.finalResult!=='gameOver';
    const title=state.finalResult==='perfectClear'?t('완벽 클리어','PERFECT CLEAR'):win?t('성공','SUCCESS'):t('실패','FAIL');
    const next=win&&settled.records.arenas[id+1]?.unlocked;
-   const buttons=[[next?t('다음 라운드','Next round'):t('다시하기','Retry'),()=>start(next?id+1:id,next?state.combo:0)],[t('광장 복귀','Back to plaza'),close]];
+   const buttons=[[next?t('다음 라운드','Next round'):t('다시하기','Retry'),()=>start(next?id+1:id,next?state.combo:0,!!next)],[t('광장 복귀','Back to plaza'),close]];
    if(state.perfectChallenge)showRecordResult(buttons);
    else showSharedResult({title,score:C.finalScore(state),coins:settled.coins,win,buttons});
    if(settled.unlocked>=0)fx('unlock');

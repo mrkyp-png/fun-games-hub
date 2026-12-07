@@ -153,6 +153,11 @@
   for(let i=0;i<entry.hat.length;i+=2){const start=entry.hat[i],end=start+entry.hat[i+1];weight.fill(1,start,end);for(let v=start;v<end;v++){for(let k=0;k<3;k++)center[k]+=mesh.positions[v*3+k];count++;}}
   const h=entry.hair;
   mesh.hatWeight=weight;mesh.hatCenter=center.map(x=>x/Math.max(1,count));
+  // 모히칸이 모자를 뚫어 보이지 않게: 모자 반지름·반높이, 모히칸 꼭대기 높이
+  let hatRadius=0,hatHalf=0,hairTop=-Infinity;
+  for(let i=0;i<entry.hat.length;i+=2)for(let v=entry.hat[i];v<entry.hat[i]+entry.hat[i+1];v++){hatRadius=Math.max(hatRadius,Math.abs(mesh.positions[v*3]-mesh.hatCenter[0]));hatHalf=Math.max(hatHalf,Math.abs(mesh.positions[v*3+1]-mesh.hatCenter[1]));}
+  for(let i=1;i<entry.hair.positions.length;i+=3)hairTop=Math.max(hairTop,entry.hair.positions[i]/8192);
+  Object.assign(mesh,{hatRadius,hatHalf,hairTop});
   mesh.hair={positions:Float32Array.from(h.positions,x=>x/8192),normals:Float32Array.from(h.normals,x=>x/127),colors:Float32Array.from(h.colors,x=>x/255),indices:Uint16Array.from(h.indices)};
   return mesh;
  }
@@ -242,7 +247,7 @@ void main(){
    for(const [location,width,offset] of [[3,4,0],[4,1,4],[5,3,5],[6,3,8]]){
     gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,stride*4,offset*4);gl.vertexAttribDivisor(location,1);
    }
-   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists,pivots:d.pivots,hatCenter:d.hatCenter,hair:d.hair?mesh(d.hair):null};}
+   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists,pivots:d.pivots,hatCenter:d.hatCenter,hatRadius:d.hatRadius,hatHalf:d.hatHalf,hairTop:d.hairTop,hair:d.hair?mesh(d.hair):null};}
   const [leader,...followers]=data.cast.map(actor=>({walkDuration:actor.walkDuration,walk:actor.walk.map(mesh),idle:mesh(actor.idle),happy:mesh(actor.happy)}));
   const stoneUniform=gl.getUniformLocation(program,'stone'),wristUniform=gl.getUniformLocation(program,'wrist');
   const fistSide=gl.getUniformLocation(program,'fistSide');
@@ -257,6 +262,9 @@ void main(){
   const ghostUniform=gl.getUniformLocation(program,'ghost'),GHOSTS=4,GHOST_STEP=.45;
   // V2022 C: 선두 밀짚모자가 15~25초마다 바람에 날려 2.6초간 빙글 날아갔다 돌아옴(그동안 모히칸 보임, 리듬팡 비치와 같은 움직임)
   const hatMoveUniform=gl.getUniformLocation(program,'hatMove'),IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),HAT_FLY=2.6,hatGap=()=>15+Math.random()*10;
+  // V2023 C: 모히칸(꼭대기 1.15)이 모자보다 높아 0.6으로는 못 벗어남 → 1.0 위·0.3 옆, 모자 챙 가장 낮은 곳이 모히칸 위일 때만 모히칸 그림
+  const HAT_LIFT=1,HAT_SIDE=.3;
+  function hatClear(pose,f){const k=Math.sin(Math.PI*f),a=2.4*k;return pose.hatCenter[1]+HAT_LIFT*k-pose.hatRadius*Math.abs(Math.sin(a))-pose.hatHalf*Math.abs(Math.cos(a))>pose.hairTop+.02;}
   let hatNext=null,hatPrev=0;
   function hatFlight(time){
    if(reduceMotion?.matches)return 0;
@@ -268,7 +276,7 @@ void main(){
    return f;
   }
   function hatMatrix([cx,cy,cz],f){
-   const k=Math.sin(Math.PI*f),a=-2.4*k,c=Math.cos(a),s=Math.sin(a),dx=.18*k,dy=.6*k;
+   const k=Math.sin(Math.PI*f),a=-2.4*k,c=Math.cos(a),s=Math.sin(a),dx=HAT_SIDE*k,dy=HAT_LIFT*k;
    return new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,cx+dx-(c*cx-s*cy),cy+dy-(s*cx+c*cy),0,1]);
   }
   const fistMesh=fists?mesh(fists.mesh):null;
@@ -370,7 +378,7 @@ void main(){
     const hatFly=pose.hatCenter?hatFlight(time):0;
     gl.uniformMatrix4fv(hatMoveUniform,false,hatFly>0?hatMatrix(pose.hatCenter,hatFly):IDENTITY);
     draw(pose,[instance]);
-    if(hatFly>0&&pose.hair&&Math.sin(Math.PI*hatFly)>.35)draw(pose.hair,[instance]);
+    if(hatFly>0&&pose.hair&&hatClear(pose,hatFly))draw(pose.hair,[instance]);
     if(fistMesh&&pose.wrists){
      gl.uniform1i(stoneUniform,true);
      gl.uniform1f(stoneTime,reduceMotion?.matches?0:time);

@@ -123,20 +123,20 @@
 }
 .ns-nine-pad [data-direction]{--cap-top:#285d68;--ns-key-rim:#69e8df;--ns-key-ink:#ccfff5}
 .ns-nine-pad [data-action=hit]{--cap-top:#814728;--ns-key-rim:#ffad6f;--ns-key-ink:#fff0da}
-.ns-nine-pad [data-action^=skill-]{--cap-top:#503574;--ns-key-rim:#c69cf9;--ns-key-ink:#f5e9ff}
 .ns-nine-pad .lane-cap-well{background:var(--ns-key-rim)}
 .ns-nine-pad .lane-button:is([data-direction],[data-action]) .lane-cap-well{
   box-shadow:0 0 6px color-mix(in srgb,var(--ns-key-rim) 48%,transparent);
 }
 .ns-nine-pad .lane-button::before,.ns-nine-pad .lane-sub{display:none}
 .ns-nine-pad .lane-button:disabled{opacity:1}
-.ns-nine-pad .lane-button[data-action^=skill-],
-.ns-nine-pad .lane-button[data-stat] > :is(.lane-cell-surface,.lane-cap-well){opacity:.5}
-.ns-nine-pad [data-action^=skill-] .lane-cap-well{visibility:hidden}
+/* V2026 C 사용자: 아래 좌우 = 두더지팡 스킬 장착 버튼(둥근 버튼 + 가운데 빈 원/스킬 아이콘), 색은 위 SCORE·COMBO 와 같음 */
+.ns-nine-pad .lane-button:is([data-stat],[data-action^=skill-]) > :is(.lane-cell-surface,.lane-cap-well){opacity:.5}
 .ns-nine-pad .ns-skill-slot{
-  position:relative;width:64%;z-index:1;
-  background:radial-gradient(circle at 38% 30%,#fff 0%,#cfe6ff 14%,#5aa8ff 42%,#1a5fd0 72%,#0b3a8c 100%);
-  box-shadow:inset 0 -5px 8px #0019508c,inset 0 4px 6px #ffffff8c,0 4px 0 #0a2f73,0 6px 8px #0006;
+  position:absolute;left:50%;top:50%;width:62%;height:auto;aspect-ratio:1;z-index:1;transform:translate(-50%,-50%);
+  display:block;border-radius:50%;background:none;box-shadow:none;
+}
+.ns-nine-pad .ns-skill-slot.lane-item--empty{
+  background:#0000002e;box-shadow:inset 0 3px 7px #00000073,inset 0 0 0 2px #ffffff2e;
 }
 .ns-nine-pad [data-action=hit].is-attacking .lane-cap-well{box-shadow:0 0 10px #ffad6f}
 .ns-nine-pad .lane-num{
