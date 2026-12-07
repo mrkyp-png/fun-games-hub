@@ -2,8 +2,6 @@
 (function(root){'use strict';const MG=root.MoleGame;
  const angle={up:Math.PI,right:Math.PI/2,down:0,left:-Math.PI/2};
  const groundDepth=.72,viewHeight=Math.sqrt(1-groundDepth**2),characterScale=.74*1.5;
- // V2032 C: 실드 가로 = 칸의 92%(숨쉬기 4% 포함 칸 안), 높이 = 모자까지 1.95칸
- const SHIELD_WIDTH=.92,SHIELD_HEIGHT=1.95;
  const rewardIcons={coin:'assets/shop-ui-v1452/coin-option-06-bright20.png',heart:'assets/home2/ic-heart.png',ticket:'assets/ui-approved-v1476/ticket-single.webp'};
  const candyPalettes=[
   [[.66,.055,.19],[.96,.15,.34],[1,.34,.53]],
@@ -185,8 +183,6 @@
   return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
  }
  async function create(canvas,onLost,signal,options={}){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false,stoneTexture=null;const buffers=[],vaos=[],shaders=[];
-  // V2032 C: 실드 그림(GPT 육각 돔)을 3D 판 안에서 그려 앞에 있는 두더지가 실드 앞에 보이게
-  const shieldReady=options.fists===false?Promise.resolve(null):fetch('assets/neon-snake-shield-v1.webp',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake shield '+r.status);return r.blob();}).then(b=>root.createImageBitmap(b)).catch(error=>{if(!signal?.aborted)console.warn('Snake shield',error);return null;});
   const fistsReady=(options.fists===false?Promise.resolve(null):stoneFists(signal)).catch(error=>{if(!signal?.aborted)console.warn('Snake stone fist preparation',error);return null;});
   let data,fists;
   try{[data,fists]=await Promise.all([geometry(signal,fistsReady),fistsReady,prepareRewardIcons(signal)]);}
@@ -195,16 +191,17 @@
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
 precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;layout(location=9)in float armWeight;layout(location=10)in float hatWeight;uniform mat4 hatMove;
-uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;out vec3 N,C,stoneLocal;out vec2 local,stoneUV;flat out vec2 cellCenter;
+uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;uniform bool hull;uniform float hullWidth;out vec3 N,C,stoneLocal;out vec2 local,stoneUV;flat out vec2 cellCenter;
 void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;if(hatWeight>.5){point=(hatMove*vec4(point,1.)).xyz;n=mat3(hatMove)*n;}
 float arm=stone?fistSide:armWeight;
 if(abs(arm)>.001){vec4 attack=arm<0.?leftAttack:rightAttack;vec2 shoulder=arm<0.?leftShoulder:rightShoulder;vec3 reach=arm<0.?leftReach:rightReach;mat2 turn=mat2(attack.x,attack.y,-attack.y,attack.x);float blend=abs(arm)*attack.w;
 point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach.xy)+vec2(0.,attack.z),blend);point.x+=reach.z*(.5-.5*attack.x)*blend;n.yz=mix(n.yz,turn*n.yz,blend);}
-vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;stoneLocal=p;
+if(hull){float L=length(n.xz);if(L>1e-4)point.xz+=n.xz/L*hullWidth;}vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;stoneLocal=p;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
-local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV;flat in vec2 cellCenter;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden;out vec4 frag;
+local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04+(hull?.012:0.),1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV;flat in vec2 cellCenter;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform bool hull;out vec4 frag;
 void main(){
+ if(hull){frag=vec4(.45,.92,1.,hullAlpha);return;}
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.48;frag=vec4(.035,.04,.08,a);return;}
  if(neonTiles){
   float rim=max(abs(local.x),abs(local.y));
@@ -261,6 +258,7 @@ void main(){
   const ghostUniform=gl.getUniformLocation(program,'ghost'),GHOSTS=8,GHOST_STEP=.25,SPIN_SPEED=60;/* V2027 C: 3배 속도에서 한 화면당 약 1rad씩 돌아 끊겨 보이지 않게 잔상 8개·간격 .25rad(약 2rad 원호) */
   // V2027 C 사용자: 모자 벗겨지면 대머리로 보임 → 날려 보내지 않고 15~25초마다 0.6초간 위로 살짝 통 튀었다 얹힘(모히칸 안 보임)
   const goldenUniform=gl.getUniformLocation(program,'golden');
+  const hullUniform=gl.getUniformLocation(program,'hull'),hullWidthUniform=gl.getUniformLocation(program,'hullWidth'),hullAlphaUniform=gl.getUniformLocation(program,'hullAlpha'),HULL_CULL=gl.FRONT;
   const hatMoveUniform=gl.getUniformLocation(program,'hatMove'),IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),HAT_FLY=.6,hatGap=()=>15+Math.random()*10;
   const HAT_LIFT=.12,HAT_SIDE=0,HAT_TILT=.2;
   let hatNext=null,hatPrev=0;
@@ -284,27 +282,6 @@ void main(){
    gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
    fists.bitmap.close();fists=null;
   }
-  // V2032 C 사용자: 실드 = 선두 칸 앞쪽에 세운 판(깊이 계산 → 카메라 쪽 두더지가 앞에), 위 뚜껑·가운데 벽·아래 테두리 3단으로 나눠 가운데만 늘림(꼭대기 볼록 방지)
-  const shieldBitmap=await shieldReady;let shieldProgram=null,shieldTexture=null,shieldVao=null,shieldU=null;
-  if(shieldBitmap&&!disposed){
-   shieldProgram=gl.createProgram();
-   gl.attachShader(shieldProgram,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;layout(location=0)in vec3 p;uniform vec2 span,camera,objectScale,center;uniform float fieldRatio,widthRatio,scale,width;out vec2 uv;
-void main(){uv=vec2(p.x,p.z);vec3 v=vec3(center.x+(p.x-.5)*width*scale*objectScale.x,p.y*scale/${viewHeight}*objectScale.y,center.y+.45*objectScale.y);
-float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));
-   gl.attachShader(shieldProgram,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec2 uv;uniform sampler2D map;uniform float alpha,bright,sweep;out vec4 frag;
-void main(){vec4 t=texture(map,uv);vec3 c=t.rgb*bright;float band=uv.x*.6+(1.-uv.y)*.4;c+=vec3(.7)*smoothstep(.09,0.,abs(band-sweep));frag=vec4(min(c,vec3(1.)),t.a*alpha);}`));
-   gl.linkProgram(shieldProgram);if(!gl.getProgramParameter(shieldProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(shieldProgram));
-   shieldU=Object.fromEntries(['span','camera','objectScale','center','fieldRatio','widthRatio','scale','width','map','alpha','bright','sweep'].map(n=>[n,gl.getUniformLocation(shieldProgram,n)]));
-   // 행(화면 높이 칸, 그림 v): 아래 테두리 v .75~1 · 가운데 벽 v .5~.75(늘림) · 위 뚜껑 v .15~.5 — 뚜껑·테두리는 그림 비율 그대로
-   const W=SHIELD_WIDTH,rows=[[0,1],[.25*W,.75],[SHIELD_HEIGHT-.35*W,.5],[SHIELD_HEIGHT,.15]],tri=[];
-   for(let i=0;i<3;i++){const [h0,v0]=rows[i],[h1,v1]=rows[i+1];tri.push(0,h0,v0,1,h0,v0,1,h1,v1,0,h0,v0,1,h1,v1,0,h1,v1);}
-   shieldVao=gl.createVertexArray();vaos.push(shieldVao);gl.bindVertexArray(shieldVao);buffer(new Float32Array(tri));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);gl.bindVertexArray(null);
-   shieldTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shieldTexture);
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,shieldBitmap);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-   gl.activeTexture(gl.TEXTURE0);shieldBitmap.close();
-  }else shieldBitmap?.close();
   // V2032 C 사용자: 무적 황금 테두리는 두더지보다 뒤 → 3D 판에서 바닥 다음·두더지 전에 그림(두더지팡 mole-board--invincible 과 같은 색·6px·1.4초 회전)
   const ringProgram=gl.createProgram();
   gl.attachShader(ringProgram,shader(gl.VERTEX_SHADER,`#version 300 es
@@ -322,16 +299,12 @@ vec3 c=k<1.?mix(c0,c1,k):k<2.?mix(c1,c2,k-1.):k<3.?mix(c2,c1,k-2.):mix(c1,c0,k-3
    gl.uniform4f(ringU.rect,x,y,w,h);gl.uniform1f(ringU.thick,6*dpr);gl.uniform1f(ringU.turn,reduceMotion?.matches?0:-(time/1.4%1));
    gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(program);drawCalls++;
   }
-  function drawShield(lead,age,view,camera,os,fr,wr){
-   // 켜질 때 0.35초 퐁(크기 .2→1), 그다음 1.6초 숨쉬기(크기 +4%, 투명 .62→.82, 밝기 1→1.4), 빛줄기 2.2초
-   const still=reduceMotion?.matches,t=Math.min(1,age/.35),pop=t<1&&!still?.2+.8*(1+2.7*(t-1)**3+1.7*(t-1)**2):1;
-   const k=still?.5:age<.35?0:.5-.5*Math.cos(Math.PI*2*(age-.35)/1.6);
-   gl.useProgram(shieldProgram);gl.bindVertexArray(shieldVao);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,shieldTexture);gl.uniform1i(shieldU.map,1);
-   gl.uniform2f(shieldU.span,view.width,view.height);gl.uniform2f(shieldU.camera,camera.x,camera.y);gl.uniform2fv(shieldU.objectScale,os);gl.uniform2f(shieldU.center,lead[0],lead[1]);
-   gl.uniform1f(shieldU.fieldRatio,fr);gl.uniform1f(shieldU.widthRatio,wr);gl.uniform1f(shieldU.width,SHIELD_WIDTH);gl.uniform1f(shieldU.scale,pop*(1+.04*k));
-   gl.uniform1f(shieldU.alpha,(t<1&&!still?t:1)*(.62+.2*k));gl.uniform1f(shieldU.bright,1+.4*k);gl.uniform1f(shieldU.sweep,still?-9:((age-.35)/2.2%1)*2.2-.6);
-   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.drawArrays(gl.TRIANGLES,0,18);gl.depthMask(true);gl.disable(gl.BLEND);
-   gl.activeTexture(gl.TEXTURE0);gl.useProgram(program);drawCalls++;
+  // V2033 C 사용자: 실드 = 두더지 원래 색 그대로, 바깥 테두리에만 하늘색 빛(몸을 부풀린 뒷면 3겹: 안쪽 진하고 얇게 → 바깥 넓고 흐리게) — 팔 동작도 그대로 따라감
+  // 켜질 때 0.35초 테두리가 퍼지며 나타나고, 그다음 1.6초 숨쉬기(빛 세기·두께)
+  const SHIELD_GLOW=[[.04,.7],[.075,.35],[.11,.16]];
+  function shieldLook(age){
+   const still=reduceMotion?.matches,t=still?1:Math.min(1,age/.35),k=still?.5:age<.35?0:.5-.5*Math.cos(Math.PI*2*(age-.35)/1.6);
+   return SHIELD_GLOW.map(([w,a])=>[t*w*(1+.25*k),t*a*(.75+.4*k)]);
   }
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const floor=mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(18)});data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
@@ -427,10 +400,27 @@ vec3 c=k<1.?mix(c0,c1,k):k<2.?mix(c1,c2,k-1.):k<3.?mix(c2,c1,k-2.):mix(c1,c0,k-3
     }
     const hatFly=pose.hatCenter?hatFlight(time):0;
     gl.uniformMatrix4fv(hatMoveUniform,false,hatFly>0?hatMatrix(pose.hatCenter,hatFly):IDENTITY);
-    draw(pose,[instance]);    if(fistMesh&&pose.wrists){
+    const shield=fx.shieldAge!=null?shieldLook(fx.shieldAge):null;
+    draw(pose,[instance]);
+    if(shield){
+     // 바깥 윤곽 빛: 몸을 부풀린 뒷면만 반투명 하늘색(앞면은 몸에 가려 윤곽만 보임), 넓은 겹부터 그려 번지는 빛
+     // 몸통 위로 새지 않게: 셰이더에서 깊이를 몸보다 뒤로(+.012) 밀어 실루엣 바깥(바닥 위)에서만 보임, 일반 반투명 합성
+     gl.uniform1i(hullUniform,true);
+     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
+     for(let i=shield.length-1;i>=0;i--){const [w,a]=shield[i];if(a<=0)continue;gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);draw(pose,[instance]);}
+     gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);
+    }
+    if(fistMesh&&pose.wrists){
      gl.uniform1i(stoneUniform,true);
      gl.uniform1f(stoneTime,reduceMotion?.matches?0:time);gl.uniform1f(goldenUniform,fx.golden?1:0);
      for(const [arm,wrist] of pose.wrists.entries()){gl.uniform1f(fistSide,arm===0?-1:1);gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);}
+     // V2033 C 사용자: 주먹도 실드 테두리 빛으로 감쌈(몸과 같은 방식)
+     if(shield){
+      gl.uniform1i(hullUniform,true);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
+      for(let i=shield.length-1;i>=0;i--){const [w,a]=shield[i];if(a<=0)continue;gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);
+       for(const [arm,wrist] of pose.wrists.entries()){gl.uniform1f(fistSide,arm===0?-1:1);gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);}}
+      gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);
+     }
      if(activeAttack&&!fx.punch&&!reduceMotion?.matches){
       const blend=Math.min(1,fx.spin/.075);
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -457,10 +447,8 @@ vec3 c=k<1.?mix(c0,c1,k):k<2.?mix(c1,c2,k-1.):k<3.?mix(c2,c1,k-2.):mix(c1,c0,k-3
     onBoard[color].push([food.x-centerX,food.y-centerZ,Math.sin(age*2)*.28,1.04+.20*pulse,.015]);
    }
    onBoard.forEach((items,i)=>draw(candies[i],items));
-   if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
-   if(shieldProgram&&frontHead&&fx.shieldAge!=null)drawShield(frontHead.instance,fx.shieldAge,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth));
-  }
-  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(shieldTexture)gl.deleteTexture(shieldTexture);if(shieldProgram)gl.deleteProgram(shieldProgram);gl.deleteProgram(ringProgram);gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
+   if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);  }
+  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);gl.deleteProgram(ringProgram);gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
   }catch(e){fists?.bitmap.close();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(program)gl.deleteProgram(program);throw e;}
  }
