@@ -42,7 +42,8 @@
   const a=ARENAS[s.arenaId],head=s.body[0];
   const candidates=emptyCells(s).filter(p=>p.x>0&&p.y>0&&p.x<a.width-1&&p.y<a.height-1&&Math.abs(p.x-head.x)+Math.abs(p.y-head.y)>2&&!s.foods.some(f=>same(f,p)));
   // V2039 C 사용자: 바위 개수 2라운드 5개, 3라운드 6개 … 라운드마다 1개씩 늘림
-  const count=s.arenaId?s.arenaId+4:0;
+  // V2045 C 사용자: 바위 개수 2배(2라운드 10개, 라운드마다 +2)
+  const count=s.arenaId?(s.arenaId+4)*2:0;
   // V2039 C 사용자: 바위는 2라운드부터 1~5타 무작위(방해보다 타격용)
   for(let i=0;i<count&&candidates.length;i++){const hp=1+Math.floor(roll(random)*5);s.rocks.push({...candidates.splice(randomIndex(candidates,random),1)[0],hp,maxHp:hp});}
  }

@@ -472,7 +472,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    const JUMP=1.3,aloft=(map,p,i)=>p&&(map.get(p.x+','+p.y)??-1)>i;
    for(let i=0;i<s.body.length;i++){
     const point=s.body[i],previous=fx.previousBody?.[i]||point;
-    const onNow=aloft(crossNow,point,i),onBefore=fx.previousBody&&aloft(crossBefore,previous,i),leap=Math.abs(point.x-previous.x)+Math.abs(point.y-previous.y)>1;
+    const onNow=aloft(crossNow,point,i),onBefore=fx.previousBody&&aloft(crossBefore,previous,i),leap=i===0&&Math.abs(point.x-previous.x)+Math.abs(point.y-previous.y)>1;/* V2045 C 사용자: 다 같이 뛰지 말고 선두 → 2번째 → … 차례로 — 2칸 걸음 포물선은 선두만, 뒤쪽은 넘는 칸에 닿을 때 각자 */
     const jump=JUMP*(leap&&!onNow?Math.sin(Math.PI*progress):onNow&&onBefore?1:onNow?Math.sin(Math.PI/2*progress):onBefore?Math.cos(Math.PI/2*progress):0);
     const x=previous.x+(point.x-previous.x)*progress,z=previous.y+(point.y-previous.y)*progress;
     if(x<left-1||x>right||z<top-1||z>bottom+1)continue;
