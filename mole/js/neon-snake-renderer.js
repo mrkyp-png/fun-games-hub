@@ -186,7 +186,7 @@
   // V2035 C: 광산 바위 그림 5장(기본 + 금 간 1~4단계, GPT 생성, 배경 지움)
   // V2037 C: 6번째 = AI 번개(공용 fx-v1) — 선두 몸 위 작은 번개를 3D 판에서(2번째 두더지 뒤)
   // V2038 C: 7번째 = 불덩이 광석, 8번째 = 불꽃 꼬리(공용 fx-v1)
-  const rockReady=Promise.all(['neon-snake-rock-v1/stage-0','neon-snake-rock-v1/stage-1','neon-snake-rock-v1/stage-2','neon-snake-rock-v1/stage-3','neon-snake-rock-v1/stage-4','fx-v1/lightning-arc','neon-snake-fireball-v1/ore','fx-v1/fire-trail','neon-snake-prank-v1/moles','neon-snake-prank-v1/bomb','neon-snake-prank-v1/hole-back','neon-snake-prank-v1/hole-front'].map(i=>fetch('assets/'+i+'.webp',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake rock '+r.status);return r.blob();}).then(b=>root.createImageBitmap(b)))).catch(error=>{if(!signal?.aborted)console.warn('Snake rock',error);return null;});
+  const rockReady=Promise.all(['neon-snake-rock-v1/stage-0','neon-snake-rock-v1/stage-1','neon-snake-rock-v1/stage-2','neon-snake-rock-v1/stage-3','neon-snake-rock-v1/stage-4','fx-v1/lightning-arc','neon-snake-fireball-v1/ore','fx-v1/fire-trail','neon-snake-prank-v2/moles','neon-snake-prank-v1/bomb','neon-snake-prank-v1/hole-back','neon-snake-prank-v1/hole-front'].map(i=>fetch('assets/'+i+'.webp',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake rock '+r.status);return r.blob();}).then(b=>root.createImageBitmap(b)))).catch(error=>{if(!signal?.aborted)console.warn('Snake rock',error);return null;});
   const fistsReady=(options.fists===false?Promise.resolve(null):stoneFists(signal)).catch(error=>{if(!signal?.aborted)console.warn('Snake stone fist preparation',error);return null;});
   let data,fists;
   try{[data,fists]=await Promise.all([geometry(signal,fistsReady),fistsReady,prepareRewardIcons(signal)]);}
@@ -407,7 +407,10 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
   }
   // V2039 C 사용자: 3라운드~ 두더지 구멍 — 두더지팡 구멍 그림(뒤/앞 2장) 사이로 장난꾸러기 두더지 4종(두더지팡 GLB 를 Blender 로 렌더한 시트:
   // 줄=도둑·콜라·방귀·게임, 칸 0~7 폭탄 들고 흔들기, 8~13 두 손 번쩍 던지기)이 솟아오름. 세운 판끼리 앞뒤는 front(앞)·shift(높이) 조합으로 정함
-  const PRANK_ROW={thief:0,drink:1,smoke:2,phone:3},PRANK_COLS=14,HOLE_SIZE=1.2,MOLE_W=1.95,MOLE_H=1.95,MOLE_UP=.8;
+  // V2039 C 사용자: 거대 두더지 → 두더지팡 비율대로 구멍 입구 폭에 맞춤. 동작도 두더지팡 폭탄 두더지 그대로(올라오기 0.4초 → 안착 통통 1.4초 → 들고 흔들기),
+  // 던지기 직전 동서남북 중 던질 쪽으로 몸을 돌림(방향별 렌더). 시트 = 종류마다 4줄×20칸(160px): 0~7 올라오기, 8~15 안착, 16~21 맞음,
+  // 22+방향×14: 들기 4·던지기 6·내려가기 4 (방향 순서 down·right·up·left). 그림은 구멍 높이(땅선 0.708)에서 잘라 아래는 구멍 속
+  const PRANK_ROW={thief:0,drink:1,smoke:2,phone:3},PRANK_COLS=20,PRANK_ROWS=16,PRANK_DIRS={down:0,right:1,up:2,left:3},HOLE_SIZE=1.2,MOLE_W=1.15,MOLE_H=1.15,MOLE_UP=.708;
   const moleBonks=[];
   function drawHoles(holes,time,view,camera,os,fr,wr,centerX,centerZ,inView){
    if(!rockProgram||!rockTextures[8]||!rockTextures[11]||!holes?.length&&!moleBonks.length)return;
@@ -418,40 +421,38 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
    // 판 하나: 화면 높이(row)는 그대로 두고 front·shift 를 같이 올려 앞(깊이)만 바꿈
    function plate(tex,x,y,w,h,piece,lift,nearer,alpha=1,dx=0){gl.bindTexture(gl.TEXTURE_2D,rockTextures[tex]);gl.uniform2f(rockU.center,x-centerX,y-centerZ);gl.uniform2f(rockU.size,w,h);gl.uniform4f(rockU.piece,...piece);gl.uniform1f(rockU.front,lift+nearer);gl.uniform2f(rockU.shift,dx,nearer);gl.uniform1f(rockU.alpha,alpha);gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;}
-   // 두더지 한 장: frame 칸, rise=보이는 윗부분 비율(아래는 구멍 속으로 잘림)
-   function mole(h,frame,rise,dx=0,alpha=1){
-    if(rise<=.01)return;
-    const row=PRANK_ROW[h.kind]??0,u0=frame/PRANK_COLS,v0=row/4,v1=v0+rise/4,W=MOLE_W*PRANK_COLS,H=MOLE_H*4;
+   // 두더지 한 장: frame 번호(시트 안), 땅선(MOLE_UP)에서 잘라 위쪽만(아래는 구멍 속)
+   function mole(h,frame,dx=0,alpha=1){
+    const row=(PRANK_ROW[h.kind]??0)*4+Math.floor(frame/PRANK_COLS),col=frame%PRANK_COLS;
+    const u0=col/PRANK_COLS,v0=row/PRANK_ROWS,v1=v0+MOLE_UP/PRANK_ROWS,W=MOLE_W*PRANK_COLS,H=MOLE_H*PRANK_ROWS;
     gl.bindTexture(gl.TEXTURE_2D,rockTextures[8]);gl.uniform2f(rockU.center,h.x-centerX,h.y-centerZ);
     gl.uniform2f(rockU.size,W,H);gl.uniform4f(rockU.piece,u0,v0,u0+1/PRANK_COLS,v1);
     const near=.6;gl.uniform1f(rockU.front,.05+near);gl.uniform2f(rockU.shift,-((u0+.5/PRANK_COLS)-.5)*W+dx,-(1-v1)*H+near);gl.uniform1f(rockU.alpha,alpha);
     gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;
    }
-   const holeFront=HOLE_SIZE*.48;
+   const holeFront=HOLE_SIZE*.48,clip=(start,count,t)=>start+Math.min(count-1,Math.max(0,Math.floor(t*count)));
    for(const h of holes||[]){
     if(!inView(h))continue;
     plate(10,h.x,h.y,HOLE_SIZE,HOLE_SIZE,[0,0,1,1],holeFront,0);
-    const age=h.age||0;
+    const age=h.age||0,dirBase=22+(PRANK_DIRS[h.dir]??0)*14;
     if(h.phase==='up'){
-     // 솟아오름 0.22초(통 튀어 오름) → 폭탄 들고 흔들기(12장/초), 던지기 0.7초 전부터 부들부들 떨며 경고
-     const pop=Math.min(1,age/.22),rise=MOLE_UP*(still?1:Math.min(1.08,pop*1.08)-(pop>=1?Math.max(0,.08-(age-.22)*.6):0));
-     const frame=still?0:Math.floor(age*12)%8,shake=!still&&h.dir?Math.sin(time*70)*.035:0;
-     mole(h,frame,Math.max(0,rise),shake);
+     // 두더지팡 폭탄 두더지 그대로: 올라오기(0.4초) → 안착 통통(1.4초) → 들고 흔들기. 던질 쪽이 정해지면 그쪽으로 몸을 돌림
+     const frame=still?22:age<.4?clip(1,7,age/.4):age<1.8?clip(8,8,(age-.4)/1.4):(h.dir?dirBase:22)+Math.floor(age*8)%4;
+     mole(h,frame);
     }else if(h.phase==='throw'){
-     // 두 손 번쩍 던지기(6장, 0.3초) → 쏙 들어감
-     const frame=8+Math.min(5,Math.floor(age/.05)),sink=still?1:age<.3?1:Math.max(0,1-(age-.3)/.18);
-     mole(h,frame,MOLE_UP*sink);
+     // 돌아선 쪽으로 두 손 번쩍 던지기(0.35초) → 내려가기(0.45초)
+     mole(h,still?dirBase:age<.35?dirBase+clip(4,6,age/.35):dirBase+clip(10,4,(age-.35)/.45));
     }
     plate(11,h.x,h.y,HOLE_SIZE,HOLE_SIZE,[0,0,1,1],holeFront,.75);
    }
-   // 정면 타격으로 사라짐: 두더지가 납작하게 찌그러지며 쏙 들어가고 구멍도 흐려지며 사라짐(0.5초)
+   // 정면 타격: 두더지팡 맞는 동작(PainHit) → 두더지·구멍이 흐려지며 사라짐(0.6초)
    for(let i=moleBonks.length-1;i>=0;i--){
     const b=moleBonks[i],age=time-b.start;
-    if(age<0||age>.5){moleBonks.splice(i,1);continue;}
+    if(age<0||age>.6){moleBonks.splice(i,1);continue;}
     if(!inView(b))continue;
-    const fade=1-age/.5;
+    const fade=age<.3?1:1-(age-.3)/.3;
     plate(10,b.x,b.y,HOLE_SIZE,HOLE_SIZE,[0,0,1,1],holeFront,0,fade);
-    mole(b,13,MOLE_UP*Math.max(0,1-age/.25),still?0:Math.sin(age*90)*.05*fade);
+    mole(b,clip(16,6,age/.45),still?0:Math.sin(age*90)*.03*fade,fade);
     plate(11,b.x,b.y,HOLE_SIZE,HOLE_SIZE,[0,0,1,1],holeFront,.75,fade);
    }
    gl.uniform4f(rockU.piece,0,0,1,1);gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);gl.useProgram(program);

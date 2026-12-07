@@ -474,6 +474,8 @@
     if(e.type==='molePop'){if(!document.hidden)MG.HitFx?.emergeSound?.();continue;}
     if(e.type==='moleBonk'){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};impactAt(e.x,e.y);stoneFistSound();MG.HitFx?.moleVoice?.();renderer?.bonkMole?.(e.x,e.y,e.kind,clock);if(!reduceMotion?.matches)burstCandy({...e,type:'rockBreak'});Settings.vibrate([22,45,35]);continue;}
     if(e.type==='bombOut'){bombBlastAt(e.x,e.y);continue;}
+    // V2039 C 사용자: 맞은 칸·돌에 막힌 칸에서 바로 터짐(폭탄=두더지팡 폭발, 불덩이=번쩍)
+    if(e.type==='weaponHit'||e.type==='weaponBlocked'){if(e.bomb)bombBlastAt(e.x,e.y);else{impactAt(e.x,e.y);if(e.type==='weaponBlocked')stoneFistSound();}continue;}
     // V2039 C 사용자(C안): 벽에 부딪히면 멈추고 꼬리 1마리 잃음 → 쿵(번쩍·흔들림·진동·소리)
     if(e.type==='wallBump'){fx('collision');impactAt(e.x,e.y);if(e.lost)notify(t('벽에 부딪혀 꼬리 1마리를 잃었어요','Hit the wall: lost one tail mole'),1.2);continue;}
     if(e.type!=='eat')continue;
