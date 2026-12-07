@@ -27,7 +27,7 @@
   const invincibleCount=document.createElement('div');invincibleCount.className='invincible-countdown ns-invincible-count';invincibleCount.hidden=true;invincibleCount.setAttribute('aria-hidden','true');
   let activeSkills=[],aiRemaining=0,fistFlights=[];
   const rockNodes=new Map(),strikeDuration=.22,skillButtons=[];
-  let shieldOnAt=null;
+  let shieldOnAt=null,nextBoltAt=0;
   const reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
   const moleIcon='assets/neon-snake-plaza-mole.png',moleCount=$('.ns-mole-count'),moleCountValue=$('.ns-mole-count-value');
@@ -162,6 +162,21 @@
     positionAtCell(element,rock.x,rock.y,arena,camera);
    }
   }
+  // V2036 C 사용자: 이펙트 영상 참고 — 공용 효과 그림(assets/fx-v1, GPT)을 칸 위에 잠깐 띄움(다른 게임에서도 같은 그림·클래스 사용 가능)
+  function effectAt(src,cls,x,y,extra){
+   if(reduceMotion?.matches||!state)return null;
+   const el=document.createElement('img');el.className='ns-fx '+cls;el.alt='';el.src=src;
+   if(extra)for(const [k,v] of Object.entries(extra))el.style.setProperty(k,v);
+   fieldFx.append(el);positionAtCell(el,x,y,C.ARENAS[state.arenaId],camera);
+   el.addEventListener('animationend',()=>el.remove(),{once:true});return el;
+  }
+  // V2036 C 사용자: 돌 타격음 = 두더지팡 돌주먹(킹판취) 타격음(hit-fx.js 의 hit1~4 무작위). 장착 무기 판단이 roundWeapon 이라 칠 때만 잠깐 알리펀치로 알림
+  function asStoneFist(fn){const prev=MG.roundWeapon;MG.roundWeapon='alipunch';try{fn();}finally{MG.roundWeapon=prev;}}
+  function stoneFistSound(){if(MG.HitFx?.punch)asStoneFist(()=>MG.HitFx.punch());}
+  function impactAt(x,y){
+   if(!effectAt('assets/fx-v1/impact-burst.webp','ns-fx-impact',x,y))return;
+   const field=$('.ns-playfield');field?.classList.remove('ns-shake');void field?.offsetWidth;field?.classList.add('ns-shake');
+  }
   // V2035 C 사용자: 바위가 부서지면 연기(기존 제작소 연기 그림)가 피어오르며 사라짐
   function rockSmoke(e){
    const arena=C.ARENAS[state.arenaId];
@@ -174,7 +189,8 @@
   }
   function updateInvincibleFx(){
    const on=!!state?.invincible&&!state.finalResult;
-   if(!invincibleCount.isConnected)ninePad.append(invincibleCount);
+   // V2036 C 사용자: 무적 카운트다운은 가운데 타격 버튼 안에('타격' 글자는 그대로)
+   if(!invincibleCount.isConnected)hitButton.append(invincibleCount);
    invincibleCount.hidden=!on;
    const label=on?String(Math.max(1,Math.ceil(invincibleRemaining))):'';
    if(invincibleCount.textContent!==label)invincibleCount.textContent=label;
@@ -275,7 +291,7 @@
    hideResult();defeatBgm.pause();defeatBgm.currentTime=0;
    next.combo=previousCombo;
    state=next;heartBase=advance?hearts:hearts-1;minimap.hidden=!miniContext;motion=null;camera=null;tailJoin=null;
-   activeSkills=hasFists&&MG.Skills?.loadoutFor('alipunch').activeSkills||[];aiRemaining=0;aiSpinUntil=0;
+   activeSkills=hasFists&&MG.Skills?.loadoutFor('alipunch').activeSkills||[];aiRemaining=0;aiSpinUntil=0;nextBoltAt=0;if(hasFists&&MG.HitFx?.warmup)asStoneFist(()=>MG.HitFx.warmup());
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
    clearPickupFx();resetAttack();attackSide=0;notice.textContent='';
    bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;
@@ -399,14 +415,16 @@
     seenEvent=e.serial;
     // V2035 C: 광산 바위 — 맞으면 흔들림(남은 횟수 숫자·금 간 단계는 그리기에서), 부서지면 조각 + 연기
     if(e.type==='rockHit'||e.type==='rockBreak'){
-     if(!e.shot){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};}
-     fx('collision');
+     if(!e.shot){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};impactAt(e.x,e.y);}
+     stoneFistSound();Settings.vibrate([22,45,35]);
      if(e.type==='rockHit'){renderer?.hitRock?.(e.x,e.y,clock);continue;}
      if(e.rock){renderer?.breakRock?.(e.x,e.y,clock);if(!reduceMotion?.matches)rockSmoke(e);}
      if(!reduceMotion?.matches)burstCandy(e);
      continue;
     }
     if(e.type==='fistShot'){
+     // V2036 C: 타겟팅 = 목표 칸에 하늘에서 빛기둥 + 번쩍
+     effectAt('assets/fx-v1/light-pillar.webp','ns-fx-pillar',e.x,e.y);setTimeout(()=>{if(!closed&&state)impactAt(e.x,e.y);},180);
      const el=document.createElement('img');
      el.className='ns-fist-shot';el.alt='';el.src='assets/weapons/kingpunch-stone-idle.webp';
      fieldFx.append(el);fistFlights.push({el,start:clock,event:e});
@@ -435,7 +453,10 @@
    }
    updatePlayUi();
   }
-  function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;if(releaseAt!==null&&clock>=releaseAt){releaseAt=null;hitPointer=null;hitButton.classList.remove('is-attacking');}
+  function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;
+   // V2036 C 사용자: 치다가 막힘(탭 0.94초에 4번만 침) → 탭으로 치던 바위가 바로 앞에 남아 있으면 부서질 때까지 계속 돌며 침
+   if(releaseAt!==null&&clock>=releaseAt&&state?.state==='playing'){const v=C.DIR[state.queued||state.direction],h=state.body[0];if(state.rocks.some(r=>r.x===h.x+v.x&&r.y===h.y+v.y))releaseAt=clock+strikeDuration;}
+   if(releaseAt!==null&&clock>=releaseAt){releaseAt=null;hitPointer=null;hitButton.classList.remove('is-attacking');}
    if(state?.state==='countdown'){countdown+=dt;if(countdown<countEnd)showCount();else{hide();C.go(state);renderedState='playing';updatePlayUi();syncMusic();}}
    else if(state?.state==='playing'){
     if(state.invincible){invincibleRemaining=Math.max(0,invincibleRemaining-dt);if(!invincibleRemaining)state.invincible=false;}
@@ -472,6 +493,11 @@
     camera=MG.NeonSnakeRenderer.followCamera(arena,head,motion?.previousBody[0]??head,progress,camera,state.state==='playing'?dt:0);
     drawMinimap(arena,head,camera);
     drawTargets(arena);
+    // V2036 C: AI 스킬 중 선두 주위로 번개가 튐(0.4초마다)
+    if(state.state==='playing'&&aiRemaining>0&&clock>=nextBoltAt){
+     nextBoltAt=clock+.4;const old=motion?.previousBody[0]??head;
+     effectAt('assets/fx-v1/lightning-arc.webp','ns-fx-bolt',old.x+(head.x-old.x)*progress,old.y+(head.y-old.y)*progress,{'--rot':Math.round(Math.random()*360)+'deg'});
+    }
     // V2032 C: 실드는 3D 판에서 그림(켜진 뒤 지난 시간만 넘김)
     if(state.shield&&!state.finalResult)shieldOnAt??=clock;else shieldOnAt=null;
     fistFlights=fistFlights.filter(({el,start,event})=>{
@@ -492,7 +518,8 @@
      if([...state.rocks,...state.weapons].some(o=>ahead.some(p=>p.x===o.x&&p.y===o.y))){if(clock>=aiSpinUntil)aiSpinStart=clock;aiSpinUntil=clock+TAP_SPIN;}
     }
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
-    renderer.render(state,clock,{eatUntil,tailJoin,punch,spin,golden:!!state.invincible&&!state.finalResult,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
+    // V2036 C 사용자: 4~5타 바위를 칠 때 회전이 안 보임 → 팔이 도는 중에는 뻗기 대신 회전을 보여 줌(번쩍·소리·흔들림은 그대로)
+    renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}
