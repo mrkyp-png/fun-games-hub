@@ -82,7 +82,9 @@
  function advanceWeapons(s,head){
   const a=ARENAS[s.arenaId];
   // V2038 C 사용자: 주황 공격물 삭제 → 불덩이 광석으로 교체 완료 후 다시 켬(WEAPONS_ON)
-  if(WEAPONS_ON&&s.targetsEnabled&&s.arenaId>=2&&!s.perfectChallenge&&++s.weaponTicks%20===0){
+  // V2045 C 사용자: 불덩이 2라운드부터, 1분에 2라운드 5개 → 8라운드 11개(라운드마다 +1). 걸음 시간을 쌓아 60초/개수마다 1개
+  if(WEAPONS_ON&&s.targetsEnabled&&s.arenaId>=1&&!s.perfectChallenge&&(s.weaponTicks+=a.stepMs)>=60000/(s.arenaId+4)){
+   s.weaponTicks-=60000/(s.arenaId+4);
    const direction=opposite[s.direction],v=DIR[direction];
    const x=v.x?(v.x>0?0:a.width-1):head.x,y=v.y?(v.y>0?0:a.height-1):head.y;
    // V2038 C: 불덩이 광석 — 나타나서 약 0.6초 가장자리에서 경고(wait) 후 직선으로 날아옴
