@@ -634,7 +634,7 @@ void main(){
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
     /* V2062 C 사용자: 목도리 두더지(어른) NPC — 광장 두더지(청소년)보다 1.2배, 3분 걷기·1분 쉬기 반복. 광장 둘레 원을 따라 걸음 */
-    const NPC_GLB = 'assets/home3d/npc-muffler-mole-v2062.glb', NPC_S = 2.25 /* 모델 키 1.0 × 2.25 = 광장 두더지(2.88 × 0.65) × 1.2 */, NPC_WALK = 180, NPC_REST = 60, NPC_SPEED = 0.8, NPC_BLOCK = 1.15 /* 두 두더지 몸 반지름 합 */;
+    const NPC_GLB = 'assets/home3d/npc-muffler-mole-v2062.glb', NPC_S = 2.7 /* 모델 키 1.0 × 2.7 = 광장 두더지(2.88 × 0.65) × 1.44 (V2063 C 사용자: 1.2배 더 크게) */, NPC_WALK = 180, NPC_REST = 60, NPC_SPEED = 0.8, NPC_BLOCK = 1.3 /* 두 두더지 몸 반지름 합(커진 몸에 맞춤) */;
     function npcRadius() { const L = root.MoleGame.Home3DLayout; for (let r = 12; r >= 3; r -= 0.5) { let ok = true; for (let k = 0; k < 90 && ok; k++) { const a = k / 90 * Math.PI * 2; ok = L.allowed(Math.sin(a) * r, Math.cos(a) * r) && L.allowed(Math.sin(a) * (r + 0.6), Math.cos(a) * (r + 0.6)) && L.allowed(Math.sin(a) * (r - 0.6), Math.cos(a) * (r - 0.6)); } if (ok) return r; } return 3; }
     /* V2062 C 사용자: 랜덤으로 걷기 — 갈 수 있는 곳 중 아무 지점을 골라 곧게 걸어가고, 닿으면 다음 지점 */
     function npcTarget(x, z) {
@@ -1103,7 +1103,7 @@ void main(){
           shadowPass(shadowM, moleVP, () => { drawMole(); if (nearD) for (const pm of props) if (pm.dyn === 'discoTop' && (pm.texBase || pm.plain)) draw(pm, R.multiply(discoTopMatrix(), pm.local), null); }, sceneFramebuffer); } /* 디스코 상판 그림자 = 매 프레임(돌고 튐) */
         /* V2062 C 사용자: 목도리 두더지 그림자 = 주인공과 같은 방식(해 방향 따라 바뀌고 밤엔 사라짐) — 목도리 두더지 둘레만 비추는 그림자 칸 */
         updateNpc();
-        const nc = npc && npc.worlds ? [npc.x, npc.y + 1.1, npc.z] : [0, -50, 0];
+        const nc = npc && npc.worlds ? [npc.x, npc.y + 1.35, npc.z] : [0, -50, 0];
         const npcVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([nc[0] + shadowSun[0] * 30, nc[1] + shadowSun[1] * 30, nc[2] + shadowSun[2] * 30], nc));
         shadowPass(shadowN, npcVP, () => drawNpc(), sceneFramebuffer);
         gl.viewport(0, 0, w, h); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniformMatrix4fv(U.ShadowVP, false, staticVP); gl.uniformMatrix4fv(U.ShadowVPM, false, moleVP); gl.uniformMatrix4fv(U.ShadowVPN, false, npcVP);
