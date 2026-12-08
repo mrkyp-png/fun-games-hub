@@ -56,20 +56,23 @@
     e.preventDefault();
     if(down.has(e.pointerId)||!ready||!overlay.hidden&&state?.state!=='countdown')return;
     down.add(e.pointerId);unlockAudio();button.setPointerCapture?.(e.pointerId);
+    dpadArt.dataset.tilt=direction;/* V2051 C 사용자: 누른 방향으로 십자 키가 입체로 기울어짐 */
     input.push(direction,e.timeStamp,e.pointerId);
    });
-   for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>down.delete(e.pointerId));
+   for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,e=>{down.delete(e.pointerId);if(dpadArt.dataset.tilt===direction)delete dpadArt.dataset.tilt;});
   }
   function bindHit(button){
    hitButton=button;
    function press(id){
-    // V2049 C 사용자: PUNCH 와 JUMP 를 따로 — 이 버튼은 PUNCH(돌주먹 착용 시만), 점프는 오른쪽 위 JUMP 버튼
+    // V2051 C 사용자: 큰 버튼 1개 = 평소 PUNCH(돌주먹 착용 시만), 넘을 수 있는 순간엔 JUMP 로 바뀜
+    if(state?.state==='playing'&&bigJump()){state.jumpArmed=true;hitButton.classList.add('is-pressed');unlockAudio();return;}
     if(!hasFists||state?.state!=='playing')return;
     if(releaseAt!==null){hitPointer=id;releaseAt=null;return;}
     if(hitPointer!==null)return;
     hitPointer=id;spinStart=clock;hitButton.classList.add('is-attacking');unlockAudio();
    }
    function release(id){
+    hitButton.classList.remove('is-pressed');
     if(hitPointer!==id)return;
     if(clock<spinStart+TAP_SPIN){hitPointer='tap';releaseAt=spinStart+TAP_SPIN;return;}
     hitPointer=null;hitButton.classList.remove('is-attacking');
@@ -80,14 +83,7 @@
    button.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();release('keyboard');}});
    button.addEventListener('blur',()=>release('keyboard'));
   }
-  // V2049 C 사용자: 점프 버튼(오른쪽 위) — 자기 몸에 막혀 넘을 수 있는 순간만 켜짐, 누르면 다음 걸음에 넘음
-  let jumpButton;
-  function bindJump(button){
-   jumpButton=button;
-   button.addEventListener('pointerdown',e=>{e.preventDefault();if(state?.state==='playing'&&C.canJump(state)){state.jumpArmed=true;button.classList.add('is-pressed');unlockAudio();}});
-   for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>button.classList.remove('is-pressed'));
-  }
-  function resetAttack(){hitPointer=null;releaseAt=null;strike=null;hitButton.classList.remove('is-attacking');hitButton.disabled=true;if(jumpButton)jumpButton.disabled=true;}
+  function resetAttack(){hitPointer=null;releaseAt=null;strike=null;hitButton.classList.remove('is-attacking');hitButton.disabled=true;}
   const arrows={up:'↑',left:'←',right:'→',down:'↓'};
   // V2049 C 사용자: 점수·콤보는 버튼판에서 빼서 위 상황판 아래 한 줄(영어)로
   const keypadStats={};
@@ -96,7 +92,11 @@
    for(const stat of ['score','combo']){
     const box=document.createElement('span'),title=document.createElement('span'),value=document.createElement('span');
     box.className='ns-score-item is-'+stat;title.className='ns-key-stat-label';title.textContent=stat.toUpperCase();
-    value.className='ns-key-stat-value';value.textContent='0';box.append(title,value);row.append(box);keypadStats[stat]=value;
+    value.className='ns-key-stat-value';value.textContent='0';
+    // V2051 C 사용자: 두더지팡 게임 상황판 아이콘 그대로(SCORE 트로피·COMBO 불꽃, index.html .ms-ic 와 같은 그림)
+    const icon=document.createElement('span');icon.className='ns-score-icon';icon.setAttribute('aria-hidden','true');
+    icon.innerHTML=stat==='score'?'<svg viewBox="0 0 24 24"><path fill="#ffcf4a" d="M7 2h10v3h4v3a6 6 0 0 1-5.3 6 6 6 0 0 1-2.2 1.7V19H18v3H6v-3h4.5v-3.3A6 6 0 0 1 8.3 14 6 6 0 0 1 3 8V5h4V2Zm0 5H5v1a4 4 0 0 0 2.3 3.6A13 13 0 0 1 7 9V7Zm10 0v2a13 13 0 0 1-.3 2.6A4 4 0 0 0 19 8V7h-2Z"/></svg>':'<svg viewBox="0 0 24 24"><path fill="#ff4b3e" d="M12 2c1 4 6 6.5 6 12a6 6 0 0 1-12 0c0-3 1.6-4.8 3-6 .2 2 1 3.2 2.3 3.7C11 8.5 10.8 5 12 2Z"/></svg>';
+    box.append(icon,title,value);row.append(box);keypadStats[stat]=value;
    }
    const statusRow=$('.ns-status-row'),col=document.createElement('div');col.className='ns-hud-col';topBar.insertBefore(col,statusRow);col.append(statusRow,row);
   }
@@ -105,8 +105,21 @@
    // V2050 C 사용자: 스킬과 PUNCH·JUMP 위치 바꿈 — 위 스킬·↑·스킬 / ←·무적 시간·→ / PUNCH·↓·JUMP
    {action:'skill-left'},{direction:'up'},{action:'skill-right'},
    {direction:'left'},{action:'center'},{direction:'right'},
-   {action:'hit',label:'PUNCH'},{direction:'down'},{action:'jump',label:'JUMP'}
+   {action:'hit',label:'PUNCH'},{direction:'down'}
   ];
+  // V2051 C 사용자 참고 그림: 왼쪽 큰 원형 십자 이동판(그림 위에 투명 방향 버튼), 오른쪽 위 스킬 2개, 오른쪽 아래 큰 버튼(PUNCH↔JUMP). 위치는 CSS
+  const dpadArt=document.createElement('span');dpadArt.className='ns-dpad-art';dpadArt.setAttribute('aria-hidden','true');
+  // V2051 C 사용자: 십자 키는 이미지젠 대신 코드로 그림(SVG) — 짙은 금속 십자(테두리는 바깥만) + 청록 화살표 + 가운데 오목
+  dpadArt.innerHTML='<svg viewBox="0 0 100 100"><defs><linearGradient id="nsDpadFill" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stop-color="#4b5665"/><stop offset="1" stop-color="#1b212b"/></linearGradient><radialGradient id="nsDpadDimple" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#3a4452"/><stop offset="1" stop-color="#141921"/></radialGradient></defs>'
+   +'<g stroke="#0b0e13" stroke-width="3"><rect x="33" y="2" width="34" height="96" rx="9"/><rect x="2" y="33" width="96" height="34" rx="9"/></g>'
+   +'<g fill="url(#nsDpadFill)"><rect x="33" y="2" width="34" height="96" rx="9"/><rect x="2" y="33" width="96" height="34" rx="9"/></g>'
+   +'<linearGradient id="nsDpadSink" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>'
+   +'<g fill="url(#nsDpadSink)"><rect class="ns-sink ns-sink-up" x="33" y="2" width="34" height="40" rx="9"/><rect class="ns-sink ns-sink-down" x="33" y="58" width="34" height="40" rx="9" transform="rotate(180 50 78)"/><rect class="ns-sink ns-sink-left" x="33" y="2" width="34" height="40" rx="9" transform="rotate(-90 50 50)"/><rect class="ns-sink ns-sink-right" x="33" y="2" width="34" height="40" rx="9" transform="rotate(90 50 50)"/></g>'
+   +'<circle cx="50" cy="50" r="11" fill="url(#nsDpadDimple)" stroke="#0b0e13" stroke-width="1"/>'
+   +'<g class="ns-dpad-arrows" fill="none" stroke="#6ff4ff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M50 27V11M43 18l7-7 7 7"/><path d="M50 73v16M43 82l7 7 7-7"/><path d="M27 50H11M18 43l-7 7 7 7"/><path d="M73 50h16M82 43l7 7-7 7"/></g></svg>';
+  // V2051 C 사용자: 큰 버튼 = 테두리(버튼 ::after)와 알맹이(.ns-big-cap)를 따로 → 알맹이만 깊게 눌림
+  const bigCap=document.createElement('span');bigCap.className='ns-big-cap';bigCap.setAttribute('aria-hidden','true');
+  const bigLabel=document.createElement('span');bigLabel.className='ns-big-label';bigLabel.setAttribute('aria-hidden','true');bigCap.append(bigLabel);
   nineKeys.forEach(({direction,label='',action},index)=>{
    const button=MG.LaneControls.makeSimpleKey(index,'');
    if(direction){bindDirection(button,direction);button.setAttribute('aria-label',arrows[direction]);}
@@ -115,8 +128,7 @@
     if(action){
      button.dataset.action=action;
      if(label)button.setAttribute('aria-label',label);
-     if(action==='hit')bindHit(button);
-     else if(action==='jump')bindJump(button);
+     if(action==='hit'){bindHit(button);button.append(bigCap);}
      else if(action==='center')button.setAttribute('aria-hidden','true');
      else {
       const slot=document.createElement('span'),count=document.createElement('span'),time=document.createElement('span');
@@ -135,6 +147,7 @@
    }
    ninePad.appendChild(button);
   });
+  ninePad.appendChild(dpadArt);
   function hide(){screenToken++;overlay.hidden=true;dialog.innerHTML='';overlay.classList.remove('ns-count-shade');}
   function hideResult(){if(!resultOverlay.hidden)MG.PangCannon.clearMoleResult(resultOverlay);}
   function show(title,description,buttons,extra,cannonStyle=false){
@@ -255,7 +268,7 @@
     const id=activeSkills[i]||'',skill=id&&skills?.skillById(id),qty=skill?skills.getQuantity(id):0;
     const active=id==='shield'&&state?.shield||id==='ai'&&aiRemaining>0;
     if(slot.dataset.skill!==id){
-     slot.dataset.skill=id;slot.replaceChildren();slot.classList.toggle('lane-item--empty',!skill);
+     slot.dataset.skill=id;button.dataset.skill=id;slot.replaceChildren();slot.classList.toggle('lane-item--empty',!skill);
      if(skill){const icon=document.createElement('img');icon.src=NEON_SKILL_ART[id]||skill.icon;icon.alt='';slot.append(icon);}
     }
     count.hidden=!skill;count.textContent=String(qty);
@@ -302,13 +315,20 @@
    heartBadge.setAttribute('aria-label',t('하트 '+hearts+'개',hearts+' hearts'));
   }
   // V2044 C 사용자: 점프할 수 있는 순간만 글자 '점프' + 켜짐(반짝), 아니면 '타격'(돌주먹만 켜짐)
-  let jumpShown=false;
+  // V2051 C 사용자: 큰 버튼 1개 — 넘을 수 있으면 JUMP(초록), 아니면 PUNCH(빨강, 돌주먹 착용 시만). 광장 두더지는 JUMP 만
+  // V2051 C 사용자: 돌주먹 착용 중 앞이 돌·불덩이면 PUNCH(부숴 점수), 자기 몸에 막혔을 때만 JUMP. 광장 두더지는 넘을 수 있으면 언제나 JUMP
+  function bigJump(){
+   if(!C.canJump(state))return false;
+   if(!hasFists)return true;
+   const h=state.body[0],v=C.DIR[state.direction],x=h.x+v.x,y=h.y+v.y,at=o=>o.x===x&&o.y===y;
+   return !state.rocks.some(at)&&!state.weapons.some(at);
+  }
   function updateJumpKey(){
    if(!state||!hitButton)return;
-   const can=state.state==='playing'&&C.canJump(state);
-   if(can!==jumpShown){jumpShown=can;jumpButton?.classList.toggle('is-jump',can);}
-   if(jumpButton)jumpButton.disabled=!can;
-   hitButton.disabled=!hasFists||state.state!=='playing';
+   const can=state.state==='playing'&&bigJump(),jump=can||!hasFists,label=jump?'JUMP':'PUNCH';
+   hitButton.classList.toggle('is-jump',jump);hitButton.classList.toggle('is-jump-ready',can);
+   if(bigLabel.textContent!==label){bigLabel.textContent=label;hitButton.setAttribute('aria-label',label);}
+   hitButton.disabled=!(can||hasFists&&state.state==='playing');
   }
   function updatePlayUi(){
    if(!state)return;

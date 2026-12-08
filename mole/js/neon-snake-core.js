@@ -6,7 +6,8 @@
  const FIREBALL_POINTS=10;
  const ARENAS=Object.freeze(Array.from({length:8},(_,id)=>{
   const width=15+id,height=width,total=width*height;
-  return Object.freeze({id,width,height,visibleColumns:7,visibleRows:7,total,stepMs:500-id*30,candyGoal:20+id*5});
+  // V2051 C 사용자: 버튼판을 납작하게 줄인 만큼 게임판을 세로로 늘림 → 보이는 칸 가로 7 × 세로 10
+  return Object.freeze({id,width,height,visibleColumns:7,visibleRows:10,total,stepMs:500-id*30,candyGoal:20+id*5});
  }));
  const DIR=Object.freeze({up:{x:0,y:-1},right:{x:1,y:0},down:{x:0,y:1},left:{x:-1,y:0}}),opposite={up:'down',down:'up',left:'right',right:'left'};
  const same=(a,b)=>a.x===b.x&&a.y===b.y,copy=p=>({x:p.x,y:p.y}),valid=(p,arena)=>p.x>=0&&p.y>=0&&p.x<arena.width&&p.y<arena.height;
