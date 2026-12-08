@@ -7,8 +7,10 @@
   // V1166: B-only 10% wider GREAT/GOOD windows; PERFECT and shared A rules stay intact.
   // V1835 C 사용자: 새 방식(춤 두더지)이 너무 어려움 → GREAT·GOOD 판정 범위를 1.25배 더 넓힘(PERFECT 는 그대로)
   const WIDE=/[?&]neon2=0\b/.test(root.location.search)?1:1.25;
-  const diffs=Object.fromEntries(Object.entries(opts.rules.diffs).map(([key,value])=>[key,{...value,judge:{...value.judge,greatMs:value.judge.greatMs*121/100*WIDE,goodMs:value.judge.goodMs*121/100*WIDE}}]));
-  const rules={...opts.rules,diffs,grade(ms,difficulty){const J=diffs[difficulty].judge;return ms<=J.perfectMs?'PERFECT':ms<=J.greatMs?'GREAT':ms<=J.goodMs?'GOOD':null;}};
+  // V2068 C 사용자: 늦게 눌러도 인정 — 박자 뒤(늦게 누름) GOOD 범위만 1.5배(PERFECT·GREAT·일찍 누름은 그대로). 두더지도 그만큼 늦게 사라짐(MISS 처리 시점 = lateMs)
+  const LATE=1.5;
+  const diffs=Object.fromEntries(Object.entries(opts.rules.diffs).map(([key,value])=>[key,{...value,judge:{...value.judge,greatMs:value.judge.greatMs*121/100*WIDE,goodMs:value.judge.goodMs*121/100*WIDE,lateMs:value.judge.goodMs*121/100*WIDE*LATE}}]));
+  const rules={...opts.rules,diffs,grade(ms,difficulty,late){const J=diffs[difficulty].judge;return ms<=J.perfectMs?'PERFECT':ms<=J.greatMs?'GREAT':ms<=(late?J.lateMs:J.goodMs)?'GOOD':null;}};
   const reducedMotion=root.matchMedia('(prefers-reduced-motion: reduce)'),shadeSteps=[.9,.58,0];
   let boardWidth=board.clientWidth;new ResizeObserver(()=>{boardWidth=board.clientWidth;}).observe(board);
   let state=null, context=null, sources=[], melodyGain=null, frame=0, generation=0;
@@ -197,7 +199,7 @@
   function clearCues(){shownActive.fill(0);shownUpper.fill(0);glassScales.forEach((_,i)=>scaleGlass(i,1));spaceMinis.forEach(e=>e.classList.remove('is-chord-ready','is-note-active'));cueCircuits.forEach(e=>{e.classList.remove('is-chord-active','is-simultaneous');});}
   function updateCues(t){
    const active=cueActive,upper=cueUpper;active.fill(0);upper.fill(0);const perfect=rules.diffs[state.diff].judge.perfectMs/1000;
-   let kept=0;for(let i=0;i<visibleNotes.length;i++){const n=visibleNotes[i];if(!n.visualActive)continue;visibleNotes[kept++]=n;const approaching=n.state==='pending'&&t>=n.spawnTime&&t<=n.targetTime+rules.diffs[state.diff].judge.goodMs/1000;
+   let kept=0;for(let i=0;i<visibleNotes.length;i++){const n=visibleNotes[i];if(!n.visualActive)continue;visibleNotes[kept++]=n;const approaching=n.state==='pending'&&t>=n.spawnTime&&t<=n.targetTime+rules.diffs[state.diff].judge.lateMs/1000;
     if(approaching||n.state==='hit'&&n.visualActive)active[n.lane]=1;
     if(n.chordSize>=2&&approaching&&Math.abs(t-n.targetTime)<=perfect)upper[n.lane]=1;
    }visibleNotes.length=kept;
@@ -206,7 +208,7 @@
   function resetSpace(){spaceLastTime=null;spacePhases.forEach((_,i)=>{spacePhases[i]=i*.071;spaceApproach[i]=0;});spaceOpacity.fill(null);spaceTunnels.forEach(e=>{if(e)e.style.removeProperty('opacity');});spaceSections.flat().forEach(el=>{el.style.opacity='0';el.removeAttribute('transform');});waveAnimations.fill(null);}
   function updateSpace(t){
    const dt=spaceLastTime===null?0:Math.max(0,t-spaceLastTime);spaceLastTime=t;spaceApproach.fill(0);
-   for(const n of state.notes)if(n.state==='pending'&&t>=n.spawnTime&&t<=n.targetTime+rules.diffs[state.diff].judge.goodMs/1000)spaceApproach[n.lane]=Math.max(spaceApproach[n.lane],Math.max(0,Math.min(1,(t-n.spawnTime)/rules.diffs[state.diff].travel)));
+   for(const n of state.notes)if(n.state==='pending'&&t>=n.spawnTime&&t<=n.targetTime+rules.diffs[state.diff].judge.lateMs/1000)spaceApproach[n.lane]=Math.max(spaceApproach[n.lane],Math.max(0,Math.min(1,(t-n.spawnTime)/rules.diffs[state.diff].travel)));
    const first=state.firstBeat,period=60/state.bpm,phase=((t-first)%period+period)%period;
    if(state.beats&&state.beats.length){while(state.beatCursor+1<state.beats.length&&state.beats[state.beatCursor+1]<=t)state.beatCursor++;}
    if(state.beatCursor!==pulseBeat&&t>=state.firstBeat&&!spaceReduced.matches){pulseBeat=state.beatCursor;framePulse.animate([{opacity:.22+.1*Math.min(5,comboStage),transform:'scale(1)'},{opacity:0,transform:'scale(1.035)'}],{duration:360,easing:'ease-out'}); /* 박자마다 빛 고리가 테두리에서 바깥으로 커지며 사라짐 */}
@@ -272,17 +274,17 @@
    state.cnt.MISS++;if(note.hold>0)state.cnt.MISS++;/* V1885 C: 롱노트 머리를 놓치면 끝도 MISS */state.combo=0;muteMelody(false);label('MISS','MISS');updateHud();
    showTiming('MISS');
   }
-  function hasCharacter(lane){if(!state||state.ended||state.loading||time()<0||(state.playAt&&context.currentTime<state.playAt))return false;if(state.activeVisualsByLane[lane]>0)return true;const t=time(),notes=state.notesByLane[lane],good=rules.diffs[state.diff].judge.goodMs/1000;let i=state.laserCursors[lane];while(i<notes.length){const n=notes[i];if(n.state!=='pending'||t>n.targetTime+good){i++;continue;}state.laserCursors[lane]=i;return t>=n.spawnTime;}state.laserCursors[lane]=i;return false;}
+  function hasCharacter(lane){if(!state||state.ended||state.loading||time()<0||(state.playAt&&context.currentTime<state.playAt))return false;if(state.activeVisualsByLane[lane]>0)return true;const t=time(),notes=state.notesByLane[lane],good=rules.diffs[state.diff].judge.lateMs/1000;let i=state.laserCursors[lane];while(i<notes.length){const n=notes[i];if(n.state!=='pending'||t>n.targetTime+good){i++;continue;}state.laserCursors[lane]=i;return t>=n.spawnTime;}state.laserCursors[lane]=i;return false;}
   function press(lane,lag){
    if(!state||state.ended||state.paused||time()<0||(state.playAt&&context.currentTime<state.playAt))return;
-   const t=time()-(lag||0),notes=state.notesByLane[lane],good=rules.diffs[state.diff].judge.goodMs/1000;let cursor=state.pressCursors[lane]; // V1365 C: 실제 누른 시각(프레임 밀림 제외)
+   const t=time()-(lag||0),notes=state.notesByLane[lane],good=rules.diffs[state.diff].judge.lateMs/1000;let cursor=state.pressCursors[lane]; // V1365 C: 실제 누른 시각(프레임 밀림 제외)
    while(cursor<notes.length&&(notes[cursor].state!=='pending'||t>notes[cursor].targetTime+good))cursor++;
    state.pressCursors[lane]=cursor;
    const best=notes[cursor];if(!best||t<best.spawnTime)return false;
    const delta=Math.abs(t-best.targetTime);
    // Empty input never changes score, combo, or MISS.
    // Like A: an existing future note outside the input window remains pending until its deadline.
-   const grade=rules.grade(delta*1000,state.diff);if(!grade)return false;
+   const grade=rules.grade(delta*1000,state.diff,t>best.targetTime);if(!grade)return false;
    best.state='hit';hitSound(best,grade);successEffect(best,t,grade);if(best.hold>0){best.holdUntil=best.targetTime+best.hold;best.holdGrade=grade;state.holds.push(best);const dz=dancersOn();if(dz&&dz.hold)dz.hold(best,best.holdUntil);} /* V1885 C 사용자: 롱노트 — 누른 채로 끝까지(끝 판정은 holdEnd) */darkenLane(best.lane);state.cnt[grade]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);
    state.score+=rules.points(grade,state.combo);muteMelody(true);label(grade,grade);updateHud();
    showTiming(grade,(t-best.targetTime)*1000);
@@ -324,12 +326,12 @@
     for(let id=state.renderCursor;t>=0&&id<state.notes.length;id++){
     const n=state.notes[id];if(state.ended)break;
     if(n.state!=='pending')continue;
-    if(t>n.targetTime+D.judge.goodMs/1000){miss(n);continue;}
+    if(t>n.targetTime+D.judge.lateMs/1000){miss(n);continue;}
     if(DANCE_MODE){if(t<n.spawnTime&&state.renderOrdered)break;continue;}/* V1826 C: 새 방식은 예전 고리·캐릭터 위치 계산 생략(두더지는 dancers 가 그림) */
     if(t>=n.spawnTime){const appearing=!n.visualActive;ensureNoteVisual(n);if(appearing&&opts.onNoteSpawn)opts.onNoteSpawn(n.lane);placeNote(n,(t-n.spawnTime)/D.travel);if(appearing)showNoteVisual(n);}else if(state.renderOrdered)break;
    }
    while(state.renderCursor<state.notes.length&&state.notes[state.renderCursor].state!=='pending')state.renderCursor++;
-   const goodWindow=D.judge.goodMs/1000;
+   const goodWindow=D.judge.lateMs/1000;
    for(let lane=0;lane<9;lane++){const notes=state.notesByLane[lane];let cursor=state.laserCursors[lane];while(cursor<notes.length&&(notes[cursor].state!=='pending'||t>notes[cursor].targetTime+goodWindow))cursor++;state.laserCursors[lane]=cursor;}
     if(!state.ended&&t>=0&&!DANCE_MODE)updateCues(t);
    {const dz=dancersOn();if(dz&&!state.ended)dz.render(t,state.notes,state.renderCursor,state.bpm,state.combo);}
@@ -371,7 +373,7 @@
     state.hitFeedback=!!(data.song&&data.song.hitFeedback);if(state.hitFeedback)prepareHitBuffers();
     state.beats=data.song&&Array.isArray(data.song.beats)?data.song.beats:null;state.beatCursor=0;
     state.bpm=Number(data.song&&data.song.bpm)||rules.config.song.bpm;state.firstBeat=Number.isFinite(data.song&&data.song.firstBeat)?data.song.firstBeat:rules.config.song.firstBeat;
-    state.duration=Math.max(data.back.duration,(times[times.length-1]||0)+rules.diffs[diff].judge.goodMs/1000);
+    state.duration=Math.max(data.back.duration,(times[times.length-1]||0)+rules.diffs[diff].judge.lateMs/1000);
      const readyAt=context.currentTime+.05,firstDuration=readyBuffers[0]?readyBuffers[0].duration:1.5,secondDuration=readyBuffers[1]?readyBuffers[1].duration:1;
      state.readyStart=readyAt;state.readySecondAt=firstDuration+.08;state.readyGoAt=state.readySecondAt+secondDuration+.08;state.countIn=Math.max(rules.config.countIn,state.readyGoAt+.4);state.playAt=state.readyStart+state.countIn;const musicLead=Math.min(.85,secondDuration*.55);state.t0=state.playAt-musicLead;state.loading=false;
     playReadyAudio(readyBuffers[0],readyAt);playReadyAudio(readyBuffers[1],readyAt+state.readySecondAt);
