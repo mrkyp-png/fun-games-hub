@@ -31,7 +31,7 @@
   /* 바다 배: 뒤쪽 해변 앞바다. S = 모델 배율(Tripo 배 길이 0.98 → 약 4.9), DECK = 모델 갑판 높이, 갑판 반폭 U(길이)·W(폭) */
   const BOAT = { x: 0, z: 25.6, S: 5, DECK: 0.185, U: 1.05, W: 0.48, DRAFT: 0.45, theta: 0, yaw: 0, kick: 0 }; /* V1657 C: 노 젓기 — theta(섬 둘레 각도, 시계 방향 = 줄어듦)·yaw·kick(저을 때 기울기)은 home3d.js 가 바꿈 */ /* U·W = 갑판 타원 반지름(배 그림 안, 두더지 몸 여유 뺌, V1636 C) */ /* DRAFT = 물에 잠기는 깊이(갑판까지 0.93 중) */
   /* 해변(모래사장): 섬 스크립트 Beach sand 중심 (0, z 4.3) 반지름 18.1 → 걸을 수 있는 곳 = 반지름 17.5, 뒤쪽(z > 14)만 */
-  const BEACH = { cz: 4.3, r: 17.5, zmin: 14, surfaceY: -.3 };
+  const BEACH = { cz: 4.3, r: 17.5, zmin: -9, surfaceY: -.3 }; /* V2062 C 사용자: 울타리 옆 모래(초승달 양 끝, z -3~14)도 서 있게 — 예전 z > 14 만 */
   const FENCE_OUT = 16.2; /* V1636 C 사용자: 울타리(15.65) 걸어서 못 지나감 — 해변은 울타리 바깥만, 해변↔섬은 날아서 */
   function onBeach(x, z) { return z > BEACH.zmin && Math.hypot(x, z) > FENCE_OUT && Math.hypot(x, z - BEACH.cz) < BEACH.r; }
   function groundHeight(x,z) { const isl = islandAt(x, z); if (isl) { const pd = islandPad(isl, x, z); if (pd && pd[3] && isl.top) return islandHeight(isl, x, z, isl.top); const h = islandHeight(isl, x, z); if (h > ISLAND_LAND) return h; } return onBeach(x,z) ? BEACH.surfaceY : 0; }

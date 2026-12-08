@@ -393,6 +393,10 @@
         if (walking) view.heading = Math.atan2(v.x, v.z); onBoat.u = nu; onBoat.w = nw; return;
       }
       const next = L.slide(view, v.x * s, v.z * s);
+      { const np = rd && rd.npcPos && rd.npcPos(); /* V2062 C 사용자: 목도리 두더지 통과 금지 — 몸이 닿으면 둘레를 따라 미끄러짐 */
+        if (np) { const dx = next.x - np.x, dz = next.z - np.z, d = Math.hypot(dx, dz);
+          if (d < np.r) { const k = np.r / (d || 1), px = np.x + (d ? dx : view.x - np.x) * k, pz = np.z + (d ? dz : view.z - np.z) * k;
+            if (L.allowed(px, pz)) { next.x = px; next.z = pz; } else { next.x = view.x; next.z = view.z; } } } }
       walking = Math.hypot(next.x - view.x, next.z - view.z) > 0.0001;
       if (walking) {
         const hd = Math.atan2(next.x - view.x, next.z - view.z), diff = Math.atan2(Math.sin(hd - view.heading), Math.cos(hd - view.heading));

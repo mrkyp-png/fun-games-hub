@@ -395,7 +395,7 @@ vec4 portalColor(vec2 uv,float t){
   vec3 mint=vec3(.53,.96,.85),ivory=vec3(.94,1.,.97);
   return vec4(mix(mint,ivory,max(flow,entry)*.78),strength);
 }
-in vec3 vWorld,vNormal;in vec4 vColor;in vec2 vUV;in float vRestY;uniform float uHatShade,uLift;uniform bool uShrink;uniform vec4 uColor;uniform bool uIsland,uFloor,uSign,uSea,uShadowPass,uSkyPass,uCloud,uActor,uGlow,uTexBase;uniform float uTime;uniform vec3 uSun;uniform mat4 uShadowVP,uShadowVPM;uniform highp sampler2DShadow uShadowS,uShadowM;uniform vec4 uClouds[5];uniform sampler2D uTex;uniform vec3 uEye;uniform vec2 uPlayer;uniform float uFogK;out vec4 frag;
+in vec3 vWorld,vNormal;in vec4 vColor;in vec2 vUV;in float vRestY;uniform float uHatShade,uLift;uniform bool uShrink;uniform vec4 uColor;uniform bool uIsland,uFloor,uSign,uSea,uShadowPass,uSkyPass,uCloud,uActor,uGlow,uTexBase;uniform float uTime;uniform vec3 uSun;uniform mat4 uShadowVP,uShadowVPM,uShadowVPN;uniform highp sampler2DShadow uShadowS,uShadowM,uShadowN;uniform vec4 uClouds[5];uniform sampler2D uTex;uniform vec3 uEye;uniform vec2 uPlayer;uniform float uFogK;out vec4 frag;
 float vis(highp sampler2DShadow m,vec3 q,float px){float v=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(m,vec3(q.xy+vec2(i,j)*px,q.z-.004));return v/9.;}
 vec3 lproj(mat4 M,vec3 p){vec4 sp=M*vec4(p,1.);return sp.xyz/sp.w*.5+.5;}
 bool inside(vec3 q){return q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.;}
@@ -471,7 +471,7 @@ float shimmer=pow(max(0.,1.-abs(fract(vUV.x-uTime*.45)*2.-1.)),14.);c=mix(c,clam
 if(uCandySign&&vUV.y>uCandyBand.x&&vUV.y<uCandyBand.y){float mx=max(c.r,max(c.g,c.b)),sat=mx-min(c.r,min(c.g,c.b));float mask=smoothstep(.22,.38,sat)*smoothstep(.5,.65,mx);/* V1731 C 사용자: 상점·두더지팡 = 리듬팡처럼 무지개 반짝, 게시판 제목 = 하얀 빛줄기가 지나감. 갈색 외곽선·흰 안선(채도 낮음)은 그대로 */
 if(uGlintOnly){float gx=fract(uTime*.3)*1.8-.4,gl=smoothstep(.1,0.,abs(vUV.x+(vUV.y-uCandyBand.x)*.5-gx));c=mix(c,vec3(1.),mask*gl*.8);}else{
 vec3 rainbow=.65+.35*cos(vec3(0.,2.1,4.2)+uTime*2.6+vUV.x*7.);float pulse=.85+.15*sin(uTime*4.+vUV.x*12.);float shimmer=pow(max(0.,1.-abs(fract(vUV.x-uTime*.45)*2.-1.)),14.);c=mix(c,clamp(rainbow*pulse+shimmer*.22,0.,1.),mask*.9);}}
-float k=max(0.,(dot(n,uSun)+.4)/1.4);frag=vec4(c*(.86+.14*k),1.);return;}if(uFloor){float tile=mod(floor(vWorld.x/1.5)+floor(vWorld.z/1.5),2.);base=mix(vec3(.99,.83,.56),vec3(.17,.23,.36),tile);}float key=max(0.,(dot(n,uSun)+.4)/1.4);float fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=base*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));vec3 h=normalize(normalize(uEye-vWorld)+uSun);lit+=vec3(.04)*pow(max(0.,dot(n,h)),14.);vec3 pw=vWorld+n*(uIsland?.2:.14);/* V1811 C 사용자: 시작 구멍 안쪽 물결(자기 그림자 줄무늬) 제거 .06→.14 */vec3 q=lproj(uShadowVP,pw);if(inside(q))shadow=vis(uShadowS,q,1./1024.);if(!uActor){vec3 qm=lproj(uShadowVPM,pw);if(inside(qm))shadow=min(shadow,vis(uShadowM,qm,1./512.));}lit*=mix(1.,mix(.62,1.,shadow)*cloudVis(vWorld),smoothstep(0.,.13,uSun.y));vec3 displayColor=pow(clamp(lit,0.,1.),vec3(1./2.2));
+float k=max(0.,(dot(n,uSun)+.4)/1.4);frag=vec4(c*(.86+.14*k),1.);return;}if(uFloor){float tile=mod(floor(vWorld.x/1.5)+floor(vWorld.z/1.5),2.);base=mix(vec3(.99,.83,.56),vec3(.17,.23,.36),tile);}float key=max(0.,(dot(n,uSun)+.4)/1.4);float fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=base*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));vec3 h=normalize(normalize(uEye-vWorld)+uSun);lit+=vec3(.04)*pow(max(0.,dot(n,h)),14.);vec3 pw=vWorld+n*(uIsland?.2:.14);/* V1811 C 사용자: 시작 구멍 안쪽 물결(자기 그림자 줄무늬) 제거 .06→.14 */vec3 q=lproj(uShadowVP,pw);if(inside(q))shadow=vis(uShadowS,q,1./1024.);if(!uActor){vec3 qm=lproj(uShadowVPM,pw);if(inside(qm))shadow=min(shadow,vis(uShadowM,qm,1./512.));vec3 qn=lproj(uShadowVPN,pw);if(inside(qn))shadow=min(shadow,vis(uShadowN,qn,1./512.));}lit*=mix(1.,mix(.62,1.,shadow)*cloudVis(vWorld),smoothstep(0.,.13,uSun.y));vec3 displayColor=pow(clamp(lit,0.,1.),vec3(1./2.2));
 if(!uActor&&!uFloor&&!uTexBase){
   // Score palette: clearer accent colors and warm cream in the highlights.
   float luminance=dot(displayColor,vec3(.2126,.7152,.0722));
@@ -632,7 +632,49 @@ void main(){
     const rhythmRingColors = [[.34, .76, 1], [1, .44, .78]];
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
-    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null;
+    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
+    /* V2062 C 사용자: 목도리 두더지(어른) NPC — 광장 두더지(청소년)보다 1.2배, 3분 걷기·1분 쉬기 반복. 광장 둘레 원을 따라 걸음 */
+    const NPC_GLB = 'assets/home3d/npc-muffler-mole-v2062.glb', NPC_S = 2.25 /* 모델 키 1.0 × 2.25 = 광장 두더지(2.88 × 0.65) × 1.2 */, NPC_WALK = 180, NPC_REST = 60, NPC_SPEED = 0.8, NPC_BLOCK = 1.15 /* 두 두더지 몸 반지름 합 */;
+    function npcRadius() { const L = root.MoleGame.Home3DLayout; for (let r = 12; r >= 3; r -= 0.5) { let ok = true; for (let k = 0; k < 90 && ok; k++) { const a = k / 90 * Math.PI * 2; ok = L.allowed(Math.sin(a) * r, Math.cos(a) * r) && L.allowed(Math.sin(a) * (r + 0.6), Math.cos(a) * (r + 0.6)) && L.allowed(Math.sin(a) * (r - 0.6), Math.cos(a) * (r - 0.6)); } if (ok) return r; } return 3; }
+    /* V2062 C 사용자: 랜덤으로 걷기 — 갈 수 있는 곳 중 아무 지점을 골라 곧게 걸어가고, 닿으면 다음 지점 */
+    function npcTarget(x, z) {
+      const L = root.MoleGame.Home3DLayout;
+      for (let k = 0; k < 40; k++) {
+        const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 11, tx = Math.sin(a) * r, tz = Math.cos(a) * r, d = Math.hypot(tx - x, tz - z);
+        if (d < 3 || !L.allowed(tx, tz)) continue;
+        let ok = true; for (let s = 1; s <= 20 && ok; s++) { const u = s / 20; ok = L.allowed(x + (tx - x) * u, z + (tz - z) * u); }
+        if (ok) return { x: tx, z: tz };
+      }
+      return null;
+    }
+    function updateNpc() {
+      if (!npc) return;
+      const now = performance.now() / 1000, cyc = NPC_WALK + NPC_REST, dt = Math.min(0.1, Math.max(0, now - (npc.at || now))); npc.at = now;
+      if (npc.x === undefined) { const t = npcTarget(0, npc.r) || { x: 0, z: npc.r }; npc.x = t.x; npc.z = t.z; npc.h = 0; npc.goal = null; }
+      let moving = false;
+      if (now % cyc < NPC_WALK) {
+        if (!npc.goal) npc.goal = npcTarget(npc.x, npc.z);
+        if (npc.goal) {
+          const dx = npc.goal.x - npc.x, dz = npc.goal.z - npc.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz);
+          let turn = ((want - npc.h + Math.PI * 3) % (Math.PI * 2)) - Math.PI; npc.h += Math.max(-2.5 * dt, Math.min(2.5 * dt, turn)); /* 천천히 돌아섬 */
+          if (Math.abs(turn) < 0.6) { const st = Math.min(d, NPC_SPEED * dt), nx = npc.x + dx / d * st, nz = npc.z + dz / d * st;
+            /* 사용자: 두더지끼리 통과 금지 — 주인공이 앞을 막으면 멈춰 기다리고, 오래 막히면 다른 곳으로 */
+            const pv = lastView, blocked = pv && Math.hypot(nx - pv.x, nz - pv.z) < NPC_BLOCK && Math.hypot(nx - pv.x, nz - pv.z) < Math.hypot(npc.x - pv.x, npc.z - pv.z);
+            if (!blocked) { npc.x = nx; npc.z = nz; npc.wait = 0; } else if ((npc.wait = (npc.wait || 0) + dt) > 1.5) { npc.goal = null; npc.wait = 0; } }
+          moving = true;
+          if (d < 0.3) npc.goal = null;
+        }
+      }
+      const y = root.MoleGame.Home3DLayout.groundHeight(npc.x, npc.z);
+      npc.worlds = R.pose(npc.rig, moving ? 'Walk' : 'Idle', now, true);
+      npc.inst = R.transform({ translation: [npc.x, y, npc.z], rotation: [0, Math.sin(npc.h / 2), 0, Math.cos(npc.h / 2)], scale: [NPC_S, NPC_S, NPC_S] });
+      npc.y = y;
+    }
+    /* 그림자 칸에도, 화면에도 같은 모습으로 그림(주인공 두더지와 같은 방식) */
+    function drawNpc() {
+      if (!npc || !npc.worlds) return;
+      for (const m of npc.parts) if (m.texBase) draw(m, R.multiply(npc.inst, npc.worlds[m.node]), R.palette(npc.rig, npc.worlds, m.node), true);
+    }
     let retired = false, lastView, lastPose, plazaStars = null, volcanoSmoke = null;
     let lens = null, lensTarget = null, lensUnavailable = false;
     const observatorySite = root.MoleGame.Home3DLayout.SITES.find((site) => site.id === 'cheomseongdae');
@@ -670,7 +712,7 @@ void main(){
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
-      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
+      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'ShadowVPN', 'ShadowN', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
       A = {}; for (const k of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'UV']) A[k] = gl.getAttribLocation(program, 'a' + k);
       U.ObservatoryMaterial = gl.getUniformLocation(program, 'uObservatoryMaterial');
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
@@ -693,7 +735,7 @@ void main(){
         gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         return { tex, fb, n };
       };
-      shadowS = depthMap(1024); shadowM = depthMap(512);
+      shadowS = depthMap(1024); shadowM = depthMap(512); shadowN = depthMap(512); /* V2062 C: 목도리 두더지 그림자(주인공과 같은 방식) */
     }
     function releaseLensTarget() {
       if (!lensTarget) return;
@@ -779,7 +821,7 @@ void main(){
     }
     function shadowPass(map, lvp, draws, sceneFramebuffer) {
       // 그리는 중인 깊이 지도를 동시에 읽으면(피드백) 브라우저가 그리기를 무시 → 먼저 연결 해제
-      for (const u of [1, 2]) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0);
+      for (const u of [1, 2, 3]) { gl.activeTexture(gl.TEXTURE0 + u); /* 3 = 목도리 두더지 그림자(V2062 C) */ gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, map.fb); gl.viewport(0, 0, map.n, map.n); gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(U.VP, false, lvp); gl.uniform1i(U.ShadowPass, 1); draws(); gl.uniform1i(U.ShadowPass, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
@@ -859,6 +901,7 @@ void main(){
       } finally { clearTimeout(timer); }
     }
     return {
+      npcPos: () => (npc && npc.x !== undefined ? { x: npc.x, z: npc.z, r: NPC_BLOCK } : null), /* V2062 C: 주인공이 목도리 두더지를 통과하지 못하게(home3d.js 이동에서 사용) */
       async boot(plazaUrl, moleUrl, boatUrl, propList, playerCostumeUrl) {
         setup();
         let [plaza, mole, boatModel, playerCostume] = await Promise.all([
@@ -971,6 +1014,8 @@ void main(){
         /* V1841 C 사용자: 팔을 올리면 팔꿈치가 올라간 만큼 조끼(몸통 부품)를 모양 그대로 위로 — 휴식 자세 대비 몸통 기준 팔꿈치 높이 */
         { const at = (name) => mole.json.nodes.findIndex((n) => n.name === name), rest = R.pose(rig, null, 0, false), ids = [at('Body'), at('Forearm.L'), at('Forearm.R')];
           if (ids.every((i) => i >= 0)) vestLift = { ids, base: (rest[ids[1]][13] + rest[ids[2]][13]) / 2 - rest[ids[0]][13] }; }
+        /* V2062 C: 목도리 두더지 NPC — 홈 준비를 막지 않게 뒤에서 불러옴(실패해도 홈은 그대로) */
+        load(NPC_GLB).then((mdl) => { if (!active()) return; const parts = []; mdl.json.nodes.forEach((n, node) => { if (n.mesh === undefined || n.skin === undefined) return; for (const p of mdl.json.meshes[n.mesh].primitives) { const m = Object.assign(mesh(mdl, p), { node }); parts.push(m); glbTexture(mdl, p).then((t) => { m.texBase = t; }).catch(() => {}); } }); npc = { rig: R.prepare(mdl), parts, r: npcRadius() }; }).catch((e) => console.warn('NPC', e));
       },
       // 한 프레임 그리기. view={x,z,heading,yaw,pitch}, pose={clip, t, loop, y}(y=두더지 높이)
       render(view, pose) {
@@ -1056,10 +1101,16 @@ void main(){
         const moleVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([mc[0] + shadowSun[0] * 30, mc[1] + shadowSun[1] * 30, mc[2] + shadowSun[2] * 30], mc));
         { const D = root.MoleGame.Home3DLayout.DISCO, nearD = Math.hypot(mc[0] - D.x, mc[2] - D.z) < 5;
           shadowPass(shadowM, moleVP, () => { drawMole(); if (nearD) for (const pm of props) if (pm.dyn === 'discoTop' && (pm.texBase || pm.plain)) draw(pm, R.multiply(discoTopMatrix(), pm.local), null); }, sceneFramebuffer); } /* 디스코 상판 그림자 = 매 프레임(돌고 튐) */
-        gl.viewport(0, 0, w, h); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniformMatrix4fv(U.ShadowVP, false, staticVP); gl.uniformMatrix4fv(U.ShadowVPM, false, moleVP);
+        /* V2062 C 사용자: 목도리 두더지 그림자 = 주인공과 같은 방식(해 방향 따라 바뀌고 밤엔 사라짐) — 목도리 두더지 둘레만 비추는 그림자 칸 */
+        updateNpc();
+        const nc = npc && npc.worlds ? [npc.x, npc.y + 1.1, npc.z] : [0, -50, 0];
+        const npcVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([nc[0] + shadowSun[0] * 30, nc[1] + shadowSun[1] * 30, nc[2] + shadowSun[2] * 30], nc));
+        shadowPass(shadowN, npcVP, () => drawNpc(), sceneFramebuffer);
+        gl.viewport(0, 0, w, h); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniformMatrix4fv(U.ShadowVP, false, staticVP); gl.uniformMatrix4fv(U.ShadowVPM, false, moleVP); gl.uniformMatrix4fv(U.ShadowVPN, false, npcVP);
         gl.uniform4fv(U.Clouds, new Float32Array(CLOUDS.map((_, i) => cloudPos(i, now)).flat()));
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowS.tex); gl.uniform1i(U.ShadowS, 1);
         gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowM.tex); gl.uniform1i(U.ShadowM, 2);
+        gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, shadowN.tex); gl.uniform1i(U.ShadowN, 3);
         gl.activeTexture(gl.TEXTURE0);
         const rhythmPulse = Math.max(0, Math.sin(now * Math.PI * 1.2));
         const rhythmSpeakerScale = 1 + .05 * rhythmPulse * rhythmPulse;
@@ -1203,6 +1254,7 @@ void main(){
           }
         }
         if (!view.rideCamera && !view.observatoryRoof) drawMole();
+        drawNpc();
         drawClouds();
         if (volcanoSmoke && !view.observatoryWindow) {
           const forward = cam.focus.map((value, axis) => value - cam.eye[axis]);
