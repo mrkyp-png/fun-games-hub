@@ -634,7 +634,8 @@ void main(){
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
     /* V2062 C 사용자: 목도리 두더지(어른) NPC — 광장 두더지(청소년)보다 1.2배, 3분 걷기·1분 쉬기 반복. 광장 둘레 원을 따라 걸음 */
-    const NPC_GLB = 'assets/home3d/npc-muffler-mole-v2062.glb', NPC_S = 2.7 /* 모델 키 1.0 × 2.7 = 광장 두더지(2.88 × 0.65) × 1.44 (V2063 C 사용자: 1.2배 더 크게) */, NPC_WALK = 180, NPC_REST = 60, NPC_SPEED = 0.8, NPC_BLOCK = 1.3 /* 두 두더지 몸 반지름 합(커진 몸에 맞춤) */;
+    const NPC_GLB = 'assets/home3d/npc-muffler-mole-v2062.glb', NPC_S = 2.7 /* 모델 키 1.0 × 2.7 = 광장 두더지(2.88 × 0.65) × 1.44 (V2063 C 사용자: 1.2배 더 크게) */, NPC_WALK = 180, NPC_REST = 60, NPC_SPEED = 0.8, NPC_BLOCK = 1.3 /* 두 두더지 몸 반지름 합(커진 몸에 맞춤) */, NPC_CAM = 6.5 /* 카메라와 이 거리보다 가까워지지 않음(화면에 일정 크기 이하) */;
+    let npcEye = null; /* 지난 프레임 카메라 위치 */
     function npcRadius() { const L = root.MoleGame.Home3DLayout; for (let r = 12; r >= 3; r -= 0.5) { let ok = true; for (let k = 0; k < 90 && ok; k++) { const a = k / 90 * Math.PI * 2; ok = L.allowed(Math.sin(a) * r, Math.cos(a) * r) && L.allowed(Math.sin(a) * (r + 0.6), Math.cos(a) * (r + 0.6)) && L.allowed(Math.sin(a) * (r - 0.6), Math.cos(a) * (r - 0.6)); } if (ok) return r; } return 3; }
     /* V2062 C 사용자: 랜덤으로 걷기 — 갈 수 있는 곳 중 아무 지점을 골라 곧게 걸어가고, 닿으면 다음 지점 */
     function npcTarget(x, z) {
@@ -642,7 +643,7 @@ void main(){
       for (let k = 0; k < 40; k++) {
         const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 11, tx = Math.sin(a) * r, tz = Math.cos(a) * r, d = Math.hypot(tx - x, tz - z);
         if (d < 3 || !L.allowed(tx, tz)) continue;
-        let ok = true; for (let s = 1; s <= 20 && ok; s++) { const u = s / 20; ok = L.allowed(x + (tx - x) * u, z + (tz - z) * u); }
+        let ok = true; for (let s = 1; s <= 20 && ok; s++) { const u = s / 20, px = x + (tx - x) * u, pz = z + (tz - z) * u; ok = L.allowed(px, pz) && (!npcEye || Math.hypot(px - npcEye[0], pz - npcEye[2]) > NPC_CAM || Math.hypot(px - npcEye[0], pz - npcEye[2]) > Math.hypot(x - npcEye[0], z - npcEye[2])); } /* 카메라 쪽으로 다가가는 길은 고르지 않음 */
         if (ok) return { x: tx, z: tz };
       }
       return null;
@@ -660,7 +661,10 @@ void main(){
           if (Math.abs(turn) < 0.6) { const st = Math.min(d, NPC_SPEED * dt), nx = npc.x + dx / d * st, nz = npc.z + dz / d * st;
             /* 사용자: 두더지끼리 통과 금지 — 주인공이 앞을 막으면 멈춰 기다리고, 오래 막히면 다른 곳으로 */
             const pv = lastView, blocked = pv && Math.hypot(nx - pv.x, nz - pv.z) < NPC_BLOCK && Math.hypot(nx - pv.x, nz - pv.z) < Math.hypot(npc.x - pv.x, npc.z - pv.z);
-            if (!blocked) { npc.x = nx; npc.z = nz; npc.wait = 0; } else if ((npc.wait = (npc.wait || 0) + dt) > 1.5) { npc.goal = null; npc.wait = 0; } }
+            /* 사용자: 카메라 정면으로 와서 화면에 너무 크게 보이면 방향 바꾸기 — 카메라에서 NPC_CAM 안으로 다가오면 다른 곳으로 */
+            const ce = npcEye, nearCam = ce && Math.hypot(nx - ce[0], nz - ce[2]) < NPC_CAM && Math.hypot(nx - ce[0], nz - ce[2]) < Math.hypot(npc.x - ce[0], npc.z - ce[2]);
+            if (nearCam) { npc.goal = null; npc.wait = 0; }
+            else if (!blocked) { npc.x = nx; npc.z = nz; npc.wait = 0; } else if ((npc.wait = (npc.wait || 0) + dt) > 1.5) { npc.goal = null; npc.wait = 0; } }
           moving = true;
           if (d < 0.3) npc.goal = null;
         }
@@ -1102,7 +1106,7 @@ void main(){
         { const D = root.MoleGame.Home3DLayout.DISCO, nearD = Math.hypot(mc[0] - D.x, mc[2] - D.z) < 5;
           shadowPass(shadowM, moleVP, () => { drawMole(); if (nearD) for (const pm of props) if (pm.dyn === 'discoTop' && (pm.texBase || pm.plain)) draw(pm, R.multiply(discoTopMatrix(), pm.local), null); }, sceneFramebuffer); } /* 디스코 상판 그림자 = 매 프레임(돌고 튐) */
         /* V2062 C 사용자: 목도리 두더지 그림자 = 주인공과 같은 방식(해 방향 따라 바뀌고 밤엔 사라짐) — 목도리 두더지 둘레만 비추는 그림자 칸 */
-        updateNpc();
+        npcEye = cam.eye; updateNpc();
         const nc = npc && npc.worlds ? [npc.x, npc.y + 1.35, npc.z] : [0, -50, 0];
         const npcVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([nc[0] + shadowSun[0] * 30, nc[1] + shadowSun[1] * 30, nc[2] + shadowSun[2] * 30], nc));
         shadowPass(shadowN, npcVP, () => drawNpc(), sceneFramebuffer);
