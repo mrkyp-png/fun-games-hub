@@ -195,16 +195,19 @@
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
 precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;layout(location=9)in float armWeight;layout(location=10)in float hatWeight;uniform mat4 hatMove;
-uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;uniform bool hull;uniform float hullWidth;out vec3 N,C,stoneLocal;out vec2 local,stoneUV;flat out vec2 cellCenter;
+uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;uniform bool hull;uniform float hullWidth;out vec3 N,C,stoneLocal;out vec2 local,stoneUV,worldXZ;flat out vec2 cellCenter;
 void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;if(hatWeight>.5){point=(hatMove*vec4(point,1.)).xyz;n=mat3(hatMove)*n;}
 float arm=stone?fistSide:armWeight;
 if(abs(arm)>.001){vec4 attack=arm<0.?leftAttack:rightAttack;vec2 shoulder=arm<0.?leftShoulder:rightShoulder;vec3 reach=arm<0.?leftReach:rightReach;mat2 turn=mat2(attack.x,attack.y,-attack.y,attack.x);float blend=abs(arm)*attack.w;
 point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach.xy)+vec2(0.,attack.z),blend);point.x+=reach.z*(.5-.5*attack.x)*blend;n.yz=mix(n.yz,turn*n.yz,blend);}
 if(hull){float L=length(point.xz);if(L>1e-4)point.xz+=point.xz/L*hullWidth;}vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;stoneLocal=p;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
-local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04+(hull?.03:0.),1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV;flat in vec2 cellCenter;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;out vec4 frag;
+local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);worldXZ=v.xz;float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04+(hull?.03:0.),1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV,worldXZ;flat in vec2 cellCenter;uniform bool clipWorld;uniform vec4 worldClip;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;out vec4 frag;
 void main(){
+ /* V2057 C 사용자: 따라오는 두더지는 판 바깥(바닥 기준 칸 위치)에 있는 부분만 지움 → 판 칸에 선 두더지는 머리가 위로 다 보이고, 밖에서 들어오는 두더지는 테두리 뒤에서 나옴 */
+ /* 사용자: 맨 윗줄(과 그 위)은 두더지가 모서리·테두리 앞으로(안 지움), 그 아래 좌우는 테두리 뒤로 — worldClip.z = 맨 윗줄 아래 선 */
+ if(clipWorld&&worldXZ.y>worldClip.z&&(worldXZ.x<worldClip.x||worldXZ.x>worldClip.y||worldXZ.y>worldClip.w))discard;
  if(hull){frag=vec4(.45,.92,1.,hullAlpha);return;}
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.48;frag=vec4(.035,.04,.08,a);return;}
  if(neonTiles){
@@ -428,6 +431,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const floor=mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(18)});data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
   const looksByRun=new WeakMap(),styleByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera');
+  const clipWorldU=gl.getUniformLocation(program,'clipWorld'),worldClipU=gl.getUniformLocation(program,'worldClip');
   const fieldRatio=gl.getUniformLocation(program,'fieldRatio'),widthRatio=gl.getUniformLocation(program,'widthRatio'),objectScale=gl.getUniformLocation(program,'objectScale'),mapEdge=gl.getUniformLocation(program,'mapEdge');
   function draw(m,items){if(!items.length)return;const count=items.length*stride;instances.fill(0,0,count);for(let i=0;i<items.length;i++)instances.set(items[i],i*stride);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances.subarray(0,count));gl.bindVertexArray(m.vao);if(m.index)gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,items.length);else gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,items.length);drawCalls++;triangles+=m.count/3*items.length;}
   function render(s,time,fx={}){if(disposed)return;const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,2);
@@ -512,14 +516,16 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(shadowUniform,true);
    draw(floor,shadows);
    gl.uniform1i(shadowUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
-   for(const [pose,[clipped]] of groups)draw(pose,clipped);
-   // V2056 C 사용자: 칸 안 두더지는 위 상황판 위로 머리가 보이는 것 그대로(정상), 좌우로는 테두리 뒤(판 좌우 끝에서 잘림), 주먹만 테두리 앞
-   const fieldX=Math.round((canvasWidth-fieldWidth)/2),sideClip=()=>{if(hasHeadroom){gl.enable(gl.SCISSOR_TEST);gl.scissor(fieldX,0,fieldWidth,canvasHeight);}},fieldClip=()=>{if(hasHeadroom){gl.enable(gl.SCISSOR_TEST);gl.scissor(fieldX,0,fieldWidth,fieldHeight);}};
-   sideClip();
-   for(const [pose,[,free]] of groups)draw(pose,free);
-   fieldClip();
+   // V2057 C 사용자: 따라오는 두더지 — 화면(사각형)으로 자르면 일부 구간만 앞으로 나오거나 모서리 칸 머리가 잘림 →
+   // 바닥 기준 판 경계(보이는 칸 바깥 반 칸 선)로 잘라 판 칸에 선 두더지는 머리까지 다 보이고, 판 밖 부분만 좌우위아래 테두리 뒤로 숨김. 선두·주먹은 안 자름
+   const fieldX=Math.round((canvasWidth-fieldWidth)/2),fieldClip=()=>{if(hasHeadroom){gl.enable(gl.SCISSOR_TEST);gl.scissor(fieldX,0,fieldWidth,fieldHeight);}};
+   if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
+   gl.uniform1i(clipWorldU,1);gl.uniform4f(worldClipU,column-.5-centerX,column+view.width-.5-centerX,row+.5-centerZ,row+view.height-.5-centerZ);/* V2057 C 사용자: 위쪽 = 머리 앞, 좌우 = 테두리 앞 */
+   for(const [pose,[clipped,free]] of groups){draw(pose,clipped);draw(pose,free);}
+   gl.uniform1i(clipWorldU,0);fieldClip();
    if(frontHead){
-    sideClip();
+    // V2057 C 사용자: 위쪽 모서리에서 방향을 틀면 첫 번째 두더지 머리가 모서리 뒤로 감 → 선두는 안 자름(항상 테두리 앞)
+    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
     const {pose,instance}=frontHead;
     const activeAttack=pose.pivots&&(fx.punch||fx.spin!=null);
     if(activeAttack){

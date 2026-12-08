@@ -52,7 +52,7 @@
   width:var(--hud-icon-size);height:var(--hud-icon-size);
 }
 .ns-minimap{
-  position:relative;z-index:6;
+  position:relative;z-index:0;/* V2057 C 사용자: 미니맵은 두더지 머리 뒤로(예전 V2018 '미니맵만 앞' 대체) */
   display:block;box-sizing:border-box;flex:none;width:min(100cqh,28cqw);height:auto;
   aspect-ratio:1;border:1px solid #77a9ef;border-radius:5px;background:#10182f;
 }
