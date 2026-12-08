@@ -99,13 +99,16 @@
   let hit=false;
   s.weapons=s.weapons.filter(weapon=>{
    const v=DIR[weapon.direction],next={x:weapon.x+v.x,y:weapon.y+v.y};
+   // V2055 C 사용자: 날아오다 한 번 뚝 끊김 → 이번 걸음에 실제로 움직였는지 기록(그리기는 움직인 걸음만 미끄러지게)
+   weapon.moved=false;
    const waiting=weapon.wait>0;
    if(waiting)weapon.wait--;
    // V2039 C 사용자: 폭탄이 몸을 지나가도 안 죽고 떨어진 곳에서 죽음 → 선두뿐 아니라 몸 어느 칸이든 실제로 닿은 칸에서 맞음(그 칸에서 펑)
    // V2040 C 사용자: 맞으면 끝나는 건 앞칸(선두) 두더지만 — 뒤따르는 몸통에 닿으면 그 자리에서 터지기만 함
    // V2046 C 사용자: 정면에서 날아오는 불덩이를 쳤는데 의문사 → 마주 오면 서로 1칸씩 다가와 바로 앞 칸을 건너뛰고 부딪혔음.
    // 두더지가 걸어가는 중에 마주 오다 엇갈릴 차례면 불덩이가 이번 걸음은 멈춤 → 반드시 정면 한 칸 앞에 한 번 들어와 칠 수 있음
-   if(!waiting&&!same(head,s.body[0])&&weapon.direction===opposite[s.direction]&&same(next,head)&&!same(weapon,head))return true;
+   // V2055 C 사용자: 그 멈춤이 '뚝 끊김'으로 보임 → 멈추지 않음. 엇갈리는 순간 타격 중이면 바로 앞 칸에서 부서지고(10점), 아니면 아래에서 맞음
+   if(!waiting&&!same(head,s.body[0])&&weapon.direction===opposite[s.direction]&&same(next,head)&&!same(weapon,head)&&s.guarding){s.score+=FIREBALL_POINTS;event(s,'rockBreak',{x:weapon.x,y:weapon.y,direction:s.direction});return false;}
    const spot=same(weapon,head)?weapon:!waiting&&same(next,head)?next:null;
    // V2042 C 사용자: 뒤 두더지가 불덩이에 맞으면 그 두더지만 없어지고 뒤쪽이 앞으로 붙음(칸 자리는 꼬리 한 칸이 줄고, 모습은 그리기에서 한 칸씩 당김). 실드·무적이면 막음
    if(!spot&&!weapon.jumped){const tail=body.find(c=>same(c,weapon)||!waiting&&same(c,next));if(tail){
@@ -125,7 +128,7 @@
    if(waiting)return true;
    // V2039 C 사용자: 돌 앞에 멈춰 있는데 불덩이가 돌을 뚫고 와서 죽음 → 돌·구멍에 부딪히면 막혀서 터짐
    if(s.rocks.some(r=>same(r,next))){event(s,'weaponBlocked',{x:weapon.x,y:weapon.y});return false;}
-   weapon.x=next.x;weapon.y=next.y;
+   weapon.x=next.x;weapon.y=next.y;weapon.moved=true;
    return valid(weapon,a);
   });
   return hit;

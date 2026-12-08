@@ -377,7 +377,8 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    gl.uniform1f(rockU.fieldRatio,fr);gl.uniform1f(rockU.widthRatio,wr);gl.uniform4f(rockU.piece,0,0,1,1);gl.uniform1f(rockU.alpha,1);gl.uniform1f(rockU.glow,1);gl.uniform3f(rockU.crystal,.2,.9,1);
    gl.enable(gl.BLEND);
    for(const w of s.weapons){
-    const [dx,dy]=WEAPON_DIR[w.direction]||[0,0],moving=!(w.wait>0),back=moving?1-progress:0,x=w.x-dx*back,y=w.y-dy*back;
+    // V2055 C 사용자: 날아오다 한 번 뚝 끊김 — 원인: 대기 끝 걸음·정면 멈춤 걸음처럼 실제로 안 움직였는데도 '움직였다'고 보고 한 칸 뒤에서 다시 미끄러지게 그림 → 실제로 움직인 걸음(w.moved)만 미끄러지게
+    const [dx,dy]=WEAPON_DIR[w.direction]||[0,0],moving=!(w.wait>0),back=w.moved?1-progress:0,x=w.x-dx*back,y=w.y-dy*back;
     if(!inView({x,y}))continue;
     const cx=x-centerX,cz=y-centerZ;gl.uniform2f(rockU.center,cx,cz);
     if(moving){
