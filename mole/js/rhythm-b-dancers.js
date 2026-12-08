@@ -3,7 +3,7 @@
 (function (root) {
  'use strict';
  const MG = root.MoleGame = root.MoleGame || {};
- const LEAD = .8 /* V2068 C 사용자: 빨리 나타났다 사라져 어려움 → 박자 0.8초 전부터 나타남(0.5) */, MISS_OUT = .3, SIZE = .78 * .9 /* V1827 C 사용자: 두더지 조금 작게(발 위치는 그대로) */, STYLE = 'spiky', COSTUME = 'base-vest-v1852' /* V1852 C: 휴대폰이 옛 옷 파일을 계속 쓰던 문제(그림 캐시) → 파일 이름 바꿈. 옷을 다시 만들면 이름도 바꿀 것 */ /* V1846 C 사용자: 기본 두더지 코스튬(청남색 치마 조끼·선글라스·금목걸이·반지) */, HAIR = [.80, .02, .02, 1], HAIR_GOLD = [1, .78, .18, 1] /* V1869 C 사용자: 금색 두더지 머리 = 밝은 금색 */;
+ const LEAD = .6 /* V2069 C 사용자: 0.8초 전 등장은 일찍 눌러 MISS 남 → 0.6초(일찍 누른 GOOD 범위도 넓힘) */, MISS_OUT = .3, SIZE = .78 * .9 /* V1827 C 사용자: 두더지 조금 작게(발 위치는 그대로) */, STYLE = 'spiky', COSTUME = 'base-vest-v1852' /* V1852 C: 휴대폰이 옛 옷 파일을 계속 쓰던 문제(그림 캐시) → 파일 이름 바꿈. 옷을 다시 만들면 이름도 바꿀 것 */ /* V1846 C 사용자: 기본 두더지 코스튬(청남색 치마 조끼·선글라스·금목걸이·반지) */, HAIR = [.80, .02, .02, 1], HAIR_GOLD = [1, .78, .18, 1] /* V1869 C 사용자: 금색 두더지 머리 = 밝은 금색 */;
  // 춤 조각: [클립, 시작 시각] — 0.45초 동안 2배 빠르게(0.9초 분량)
  const MOVES = [['DanceFreestyle', 1.0], ['DanceFreestyle', 6.0], ['DanceArmWave', 1.0], ['DanceHop', .5], ['DanceTwist', .5], ['DanceRobot', .5]]; // 시작 = 춤 박자 정수(클립 0.5초 = 1박)
  function create(board, outfit) {

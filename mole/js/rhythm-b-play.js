@@ -8,9 +8,9 @@
   // V1835 C 사용자: 새 방식(춤 두더지)이 너무 어려움 → GREAT·GOOD 판정 범위를 1.25배 더 넓힘(PERFECT 는 그대로)
   const WIDE=/[?&]neon2=0\b/.test(root.location.search)?1:1.25;
   // V2068 C 사용자: 늦게 눌러도 인정 — 박자 뒤(늦게 누름) GOOD 범위만 1.5배(PERFECT·GREAT·일찍 누름은 그대로). 두더지도 그만큼 늦게 사라짐(MISS 처리 시점 = lateMs)
-  const LATE=1.5;
+  const LATE=1.5, EARLY_MS=600 /* = rhythm-b-dancers.js LEAD(두더지 나타나는 시점) — 같이 바꿀 것 */;
   const diffs=Object.fromEntries(Object.entries(opts.rules.diffs).map(([key,value])=>[key,{...value,judge:{...value.judge,greatMs:value.judge.greatMs*121/100*WIDE,goodMs:value.judge.goodMs*121/100*WIDE,lateMs:value.judge.goodMs*121/100*WIDE*LATE}}]));
-  const rules={...opts.rules,diffs,grade(ms,difficulty,late){const J=diffs[difficulty].judge;return ms<=J.perfectMs?'PERFECT':ms<=J.greatMs?'GREAT':ms<=(late?J.lateMs:J.goodMs)?'GOOD':null;}};
+  const rules={...opts.rules,diffs,grade(ms,difficulty,late){const J=diffs[difficulty].judge;return ms<=J.perfectMs?'PERFECT':ms<=J.greatMs?'GREAT':ms<=(late?J.lateMs:Math.max(J.lateMs,EARLY_MS))?'GOOD':null;}}; /* V2069 C 사용자: 일찍 누르면 안 먹힘 → 두더지가 보이는 동안(박자 0.6초 전부터) 언제 눌러도 GOOD 이상 */
   const reducedMotion=root.matchMedia('(prefers-reduced-motion: reduce)'),shadeSteps=[.9,.58,0];
   let boardWidth=board.clientWidth;new ResizeObserver(()=>{boardWidth=board.clientWidth;}).observe(board);
   let state=null, context=null, sources=[], melodyGain=null, frame=0, generation=0;
