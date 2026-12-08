@@ -502,7 +502,8 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     if(i===0)frontHead={pose,instance};
     else{
      // V2018 C: 보이는 칸 안의 두더지는 잘라내지 않음(머리가 상황판 위로 보이게, 미니맵만 앞)
-     const inView=x>=column-.5&&x<=column+view.width-.5&&z>=row-.5;
+     // V2056 C 사용자: 좌우위아래 가장자리에서 방향 바꿀 때 화면 밖에서 반쯤 걸쳐 들어오는 두더지가 테두리 앞으로 나옴 → 칸 안에 완전히 들어온 두더지만 잘라내지 않음(걸친 두더지는 판 안에서 잘려 테두리 뒤)
+     const inView=x>=column-.02&&x<=column+view.width-1+.02&&z>=row-.02;
      if(!groups.has(pose))groups.set(pose,[[],[]]);
      groups.get(pose)[inView?1:0].push(instance);
     }
@@ -512,11 +513,13 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    draw(floor,shadows);
    gl.uniform1i(shadowUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
    for(const [pose,[clipped]] of groups)draw(pose,clipped);
-   if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
+   // V2056 C 사용자: 칸 안 두더지는 위 상황판 위로 머리가 보이는 것 그대로(정상), 좌우로는 테두리 뒤(판 좌우 끝에서 잘림), 주먹만 테두리 앞
+   const fieldX=Math.round((canvasWidth-fieldWidth)/2),sideClip=()=>{if(hasHeadroom){gl.enable(gl.SCISSOR_TEST);gl.scissor(fieldX,0,fieldWidth,canvasHeight);}},fieldClip=()=>{if(hasHeadroom){gl.enable(gl.SCISSOR_TEST);gl.scissor(fieldX,0,fieldWidth,fieldHeight);}};
+   sideClip();
    for(const [pose,[,free]] of groups)draw(pose,free);
-   if(hasHeadroom)gl.enable(gl.SCISSOR_TEST);
+   fieldClip();
    if(frontHead){
-    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
+    sideClip();
     const {pose,instance}=frontHead;
     const activeAttack=pose.pivots&&(fx.punch||fx.spin!=null);
     if(activeAttack){
@@ -545,6 +548,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
      for(let i=shield.length-1;i>=0;i--){const [w,a]=shield[i];if(a<=0)continue;gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);draw(pose,[instance]);}
      gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);
     }
+    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);/* 주먹은 안 잘림 → 테두리 앞 */
     if(fistMesh&&pose.wrists){
      gl.uniform1i(stoneUniform,true);
      gl.uniform1f(stoneTime,reduceMotion?.matches?0:time);gl.uniform1f(goldenUniform,fx.golden?1:0);
@@ -577,7 +581,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
      gl.uniform1i(stoneUniform,false);
     }
     if(activeAttack)for(const attack of attacks)gl.uniform4f(attack,1,0,0,0);
-    if(hasHeadroom)gl.enable(gl.SCISSOR_TEST);
+    fieldClip();
    }
    const onBoard=candies.map(()=>[]);
    for(const food of s.foods){
