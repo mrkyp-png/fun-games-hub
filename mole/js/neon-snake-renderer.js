@@ -195,21 +195,24 @@
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
 precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;layout(location=9)in float armWeight;layout(location=10)in float hatWeight;uniform mat4 hatMove;
-uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;uniform bool hull;uniform float hullWidth;out vec3 N,C,stoneLocal;out vec2 local,stoneUV,worldXZ;flat out vec2 cellCenter;
+uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;uniform bool hull;uniform float hullWidth;out vec3 N,C,stoneLocal;out vec2 local,stoneUV,worldXZ;out float projRow;flat out float vertMove;uniform bool headingClip;flat out vec2 cellCenter;
 void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;if(hatWeight>.5){point=(hatMove*vec4(point,1.)).xyz;n=mat3(hatMove)*n;}
 float arm=stone?fistSide:armWeight;
 if(abs(arm)>.001){vec4 attack=arm<0.?leftAttack:rightAttack;vec2 shoulder=arm<0.?leftShoulder:rightShoulder;vec3 reach=arm<0.?leftReach:rightReach;mat2 turn=mat2(attack.x,attack.y,-attack.y,attack.x);float blend=abs(arm)*attack.w;
 point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach.xy)+vec2(0.,attack.z),blend);point.x+=reach.z*(.5-.5*attack.x)*blend;n.yz=mix(n.yz,turn*n.yz,blend);}
 if(hull){float L=length(point.xz);if(L>1e-4)point.xz+=point.xz/L*hullWidth;}vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;stoneLocal=p;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
-local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);worldXZ=v.xz;float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04+(hull?.03:0.),1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV,worldXZ;flat in vec2 cellCenter;uniform bool clipWorld;uniform vec4 worldClip;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;out vec4 frag;
+local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);worldXZ=v.xz;vertMove=headingClip&&abs(cos(a))>.7?1.:0.;float row=v.z-v.y*${viewHeight};projRow=row;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04+(hull?.03:0.),1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV,worldXZ;in float projRow;flat in float vertMove;flat in vec2 cellCenter;uniform bool clipWorld,screenTop;uniform vec4 worldClip;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;out vec4 frag;
 void main(){
  /* V2057 C 사용자: 따라오는 두더지는 판 바깥(바닥 기준 칸 위치)에 있는 부분만 지움 → 판 칸에 선 두더지는 머리가 위로 다 보이고, 밖에서 들어오는 두더지는 테두리 뒤에서 나옴 */
  /* 사용자: 맨 윗줄(과 그 위)은 두더지가 모서리·테두리 앞으로(안 지움), 그 아래 좌우는 테두리 뒤로 — worldClip.z = 맨 윗줄 아래 선 */
  /* V2058 C 사용자: 맨 윗줄 돌이 왼쪽 테두리보다 뒤로 가야 함 → 좌우 테두리는 맨 윗줄도 뒤(판 밖 x 는 항상 지움), 위쪽만 머리 앞(위로는 안 지움), 아래는 판 밖 지움 */
  /* 사용자: 제일 윗칸이 아닌데 위로 나옴 → 판 위쪽 경계 밖(맨 윗칸보다 위 칸)도 지움. 맨 윗칸에 선 것은 바닥이 판 안이라 머리가 위로 보임 */
- if(clipWorld&&(worldXZ.x<worldClip.x||worldXZ.x>worldClip.y||worldXZ.y<worldClip.z||worldXZ.y>worldClip.w))discard;
+ /* V2059 C 사용자: 맵 제일 윗칸이 보일 때만 윗줄이 머리 앞, 아래로 이동 중(맵 중간)에는 위 테두리 뒤 → screenTop 이면 화면 높이(머리 포함)로 위를 자름 */
+ /* V2059 C 사용자: 제일 아래줄에서 위로 갈 때 노이즈 → 아래쪽을 바닥(z) 기준으로 자르면 같은 화면 점에서 몸 앞면만 지워지고 뒷면·속이 보여 얼룩짐. 아래는 화면 끝(캔버스 끝)에서 자연히 잘리므로 지우지 않음 */
+ /* V2059 C 사용자: 윗줄로 올라가거나 윗줄에서 내려오는(위아래로 움직이는) 두더지는 위 테두리 뒤, 옆으로 다니는 것은 머리 앞 */
+ if(clipWorld&&(worldXZ.x<worldClip.x||worldXZ.x>worldClip.y||(screenTop||vertMove>.5?projRow:worldXZ.y)<worldClip.z))discard;
  if(hull){frag=vec4(.45,.92,1.,hullAlpha);return;}
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.48;frag=vec4(.035,.04,.08,a);return;}
  if(neonTiles){
@@ -293,46 +296,30 @@ void main(){
    gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
    fists.bitmap.close();fists=null;
   }
-  // V2032 C 사용자: 무적 황금 테두리는 두더지보다 뒤 → 3D 판에서 바닥 다음·두더지 전에 그림(두더지팡 mole-board--invincible 과 같은 색·6px·1.4초 회전)
-  const ringProgram=gl.createProgram();
-  gl.attachShader(ringProgram,shader(gl.VERTEX_SHADER,`#version 300 es
-void main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}`));
-  gl.attachShader(ringProgram,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;uniform vec4 rect;uniform float thick,turn;out vec4 frag;
-void main(){vec2 f=gl_FragCoord.xy-rect.xy;float d=min(min(f.x,rect.z-f.x),min(f.y,rect.w-f.y));if(d>thick||d<0.)discard;
-float a=fract(atan(f.y-rect.w*.5,f.x-rect.z*.5)/6.2831853+turn);
-vec3 c0=vec3(.6,.416,.016),c1=vec3(1.,.808,.2),c2=vec3(1.,.953,.69);float k=a*4.;
-vec3 c=k<1.?mix(c0,c1,k):k<2.?mix(c1,c2,k-1.):k<3.?mix(c2,c1,k-2.):mix(c1,c0,k-3.);frag=vec4(c,1.);}`));
-  gl.linkProgram(ringProgram);if(!gl.getProgramParameter(ringProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(ringProgram));
-  const ringU={rect:gl.getUniformLocation(ringProgram,'rect'),thick:gl.getUniformLocation(ringProgram,'thick'),turn:gl.getUniformLocation(ringProgram,'turn')};
-  function drawRing(x,y,w,h,dpr,time){
-   gl.useProgram(ringProgram);gl.bindVertexArray(null);gl.disable(gl.DEPTH_TEST);
-   gl.uniform4f(ringU.rect,x,y,w,h);gl.uniform1f(ringU.thick,6*dpr);gl.uniform1f(ringU.turn,reduceMotion?.matches?0:-(time/1.4%1));
-   gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);gl.useProgram(program);drawCalls++;
-  }
+  // V2059 C 사용자: 무적 스킬 때 노란(황금) 테두리 삭제 — V2032 C 의 회전 황금 테두리(ringProgram·drawRing) 지움. 돌주먹 황금빛은 그대로
   // V2035 C 사용자: 광산 바위 = 칸에 세운 그림(깊이로 두더지와 앞뒤), 금 간 단계 5장, 크리스탈은 라운드 색으로 바꿔 빛남, 맞으면 흔들림·번쩍, 부서지면 조각 4개
   const rockBitmaps=await rockReady;let rockProgram=null,rockTextures=null,rockVao=null,rockU=null;
   // V2036 C 사용자: 돌 조금 더 크게, 칸 안 위아래 가운데(전에는 바닥이 칸 가운데선이라 위로 쏠림) → 판을 칸 앞쪽(ROCK_FRONT)으로
   const ROCK_WIDTH=1,ROCK_HEIGHT=ROCK_WIDTH*.7525,ROCK_FRONT=ROCK_HEIGHT/2;
   // 라운드(arenaId)별 크리스탈 색: 2 하늘 · 3 초록 · 4 보라 · 5 분홍 · 6 주황 · 7 빨강 · 8 금색
   const ROCK_CRYSTAL=[[.2,.9,1],[.2,.9,1],[.25,1,.35],[.72,.4,1],[1,.42,.78],[1,.6,.15],[1,.22,.2],[1,.84,.25]];
-  const rockShakes=new Map(),rockDebris=[];let worldClipNow=[-1e9,1e9,-1e9,1e9];
+  const rockShakes=new Map(),rockDebris=[];let worldClipNow=[-1e9,1e9,-1e9,1e9],screenTopNow=0;
   if(rockBitmaps&&!disposed){
    rockProgram=gl.createProgram();
    gl.attachShader(rockProgram,shader(gl.VERTEX_SHADER,`#version 300 es
-precision highp float;layout(location=0)in vec2 q;uniform vec2 span,camera,objectScale,center,size,shift;uniform vec4 piece;uniform float fieldRatio,widthRatio,spin,front;uniform bool lay;out vec2 uv,worldXZ;
+precision highp float;layout(location=0)in vec2 q;uniform vec2 span,camera,objectScale,center,size,shift;uniform vec4 piece;uniform float fieldRatio,widthRatio,spin,front;uniform bool lay;out vec2 uv,worldXZ;out float projRow;
 void main(){uv=mix(piece.xy,piece.zw,q);vec2 p=vec2((uv.x-.5)*size.x,(1.-uv.y)*size.y);vec2 pc=vec2(((piece.x+piece.z)*.5-.5)*size.x,(1.-(piece.y+piece.w)*.5)*size.y);
 float c=cos(spin),s=sin(spin);p=pc+mat2(c,s,-s,c)*(p-pc)+shift;
 vec3 v=lay?vec3(center.x+p.x*objectScale.x,.06,center.y-p.y*objectScale.y):vec3(center.x+p.x*objectScale.x,max(0.,p.y)/${viewHeight}*objectScale.y,center.y+front*objectScale.y);worldXZ=v.xz;
-float row=v.z-v.y*${viewHeight};float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));
+float row=v.z-v.y*${viewHeight};projRow=row;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));
    gl.attachShader(rockProgram,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec2 uv,worldXZ;uniform sampler2D map;uniform vec3 crystal;uniform float glow,alpha,lava;uniform bool clipWorld;uniform vec4 worldClip;out vec4 frag;
-void main(){if(clipWorld&&(worldXZ.x<worldClip.x||worldXZ.x>worldClip.y||worldXZ.y<worldClip.z||worldXZ.y>worldClip.w))discard;vec4 t=texture(map,uv);if(t.a<.05)discard;
+precision highp float;in vec2 uv,worldXZ;in float projRow;uniform sampler2D map;uniform vec3 crystal;uniform float glow,alpha,lava;uniform bool clipWorld,screenTop,objVertical;uniform vec4 worldClip;out vec4 frag;
+void main(){if(clipWorld&&(worldXZ.x<worldClip.x||worldXZ.x>worldClip.y||(screenTop||objVertical?projRow:worldXZ.y)<worldClip.z))discard;vec4 t=texture(map,uv);if(t.a<.05)discard;
 if(lava>0.){float m=smoothstep(.3,.55,t.r-t.b)*step(.5,t.r);frag=vec4(min(t.rgb*mix(1.,lava,m)+vec3(1.,.8,.4)*max(0.,lava-1.)*m,vec3(1.)),t.a*alpha);return;}
 float k=smoothstep(.25,.45,min(t.g,t.b)-t.r)*step(.55,t.b);float v=max(t.g,t.b);
 vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.));frag=vec4(mix(t.rgb,min(cr,vec3(1.)),k),t.a*alpha);}`));
    gl.linkProgram(rockProgram);if(!gl.getProgramParameter(rockProgram,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(rockProgram));
-   rockU=Object.fromEntries(['span','camera','objectScale','center','size','shift','piece','fieldRatio','widthRatio','spin','front','lay','map','crystal','glow','alpha','lava','clipWorld','worldClip'].map(n=>[n,gl.getUniformLocation(rockProgram,n)]));
+   rockU=Object.fromEntries(['span','camera','objectScale','center','size','shift','piece','fieldRatio','widthRatio','spin','front','lay','map','crystal','glow','alpha','lava','clipWorld','worldClip','screenTop','objVertical'].map(n=>[n,gl.getUniformLocation(rockProgram,n)]));
    rockVao=gl.createVertexArray();vaos.push(rockVao);gl.bindVertexArray(rockVao);buffer(new Float32Array([0,0,1,0,1,1,0,0,1,1,0,1]));gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);
    gl.activeTexture(gl.TEXTURE2);
    rockTextures=rockBitmaps.map(bitmap=>{const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);bitmap.close();return tex;});
@@ -342,7 +329,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
   function drawRocks(s,time,view,camera,os,fr,wr,centerX,centerZ,inView){
    if(!rockProgram||(!s.rocks.length&&!rockDebris.length))return;
    const still=reduceMotion?.matches,color=ROCK_CRYSTAL[s.arenaId]||ROCK_CRYSTAL[1];
-   gl.useProgram(rockProgram);gl.bindVertexArray(rockVao);gl.activeTexture(gl.TEXTURE2);gl.uniform1i(rockU.map,2);gl.uniform1i(rockU.clipWorld,1);gl.uniform4fv(rockU.worldClip,worldClipNow);/* V2058 C 사용자: 돌·화염돌도 두더지와 같은 테두리 규칙 */
+   gl.useProgram(rockProgram);gl.bindVertexArray(rockVao);gl.activeTexture(gl.TEXTURE2);gl.uniform1i(rockU.map,2);gl.uniform1i(rockU.clipWorld,1);gl.uniform4fv(rockU.worldClip,worldClipNow);gl.uniform1i(rockU.screenTop,screenTopNow);gl.uniform1i(rockU.objVertical,0);/* V2058 C 사용자: 돌·화염돌도 두더지와 같은 테두리 규칙 */
    gl.uniform2f(rockU.span,view.width,view.height);gl.uniform2f(rockU.camera,camera.x,camera.y);gl.uniform2fv(rockU.objectScale,os);
    gl.uniform1f(rockU.lava,0);gl.uniform1i(rockU.lay,0);
    gl.uniform1f(rockU.fieldRatio,fr);gl.uniform1f(rockU.widthRatio,wr);gl.uniform2f(rockU.size,ROCK_WIDTH,ROCK_HEIGHT);gl.uniform1f(rockU.front,ROCK_FRONT);gl.uniform3fv(rockU.crystal,color);
@@ -377,13 +364,14 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
   function drawWeapons(s,time,progress,view,camera,os,fr,wr,centerX,centerZ,inView){
    if(!rockProgram||!rockTextures[6]||!rockTextures[7]||!s.weapons.length)return;
    const still=reduceMotion?.matches;
-   gl.useProgram(rockProgram);gl.bindVertexArray(rockVao);gl.activeTexture(gl.TEXTURE2);gl.uniform1i(rockU.map,2);gl.uniform1i(rockU.clipWorld,1);gl.uniform4fv(rockU.worldClip,worldClipNow);/* V2058 C 사용자: 돌·화염돌도 두더지와 같은 테두리 규칙 */
+   gl.useProgram(rockProgram);gl.bindVertexArray(rockVao);gl.activeTexture(gl.TEXTURE2);gl.uniform1i(rockU.map,2);gl.uniform1i(rockU.clipWorld,1);gl.uniform4fv(rockU.worldClip,worldClipNow);gl.uniform1i(rockU.screenTop,screenTopNow);gl.uniform1i(rockU.objVertical,0);/* V2058 C 사용자: 돌·화염돌도 두더지와 같은 테두리 규칙 */
    gl.uniform2f(rockU.span,view.width,view.height);gl.uniform2f(rockU.camera,camera.x,camera.y);gl.uniform2fv(rockU.objectScale,os);
    gl.uniform1f(rockU.fieldRatio,fr);gl.uniform1f(rockU.widthRatio,wr);gl.uniform4f(rockU.piece,0,0,1,1);gl.uniform1f(rockU.alpha,1);gl.uniform1f(rockU.glow,1);gl.uniform3f(rockU.crystal,.2,.9,1);
    gl.enable(gl.BLEND);
    for(const w of s.weapons){
     // V2055 C 사용자: 날아오다 한 번 뚝 끊김 — 원인: 대기 끝 걸음·정면 멈춤 걸음처럼 실제로 안 움직였는데도 '움직였다'고 보고 한 칸 뒤에서 다시 미끄러지게 그림 → 실제로 움직인 걸음(w.moved)만 미끄러지게
-    const [dx,dy]=WEAPON_DIR[w.direction]||[0,0],moving=!(w.wait>0),back=w.moved?1-progress:0,x=w.x-dx*back,y=w.y-dy*back;
+    const [dx,dy]=WEAPON_DIR[w.direction]||[0,0];gl.uniform1i(rockU.objVertical,dy?1:0);/* 위아래로 날아오는 화염돌 = 위 테두리 뒤 */
+    const moving=!(w.wait>0),back=w.moved?1-progress:0,x=w.x-dx*back,y=w.y-dy*back;
     if(!inView({x,y}))continue;
     const cx=x-centerX,cz=y-centerZ;gl.uniform2f(rockU.center,cx,cz);
     if(moving){
@@ -433,7 +421,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const floor=mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(18)});data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
   const looksByRun=new WeakMap(),styleByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera');
-  const clipWorldU=gl.getUniformLocation(program,'clipWorld'),worldClipU=gl.getUniformLocation(program,'worldClip');
+  const clipWorldU=gl.getUniformLocation(program,'clipWorld'),worldClipU=gl.getUniformLocation(program,'worldClip'),screenTopU=gl.getUniformLocation(program,'screenTop'),headingClipU=gl.getUniformLocation(program,'headingClip');
   const fieldRatio=gl.getUniformLocation(program,'fieldRatio'),widthRatio=gl.getUniformLocation(program,'widthRatio'),objectScale=gl.getUniformLocation(program,'objectScale'),mapEdge=gl.getUniformLocation(program,'mapEdge');
   function draw(m,items){if(!items.length)return;const count=items.length*stride;instances.fill(0,0,count);for(let i=0;i<items.length;i++)instances.set(items[i],i*stride);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances.subarray(0,count));gl.bindVertexArray(m.vao);if(m.index)gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,items.length);else gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,items.length);drawCalls++;triangles+=m.count/3*items.length;}
   function render(s,time,fx={}){if(disposed)return;const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,2);
@@ -461,7 +449,6 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    gl.uniform2f(objectScale,1,1);
    // V2034 C: 바닥은 깊이를 남기지 않음(바닥 아래엔 아무것도 없음) — 실드 테두리 빛이 발 근처에서 바닥에 가려지던 문제
    gl.depthMask(false);gl.uniform1i(neonTiles,true);draw(floor,tiles);gl.uniform1i(neonTiles,false);gl.depthMask(true);
-   if(fx.golden)drawRing(Math.round((canvasWidth-fieldWidth)/2),0,fieldWidth,fieldHeight,dpr,time);
    // V2052 C 사용자: 7×10 판에서 두더지·돌·불덩이가 위아래로 찌그러짐 → 판 모양이 아니라 칸 한 개의 가로세로 비율로 보정(칸이 정사각이면 1,1)
    const cellRatio=(fieldHeight/view.height)/(fieldWidth/view.width),os=[Math.min(1,cellRatio),Math.min(1,1/cellRatio)];
    gl.uniform2f(objectScale,os[0],os[1]);
@@ -523,9 +510,12 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    const fieldX=Math.round((canvasWidth-fieldWidth)/2),fieldClip=()=>{if(hasHeadroom){gl.enable(gl.SCISSOR_TEST);gl.scissor(fieldX,0,fieldWidth,fieldHeight);}};
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
    worldClipNow=[column-.5-centerX,column+view.width-.5-centerX,row-.5-centerZ,row+view.height-.5-centerZ];/* 판 경계(바닥 기준): 좌·우·위·아래 */
-   gl.uniform1i(clipWorldU,1);gl.uniform4fv(worldClipU,worldClipNow);/* V2057 C 사용자: 위쪽 = 머리 앞, 좌우 = 테두리 앞 */
+   // V2059 C 사용자: 맵 제일 윗칸(0번 줄)이 화면 맨 위에 보일 때만 윗줄 머리가 위 테두리 앞, 그 밖(아래로 이동 중)엔 화면 높이로 잘라 위 테두리 뒤
+   screenTopNow=row>.01?1:0;
+   gl.uniform1i(clipWorldU,1);gl.uniform4fv(worldClipU,worldClipNow);gl.uniform1i(screenTopU,screenTopNow);/* V2057 C 사용자: 위쪽 = 머리 앞, 좌우 = 테두리 앞 */
+   gl.uniform1i(headingClipU,1);/* 따라오는 두더지만: 위아래를 보고(움직이고) 있으면 위 테두리 뒤 */
    for(const [pose,[clipped,free]] of groups){draw(pose,clipped);draw(pose,free);}
-   gl.uniform1i(clipWorldU,0);fieldClip();
+   gl.uniform1i(headingClipU,0);gl.uniform1i(clipWorldU,0);fieldClip();
    if(frontHead){
     // V2057 C 사용자: 위쪽 모서리에서 방향을 틀면 첫 번째 두더지 머리가 모서리 뒤로 감 → 선두는 안 자름(항상 테두리 앞)
     if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
@@ -608,7 +598,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    drawWeapons(s,time,progress,view,camera,os,Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
    drawRocks(s,time,view,camera,os,Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);  }
-  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);gl.deleteProgram(ringProgram);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
+  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,hitRock:(x,y,time)=>rockShakes.set(x+','+y,time),breakRock:(x,y,time)=>{rockShakes.delete(x+','+y);rockDebris.push({x,y,start:time});},dropFollower:(s,index)=>{looksByRun.get(s)?.splice(index,1);styleByRun.get(s)?.splice(index,1);},stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
   }catch(e){fists?.bitmap.close();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(program)gl.deleteProgram(program);throw e;}
  }
