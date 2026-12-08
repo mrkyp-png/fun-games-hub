@@ -455,7 +455,9 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    // V2034 C: 바닥은 깊이를 남기지 않음(바닥 아래엔 아무것도 없음) — 실드 테두리 빛이 발 근처에서 바닥에 가려지던 문제
    gl.depthMask(false);gl.uniform1i(neonTiles,true);draw(floor,tiles);gl.uniform1i(neonTiles,false);gl.depthMask(true);
    if(fx.golden)drawRing(Math.round((canvasWidth-fieldWidth)/2),0,fieldWidth,fieldHeight,dpr,time);
-   gl.uniform2f(objectScale,Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight));
+   // V2052 C 사용자: 7×10 판에서 두더지·돌·불덩이가 위아래로 찌그러짐 → 판 모양이 아니라 칸 한 개의 가로세로 비율로 보정(칸이 정사각이면 1,1)
+   const cellRatio=(fieldHeight/view.height)/(fieldWidth/view.width),os=[Math.min(1,cellRatio),Math.min(1,1/cellRatio)];
+   gl.uniform2f(objectScale,os[0],os[1]);
    const happy=s.finalResult==='perfectClear',eating=time<(fx.eatUntil||0),groups=new Map(),shadows=[];
    let frontHead;
    const looks=arena.id===0?(looksByRun.get(s)||[]):null;
@@ -584,9 +586,9 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     onBoard[color].push([food.x-centerX,food.y-centerZ,Math.sin(age*2)*.28,1.04+.20*pulse,.015]);
    }
    onBoard.forEach((items,i)=>draw(candies[i],items));
-   drawBolts(frontHead?.instance,!!fx.aiBolts,time,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth));
-   drawWeapons(s,time,progress,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
-   drawRocks(s,time,view,camera,[Math.min(1,fieldHeight/fieldWidth),Math.min(1,fieldWidth/fieldHeight)],Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
+   drawBolts(frontHead?.instance,!!fx.aiBolts,time,view,camera,os,Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth));
+   drawWeapons(s,time,progress,view,camera,os,Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
+   drawRocks(s,time,view,camera,os,Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);  }
   function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);gl.deleteProgram(ringProgram);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,hitRock:(x,y,time)=>rockShakes.set(x+','+y,time),breakRock:(x,y,time)=>{rockShakes.delete(x+','+y);rockDebris.push({x,y,start:time});},dropFollower:(s,index)=>{looksByRun.get(s)?.splice(index,1);styleByRun.get(s)?.splice(index,1);},stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};

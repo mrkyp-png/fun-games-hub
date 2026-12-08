@@ -187,6 +187,13 @@
 .ns-playfield.ns-shake{animation:ns-shake .2s linear}
 @keyframes ns-shake{0%,100%{translate:0 0}20%{translate:-3px 2px}40%{translate:3px -2px}60%{translate:-2px -1px}80%{translate:2px 1px}}
 @media(prefers-reduced-motion:reduce){.ns-playfield.ns-shake{animation:none}}
+/* V2052 C 사용자: 타격 때 버튼판 안쪽 사각형(::before)과 버튼들이 같이 흔들림 — 바깥 상자와의 틈(약 5px)을 넘지 않게 최대 3px */
+.ns-nine-pad.ns-shake>*{animation:ns-pad-shake .2s linear}
+/* V2052 C 사용자: 타격 때 바탕(안쪽 사각형)이 그 색으로 번쩍 */
+.ns-nine-pad.ns-shake::before{animation:ns-pad-shake .2s linear,ns-pad-flash .32s ease-out}
+@keyframes ns-pad-flash{0%{background:color-mix(in srgb,var(--flash,#5ff3ff) 42%,var(--ns-grid-background));border-color:var(--flash,#5ff3ff);box-shadow:inset 0 0 22px var(--flash,#5ff3ff),0 0 10px var(--flash,#5ff3ff)}100%{background:var(--ns-grid-background);box-shadow:none}}
+@keyframes ns-pad-shake{0%,100%{translate:0 0}20%{translate:-3px 2px}40%{translate:3px -2px}60%{translate:-2px -1px}80%{translate:2px 1px}}
+@media(prefers-reduced-motion:reduce){.ns-nine-pad.ns-shake::before,.ns-nine-pad.ns-shake>*{animation:none}}
 /* V2038 C: 불덩이 광석 경고 — 날아올 줄에 붉은 점선(깜빡) */
 .ns-weapon-warn{position:absolute;pointer-events:none;z-index:1;border-top:3px dashed #ff4a3a;filter:drop-shadow(0 0 4px #ff3b2b);animation:ns-weapon-warn .22s steps(2) infinite}
 .ns-weapon-warn.is-vertical{border-top:0;border-left:3px dashed #ff4a3a}
@@ -310,41 +317,56 @@
 /* V2051 C 사용자: 바탕판은 이미지젠보다 코드로 그린 게 깔끔 → 그림 없이 CSS(어두운 남색 판·가는 흐린 청록 선·빛 없음) */
 .ns-nine-pad{display:block;height:var(--ns-pad-h);align-self:center;background:#04050a}
 .ns-nine-pad::before{content:'';position:absolute;inset:2.5% 1.5%;z-index:0;pointer-events:none;border-radius:14px;
-  background:radial-gradient(ellipse 70% 60% at 45% 0%,#33405a 0%,transparent 70%),linear-gradient(180deg,#263249,#161d2e);
-  border:1px solid #2f6f78;box-shadow:inset 0 1px 0 #ffffff1a,inset 0 -2px 6px #0006}
+  background:var(--ns-grid-background);/* V2052 C 사용자: 바탕 = 위 게임판과 같은 검정 */
+  border:1px solid #2f6f78}
 .ns-nine-pad .lane-button{position:absolute;--pad:none}
 /* V2051 C 사용자: 원판 없이 십자 키만(따로 그린 그림), 누른 방향으로 입체로 기울어짐 */
 /* 사용자: 바탕판 테두리와 위·아래·왼쪽 간격 같게(폭의 3%) → 십자 키 = 폭 47.2% 정사각 */
 .ns-dpad-art{position:absolute;left:4.5%;top:7.9%;width:47.2%;height:84.3%;z-index:0;pointer-events:none;display:grid;place-items:center;
   transition:transform .06s ease-out;filter:drop-shadow(0 6px 4px #000a)}
 /* 사용자: 3D 기울기는 가장자리가 삐뚤어 보임 → 모양은 그대로 두고 누른 쪽 팔만 어둡게 꺼지며 그쪽으로 살짝 밀림 */
-.ns-sink{opacity:0;transition:opacity .06s}
-.ns-dpad-art[data-tilt=up] .ns-sink-up,.ns-dpad-art[data-tilt=down] .ns-sink-down,.ns-dpad-art[data-tilt=left] .ns-sink-left,.ns-dpad-art[data-tilt=right] .ns-sink-right{opacity:1}
-.ns-dpad-art[data-tilt]{transform:scale(.985)}
+/* V2051 C 사용자: 누른 쪽 팔만 안으로 들어감(테두리·나머지 팔 고정) */
+.ns-arm{opacity:0}
+.ns-dpad-art[data-tilt=up] .ns-arm-up,.ns-dpad-art[data-tilt=down] .ns-arm-down,.ns-dpad-art[data-tilt=left] .ns-arm-left,.ns-dpad-art[data-tilt=right] .ns-arm-right{opacity:1}
+.ns-dpad-arrows path{transition:transform .06s}
+.ns-dpad-art[data-tilt=up] .ns-arrow-up{transform:translateY(2.5px) scale(.94);transform-origin:50px 19px;opacity:.75}
+.ns-dpad-art[data-tilt=down] .ns-arrow-down{transform:translateY(-2.5px) scale(.94);transform-origin:50px 81px;opacity:.75}
+.ns-dpad-art[data-tilt=left] .ns-arrow-left{transform:translateX(2.5px) scale(.94);transform-origin:19px 50px;opacity:.75}
+.ns-dpad-art[data-tilt=right] .ns-arrow-right{transform:translateX(-2.5px) scale(.94);transform-origin:81px 50px;opacity:.75}
 .ns-dpad-art svg{display:block;height:100%;width:auto;aspect-ratio:1;overflow:visible}
-.ns-dpad-arrows{filter:drop-shadow(0 0 1.5px #3fe6ff)}
+.ns-dpad-arrows,.ns-dpad-rim{filter:drop-shadow(0 0 1.5px #3fe6ff)}
+/* V2052 C 사용자: 오른쪽 버튼(스킬·큰 버튼)도 테두리 — 이동키와 다른 색(분홍 네온, 상황판 COMBO 색) */
+.ns-nine-pad .lane-button:is([data-action=hit],[data-action^=skill-])::after{outline:2px solid #ff6fd8;outline-offset:1px;
+  box-shadow:inset 0 0 0 1px #0009,inset 0 1.5px 1px #ffffff40,0 0 5px #ff3fc8aa}/* V2052 C 사용자: 십자 키 바깥 테두리 = 화살표와 같은 청록 */
 .ns-nine-pad [data-direction]{--pad:none;z-index:1;width:15.73%;height:28.1%;border-radius:22%}
 .ns-nine-pad [data-direction=up]{left:20.23%;top:7.9%}
 .ns-nine-pad [data-direction=down]{left:20.23%;top:64.1%}
 .ns-nine-pad [data-direction=left]{left:4.5%;top:36%}
 .ns-nine-pad [data-direction=right]{left:35.97%;top:36%}
 .ns-nine-pad [data-action=center]{left:20.23%;top:36%;width:15.73%;height:28.1%;z-index:1}
-.ns-nine-pad .ns-invincible-count{font-size:calc(var(--clay-pad-size) * .12)}
-.ns-nine-pad [data-action^=skill-]{width:14.5%;height:26%;top:5%}
-.ns-nine-pad [data-action=skill-left]{left:63%}
-.ns-nine-pad [data-action=skill-right]{left:81%}
+.ns-nine-pad .ns-invincible-count{font-size:calc(var(--clay-pad-size) * .075);-webkit-text-stroke-width:1.5px}/* V2052 C 사용자: 가운데 원과 안 겹치게 작게 */
+/* V2052 C 사용자: 오른쪽 버튼도 바탕판 선과 위·아래·오른쪽 간격을 이동키와 같게(폭의 3% + 분홍 테두리 두께) */
+.ns-nine-pad [data-action^=skill-]{width:13.5%;height:24.11%;top:9.23%}
+.ns-nine-pad [data-action=skill-left]{left:64.23%}
+.ns-nine-pad [data-action=skill-right]{left:81.23%}
 /* V2051 C 사용자: 스킬 구슬도 코드로 그림 — 금속 테두리 + 색 유리 구슬(실드 파랑·타겟팅 노랑·AI 보라), 안의 스킬 그림은 그대로 */
 .ns-nine-pad [data-action^=skill-]{--o1:#9fd8ff;--o2:#1f7bea;--o3:#0a3a9a;--o4:#04184a}
 .ns-nine-pad [data-action^=skill-][data-skill=targeting]{--o1:#fff3a8;--o2:#f5bf1c;--o3:#b47a06;--o4:#5a3a00}
 .ns-nine-pad [data-action^=skill-][data-skill=ai]{--o1:#e9b8ff;--o2:#a23be8;--o3:#5e1499;--o4:#2a0648}
 .ns-nine-pad .lane-button[data-action^=skill-]::after{border-radius:50%;
-  background:radial-gradient(circle at 38% 30%,#ffffff70 0,transparent 26%),radial-gradient(circle closest-side,var(--o2) 0,var(--o3) 58%,var(--o4) 76%,#000a 79%,transparent 81%),linear-gradient(160deg,#a3acb6,#4d555f 45%,#1f242b 60%,#6b737d);
+  background:radial-gradient(circle at 38% 30%,#ffffff70 0,transparent 26%),radial-gradient(circle closest-side,var(--o2) 0,var(--o3) 58%,var(--o4) 77%,#ff6fd8 77% calc(77% + 2px),transparent calc(77% + 2px))/* 안쪽 분홍 선 = 바깥 테두리와 같은 2px */,linear-gradient(160deg,#a3acb6,#4d555f 45%,#1f242b 60%,#6b737d);
   box-shadow:inset 0 0 0 1px #0009,inset 0 1.5px 1px #ffffff40,0 3px 5px #000a}
-.ns-nine-pad .ns-skill-slot,.ns-nine-pad .ns-skill-slot.lane-item--empty{width:56%}
-.ns-nine-pad [data-action=hit]{left:63.5%;top:35%;width:33.5%;height:59.8%}
+/* V2051 C 사용자: 스킬 그림 정중앙 — 칸을 정사각(버튼 폭·높이의 56%)으로, 그림은 칸 전체에 가운데 맞춤 */
+.ns-nine-pad .ns-skill-slot,.ns-nine-pad .ns-skill-slot.lane-item--empty{width:56%;height:56%;aspect-ratio:auto;transition:transform .06s,filter .06s}
+.ns-nine-pad .ns-skill-slot img{position:absolute;inset:0;margin:0}
+/* V2051 C 사용자: 버튼 테두리는 고정 — 누를 때 버튼 전체가 작아지던 공통 효과(scale .9)·테두리 밝기 변화 끔. 스킬은 안 그림만 살짝 들어감 */
+.ns-nine-pad .lane-button:active{transform:none;background:transparent}
+.ns-nine-pad .lane-button:is(:active,.is-queued,.is-attacking,.is-pressed):not(:disabled)::after{filter:brightness(.95)}
+.ns-nine-pad .lane-button[data-action^=skill-]:active:not(:disabled) .ns-skill-slot{transform:translate(-50%,-50%) scale(.88);filter:brightness(.85)}
+.ns-nine-pad [data-action=hit]{left:65.73%;top:38.98%;width:29%;height:51.79%}
 /* V2051 C 사용자: 큰 버튼도 코드로 그림 — 테두리 = 금속 링(가운데 검은 구멍), 알맹이 = 빨강/초록 볼록 버튼 */
 .ns-nine-pad .lane-button[data-action=hit]::after{border-radius:50%;
-  background:radial-gradient(circle closest-side,#06080b 0 80%,#000 81.5%,transparent 83%),linear-gradient(160deg,#a3acb6 0%,#5b636d 35%,#262b32 60%,#6b737d 100%);
+  background:radial-gradient(circle closest-side,#06080b 0 80%,#ff6fd8 80% calc(80% + 2px),transparent calc(80% + 2px)),/* V2052 C 사용자: 금속 링 안쪽에도 분홍 선 */linear-gradient(160deg,#a3acb6 0%,#5b636d 35%,#262b32 60%,#6b737d 100%);
   box-shadow:inset 0 0 0 1.5px #0009,inset 0 2px 1px #ffffff40,0 4px 6px #000a}
 .ns-nine-pad .lane-button::after{inset:0;border:0;box-shadow:none;border-radius:0}
 .ns-nine-pad .lane-cell-line{display:none}

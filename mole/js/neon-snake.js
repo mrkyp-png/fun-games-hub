@@ -111,12 +111,13 @@
   const dpadArt=document.createElement('span');dpadArt.className='ns-dpad-art';dpadArt.setAttribute('aria-hidden','true');
   // V2051 C 사용자: 십자 키는 이미지젠 대신 코드로 그림(SVG) — 짙은 금속 십자(테두리는 바깥만) + 청록 화살표 + 가운데 오목
   dpadArt.innerHTML='<svg viewBox="0 0 100 100"><defs><linearGradient id="nsDpadFill" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stop-color="#4b5665"/><stop offset="1" stop-color="#1b212b"/></linearGradient><radialGradient id="nsDpadDimple" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="#3a4452"/><stop offset="1" stop-color="#141921"/></radialGradient></defs>'
-   +'<g stroke="#0b0e13" stroke-width="3"><rect x="33" y="2" width="34" height="96" rx="9"/><rect x="2" y="33" width="96" height="34" rx="9"/></g>'
+   +'<g class="ns-dpad-rim" stroke="#6ff4ff" stroke-width="3.4"><rect x="33" y="2" width="34" height="96" rx="9"/><rect x="2" y="33" width="96" height="34" rx="9"/></g>'
    +'<g fill="url(#nsDpadFill)"><rect x="33" y="2" width="34" height="96" rx="9"/><rect x="2" y="33" width="96" height="34" rx="9"/></g>'
-   +'<linearGradient id="nsDpadSink" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>'
-   +'<g fill="url(#nsDpadSink)"><rect class="ns-sink ns-sink-up" x="33" y="2" width="34" height="40" rx="9"/><rect class="ns-sink ns-sink-down" x="33" y="58" width="34" height="40" rx="9" transform="rotate(180 50 78)"/><rect class="ns-sink ns-sink-left" x="33" y="2" width="34" height="40" rx="9" transform="rotate(-90 50 50)"/><rect class="ns-sink ns-sink-right" x="33" y="2" width="34" height="40" rx="9" transform="rotate(90 50 50)"/></g>'
+   // V2051 C 사용자: 누른 쪽 팔만 안으로 들어감 — 팔 자리에 어두운 틈(구멍) + 한 둘레 작고 어두운 눌린 팔 + 화살표도 안쪽으로 밀림(모양은 반듯하게 유지)
+   +'<linearGradient id="nsDpadPressed" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="36"><stop offset="0" stop-color="#1a2029"/><stop offset="1" stop-color="#2e3743"/></linearGradient>'
+   +['up:0','right:90','down:180','left:270'].map(v=>{const [d,a]=v.split(':');return '<g class="ns-arm ns-arm-'+d+'" transform="rotate('+a+' 50 50)"><path d="M33 36V11a9 9 0 0 1 9-9h16a9 9 0 0 1 9 9v25Z" fill="#07090d"/><path d="M35 36V13.5a8 8 0 0 1 8-8h14a8 8 0 0 1 8 8V36Z" fill="url(#nsDpadPressed)"/></g>';}).join('')
    +'<circle cx="50" cy="50" r="11" fill="url(#nsDpadDimple)" stroke="#0b0e13" stroke-width="1"/>'
-   +'<g class="ns-dpad-arrows" fill="none" stroke="#6ff4ff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M50 27V11M43 18l7-7 7 7"/><path d="M50 73v16M43 82l7 7 7-7"/><path d="M27 50H11M18 43l-7 7 7 7"/><path d="M73 50h16M82 43l7 7-7 7"/></g></svg>';
+   +'<g class="ns-dpad-arrows" fill="none" stroke="#6ff4ff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="ns-arrow-up" d="M50 27V11M43 18l7-7 7 7"/><path class="ns-arrow-down" d="M50 73v16M43 82l7 7 7-7"/><path class="ns-arrow-left" d="M27 50H11M18 43l-7 7 7 7"/><path class="ns-arrow-right" d="M73 50h16M82 43l7 7-7 7"/></g></svg>';
   // V2051 C 사용자: 큰 버튼 = 테두리(버튼 ::after)와 알맹이(.ns-big-cap)를 따로 → 알맹이만 깊게 눌림
   const bigCap=document.createElement('span');bigCap.className='ns-big-cap';bigCap.setAttribute('aria-hidden','true');
   const bigLabel=document.createElement('span');bigLabel.className='ns-big-label';bigLabel.setAttribute('aria-hidden','true');bigCap.append(bigLabel);
@@ -223,9 +224,13 @@
   function fistFlightTime(origin,f,side,target){const p=fistPath(origin,f,side,target);let L=0;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return Math.min(.9,.25+L*.07);}
   function asStoneFist(fn){const prev=MG.roundWeapon;MG.roundWeapon='alipunch';try{fn();}finally{MG.roundWeapon=prev;}}
   function stoneFistSound(){if(MG.HitFx?.punch)asStoneFist(()=>MG.HitFx.punch());}
-  function impactAt(x,y){
+  // V2052 C 사용자: 타격 때 버튼판 바탕이 번쩍임 — 색 = 돌 하늘·불덩이 주황·벽/꼬리 맞음 빨강(점수 글자 색과 같은 계열)
+  function impactAt(x,y,flash='#5ff3ff'){
+   ninePad.style.setProperty('--flash',flash);
    if(!effectAt('assets/fx-v1/impact-burst.webp','ns-fx-impact',x,y))return;
    const field=$('.ns-playfield');field?.classList.remove('ns-shake');void field?.offsetWidth;field?.classList.add('ns-shake');
+   // V2052 C 사용자: 타격 때 아래 버튼판 안쪽 사각형도 버튼들과 같이 흔들림(바깥 큰 상자는 그대로)
+   ninePad.classList.remove('ns-shake');void ninePad.offsetWidth;ninePad.classList.add('ns-shake');
   }
   // V2048 C 사용자: 벽·돌 앞에 10초 막히면 끝 → 마지막 3초는 선두 위에 빨간 3·2·1(바뀔 때마다 통 커짐·진동)
   let stuckNode=null,stuckShown=0;
@@ -525,10 +530,10 @@
     if(e.type==='invincibleBlock'){fx('golden');continue;}
     // V2039 C 사용자: 맞은 칸·돌에 막힌 칸에서 바로 번쩍
     if(e.type==='selfJump'||e.type==='jumpScore'){scoreFloat(e.x,e.y,e.points,'jump');continue;}
-    if(e.type==='tailHit'){impactAt(e.x,e.y);stoneFistSound();Settings.vibrate([20,40,20]);continue;}
-    if(e.type==='weaponHit'||e.type==='weaponBlocked'){impactAt(e.x,e.y);if(e.type==='weaponBlocked')stoneFistSound();continue;}
+    if(e.type==='tailHit'){impactAt(e.x,e.y,'#ff3b3b');stoneFistSound();Settings.vibrate([20,40,20]);continue;}
+    if(e.type==='weaponHit'||e.type==='weaponBlocked'){impactAt(e.x,e.y,'#ff8a2a');if(e.type==='weaponBlocked')stoneFistSound();continue;}
     // V2039 C 사용자(C안): 벽에 부딪히면 멈추고 꼬리 1마리 잃음 → 쿵(번쩍·흔들림·진동·소리)
-    if(e.type==='wallBump'){fx('collision');impactAt(e.x,e.y);if(e.lost)notify(t('벽에 부딪혀 꼬리 1마리를 잃었어요','Hit the wall: lost one tail mole'),1.2);continue;}
+    if(e.type==='wallBump'){fx('collision');impactAt(e.x,e.y,'#ff3b3b');if(e.lost)notify(t('벽에 부딪혀 꼬리 1마리를 잃었어요','Hit the wall: lost one tail mole'),1.2);continue;}
     if(e.type!=='eat')continue;
     eatUntil=clock+.55;fx(e.kind==='golden'?'golden':'eat');
     if(hasFists&&state.state==='playing'&&!state.invincible&&Math.random()<INVINCIBLE_CHANCE+(MG.Workshop?MG.Workshop.weaponChanceBonus('alipunch'):0)){
@@ -609,7 +614,7 @@
      const {origin,x,y}=event;
      if(raw>=1){
       el.remove();trail?.remove();
-      impactAt(x,y);stoneFistSound();if(event.direction)scoreFloat(x,y,10,'fire');/* 사용자: 위에서 내리는 빛기둥은 돌주먹과 안 어울림 → 뺌 */
+      impactAt(x,y,event.direction?'#ff8a2a':'#5ff3ff');stoneFistSound();if(event.direction)scoreFloat(x,y,10,'fire');/* 사용자: 위에서 내리는 빛기둥은 돌주먹과 안 어울림 → 뺌 */
       if(!reduceMotion?.matches)burstCandy({...event,type:'rockBreak'});Settings.vibrate([22,45,35]);return false;
      }
      // V2038 C 사용자: 두더지 정면(바라보는 쪽 반 칸 앞)에서 발사, 목표까지 직선(점점 빨라짐, 가운데에서 1.25배)
