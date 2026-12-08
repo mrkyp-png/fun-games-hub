@@ -4831,7 +4831,7 @@ img[src$="assets/score/btn-back.png"] { filter: hue-rotate(170deg) saturate(1.35
 .rp-snow { display: block; }
 .rp-snow > img { display: block; width: 100%; }
 .rp-snow-roll, .rp-snow-shade { position: absolute; left: 12%; top: 13.4%; width: 76%; aspect-ratio: 1; border-radius: 50%; overflow: hidden; }
-.rp-snow-roll img { display: block; width: 100%; will-change: transform; opacity: 0.9; }
+.rp-snow-roll img { display: block; width: 100%; will-change: transform; opacity: 0.9; position: absolute; left: 0; top: 0; } /* V2061 C: 아이폰 사파리에서 긴 무늬 사진이 창을 세로로 늘리던 깨짐 수정 */
 .rp-snow-shade { background: radial-gradient(circle at 34% 28%, rgba(255,255,255,0.75), rgba(255,255,255,0) 38%), radial-gradient(circle, rgba(120,170,230,0) 52%, rgba(95,150,220,0.55) 100%); }
 /* v834: 갈매기 다시 — 날개를 위아래로 퍼덕(날개 모양 자체가 변함) + JS 가 매 비행마다 높이·방향·속도·크기 랜덤 */
 .rp-gull { position: absolute; left: 0; top: 25%; width: 22px; opacity: 0; animation: none; will-change: transform; }
