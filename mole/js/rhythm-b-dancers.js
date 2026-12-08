@@ -233,14 +233,14 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
    aimFixtures(t, targets);
    if (!ready || failed) return;
    const preHold = []; for (let id = renderCursor; id < notes.length; id++) { const n = notes[id]; if (n.spawnTime > t) break; if (n.hold > 0 && n.state === 'pending' && !live.has(n.id)) preHold.push(n); } /* V1886 C 사용자: HOLD 는 제일 먼저 — 노트가 출발하는 순간부터(두더지 나오기 전) 발판에 HOLD·빈 고리 */
-   const bw = board.clientWidth, bh = board.clientHeight, dpr = Math.min(root.devicePixelRatio || 1, 2), ch = bh * 936 / 2078; /* V1831 C 사용자: 흐림 → 휴대폰 선명도(최대 2배) */
+   const EXT = 480 /* V2067 C: 그림판 위쪽 여유(판 좌표 1.6칸 = 회오리 높이) — style.css .rb-dancers 와 같은 값 */, bw = board.clientWidth, bh = board.clientHeight, dpr = Math.min(root.devicePixelRatio || 1, 2), ch = bh * (936 + EXT) / 2078; /* V1831 C 사용자: 흐림 → 휴대폰 선명도(최대 2배) */
    const w = Math.round(bw * dpr), h = Math.round(ch * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
    ctx2.clearRect(0, 0, w, h); makeBudget = 1; /* V1883 C 사용자 FPS: 한 화면에 새로 그리는 춤 그림은 1장까지 */ if (!list.length && !preHold.length) return;
    const cell = 300 / 952 * w; ensureSprites(cell);
-   for (const n of preHold) { const cx = (26 + (n.lane % 3) * 300 + 150) / 952 * w, cy = (26 + Math.floor(n.lane / 3) * 300 + 150) / 952 * w, col = (n.chordSize || 1) >= 2 ? GOLD : LANE_COLORS[n.lane]; holdRing(cx, cy + FEET * cell, cell, col, -2, n.hold); holdText(cx, cy, cell, col, t); holdCount(cx, cy + FEET * cell, cell, col, n.targetTime - t, 60 / (bpm || 120)); }
+   for (const n of preHold) { const cx = (26 + (n.lane % 3) * 300 + 150) / 952 * w, cy = (EXT + 26 + Math.floor(n.lane / 3) * 300 + 150) / 952 * w, col = (n.chordSize || 1) >= 2 ? GOLD : LANE_COLORS[n.lane]; holdRing(cx, cy + FEET * cell, cell, col, -2, n.hold); holdText(cx, cy, cell, col, t); holdCount(cx, cy + FEET * cell, cell, col, n.targetTime - t, 60 / (bpm || 120)); }
    for (const m of list) {
     const sp = m.yawK >= 0 ? yawSprite(m.glass, m.gold, m.yawK) : sprite(m.clip, m.time, m.glass, m.gold); if (!sp) continue;
-    const cx = (26 + (m.lane % 3) * 300 + 150) / 952 * w, cy = (26 + Math.floor(m.lane / 3) * 300 + 150) / 952 * w, feet = FEET * cell, ox = -spriteW / 2, oy = -TOP * cell - feet;
+    const cx = (26 + (m.lane % 3) * 300 + 150) / 952 * w, cy = (EXT + 26 + Math.floor(m.lane / 3) * 300 + 150) / 952 * w, feet = FEET * cell, ox = -spriteW / 2, oy = -TOP * cell - feet;
     if (m.whirl >= 0) whirlFx(cx, cy + feet, cell, m.color, m.whirl); /* V1885 C: 발밑에서 칸 색 회오리 */
     if (m.hp !== -1) holdRing(cx, cy + feet, cell, m.color, m.hp, m.hl); /* V1885 C 사용자: 롱노트 게이지 고리(길이만큼 그려진 빈 고리 → 누르는 동안 차오름) */
     ctx2.save(); ctx2.translate(cx, cy + feet); if (m.tilt) ctx2.rotate(-m.tilt); if (m.spin || m.lift) { const pv = feet * 1.2; ctx2.translate(0, -m.lift * cell - pv); ctx2.rotate(m.spin); ctx2.translate(0, pv); } /* V1885 C: 몸 가운데를 축으로 돌며 튀어 오름 */ if (m.scale !== 1) ctx2.scale(m.scale, m.scale);
