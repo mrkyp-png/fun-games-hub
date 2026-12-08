@@ -325,14 +325,16 @@
 .ns-dpad-art{position:absolute;left:4.5%;top:7.9%;width:47.2%;height:84.3%;z-index:0;pointer-events:none;display:grid;place-items:center;
   transition:transform .06s ease-out;filter:drop-shadow(0 6px 4px #000a)}
 /* 사용자: 3D 기울기는 가장자리가 삐뚤어 보임 → 모양은 그대로 두고 누른 쪽 팔만 어둡게 꺼지며 그쪽으로 살짝 밀림 */
-/* V2051 C 사용자: 누른 쪽 팔만 안으로 들어감(테두리·나머지 팔 고정) */
-.ns-arm{opacity:0}
-.ns-dpad-art[data-tilt=up] .ns-arm-up,.ns-dpad-art[data-tilt=down] .ns-arm-down,.ns-dpad-art[data-tilt=left] .ns-arm-left,.ns-dpad-art[data-tilt=right] .ns-arm-right{opacity:1}
-.ns-dpad-arrows path{transition:transform .06s}
-.ns-dpad-art[data-tilt=up] .ns-arrow-up{transform:translateY(2.5px) scale(.94);transform-origin:50px 19px;opacity:.75}
-.ns-dpad-art[data-tilt=down] .ns-arrow-down{transform:translateY(-2.5px) scale(.94);transform-origin:50px 81px;opacity:.75}
-.ns-dpad-art[data-tilt=left] .ns-arrow-left{transform:translateX(2.5px) scale(.94);transform-origin:19px 50px;opacity:.75}
-.ns-dpad-art[data-tilt=right] .ns-arrow-right{transform:translateX(-2.5px) scale(.94);transform-origin:81px 50px;opacity:.75}
+/* V2053 C 사용자: 십자 키는 한 몸 → 누른 쪽으로 통째로 기울어짐(누른 쪽 내려가고 반대쪽 올라옴). 원근을 멀리(900px)·각도 작게(10°) 잡아 가장자리 덜 비뚤게,
+   기운 쪽 어둡게·반대쪽 밝게 음영(.ns-tiltshade) */
+.ns-tiltshade{opacity:0;transition:opacity .06s}
+.ns-dpad-art[data-tilt=up] .ns-tiltshade-up,.ns-dpad-art[data-tilt=down] .ns-tiltshade-down,.ns-dpad-art[data-tilt=left] .ns-tiltshade-left,.ns-dpad-art[data-tilt=right] .ns-tiltshade-right{opacity:1}
+/* 사용자: 누르는 쪽이 '안으로 들어가며' 기울어짐이 눈에 보이게 → 원근 가깝게(320px)·15°(누른 쪽이 작아지며 멀어짐) */
+.ns-dpad-art{transform:perspective(320px)}
+.ns-dpad-art[data-tilt=up]{transform:perspective(320px) rotateX(15deg)}
+.ns-dpad-art[data-tilt=down]{transform:perspective(320px) rotateX(-15deg)}
+.ns-dpad-art[data-tilt=left]{transform:perspective(320px) rotateY(-15deg)}
+.ns-dpad-art[data-tilt=right]{transform:perspective(320px) rotateY(15deg)}
 .ns-dpad-art svg{display:block;height:100%;width:auto;aspect-ratio:1;overflow:visible}
 .ns-dpad-arrows,.ns-dpad-rim{filter:drop-shadow(0 0 1.5px #3fe6ff)}
 /* V2052 C 사용자: 오른쪽 버튼(스킬·큰 버튼)도 테두리 — 이동키와 다른 색(분홍 네온, 상황판 COMBO 색) */
