@@ -195,14 +195,14 @@
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
   let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
 precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;layout(location=9)in float armWeight;layout(location=10)in float hatWeight;uniform mat4 hatMove;
-uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;uniform bool hull;uniform float hullWidth;out vec3 N,C,stoneLocal;out vec2 local,stoneUV,worldXZ;out float projRow;flat out float vertMove;uniform bool headingClip;flat out vec2 cellCenter;
+uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;uniform bool hull;uniform float hullWidth;out vec3 N,C,stoneLocal;out vec2 local,stoneUV,worldXZ;out float projRow;flat out float vertMove;uniform bool headingClip;uniform vec2 mapEdge;flat out vec2 cellCenter;
 void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;if(hatWeight>.5){point=(hatMove*vec4(point,1.)).xyz;n=mat3(hatMove)*n;}
 float arm=stone?fistSide:armWeight;
 if(abs(arm)>.001){vec4 attack=arm<0.?leftAttack:rightAttack;vec2 shoulder=arm<0.?leftShoulder:rightShoulder;vec3 reach=arm<0.?leftReach:rightReach;mat2 turn=mat2(attack.x,attack.y,-attack.y,attack.x);float blend=abs(arm)*attack.w;
 point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach.xy)+vec2(0.,attack.z),blend);point.x+=reach.z*(.5-.5*attack.x)*blend;n.yz=mix(n.yz,turn*n.yz,blend);}
 if(hull){float L=length(point.xz);if(L>1e-4)point.xz+=point.xz/L*hullWidth;}vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;stoneLocal=p;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
-local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);worldXZ=v.xz;vertMove=headingClip&&abs(cos(a))>.7?1.:0.;float row=v.z-v.y*${viewHeight};projRow=row;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04+(hull?.03:0.),1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
+local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);worldXZ=v.xz;vertMove=headingClip&&cos(a)>.7&&instance.y>-mapEdge.y+.05?1.:0.;/* V2060 C 사용자: 아래에서 맨 윗칸으로 올라오는 두더지는 (모든 칸) 도착하면 머리 앞, 맨 윗칸에서 아래로 내려가기 시작하면(아래를 보고 윗칸을 벗어나면) 위 테두리 뒤 */float row=v.z-v.y*${viewHeight};projRow=row;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04+(hull?.03:0.),1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
 precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV,worldXZ;in float projRow;flat in float vertMove;flat in vec2 cellCenter;uniform bool clipWorld,screenTop;uniform vec4 worldClip;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;out vec4 frag;
 void main(){
  /* V2057 C 사용자: 따라오는 두더지는 판 바깥(바닥 기준 칸 위치)에 있는 부분만 지움 → 판 칸에 선 두더지는 머리가 위로 다 보이고, 밖에서 들어오는 두더지는 테두리 뒤에서 나옴 */
@@ -370,7 +370,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    gl.enable(gl.BLEND);
    for(const w of s.weapons){
     // V2055 C 사용자: 날아오다 한 번 뚝 끊김 — 원인: 대기 끝 걸음·정면 멈춤 걸음처럼 실제로 안 움직였는데도 '움직였다'고 보고 한 칸 뒤에서 다시 미끄러지게 그림 → 실제로 움직인 걸음(w.moved)만 미끄러지게
-    const [dx,dy]=WEAPON_DIR[w.direction]||[0,0];gl.uniform1i(rockU.objVertical,dy?1:0);/* 위아래로 날아오는 화염돌 = 위 테두리 뒤 */
+    const [dx,dy]=WEAPON_DIR[w.direction]||[0,0];gl.uniform1i(rockU.objVertical,dy>0?1:0);/* V2060 C: 아래로 내려가는 화염돌만 위 테두리 뒤(올라오는 건 윗칸에서 앞) */
     const moving=!(w.wait>0),back=w.moved?1-progress:0,x=w.x-dx*back,y=w.y-dy*back;
     if(!inView({x,y}))continue;
     const cx=x-centerX,cz=y-centerZ;gl.uniform2f(rockU.center,cx,cz);

@@ -64,7 +64,7 @@
 <link rel="stylesheet" href="clay-round1-local.css?v=2008-G">
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=1910-G">
-<link rel="stylesheet" href="neon-snake.css?v=2059-C">
+<link rel="stylesheet" href="neon-snake.css?v=2060-C">
 <link rel="stylesheet" href="pang-cannon.css?v=1989-G">
 <link rel="stylesheet" href="rhythm-buttons-v1568.css?v=1910-G">
 <link rel="stylesheet" href="rhythm-type-lighting-v1569.css?v=1910-G">
@@ -333,7 +333,7 @@
 /* Extend only the original rope strips above the unchanged sign. */
 </style>
 <link rel="stylesheet" href="workshop-enhance.css?v=1910-G">
-<link rel="stylesheet" href="home3d.css?v=2059-C">
+<link rel="stylesheet" href="home3d.css?v=2060-C">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
@@ -856,7 +856,7 @@
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2059 C</div>
+        <div id="build-tag" aria-hidden="true">V 2060 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1163,11 +1163,11 @@ try {
 <script src="js/golden-rewards.js?v=1910-G"></script>
 <script src="js/guide-actors.js?v=1910-G"></script>
 <script src="js/game-guide.js?v=1910-G"></script>
-<script src="js/neon-snake-core.js?v=2059-C"></script>
+<script src="js/neon-snake-core.js?v=2060-C"></script>
 <script src="js/neon-snake-input.js?v=1910-G"></script>
 <script src="js/neon-snake-store.js?v=2009-G"></script>
-<script src="js/neon-snake-renderer.js?v=2059-C"></script>
-<script src="js/neon-snake.js?v=2059-C"></script>
+<script src="js/neon-snake-renderer.js?v=2060-C"></script>
+<script src="js/neon-snake.js?v=2060-C"></script>
 <script src="js/pang-cannon-themes.js"></script><script src="js/pang-cannon-config.js?v=1974-G"></script>
 <script src="js/pang-cannon-physics.js?v=1974-G"></script>
 <script src="js/pang-cannon-beach.js?v=1974-G"></script><script src="js/pang-cannon-view-math.js?v=1974-G"></script>
@@ -1389,7 +1389,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2059-C';
+            var latest = 'v=2060-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1416,7 +1416,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2059-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2060-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
@@ -1528,7 +1528,7 @@ try {
     setInterval(applyLock, 400);
   })();
 </script>
-<script src="js/install-guide.js?v=2059-C"></script>
+<script src="js/install-guide.js?v=2060-C"></script>
 </body>
 </html>
 
