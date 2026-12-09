@@ -460,7 +460,7 @@ void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용
  vec3 frameBase=vec3(.94,.86,.69);
  vec3 frame=frameBase*(.60+.35*max(0.,dot(normal,uSun)))+vec3(.06)*reflection;
  frag=vec4(mix(glass,frame,trim),mix(mix(.085+fresnel*.18,.48,edge),1.,trim));return;
-}if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uNpcRim>0.){frag=vec4(mix(vec3(1.,.42,.8),vec3(1.,.78,.93),uNpcRim-.7),1.);return;}/* V2071 C: NPC 분홍 테두리 껍데기 색(밝기 숨쉬듯) */if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a*(1.-uRhythmWaveOpacityLoss));return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;if(uEastTerrace)base=eastTerraceColor(base);float shadow=1.;
+}if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uNpcRim>0.){float k=(uNpcRim-.7)/.3;frag=vec4(mix(vec3(.95,.3,.72),vec3(1.,.9,.97),k*k),1.);return;}/* V2071 C: NPC 분홍 테두리 껍데기 색(밝기 숨쉬듯) */if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a*(1.-uRhythmWaveOpacityLoss));return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;if(uEastTerrace)base=eastTerraceColor(base);float shadow=1.;
 if(uSea){vec2 p=vWorld.xz;float t=uTime;vec3 V=normalize(uEye-vWorld),Ls=uSun;vec2 g=plazaWaveSlope(p,false);vec3 n=plazaWaveNormal(g);float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 c=plazaWaveLight(-V,n,body);float sunSize=visibleSun(),warmth=redSunReflection();
 float warmSpread=mix(230.,65.,sunSize);
 float reflection=sunSize*pow(max(0.,dot(reflect(-Ls,n),V)),mix(180.,warmSpread,warmth));
@@ -680,7 +680,7 @@ void main(){
       if (!npc || !npc.worlds) return;
       const parts = npc.parts.filter((m) => m.texBase).map((m) => [m, R.multiply(npc.inst, npc.worlds[m.node]), R.palette(npc.rig, npc.worlds, m.node)]);
       if (!shadowDrawing) { /* V2071 C 사용자: 특별 NPC = 밝은 분홍 테두리 — 조금 부풀린 뒷면만 먼저 그려 몸 밖 윤곽에만 보임, 2초 주기로 밝아졌다 어두워짐 */
-        gl.uniform1f(U.NpcRim, .85 + .15 * Math.sin(performance.now() / 1000 * Math.PI)); gl.uniform1f(U.Outline, .07);
+        { const pulse = .5 + .5 * Math.sin(performance.now() / 1000 * Math.PI); gl.uniform1f(U.NpcRim, .7 + .3 * pulse); gl.uniform1f(U.Outline, .055 + .045 * pulse); } /* V2076 C 사용자: 빛나는 효과 약함 → 밝기(진분홍↔흰빛 분홍)·두께 함께 숨쉬듯 */
         gl.depthMask(false); /* 깊이 기록 안 함 → 뒤에 그리는 몸이 안쪽(머리카락 홈 등)을 전부 덮고 몸 밖 윤곽만 남음 */
         for (const [m, w, b] of parts) draw(m, w, b, true);
         gl.depthMask(true); gl.uniform1f(U.NpcRim, 0); gl.uniform1f(U.Outline, 0);

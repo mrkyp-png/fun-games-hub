@@ -48,12 +48,12 @@
 <link rel="preload" as="image" href="assets/loading-clay-v1745g/front-panel-clean.webp">
 
 <link rel="preload" as="image" href="assets/home2/wide-purple.png">
-<link rel="manifest" href="manifest.json">
+<link rel="manifest" href="manifest.json?v=2076-C">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="apple-touch-icon" href="icons/icon-192-hippo.png">
+<link rel="apple-touch-icon" href="icons/icon-192-duo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@700&family=Jua&family=Lilita+One&display=swap" rel="stylesheet">
@@ -856,7 +856,7 @@
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2075 C</div>
+        <div id="build-tag" aria-hidden="true">V 2076 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1150,7 +1150,7 @@ try {
 <script src="js/home3d-layout.js?v=2062-C"></script>
 <script src="js/home3d-state.js?v=1939-G"></script>
 <script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
-<script src="js/home3d-renderer.js?v=2071-C"></script>
+<script src="js/home3d-renderer.js?v=2076-C"></script>
 <script src="js/home3d-ui.js?v=1974-G"></script>
 <script src="js/home3d-signs.js?v=2011-G"></script>
 <script src="js/home3d-intro.js?v=1910-G"></script>
@@ -1389,7 +1389,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2075-C';
+            var latest = 'v=2076-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1416,7 +1416,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2075-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2076-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
