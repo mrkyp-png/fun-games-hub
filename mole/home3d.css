@@ -162,7 +162,7 @@
 .star-book:has(> .star-book__reveal) { grid-template-rows:auto minmax(0,1fr) auto; align-content:stretch; }
 .star-book > .star-book__reveal { --card-clearance:calc(108px + max(env(safe-area-inset-top),env(safe-area-inset-bottom))); }
 .star-book__reveal > .star-card { width:100%; }
-.star-book__reveal-actions { grid-row:3; display:grid; justify-items:center; gap:8px; }
+.star-book__reveal-actions { grid-row:3; display:grid; justify-items:center; gap:8px; transform:translateY(-19px); /* V2072 C 사용자: 하트·티켓·관측으로 돌아가기 0.5cm 위로 */ }
 .star-book,.star-book__map-scroll,.star-book__grid-window {
   scrollbar-width:none;
   -ms-overflow-style:none;
@@ -191,6 +191,7 @@
 .star-book__reward { display:inline-flex; align-items:center; gap:5px; font-size:19px; color:#ffe2a0; animation:star-book-reward-pop .5s .4s both; }
 .star-book__reward:nth-child(2) { animation-delay:.52s; }
 .star-book__reward img { width:30px; height:30px; object-fit:contain; }
+.star-book__reward img[src*="ticket"] { width:52px; height:52px; margin:-11px -11px; } /* V2072 C 사용자: 티켓 그림 여백 때문에 작아 보임 → 하트와 같은 크기로 */
 @keyframes star-book-reward-pop {
   from { opacity:0; transform:translateY(10px) scale(.65); }
   65% { opacity:1; transform:translateY(-4px) scale(1.13); }
