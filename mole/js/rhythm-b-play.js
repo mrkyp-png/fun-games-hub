@@ -288,7 +288,7 @@
    best.state='hit';hitSound(best,grade);successEffect(best,t,grade);if(best.hold>0){best.holdUntil=best.targetTime+best.hold;best.holdGrade=grade;state.holds.push(best);const dz=dancersOn();if(dz&&dz.hold)dz.hold(best,best.holdUntil);} /* V1885 C 사용자: 롱노트 — 누른 채로 끝까지(끝 판정은 holdEnd) */darkenLane(best.lane);state.cnt[grade]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);
    state.score+=rules.points(grade,state.combo);muteMelody(true);label(grade,grade);updateHud();
    showTiming(grade,(t-best.targetTime)*1000);
-   if(grade==='PERFECT'){const stage=Math.floor(state.combo/10);showPowerWord('perfect-'+lane,'PERFECT',stage?comboPalette[(stage-1)%comboPalette.length]:'#00cfff');}
+   showPowerWord('perfect-'+lane,'PANG!',timingColors[grade]); /* V2070 C 사용자: 아래 버튼 글자 = PANG!(모든 등급), 색 = 판정판(JUDGEMENT) 등급 색 */
    vibrate(160);
    if(opts.onNoteEnd)opts.onNoteEnd(lane);
    if(opts.onHit)opts.onHit(lane,grade);
