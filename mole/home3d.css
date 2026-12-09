@@ -235,6 +235,10 @@
 .star-card[data-rank="SR"] .star-card__stamps > b { color:#222449; border-color:#d9f5ff; background:linear-gradient(120deg,#dbccff,#a3f1f5,#f1c5ef); }
 .star-card__pattern { position:absolute; inset:30.5% 14% auto; width:72%; height:39%; object-fit:contain; filter:drop-shadow(0 0 5px #3a8dca); }
 .star-card__sparkles { position:absolute; inset:30.5% 14% 30.5%; pointer-events:none; }
+/* V2073 C 사용자: 별 뒤 연상 그림(클레이 반투명), flip = 카드 별·그림 180° 돌려 인물이 바로 서 보임 */
+.star-card__figure { position:absolute; inset:30.5% 14% 30.5%; pointer-events:none; opacity:.35; }
+.star-card__figure img { position:absolute; height:auto; max-width:none; }
+.star-card[data-flip] :is(.star-card__pattern,.star-card__sparkles,.star-card__figure) { rotate:180deg; }
 .star-card__sparkle {
   position:absolute; width:clamp(4px,3.1cqw,10px); aspect-ratio:1; border-radius:50%;
   translate:-50% -50%; background:radial-gradient(circle,#fff 0%,#dbf5ff 22%,#91ccff85 48%,transparent 72%);

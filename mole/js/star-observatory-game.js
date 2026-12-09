@@ -9,6 +9,10 @@
   const RARES = new Set('And Aql Aur Boo CMa Cen Cyg Gem Leo Lyr Ori Peg Per Sco Tau UMa UMi Vir'.split(' '));
   const SUPER_RARES = new Set('Cas Cru Ori Sco UMa UMi'.split(' '));
   const REWARD_BY_RANK = { N: 1, R: 2, SR: 3 };
+  /* V2073 C: 별자리 연상 그림. a·b = [카드 별 번호(그리는 순서), 그림 속 그 별 x 비율, y 비율], ratio = 그림 가로/세로 */
+  const FIGURE_ART = {
+    Cep: { src: 'assets/home3d/constellations/cep-clay-v2073.webp', ratio: 697 / 505, a: [8, .27389, .08673], b: [0, .72353, .59327], flip: true }
+  };
   let cards = readCards(), revision = 0;
   let daily = { day: '', solved: 0 };
 
@@ -191,6 +195,18 @@
         }
       }
     }
+    /* V2073 C 사용자: 별 뒤 연상 그림(클레이, 반투명) — 옛 별자리 지도 몸 배치로 그린 그림을 별 두 개(a·b: [별 번호, 그림 속 x, y 비율])에 맞춰 얹음. flip = 카드째 180° 돌려 인물이 바로 서 보이게 */
+    function placeFigure(figure, art, dots, canvas) {
+      const cw = canvas.width, ch = canvas.height;
+      const [d1, d2] = [dots[art.a[0]], dots[art.b[0]]].map(([x, y]) => [x * cw, y * ch]);
+      const span = Math.hypot(art.b[1] - art.a[1], (art.b[2] - art.a[2]) / art.ratio);
+      const width = Math.hypot(d2[0] - d1[0], d2[1] - d1[1]) / span, height = width / art.ratio;
+      const img = add('img', '', figure);
+      img.src = art.src; img.alt = '';
+      img.style.left = (d1[0] - art.a[1] * width) / cw * 100 + '%';
+      img.style.top = (d1[1] - art.a[2] * height) / ch * 100 + '%';
+      img.style.width = width / cw * 100 + '%';
+    }
     function card(pattern, host, compact = false, showNew = false) {
       const tile = add(compact ? 'span' : 'article', 'star-card' + (compact ? ' star-card--compact' : ''), host);
       tile.dataset.season = pattern.season;
@@ -205,11 +221,15 @@
       add('span', '', stamps, pattern.seasonName);
       add('b', '', stamps, pattern.rank);
       if (showNew) add('strong', 'star-card__new', tile, 'NEW!');
+      const figureArt = FIGURE_ART[pattern.id];
+      const figure = figureArt && add('span', 'star-card__figure', tile);
       const canvas = add('canvas', 'star-card__pattern', tile);
       canvas.width = compact ? 142 : 384;
       canvas.height = Math.round(canvas.width * .8125);
       canvas.setAttribute('aria-label', t('별과 연결선', 'Stars and guide lines'));
       const dots = drawPattern(pattern, canvas, rgb(pattern.season));
+      if (figure && dots?.[figureArt.a[0]] && dots[figureArt.b[0]]) placeFigure(figure, figureArt, dots, canvas);
+      if (figureArt?.flip) tile.dataset.flip = '1';
       if (dots?.length) {
         const sparkles = add('span', 'star-card__sparkles', tile);
         sparkles.setAttribute('aria-hidden', 'true');
