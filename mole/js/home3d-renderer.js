@@ -334,7 +334,7 @@ uniform vec4 uObservatoryAxis;
 precision highp float;
 in vec3 aPosition;in vec3 aNormal;in vec4 aColor;in vec4 aJoints;in vec4 aWeights;in vec2 aUV;
 uniform mat4 uVP,uModel,uBones[48];uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate,uCloth,uHem;uniform bool uShrink;uniform float uLift,uHatShade;
-uniform bool uSkyPass;uniform mat3 uSkyRay;
+uniform bool uSkyPass;uniform mat3 uSkyRay;uniform float uOutline;
 out vec3 vWorld,vNormal;out vec4 vColor;out vec2 vUV;out float vRestY;
 float seaH(vec2 p,float t){return .06*sin(.55*p.x+1.1*t)+.04*sin(.8*p.y-.9*t+1.3)+.02*sin(.37*(p.x+p.y)+1.7*t);}
 void main(){
@@ -352,7 +352,7 @@ if(uHatShade>.65){
  float band=smoothstep(2.04,2.15,P0.y)*(1.-smoothstep(2.36,2.49,P0.y));
  P0.z+=.032*rear*centre*band*smoothstep(.65,.90,uHatShade);
 }
-if(uShrink){vec3 d=P0-vec3(0.,2.25,-.10);float r=length(d);vec3 q=d/vec3(.86,.53,.76);float rs=r/max(length(q),1e-4);float keep=mix(.243,.81,uLift);if(aPosition.y<2.55)keep=min(keep,.22);/* V1874 C 사용자: 뒤통수 대머리 대신 짧게(챙 높이까지만) *//* V1871·V1872 C 사용자: 뒤통수로 삐져나옴 → 모히칸 길이 전체 10%씩 두 번 줄임 *//* V1864 C 사용자: 가운데서 길이가 뚝 줄던 것 — 모자 뜨면 모히칸 전체가 같이 솟음 */P0=vec3(0.,2.25,-.10)+d/max(r,1e-4)*(rs+max(0.,r-rs)*keep*.9);}/* V1862 C 사용자: 모자 쓰면 모히칸 모두 짧게(모자 밖으로 안 나옴), 점프로 모자가 뜨면 이마·정수리만 원래 길이로 솟음(uLift 0→1), 뒤통수는 늘 짧게 *//* V1861 C 사용자: 밀짚모자 쓴 광장 두더지 모히칸 = 모자 밖으로 안 나오게 짧게(머리 위 털 길이 30%) */if(uCloth.w>0.){float w=pow(clamp((uHem.x-P0.y)/(uHem.x-uHem.y),0.,1.),1.3);vec2 rad=normalize(P0.xz-uHem.zw+vec2(1e-4)),L=uCloth.xz;float inw=dot(L,rad);if(inw<0.)L-=rad*inw;P0+=(vec3(L.x,uCloth.y,L.y)+vec3(rad.x,0.,rad.y)*max(0.,uCloth.y)*.8)*w;}/* V1860 C 사용자: 광장 주황 조끼 밑단 — 걷기·점프보다 늦게 따라옴 */vec4 p=uModel*skin*vec4(P0,1.);if(uRhythmBars){float h=.68+.27*sin(uTime*.6981317008+aUV.x*4.*.9);p.y=uBarBase+(p.y-uBarBase)*h;}if(uGlass){float opened=clamp(uGlassOpen,0.,1.);opened=opened*opened*(3.-2.*opened);p.y-=2.40*opened;}
+if(uShrink){vec3 d=P0-vec3(0.,2.25,-.10);float r=length(d);vec3 q=d/vec3(.86,.53,.76);float rs=r/max(length(q),1e-4);float keep=mix(.243,.81,uLift);if(aPosition.y<2.55)keep=min(keep,.22);/* V1874 C 사용자: 뒤통수 대머리 대신 짧게(챙 높이까지만) *//* V1871·V1872 C 사용자: 뒤통수로 삐져나옴 → 모히칸 길이 전체 10%씩 두 번 줄임 *//* V1864 C 사용자: 가운데서 길이가 뚝 줄던 것 — 모자 뜨면 모히칸 전체가 같이 솟음 */P0=vec3(0.,2.25,-.10)+d/max(r,1e-4)*(rs+max(0.,r-rs)*keep*.9);}/* V1862 C 사용자: 모자 쓰면 모히칸 모두 짧게(모자 밖으로 안 나옴), 점프로 모자가 뜨면 이마·정수리만 원래 길이로 솟음(uLift 0→1), 뒤통수는 늘 짧게 *//* V1861 C 사용자: 밀짚모자 쓴 광장 두더지 모히칸 = 모자 밖으로 안 나오게 짧게(머리 위 털 길이 30%) */if(uCloth.w>0.){float w=pow(clamp((uHem.x-P0.y)/(uHem.x-uHem.y),0.,1.),1.3);vec2 rad=normalize(P0.xz-uHem.zw+vec2(1e-4)),L=uCloth.xz;float inw=dot(L,rad);if(inw<0.)L-=rad*inw;P0+=(vec3(L.x,uCloth.y,L.y)+vec3(rad.x,0.,rad.y)*max(0.,uCloth.y)*.8)*w;}/* V1860 C 사용자: 광장 주황 조끼 밑단 — 걷기·점프보다 늦게 따라옴 */vec4 p=uModel*skin*vec4(P0,1.);if(uOutline>0.&&!(aPosition.y>.54&&aPosition.y<.64&&aPosition.z>.15&&abs(aPosition.x)>.085))p.xyz+=normalize(uNormal*mat3(skin)*aNormal)*uOutline;/* 사용자: 수염(코 양옆)은 테두리 없음 *//* V2071 C: 목도리 두더지 NPC 분홍 테두리 껍데기(조금 부풀려 뒤에 그림) */if(uRhythmBars){float h=.68+.27*sin(uTime*.6981317008+aUV.x*4.*.9);p.y=uBarBase+(p.y-uBarBase)*h;}if(uGlass){float opened=clamp(uGlassOpen,0.,1.);opened=opened*opened*(3.-2.*opened);p.y-=2.40*opened;}
 vec4 animatedColor=aColor;
 if(uNotes){float side=dot(p.xz-uNoteGate.xy,uNoteGate.zw);if(abs(side)>1.25&&p.y>1.85){
  float phase=uTime*3.4+(side>0.?1.25:0.);
@@ -437,6 +437,7 @@ vec3 plazaWaveLight(vec3 ray,vec3 normal,vec3 body){
  return mix(body,sky,fresnel);
 }
 uniform bool uEastTerrace;
+uniform float uNpcRim; /* V2071 C 사용자: 목도리 두더지 NPC 윤곽 밝은 분홍 빛(숨쉬듯) */
 uniform vec2 uTerraceCenter;
 vec3 eastTerraceColor(vec3 ground) {
  float radius=length(vWorld.xz-uTerraceCenter);
@@ -459,7 +460,7 @@ void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용
  vec3 frameBase=vec3(.94,.86,.69);
  vec3 frame=frameBase*(.60+.35*max(0.,dot(normal,uSun)))+vec3(.06)*reflection;
  frag=vec4(mix(glass,frame,trim),mix(mix(.085+fresnel*.18,.48,edge),1.,trim));return;
-}if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a*(1.-uRhythmWaveOpacityLoss));return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;if(uEastTerrace)base=eastTerraceColor(base);float shadow=1.;
+}if(uTunnel){float daylight=.65+.30*abs(dot(normalize(vNormal),uSun));vec3 frameBase=vec3(.94,.86,.69);frag=vec4(frameBase*daylight,.85);return;}if(uEnergy){frag=portalColor(vUV,uTime);return;}if(uShadowPass){frag=vec4(1.);return;}if(uNpcRim>0.){frag=vec4(mix(vec3(1.,.42,.8),vec3(1.,.78,.93),uNpcRim-.7),1.);return;}/* V2071 C: NPC 분홍 테두리 껍데기 색(밝기 숨쉬듯) */if(uGlow){frag=vec4(uExtraNote?uExtraNoteColor:vColor.rgb,vColor.a*(1.-uRhythmWaveOpacityLoss));return;}if(uCloud){vec3 cn=normalize(vNormal);float k=dot(cn,uSun)*.5+.5;vec3 c=mix(vec3(.82,.89,.98),vec3(1.,.99,.96),k)*mix(.9,1.,cn.y*.5+.5);float fog=smoothstep(40.,80.,length(uEye-vWorld)/uFogK);frag=vec4(mix(c,vec3(.45,.72,.94),fog*.6),1.);return;}vec3 n=normalize(vNormal),base=uTexBase?pow(texture(uTex,vUV).rgb,vec3(1.35)):uColor.rgb*vColor.rgb;if(uEastTerrace)base=eastTerraceColor(base);float shadow=1.;
 if(uSea){vec2 p=vWorld.xz;float t=uTime;vec3 V=normalize(uEye-vWorld),Ls=uSun;vec2 g=plazaWaveSlope(p,false);vec3 n=plazaWaveNormal(g);float d=min(length(p)-12.,length(p-vec2(0.,3.2))-13.6);vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));vec3 c=plazaWaveLight(-V,n,body);float sunSize=visibleSun(),warmth=redSunReflection();
 float warmSpread=mix(230.,65.,sunSize);
 float reflection=sunSize*pow(max(0.,dot(reflect(-Ls,n),V)),mix(180.,warmSpread,warmth));
@@ -675,9 +676,16 @@ void main(){
       npc.y = y;
     }
     /* 그림자 칸에도, 화면에도 같은 모습으로 그림(주인공 두더지와 같은 방식) */
-    function drawNpc() {
+    function drawNpc(shadowDrawing = false) {
       if (!npc || !npc.worlds) return;
-      for (const m of npc.parts) if (m.texBase) draw(m, R.multiply(npc.inst, npc.worlds[m.node]), R.palette(npc.rig, npc.worlds, m.node), true);
+      const parts = npc.parts.filter((m) => m.texBase).map((m) => [m, R.multiply(npc.inst, npc.worlds[m.node]), R.palette(npc.rig, npc.worlds, m.node)]);
+      if (!shadowDrawing) { /* V2071 C 사용자: 특별 NPC = 밝은 분홍 테두리 — 조금 부풀린 뒷면만 먼저 그려 몸 밖 윤곽에만 보임, 2초 주기로 밝아졌다 어두워짐 */
+        gl.uniform1f(U.NpcRim, .85 + .15 * Math.sin(performance.now() / 1000 * Math.PI)); gl.uniform1f(U.Outline, .07);
+        gl.depthMask(false); /* 깊이 기록 안 함 → 뒤에 그리는 몸이 안쪽(머리카락 홈 등)을 전부 덮고 몸 밖 윤곽만 남음 */
+        for (const [m, w, b] of parts) draw(m, w, b, true);
+        gl.depthMask(true); gl.uniform1f(U.NpcRim, 0); gl.uniform1f(U.Outline, 0);
+      }
+      for (const [m, w, b] of parts) draw(m, w, b, true);
     }
     let retired = false, lastView, lastPose, plazaStars = null, volcanoSmoke = null;
     let lens = null, lensTarget = null, lensUnavailable = false;
@@ -722,6 +730,8 @@ void main(){
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
       U.SkyViewport = gl.getUniformLocation(program, 'uSkyViewport');
       U.EastTerrace = gl.getUniformLocation(program, 'uEastTerrace');
+      U.NpcRim = gl.getUniformLocation(program, 'uNpcRim');
+      U.Outline = gl.getUniformLocation(program, 'uOutline');
       U.TerraceCenter = gl.getUniformLocation(program, 'uTerraceCenter');
       gl.uniform2f(U.TerraceCenter, observatorySite.x, observatorySite.z);
       U.SkyLens = gl.getUniformLocation(program, 'uSkyLens');
@@ -1109,7 +1119,7 @@ void main(){
         npcEye = cam.eye; updateNpc();
         const nc = npc && npc.worlds ? [npc.x, npc.y + 1.35, npc.z] : [0, -50, 0];
         const npcVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([nc[0] + shadowSun[0] * 30, nc[1] + shadowSun[1] * 30, nc[2] + shadowSun[2] * 30], nc));
-        shadowPass(shadowN, npcVP, () => drawNpc(), sceneFramebuffer);
+        shadowPass(shadowN, npcVP, () => drawNpc(true), sceneFramebuffer);
         gl.viewport(0, 0, w, h); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniformMatrix4fv(U.ShadowVP, false, staticVP); gl.uniformMatrix4fv(U.ShadowVPM, false, moleVP); gl.uniformMatrix4fv(U.ShadowVPN, false, npcVP);
         gl.uniform4fv(U.Clouds, new Float32Array(CLOUDS.map((_, i) => cloudPos(i, now)).flat()));
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowS.tex); gl.uniform1i(U.ShadowS, 1);
