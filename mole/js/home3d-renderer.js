@@ -1268,7 +1268,6 @@ void main(){
           }
         }
         if (!view.rideCamera && !view.observatoryRoof) drawMole();
-        drawNpc();
         drawClouds();
         if (volcanoSmoke && !view.observatoryWindow) {
           const forward = cam.focus.map((value, axis) => value - cam.eye[axis]);
@@ -1289,6 +1288,7 @@ void main(){
           gl.depthMask(true);
           gl.disable(gl.BLEND);
         }
+        drawNpc(); /* V2077 C 사용자: 목도리 두더지 지날 때 구름이 앞에 옴 — 분홍 테두리는 깊이를 안 남겨서 뒤에 그린 구름·연기가 덮음 → 먼 하늘(구름·연기) 다음에 그림 */
         if (view.observatoryRoof) drawMole(true);
         if (translucentTower.length) {
           // Blend the visible stone surface once, even where the front and back overlap.
