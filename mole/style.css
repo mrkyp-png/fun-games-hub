@@ -8531,6 +8531,9 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 }
 #inventory-screen[data-tab="costume"] .cs-card .cs-card-char::after { bottom:5%; height:6%; }
 #inventory-screen[data-tab="costume"] .cs-card .cs-outfit { position:relative; display:block; filter:drop-shadow(0 1px 2px rgba(93,46,13,.25)); }
+/* 사용자: 강화 Glow 는 옷 가장자리만(칸 전체에 걸면 크림색 타원 조명까지 보라 타원으로 빛남) */
+#inventory-screen[data-tab="costume"] .cs-card .cs-card-char.has-enh { filter:none; }
+#inventory-screen[data-tab="costume"] .cs-card .cs-card-char.has-enh .cs-outfit { filter:drop-shadow(0 1px 2px rgba(93,46,13,.25)) drop-shadow(0 0 1px var(--enh)) drop-shadow(0 0 1px var(--enh)) drop-shadow(0 0 .5px var(--enh)); }
 
 /* Keep game button frames stationary on press, hit, and miss (9-hole/16-hole share these selectors). */
 #game-screen:not(.is-start) .lane-button:active,

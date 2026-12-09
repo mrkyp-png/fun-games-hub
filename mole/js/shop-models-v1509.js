@@ -262,7 +262,7 @@ async function create(host,id,index,options={}){
     view.strikeContact={point:projectPoint(matrix,p),world:p,
      handleTop:projectPoint(matrix,[c[0],workshopHandle.high[1],c[2]]),handleEnd:projectPoint(matrix,[c[0],workshopHandle.low[1],c[2]])};}
    if(options.external){const forward=unit(target.map((n,i)=>n-eye[i])),right=unit(cross(forward,[0,1,0])),up=cross(right,forward);view.camera={eye,forward,right,up,half:radius*.8,aspect};}
-   gl.uniformMatrix4fv(loc.uVP,false,vp);gl.uniform3fv(loc.uEye,eye);gl.uniform1f(loc.uLS,id==='alipunch'?.08:.48);gl.uniform1f(loc.uLY,id==='alipunch'?yaw:0);
+   gl.uniformMatrix4fv(loc.uVP,false,vp);gl.uniform3fv(loc.uEye,eye);gl.uniform1f(loc.uLS,id==='alipunch'?.08:costume?0:.48);gl.uniform1f(loc.uLY,id==='alipunch'?yaw:0);
    gl.uniform2f(loc.uBlink,0,1);
    const blinkTime=(elapsed%3900-3000)/210;
    const eyeHeight=worn&&!reduced&&blinkTime>0&&blinkTime<1?1-.92*Math.sin(Math.PI*blinkTime)**2:1;
