@@ -249,7 +249,34 @@
         add('b', '', copy, cardText(pattern.en));
         add('p', '', copy, cardText(pattern.clue));
         requestAnimationFrame(fitCardCopy);
+        const info = add('button', 'star-card__info', tile);
+        info.type = 'button';
+        info.setAttribute('aria-label', t('자세한 설명', 'More info'));
+        const infoIcon = add('img', '', info); infoIcon.src = 'assets/score/icon-help-blue.svg'; infoIcon.alt = '';
+        info.addEventListener('click', event => { event.stopPropagation(); openInfo(pattern, info); });
+      } else {
+        /* V2074 C 사용자: 도감 작은 카드 아래 칸이 비어 있음 → 영어 이름 */
+        add('span', 'star-card__details star-card__details--compact', tile, cardText(pattern.en));
       }
+    }
+    /* V2074 C 사용자: 카드 오른쪽 위 ⓘ → 자세한 설명창(신화·대표 별·찾는 법·잘 보이는 때·재미있는 사실), 내용 = assets/home3d/observatory-info.json */
+    let infoData = null;
+    async function openInfo(pattern, trigger) {
+      try { infoData = infoData || await (await fetch('assets/home3d/observatory-info.json?v=2074-C')).json(); } catch (_) { infoData = {}; }
+      const rows = infoData[pattern.id]?.[ko ? 'ko' : 'en'];
+      const dialog = add('dialog', 'star-info', panel);
+      const head = add('div', 'star-info__header', dialog);
+      add('h3', '', head, pattern.name);
+      head.appendChild(closeButton(t('닫기', 'Close'), () => dialog.close()));
+      const body = add('div', 'star-info__body', dialog);
+      if (rows) for (const [title, text] of rows) {
+        const section = add('section', '', body);
+        add('h4', '', section, title);
+        for (const line of text.split('\n')) add('p', '', section, line);
+      } else add('p', 'star-info__empty', body, t('자세한 설명을 준비하고 있어요.', 'More details are coming soon.'));
+      dialog.addEventListener('close', () => { dialog.remove(); if (trigger.isConnected) trigger.focus(); }, { once: true });
+      dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+      dialog.showModal();
     }
     function map(host, patterns) {
       const legend = add('div', 'star-book__legend', host);

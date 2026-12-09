@@ -1,0 +1,16 @@
+{
+  "Cep": {
+    "ko": [
+      ["신화 이야기", "그리스 신화 속 에티오피아의 왕 케페우스예요. 왕비 카시오페이아가 딸 안드로메다가 바다 요정들보다 아름답다고 자랑하자, 화가 난 포세이돈이 바다 괴물을 보냈어요. 왕은 신탁에 따라 딸을 바위에 묶어 바쳐야 했고, 영웅 페르세우스가 괴물을 물리치고 공주를 구했어요. 이 가족은 모두 가을 밤하늘의 별자리가 되었어요."],
+      ["대표 별", "알데라민(알파별): 가장 밝은 별(약 2.5등급). 이름은 아랍어로 '오른팔'이라는 뜻이에요.\n델타 세페이: 약 5.4일마다 밝아졌다 어두워지는 변광성이에요. 이런 별을 이 별 이름을 따서 '세페이드 변광성'이라고 불러요.\n가넷 별(뮤별): 맨눈으로 보이는 가장 붉은 별 가운데 하나로, 태양보다 훨씬 큰 적색 초거성이에요."],
+      ["찾는 법", "카시오페이아자리의 W와 북극성 사이를 보세요. 다섯 별이 뾰족한 지붕이 있는 집 모양을 만들고, 지붕 꼭대기가 북극성 쪽을 가리켜요."],
+      ["재미있는 사실", "1912년 천문학자 헨리에타 리빗이 세페이드 변광성은 밝기가 변하는 주기로 진짜 밝기를 알 수 있다는 것을 발견했어요. 이 방법으로 허블은 안드로메다가 우리 은하 밖에 있는 다른 은하라는 것을 밝혀냈어요."]
+    ],
+    "en": [
+      ["Myth", "Cepheus was the king of Aethiopia in Greek myth. When his queen Cassiopeia boasted that their daughter Andromeda was more beautiful than the sea nymphs, Poseidon sent a sea monster. Following an oracle, the king had to chain his daughter to a rock, until the hero Perseus defeated the monster and rescued her. The whole family became constellations of the autumn sky."],
+      ["Key stars", "Alderamin (Alpha): the brightest star (about magnitude 2.5). Its name means 'the right arm' in Arabic.\nDelta Cephei: a variable star that brightens and dims about every 5.4 days. Stars like it are called 'Cepheid variables' after it.\nGarnet Star (Mu): one of the reddest stars visible to the naked eye, a red supergiant far larger than the Sun."],
+      ["How to find it", "Look between the W of Cassiopeia and Polaris. Five stars form a house with a pointed roof, and the roof points toward Polaris."],
+      ["Fun fact", "In 1912 astronomer Henrietta Leavitt found that a Cepheid's period of brightness change reveals its true brightness. Using this, Hubble showed that Andromeda is a separate galaxy beyond our own Milky Way."]
+    ]
+  }
+}
