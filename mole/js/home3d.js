@@ -280,8 +280,10 @@
     }
     function show(on) { if (ui) ui.show(on); }
     function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; route = null; if (ui) ui.setEnabled(false); }
+    let pendingRestore = null; /* V2079 C 사용자: 게임 들어가면 '광장 다시 열기' 뜸 → 게임 중 끊긴 광장은 돌아올 때 조용히 다시 켬 */
     function wake() {
       if (!ui) return;
+      if (pendingRestore && api.renderAllowed() && !document.hidden) { const restore = pendingRestore; pendingRestore = null; restore(); return; }
       ui.setEnabled(!document.hidden && ready && (st.state === 'INTRO' || st.inputEnabled())); // 구멍 안: 시점 회전·점프만(이동은 move 에서 막음)
       last = 0;
       if (ready && !raf && api.renderAllowed() && !document.hidden) raf = requestAnimationFrame(frame);
@@ -818,7 +820,7 @@
         { url: 'assets/home3d/disco-top.glb?v=1690-G', dyn: 'discoTop', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
         { url: 'assets/home3d/board.glb?v=1690-G', world: boardWorld() },
         { url: 'assets/home3d/board-score.glb?v=1776-C', world: board2World() }];
-      let restoreTimer = 0, freshCanvas = false, booted = false;
+      let restoreTimer = 0, freshCanvas = false, booted = false, restoreTries = 0;
       function replaceRenderer() {
         clearTimeout(restoreTimer);
         freshCanvas = true;
@@ -844,8 +846,9 @@
           revealFrame = true;
           clearTimeout(restoreTimer);
           restoreTimer = setTimeout(() => {
-            if (freshCanvas) offerRetry();
-            else replaceRenderer();
+            if (!api.renderAllowed() || document.hidden) { pendingRestore = replaceRenderer; return; } /* 게임·다른 화면 중이면 돌아올 때 다시 켬 */
+            if (freshCanvas && restoreTries >= 2) offerRetry();
+            else { restoreTries++; replaceRenderer(); }
           }, 2000);
         });
         canvas.addEventListener('webglcontextrestored', () => {
@@ -865,7 +868,7 @@
           renderer.setBoard(boardPanels());
           refreshBoard(true);
           if (!booted) readyAt = time;
-          booted = ready = true; if (root.__home3dReady) root.__home3dReady(); /* V1889 C: 첫 로딩 화면에 광장 준비 끝 알림 */
+          booted = ready = true; restoreTries = 0; if (root.__home3dReady) root.__home3dReady(); /* V1889 C: 첫 로딩 화면에 광장 준비 끝 알림 */
           ui.setLoading(null);
           wake();
           if (MG.Home3DText) MG.Home3DText.ready().then(() => {
@@ -877,7 +880,8 @@
           renderer.retire();
           console.error('3D home:', err); if (root.__home3dReady) root.__home3dReady();
           ui.setLoading(null);
-          offerRetry();
+          if (!api.renderAllowed() || document.hidden) pendingRestore = replaceRenderer; /* V2079 C: 게임 중 실패면 돌아올 때 다시 */
+          else offerRetry();
         }
       }
       watchCanvas(ui.canvas);
