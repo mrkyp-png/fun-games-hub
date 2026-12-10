@@ -4,7 +4,8 @@
   const DESIGN={width:941,height:1672,stageX:470.5,stageY:1460,pixelsPerUnit:112};
   const WALK=3,ALIGN=.35,TURN=2.4;
   const VARIATION_BEATS=8, FREESTYLE_INSERT_BEAT=8, FREESTYLE_BEATS=32;
-  const VARIATIONS=['DanceSideStep','DanceArmWave','DanceHop','DanceTwist','DanceRobot']; // V1821 C 사용자: 통통 점프·허리 트위스트·로봇 춤 추가
+  const VARIATIONS=['DanceSideStep','DanceArmWave','DanceHop','DanceTwist','DanceRobot','DanceHeadspin','DanceBabyFreeze','DanceWindmill','DanceAirChair','DanceToprock','DanceSpinLand']; // V1821 C 사용자: 통통 점프·허리 트위스트·로봇 춤 추가 / V2096 C 사용자: 비보이 6종(짧고 임팩트 — 2박마다 모았다가 휙, 끝 자세에서 멈춤)
+  const BBOY=/Headspin|BabyFreeze|Windmill|AirChair|Toprock|SpinLand/;
   const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
   function sequence(time,reduced){
     time=Math.max(0,time);
@@ -108,6 +109,37 @@
           for(const [side,sign] of sides){const k=sign>0?mix(0):mix(1);
             turn('UpperArm'+side,2,-sign*1.25);turn('UpperArm'+side,0,.55*k);
             turn('Forearm'+side,2,-sign*1.35);turn('Hand'+side,2,sign*.3*k);}
+        }else if(variant>=5){
+          // V2096 C 비보이: 2박 한 동작 — 0~.45 웅크려 모음, .45~.65 휙, 끝 자세 유지, .9~1 원래 자세로
+          const u=(beat%2)/2,prep=smooth(u/.45)*(1-smooth((u-.45)/.15)),k=smooth((u-.45)/.2)*(1-smooth((u-.9)/.1));
+          shift('Body',0,-.15*prep,0);
+          if(name==='DanceHeadspin'){
+            // 거꾸로 머리 대고 한 바퀴 → 다리 V
+            turn('Root',0,Math.PI*k);turn('Root',1,2*Math.PI*smooth((u-.5)/.4)*k);shift('Root',0,2.55*k,0);
+            for(const [side,sign] of sides){turn('UpperArm'+side,2,-sign*.75*k);shift('Foot'+side,-.45*sign*k,0,0);}
+          }else if(name==='DanceBabyFreeze'){
+            // 옆으로 누워 한 손 짚고 다리 굽혀 멈춤
+            turn('Root',2,1.25*k);shift('Root',.55*k,.75*k,0);turn('Head',2,-.6*k);
+            for(const [side,sign] of sides){turn('UpperArm'+side,2,sign>0?-.9*k:.7*k);turn('UpperArm'+side,0,-.45*k); /* V2096 C 사용자: 팔이 몸에 파묻힘 → 위 팔은 몸 밖 하늘 쪽, 두 팔 약간 앞으로 */shift('Foot'+side,-.15*sign*k,0,.35*k);}
+          }else if(name==='DanceWindmill'){
+            // 등 대고 누워 다리 벌려 반 바퀴
+            turn('Root',0,1.45*k);turn('Root',1,Math.PI*smooth((u-.45)/.4)*k);shift('Root',0,.55*k,0);
+            for(const [side,sign] of sides){turn('UpperArm'+side,2,-sign*.9*k);shift('Foot'+side,-.5*sign*k,0,0);}
+          }else if(name==='DanceAirChair'){
+            // 한 손으로 몸 띄워 의자 자세
+            turn('Root',2,.85*k);shift('Root',.35*k,.55*k,0);turn('Head',2,-.45*k);
+            for(const [side,sign] of sides){turn('UpperArm'+side,2,sign>0?-.7*k:.6*k);turn('UpperArm'+side,0,-.45*k);shift('Foot'+side,0,0,.6*k);}
+          }else if(name==='DanceToprock'){
+            // 서서 발차기 + 팔짱
+            turn('Body',0,-.25*k);
+            for(const [side,sign] of sides){turn('UpperArm'+side,2,-sign*.5*k);turn('UpperArm'+side,1,-sign*.55*k);turn('Forearm'+side,1,-sign*.45*k);} /* V2096 C 사용자: 팔짱이 몸 속으로 파묻힘 → 덜 모음 */
+            shift('Foot.R',0,.2*k,.7*k);turn('Foot.R',0,-.8*k);
+          }else{
+            // 뛰어 한 바퀴 → 한 무릎 꿇고 손가락 위로
+            const crouch=smooth(u/.1)*(1-smooth((u-.1)/.1)),j=Math.sin(Math.PI*Math.max(0,Math.min(1,(u-.1)/.5))),l=smooth((u-.55)/.1)*(1-smooth((u-.9)/.1));
+            shift('Body',0,.15*prep-.15*crouch-.35*l,0);shift('Root',0,.9*j,0);turn('Root',1,2*Math.PI*smooth((u-.1)/.5));turn('Body',0,.15*l);
+            shift('Foot.L',0,0,-.45*l);turn('UpperArm.R',2,1.35*l);turn('UpperArm.R',0,-.35*l);turn('UpperArm.L',2,-.75*l);turn('UpperArm.L',0,-.35*l); /* V2096 C 사용자: 오른손 머리·모자 속으로 파묻힘 → 옆 위로 비스듬히, 약간 앞으로 */
+          }
         }else{
           // A rising arm wave with a two-beat weight shift and head nods.
           shift('Body',.09*sway,.12*pulse,0);
@@ -317,7 +349,7 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
         const floor=R.transform({translation:[0,0,state.z],scale:[state.scale,1,state.scale]});
         gl.uniformMatrix4fv(U.Model,false,floor);gl.uniformMatrix3fv(U.Normal,false,R.normals(floor));gl.drawArrays(gl.TRIANGLES,0,6);gl.uniform1i(U.Shadow,0);
         /* V1842 C 사용자: 광장 조끼 기준 — 점프(통통 점프)는 팔꿈치 높이 0.5배 / V1843 C 사용자: 한 손·두 손 드는 춤은 더 높이 든 팔꿈치 기준 0.45배(0.3에서 더 올림) */
-        const vestWorlds=(rigX,ws,clip,dance=.45)=>{const hop=/Jump|Hop/.test(clip||'');return AP.vestLift(rigX,ws,clip,hop?Math.max(.6,dance):dance,true).worlds;}; /* V1844 C 사용자: 춤 통통 점프도 팔 제일 높이 들면 조끼 더 — 더 높이 든 팔 기준, 주황 0.7·세이프찬스 0.6 */ /* V1843 C 사용자: 주황 조끼는 팔 다 올릴 때 세이프찬스 높이까지 → 손 드는 춤 0.6 */
+        const vestWorlds=(rigX,ws,clip,dance=.45)=>{const hop=/Jump|Hop/.test(clip||'');if(BBOY.test(clip||''))dance=0;return AP.vestLift(rigX,ws,clip,hop?Math.max(.6,dance):dance,true).worlds;}; /* V2096 C 사용자: 비보이(거꾸로·누움)는 팔 높이 계산이 틀어져 조끼가 몸에 파묻힘 → 조끼는 몸통에 그대로 */ /* V1844 C 사용자: 춤 통통 점프도 팔 제일 높이 들면 조끼 더 — 더 높이 든 팔 기준, 주황 0.7·세이프찬스 0.6 */ /* V1843 C 사용자: 주황 조끼는 팔 다 올릴 때 세이프찬스 높이까지 → 손 드는 춤 0.6 */
         let hatOff=0,hatLiftN=0,hatShadeK=1,clothLag=[0,0,0],clothT=time;
         // V1860 C: 몸(Body) 이동·오르내림의 반대쪽으로 옷자락이 늦게 따라감(용수철). [좌우, 위아래, 바깥 퍼짐]
         function clothSpring(st,inst,rigX,ws,scale){const bn=rigX.model.json.nodes.findIndex(n=>n.name==='Body'),bp=R.multiply(inst,ws[bn]),dtc=Math.min(.1,Math.max(1e-3,time-(st.t??time-.016)));const vx=st.x===undefined?0:(bp[12]-st.x)/dtc,vy=st.y===undefined?0:(bp[13]-st.y)/dtc;st.t=time;st.x=bp[12];st.y=bp[13];const k=Math.min(1,dtc*6);st.lx=(st.lx||0)+(Math.max(-.25,Math.min(.25,-vx*.12))-(st.lx||0))*k;st.ly=(st.ly||0)+(Math.max(-.12,Math.min(.12,-vy*.08))-(st.ly||0))*k;return [st.lx/scale,st.ly/scale,Math.max(0,st.ly)*.8/scale];}

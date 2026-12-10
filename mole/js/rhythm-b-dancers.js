@@ -5,7 +5,7 @@
  const MG = root.MoleGame = root.MoleGame || {};
  const LEAD = .6 /* V2069 C 사용자: 0.8초 전 등장은 일찍 눌러 MISS 남 → 0.6초(일찍 누른 GOOD 범위도 넓힘) */, MISS_OUT = .3, SIZE = .78 * .9 /* V1827 C 사용자: 두더지 조금 작게(발 위치는 그대로) */, STYLE = 'spiky', COSTUME = 'base-vest-v1852' /* V1852 C: 휴대폰이 옛 옷 파일을 계속 쓰던 문제(그림 캐시) → 파일 이름 바꿈. 옷을 다시 만들면 이름도 바꿀 것 */ /* V1846 C 사용자: 기본 두더지 코스튬(청남색 치마 조끼·선글라스·금목걸이·반지) */, HAIR = [.80, .02, .02, 1], HAIR_GOLD = [1, .78, .18, 1] /* V1869 C 사용자: 금색 두더지 머리 = 밝은 금색 */;
  // 춤 조각: [클립, 시작 시각] — 0.45초 동안 2배 빠르게(0.9초 분량)
- const MOVES = [['DanceFreestyle', 1.0], ['DanceFreestyle', 6.0], ['DanceArmWave', 1.0], ['DanceHop', .5], ['DanceTwist', .5], ['DanceRobot', .5]]; // 시작 = 춤 박자 정수(클립 0.5초 = 1박)
+ const MOVES = [['DanceFreestyle', 1.0], ['DanceFreestyle', 6.0], ['DanceArmWave', 1.0], ['DanceHop', .5], ['DanceTwist', .5], ['DanceRobot', .5], ['DanceHeadspin', 2.0], ['DanceBabyFreeze', 2.0], ['DanceWindmill', 2.0], ['DanceAirChair', 2.0], ['DanceToprock', 2.0], ['DanceSpinLand', 2.0]]; // 시작 = 춤 박자 정수(클립 0.5초 = 1박) / V2096 C 사용자: 비보이 6종 — 2박째부터 = 모으기→휙→끝 자세(0.45초 안에 다 보임)
  function create(board, outfit) {
   const OUTFIT = outfit || root.__neonOutfit || 'base'; // V1899 C: 노래별 차림('suit' = 중절모·양복)
   /* V1879 C 사용자: 곡별 두더지 — 'repair' = 비치 맨 왼쪽(모히칸·주황 조끼·이마 고글), 'safe' = 비치 맨 오른쪽(밀짚모자·초록 SAFE 조끼). 둘 다 네온 선글라스만 씀 */
@@ -188,7 +188,7 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
   }
   // V1846 C 사용자: 팔을 올리면 조끼도 같이 — 광장·진입 화면과 같은 규칙(더 높이 든 팔꿈치 기준, 통통 점프 0.6·다른 춤 0.7). 몸통·옷자락 뼈만 모양 그대로 위로(반지·손은 그대로)
   function vestPalette(clip, time, pose, pal) {
-   const ws = AP.pose(rig, clip, Math.round(time * 60) / 60, true, null, 0, HS), lift = AP.vestLift(rig, ws, clip, /Jump|Hop/.test(clip) ? .6 : .7, true).lift; if (!lift) return pal;
+   const ws = AP.pose(rig, clip, Math.round(time * 60) / 60, true, null, 0, HS), lift = AP.vestLift(rig, ws, clip, /Headspin|BabyFreeze|Windmill|AirChair|Toprock|SpinLand/.test(clip) ? 0 : /Jump|Hop/.test(clip) ? .6 : .7, true).lift; /* V2096 C: 비보이는 조끼 몸통 고정 */ if (!lift) return pal;
    const out = new Float32Array(pal), up = R.transform({ translation: [0, lift, 0] }), sk = rig.skins[0], bj = sk.joints.indexOf(bodyNode), n = sk.joints.length;
    for (const j of [bj, ...Array.from({ length: SKIRT_N }, (_, k) => n + k)]) out.set(R.multiply(up, pal.subarray(j * 16, j * 16 + 16)), j * 16);
    return out;
