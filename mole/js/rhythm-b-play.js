@@ -72,7 +72,7 @@
   const colors=['#086aff','#ff1529','#00ffc0','#05e52e','#a500ff','#ff0099','#eef3ff','#00cfff','#c3a8ff'];/* V1833 C */
   /* V2081 C 사용자: 발판 피버 — PERFECT = 그 칸 발판에서 칸 색 빛기둥이 솟고 발판에 노란 빛이 남음, MISS = 노란 발판 하나 꺼짐.
      9개 다 노랑 = FEVER 8초 점수 2배(노란 발판이 박자마다 밝아짐, 판정 글자 옆 ×2). 요소는 미리 만들고 투명도·크기만 바꿈(폰 깜빡임 원칙) */
-  const FEVER_S=8,feverLit=new Uint8Array(9),feverX2=document.createElement('b');feverX2.className='rb-fever-x2';feverX2.textContent='×2';feverX2.hidden=true;hud.querySelector('[data-rb-judge]').parentElement.appendChild(feverX2);
+  const FEVER_S=8,feverLit=new Uint8Array(9); /* V2091 C 사용자: 상황판(판정 글자 옆) ×2 표시 삭제 — 배수는 두더지 위에만 */
   const feverEls=Array.from({length:9},(_,lane)=>{const x=((26+(lane%3)*300+150)/952*100)+'%',y=((26+Math.floor(lane/3)*300+262)/2078*100)+'%';
    const pillar=document.createElement('i');pillar.className='rb-fever-pillar';pillar.setAttribute('aria-hidden','true');pillar.style.left=x;pillar.style.top=y;const hu=26+Math.floor(lane/3)*300+262+600;pillar.style.height=(hu/2078*100)+'%';pillar.style.setProperty('--hu',hu); /* 사용자: 아랫줄도 윗줄과 같은 자리에서 솟게 — 밑동·머리 크기는 --hu 로 길이와 무관하게 */ /* 사용자: 빛기둥은 화면 위 끝까지(칸 줄마다 길이 다름) */pillar.style.setProperty('--pillar-color',colors[lane]);pillar.innerHTML='<i class="rb-fever-shaft"><i class="rb-fever-laser"></i></i>';board.appendChild(pillar);
    const front=document.createElement('i');front.className='rb-fever-front';front.setAttribute('aria-hidden','true');front.style.left=x;front.style.top=y;front.style.backgroundImage='url("assets/rhythm-b/circuit-rim-'+lane+([2,6,8].includes(lane)?'-v1833':'')+'.svg")';board.appendChild(front); /* 사용자: 원 앞쪽 회로판은 그대로 — 레이저 위에 앞 절반을 다시 그려 빛이 원 구멍을 통과하는 느낌 */
@@ -85,23 +85,27 @@
   function feverSpark(e){const bolts=e.sparks.children;e.boltK=((e.boltK||0)+2)%4;for(let j=0;j<2;j++){const b=bolts[e.boltK+j],a=Math.random()*Math.PI*2;b.style.left=(50+44*Math.cos(a))+'%';b.style.top=(50+44*Math.sin(a))+'%';b.style.rotate=(a*180/Math.PI+90+(Math.random()-.5)*40)+'deg';animateEffect(b,[{opacity:1},{opacity:1,offset:.5},{opacity:.4,offset:.75},{opacity:0}],180);}}
   let feverUntil=0;
   /* V2085 C 사용자: 피버 남은 시간 막대(×2 옆, 8초 동안 줄어듦 — 게임 시계 따라 transform 만) */
-  const feverBar=document.createElement('span');feverBar.className='rb-fever-bar';feverBar.hidden=true;feverBar.innerHTML='<i></i>';feverX2.after(feverBar);
+  const feverBar=document.createElement('span');feverBar.className='rb-fever-bar';feverBar.hidden=true;feverBar.innerHTML='<i></i>';hud.querySelector('[data-rb-judge]').parentElement.appendChild(feverBar);
   /* V2088 C 사용자: 피버 남은 초를 게임판(위 무대 가운데)에 연하게 큰 숫자로 */
   const feverCount=document.createElement('b');feverCount.className='rb-fever-count';feverCount.setAttribute('aria-hidden','true');feverCount.hidden=true;feverCount.style.top=((26+450)/2078*100)+'%';board.appendChild(feverCount);
-  function feverReset(){feverUntil=0;feverLit.fill(0);board.classList.remove('rb-fever');feverX2.hidden=true;feverBar.hidden=true;feverCount.hidden=true;feverEls.forEach(e=>{e.lit=false;});}
+  function feverReset(){feverUntil=0;feverLit.fill(0);board.classList.remove('rb-fever');feverBar.hidden=true;feverCount.hidden=true;feverEls.forEach(e=>{e.lit=false;});}
   function feverPerfect(lane,t){if(!DANCE_MODE)return;const e=feverEls[lane],fresh=!(t<feverUntil||feverLit[lane]);
    if(!reducedMotion.matches){clearTimeout(e.wait);e.wait=setTimeout(()=>{if(fresh&&feverLit[lane]&&!feverUntil){feverSpark(e);e.lit=true;} /* V2084 C: 원은 버튼 레이저가 닿을 때 켜짐 */feverShoot(e);},120);} /* V2083 C 사용자: 버튼에서 쏜 레이저(0.24초 중 머리 도착 0.12초)가 발판 원에 닿을 때 무대 레이저 발사 */
    if(t<feverUntil||feverLit[lane])return;feverLit[lane]=1;if(reducedMotion.matches)e.lit=true;
-   if(feverLit.every(Boolean)){feverUntil=t+FEVER_S;board.classList.add('rb-fever');feverX2.hidden=false;feverBar.hidden=false;feverEls.forEach(f=>{f.lit=false;});
+   if(feverLit.every(Boolean)){feverUntil=t+FEVER_S;board.classList.add('rb-fever');feverBar.hidden=false;feverEls.forEach(f=>{f.lit=false;});
     if(root.MoleGame&&root.MoleGame.HitFx&&root.MoleGame.HitFx.dopamineUpWord){const w=root.MoleGame.HitFx.dopamineUpWord(board);if(w){w.style.animationDuration='.55s';w.style.top=((26+450)/2078*100)+'%';w.style.color='#7dff3a';w.style.textShadow='0 0 6px rgba(125,255,58,.95), 0 0 15px rgba(60,255,90,.75)';}} /* V2090 C 사용자: 네온 글자 = 밝은 초록 야광색 */ /* V2090 C 사용자: 위 무대 위아래 가운데(남은 초 숫자와 같은 높이) */ /* V2089 C 사용자: 네온에서는 빠르게 나타났다 사라짐(1.1초 → 0.55초, 두더지 게임은 그대로) */ /* V2088 C 사용자: 피버 알림 = 두더지 게임 피버와 같은 "도파민 업!" 글자 */
     if(!reducedMotion.matches)setTimeout(()=>{if(!feverUntil)return;const dz=dancersOn();if(dz&&dz.zapAll)dz.zapAll(time());},120);}} /* V2085 C 사용자: 피버 시작 = 원 삭제(번개도 멈춤) + 두더지 전부 물듦 · V2088 C 9칸 빛기둥 한꺼번에는 삭제 */
   let stageFloors=null;
-  function feverShoot(e){if(!stageFloors||!stageFloors.length)stageFloors=board.querySelectorAll('.rb-stage-floor');const fl=stageFloors[feverEls.indexOf(e)];if(fl)animateEffect(fl,[{scale:'1'},{scale:'.86',offset:.35},{scale:'1.06',offset:.7},{scale:'1'}],200); /* V2088 C 사용자: PERFECT = 위 발판 쿵 눌림(레이저 도착 때, scale 만 — 기존 translate·transform 안 건드림) */
+  function feverShoot(e){if(!stageFloors||!stageFloors.length)stageFloors=board.querySelectorAll('.rb-stage-floor');const fl=stageFloors[feverEls.indexOf(e)];if(fl){const bounce=[{scale:'1'},{scale:'.72',offset:.22},{scale:'1.16',offset:.5},{scale:'.94',offset:.75},{scale:'1'}];e.front.style.backgroundImage=fl.style.backgroundImage;animateEffect(fl,bounce,380);animateEffect(e.front,bounce,380);} /* V2091 C 사용자: 빛 올라올 때 판 색 두 개 → 앞쪽 절반 = 지금 발판 그림(금색 포함) 그대로, 발판과 같이 튐 */ /* V2091 C 사용자: 튀는 게 안 느껴짐 → 더 깊게 눌렸다 크게 튕기고 한 번 더 출렁(0.38초) */ /* V2088 C 사용자: PERFECT = 위 발판 쿵 눌림(레이저 도착 때, scale 만 — 기존 translate·transform 안 건드림) */
    if(e.anim)e.anim.forEach(a=>a.cancel());e.anim=[animateEffect(e.pillar,[{opacity:.6},{opacity:.6,offset:.7},{opacity:0}],480) /* V2086 C 사용자: 레이저 투명도 40%(캐릭터 가림) */,animateEffect(e.ring,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.front,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.pillar.firstChild.firstChild,[{transform:'scaleY(0)'},{transform:'scaleY(1)',offset:.175},{transform:'scaleY(1)'}],480)];} /* 사용자: 솟는 속도 2배(0.17초 → 0.08초) */ /* 사용자: 밑동은 원에 붙은 채 머리만 위로 쑥(꼬리가 떨어지면 칼로 자른 듯 보임) */ /* 사용자: 판 아래에서 위로 쑥 레이저 — 원 아래는 가려져 판 밑에서 올라오고, 원을 뚫고 위로 빠져나감 */
   function feverMiss(t){if(!DANCE_MODE||t<feverUntil)return;const on=[];feverLit.forEach((v,i)=>{if(v)on.push(i);});if(!on.length)return;const i=on[Math.floor(Math.random()*on.length)];feverLit[i]=0;feverEls[i].lit=false;}
   function feverTick(t){if(DANCE_MODE&&!reducedMotion.matches&&(t>=sparkNext||t<sparkNext-1)){sparkNext=t+.12;feverEls.forEach(e=>{if(e.lit)feverSpark(e);});}
    if(feverUntil&&t>=feverUntil)feverReset();else if(feverUntil){feverBar.firstChild.style.transform='scaleX('+Math.max(0,(feverUntil-t)/FEVER_S).toFixed(3)+')';const n=String(Math.max(1,Math.ceil(feverUntil-t)));if(feverCount.textContent!==n)feverCount.textContent=n;feverCount.hidden=false;}} /* V2085 C 사용자: 피버 박자 깜빡임 없앰, 남은 시간 막대 */
-  function feverMul(t){return t<feverUntil?2:1;}
+  /* V2091 C 사용자: 점수 배수 — PERFECT 평소 2배·피버 4배, GREAT·GOOD 평소 1배·피버 2배 */
+  function scoreMul(grade,t){const p=grade==='PERFECT';return t<feverUntil?(p?4:2):(p?2:1);}
+  /* PERFECT 때 두더지 머리 위에 ×2(피버 ×4) — 칸마다 미리 만든 글자, 투명도·위치만 움직임 */
+  const multEls=colors.map((_,lane)=>{const el=document.createElement('b');el.className='rb-mult';el.setAttribute('aria-hidden','true');el.style.left=((26+(lane%3)*300+150)/952*100)+'%';el.style.top=((26+Math.floor(lane/3)*300+40)/2078*100)+'%';board.appendChild(el);return el;});
+  function showMult(lane,m){const el=multEls[lane];el.textContent='×'+m;el.classList.toggle('is-x4',m===4);animateEffect(el,[{opacity:0,transform:'translate(-50%,-20%) scale(.6)'},{opacity:1,transform:'translate(-50%,-55%) scale(1.15)',offset:.25},{opacity:1,transform:'translate(-50%,-60%) scale(1)',offset:.7},{opacity:0,transform:'translate(-50%,-90%) scale(1)'}],600);}
   // V 1155 G: visual slots are reusable; chart notes and judgement remain independent.
   // V1824 C 네온 새 방식 시험판(?neon2=1): 위 판 3D 춤 두더지 + 앞 스포트. 판정·채보는 그대로
   /* V1825 C 사용자: 새 방식이 기본. 예전 방식으로 되돌리려면 DANCE_MODE 를 false 로(주소 ?neon2=0 이면 예전 방식) */
@@ -291,7 +295,7 @@
   function clearRings(){visibleNotes.length=0;for(const pool of notePools)for(const slot of pool){if(slot.owner)releaseNoteVisual(slot.owner);else{slot.el.hidden=true;slot.el.remove();}}}
   function stop(){if(dancers)dancers.clear();if(opts.onStop)opts.onStop();generation++;cancelAnimationFrame(frame);frame=0;stopAudio();clearEffects();clearRings();clearLights();clearCues();resetSpace();updateProgress(0);updateCombo(0,true);feverReset();state=null;error.hidden=true;}
   /* V1885 C 사용자: 롱노트 끝 — 끝까지 누르면 누를 때 등급 점수 한 번 더·콤보 +1, 끝나기 0.2초 넘게 일찍 떼면 MISS·콤보 끊김 */
-  function holdEnd(n,ok,t){const i=state.holds.indexOf(n);if(i<0)return;state.holds.splice(i,1);n.holdUntil=0;if(ok){const g=n.holdGrade;state.cnt[g]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);state.score+=rules.points(g,state.combo)*feverMul(t);label(g,g);showTiming(g);}else{state.cnt.MISS++;state.combo=0;feverMiss(t);label('MISS','MISS');showTiming('MISS');}const dz=dancersOn();if(dz&&dz.unhold)dz.unhold(n,t,ok);updateHud();}
+  function holdEnd(n,ok,t){const i=state.holds.indexOf(n);if(i<0)return;state.holds.splice(i,1);n.holdUntil=0;if(ok){const g=n.holdGrade;state.cnt[g]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);state.score+=rules.points(g,state.combo)*scoreMul(g,t);label(g,g);showTiming(g);}else{state.cnt.MISS++;state.combo=0;feverMiss(t);label('MISS','MISS');showTiming('MISS');}const dz=dancersOn();if(dz&&dz.unhold)dz.unhold(n,t,ok);updateHud();}
   function release(lane){if(!state||state.ended||state.paused||!state.holds||!state.holds.length)return;const t=time();for(const n of [...state.holds])if(n.lane===lane&&t<n.holdUntil-.2)holdEnd(n,false,t);}
   function finish(clear){
    if(!state||state.ended)return;
@@ -318,7 +322,7 @@
    // Like A: an existing future note outside the input window remains pending until its deadline.
    const grade=rules.grade(delta*1000,state.diff,t>best.targetTime);if(!grade)return false;
    best.state='hit';hitSound(best,grade);successEffect(best,t,grade);if(best.hold>0){best.holdUntil=best.targetTime+best.hold;best.holdGrade=grade;state.holds.push(best);const dz=dancersOn();if(dz&&dz.hold)dz.hold(best,best.holdUntil);} /* V1885 C 사용자: 롱노트 — 누른 채로 끝까지(끝 판정은 holdEnd) */darkenLane(best.lane);state.cnt[grade]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);
-   state.score+=rules.points(grade,state.combo)*feverMul(t);if(grade==='PERFECT')feverPerfect(lane,t);muteMelody(true);label(grade,grade);updateHud();
+   state.score+=rules.points(grade,state.combo)*scoreMul(grade,t);if(DANCE_MODE){const m=scoreMul(grade,t);if(m>1)showMult(lane,m);} /* V2091 C 사용자: 배수 있으면 두더지 위 표기(피버 GREAT·GOOD ×2 포함) */if(grade==='PERFECT')feverPerfect(lane,t);muteMelody(true);label(grade,grade);updateHud();
    showTiming(grade,(t-best.targetTime)*1000);
    showPowerWord('perfect-'+lane,'PANG!',timingColors[grade]); /* V2070 C 사용자: 아래 버튼 글자 = PANG!(모든 등급), 색 = 판정판(JUDGEMENT) 등급 색 */
    vibrate(160);
