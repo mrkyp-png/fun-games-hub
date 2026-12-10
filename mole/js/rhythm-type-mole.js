@@ -4,8 +4,9 @@
   const DESIGN={width:941,height:1672,stageX:470.5,stageY:1460,pixelsPerUnit:112};
   const WALK=3,ALIGN=.35,TURN=2.4;
   const VARIATION_BEATS=8, FREESTYLE_INSERT_BEAT=8, FREESTYLE_BEATS=32;
-  const VARIATIONS=['DanceSideStep','DanceArmWave','DanceHop','DanceTwist','DanceRobot','DanceHeadspin','DanceBabyFreeze','DanceWindmill','DanceAirChair','DanceToprock','DanceSpinLand']; // V1821 C 사용자: 통통 점프·허리 트위스트·로봇 춤 추가 / V2096 C 사용자: 비보이 6종(짧고 임팩트 — 2박마다 모았다가 휙, 끝 자세에서 멈춤)
-  const BBOY=/Headspin|BabyFreeze|Windmill|AirChair|Toprock|SpinLand/;
+  const VARIATIONS=['DanceSideStep','DanceArmWave','DanceHop','DanceTwist','DanceRobot','DanceHeadspin','DanceBabyFreeze','DanceAirChair','DanceToprock','DanceSpinLand'];
+  const ENTRY_VARIATIONS=VARIATIONS.filter(name=>name!=='DanceHeadspin'); /* V2098 C 사용자: 윈드밀 삭제, 헤드스핀은 진입 화면에서 빼고 네온 3초 롱노트 전용 */ // V1821 C 사용자: 통통 점프·허리 트위스트·로봇 춤 추가 / V2096 C 사용자: 비보이 6종(짧고 임팩트 — 2박마다 모았다가 휙, 끝 자세에서 멈춤)
+  const BBOY=/Headspin|BabyFreeze|AirChair|Toprock|SpinLand/;
   const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
   function sequence(time,reduced){
     time=Math.max(0,time);
@@ -34,11 +35,11 @@
   }
   function dancePose(beat,start,reduced){
     if(reduced||start===null||beat<start)return null;
-    const added=VARIATION_BEATS*VARIATIONS.length;
+    const added=VARIATION_BEATS*ENTRY_VARIATIONS.length;
     const age=(beat-start)%(FREESTYLE_BEATS+added);
     const variation=Math.floor((age-FREESTYLE_INSERT_BEAT)/VARIATION_BEATS);
-    const clip=VARIATIONS[variation]||'DanceFreestyle';
-    const clipTime=VARIATIONS[variation]?(age-FREESTYLE_INSERT_BEAT-variation*VARIATION_BEATS)/2:
+    const clip=ENTRY_VARIATIONS[variation]||'DanceFreestyle';
+    const clipTime=ENTRY_VARIATIONS[variation]?(age-FREESTYLE_INSERT_BEAT-variation*VARIATION_BEATS)/2:
       (age<FREESTYLE_INSERT_BEAT?age:age-added)/2;
     return {phase:'dance',z:0,scale:.78,heading:0,clip,clipTime};
   }
@@ -112,19 +113,19 @@
         }else if(variant>=5){
           // V2096 C 비보이: 2박 한 동작 — 0~.45 웅크려 모음, .45~.65 휙, 끝 자세 유지, .9~1 원래 자세로
           const u=(beat%2)/2,prep=smooth(u/.35)*(1-smooth((u-.35)/.15)),k=smooth((u-.35)/.15)*(1-smooth((u-.9)/.1)); /* V2097 C 사용자: 끝 자세가 정확히 둘째 박(u=.5)에 쿵 — 모으기 0~.7박, 휙 .7~1박 */
-          shift('Body',0,-.15*prep,0);
+          if(name!=='DanceHeadspin')shift('Body',0,-.15*prep,0);
           if(name==='DanceHeadspin'){
-            // 거꾸로 머리 대고 한 바퀴 → 다리 V
-            turn('Root',0,Math.PI*k);turn('Root',1,2*Math.PI*smooth((u-.35)/.15)*k);shift('Root',0,2.55*k,0);
-            for(const [side,sign] of sides){turn('UpperArm'+side,2,-sign*.75*k);shift('Foot'+side,-.45*sign*k,0,0);}
+            // V2098 C 사용자: 네온 3초 롱노트 전용 — 8박(4초) 한 줄: 서 있다 → 날아올라 거꾸로 → 팽이처럼 3바퀴 → 바닥에 눕기 → 일어나 원래 자세
+            const p=beat/VARIATION_BEATS,up=smooth((p-.1)/.15),down=smooth((p-.72)/.1),rise=smooth((p-.86)/.12);
+            const flip=Math.PI*up-Math.PI/2*down-Math.PI/2*rise,hop=Math.sin(Math.PI*Math.max(0,Math.min(1,(p-.1)/.15)))*.7;
+            const lift=2.55*up-2.0*down-.55*rise+hop,legs=up*(1-down);
+            shift('Body',0,-.15*smooth(p/.1)*(1-up),0);
+            turn('Root',0,flip);turn('Root',1,6*Math.PI*smooth((p-.25)/.47));shift('Root',0,lift,0);
+            for(const [side,sign] of sides){turn('UpperArm'+side,2,-sign*.75*legs);shift('Foot'+side,-.45*sign*legs,0,0);}
           }else if(name==='DanceBabyFreeze'){
             // 옆으로 누워 한 손 짚고 다리 굽혀 멈춤
             turn('Root',2,1.25*k);shift('Root',.55*k,.75*k,0);turn('Head',2,-.6*k);
             for(const [side,sign] of sides){turn('UpperArm'+side,2,sign>0?-.9*k:.7*k);turn('UpperArm'+side,0,-.45*k); /* V2096 C 사용자: 팔이 몸에 파묻힘 → 위 팔은 몸 밖 하늘 쪽, 두 팔 약간 앞으로 */shift('Foot'+side,-.15*sign*k,0,.35*k);}
-          }else if(name==='DanceWindmill'){
-            // 등 대고 누워 다리 벌려 반 바퀴
-            turn('Root',0,1.45*k);turn('Root',1,Math.PI*smooth((u-.35)/.15)*k);shift('Root',0,.55*k,0);
-            for(const [side,sign] of sides){turn('UpperArm'+side,2,-sign*.9*k);shift('Foot'+side,-.5*sign*k,0,0);}
           }else if(name==='DanceAirChair'){
             // 한 손으로 몸 띄워 의자 자세
             turn('Root',2,.85*k);shift('Root',.35*k,.55*k,0);turn('Head',2,-.45*k);
