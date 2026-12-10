@@ -324,14 +324,16 @@
 #splash .splash-stage { filter:brightness(1.3) saturate(1.1); }
 #splash .splash-front-face,#splash .splash-front-cap::before { filter:brightness(1); }
 #splash.is-art { background:linear-gradient(180deg,#4fa0e8 0%,#3f8ad6 65%,#2f6fc0 100%); }
-/* V2103 C 사용자: 로딩 = 섬 4개 하늘에서 광장으로 내려오기(영상) → 광장 준비되면 실제 3D 카메라가 이어서 빠르게 내려옴 → GET NOW */
-#splash, #splash.is-art, #splash:not(.is-art) { background:#0b2a5c!important; }
+/* V2105 C 사용자: 로딩 = 게임 광장·울타리·바다(출렁임) + 하늘 구름 글자(움직임) + 가운데 목도리 두더지 쉬는 동작 → 준비되면 GET NOW */
+#splash, #splash.is-art, #splash:not(.is-art) { background:#7fb4ea!important; }
 #splash::before, #splash::after { content:none!important; }
-#splash .splash-sky { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; transition:opacity .3s linear; }
-#splash.is-live, #splash.is-live.is-art { background:transparent!important; }
-#splash.is-live .splash-sky { opacity:0!important; }
+#splash .sp-stage { position:absolute; left:50%; top:50%; width:max(100vw, calc(100dvh * 390 / 844)); aspect-ratio:390 / 844; transform:translate(-50%, -50%); z-index:0; pointer-events:none; } /* 세로 기준 그림(390×844)을 화면에 꽉 채움 */
+#splash .sp-stage > * { position:absolute; display:block; }
+#splash .sp-bg { left:0; top:0; width:100%; height:100%; }
+#splash .sp-sea { left:0; top:41.35%; width:100%; height:4.74%; } /* 그림 속 바다 띠(수평선~울타리 위) */
+#splash .sp-cloud { left:0; top:7%; width:100%; height:22.04%; }
+#splash .sp-mole { left:23.08%; top:34.36%; width:53.85%; }
 body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash) #game-screen canvas.h3-canvas { visibility:visible!important; } /* 첫 화면이 남아 있는 동안 광장 위 상자·버튼·동전 표시는 전부 숨김(3D 그림만) */
-#splash.is-live .splash-loading { display:none!important; } /* 3D 로 내려오는 동안 로딩 글자·막대도 숨김 */
 
 /* Extend only the original rope strips above the unchanged sign. */
 </style>
@@ -340,7 +342,7 @@ body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
-<div id="splash" role="img" aria-label="두더지팡!"><video class="splash-sky" muted playsinline preload="auto" aria-hidden="true"></video><script>/* V2103 C 사용자: 광장 낮·밤(8시간 주기, home3d-renderer plazaLightAt 과 같은 식)에 맞는 하늘 영상 */(function(){var v=document.currentScript.previousElementSibling,ph=((Date.now()+108e5)%288e5)/288e5,h=Math.sin(Math.sin(ph*2*Math.PI)*.92),d=Math.max(0,Math.min(1,(-h-.065)/.23)),b="assets/loading-sky-v2103/sky-"+(d*d*(3-2*d)>.5?"night":"day");v.poster=b+"-0.webp";v.src=b+"-v2.mp4";var U=[0,.2,.35,.48,.58,.68],sk=window.__splashSky={video:v,poster:b+"-0.webp",fb:null,u:function(){return sk.fb?sk.fb.u:v.duration?.7*Math.min(1,v.currentTime/v.duration):0;},stop:function(){v.pause();if(sk.fb)sk.fb.stop=1;}};/* 절전 모드 등으로 영상이 안 나오면 같은 장면 그림 6장을 겹쳐 넘기며 8초 동안 내려옴 */function fb(){if(sk.fb||sk.u()>0)return;var a=new Image(),c=new Image(),t0=performance.now(),f=sk.fb={u:0,stop:0};U.forEach(function(x,i){new Image().src=b+"-f"+i+".webp";});a.className=c.className="splash-sky splash-sky-fb";c.style.opacity=0;v.parentNode.insertBefore(a,v.nextSibling);v.parentNode.insertBefore(c,a.nextSibling);v.style.display="none";v.pause();(function tick(){if(f.stop)return;var u=Math.min(U[5],U[5]*(performance.now()-t0)/8000),i=0;while(i<4&&u>=U[i+1])i++;var k=Math.min(1,(u-U[i])/(U[i+1]-U[i])),sa=b+"-f"+i+".webp",sc=b+"-f"+(i+1)+".webp";f.u=u;if(a.dataset.s!==sa){a.src=sa;a.dataset.s=sa;}if(c.dataset.s!==sc){c.src=sc;c.dataset.s=sc;}a.style.transform="scale("+(1+.25*k)+")";c.style.transform="scale("+(.8+.2*k)+")";c.style.opacity=k;requestAnimationFrame(tick);})();}v.addEventListener("error",fb);setTimeout(function(){if(!(v.currentTime>0))fb();},2500);try{var p=v.play();if(p&&p.catch)p.catch(fb);}catch(e){fb();}})();</script><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
+<div id="splash" role="img" aria-label="두더지팡!"><div class="sp-stage" aria-hidden="true"><img class="sp-bg" src="assets/loading-mole-v2105/bg.webp" alt=""><canvas class="sp-sea" width="780" height="80"></canvas><canvas class="sp-cloud" width="780" height="372"></canvas><img class="sp-mole" src="assets/loading-mole-v2105/mole-idle.webp" alt=""></div><script src="js/splash-stage.js?v=2105-C"></script><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
 <script>
   (function () { // V1470: 시작 화면 필수 이미지 3장을 실제로 decode한 뒤 표시
     var s = document.getElementById('splash'), done = false;
@@ -350,7 +352,7 @@ body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash
       var t = document.getElementById('build-tag');
       if (t && s) { var v = document.createElement('span'); v.className = 'splash-ver'; v.textContent = t.textContent; s.appendChild(v); }
     });
-    var requiredArt = [window.__splashSky.poster, 'assets/home2/wide-purple.png']; /* V2103 C: 옛 무대·밴드 그림 대신 하늘 영상 첫 장면 */
+    var requiredArt = ['assets/loading-mole-v2105/bg.webp', 'assets/home2/wide-purple.png']; /* V2105 C: 첫 화면 배경 그림 */
     var requiredArtAttempts = 0;
     function loadArt(url) {
       return new Promise(function (resolve) {
@@ -859,7 +861,7 @@ body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2104 C</div>
+        <div id="build-tag" aria-hidden="true">V 2105 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1159,7 +1161,7 @@ try {
 <script src="js/home3d-intro.js?v=1910-G"></script>
 <script src="js/home3d-text.js?v=1910-G"></script>
 <script src="js/home3d-board.js?v=1975-G"></script>
-<script src="js/home3d.js?v=2104-C"></script>
+<script src="js/home3d.js?v=2105-C"></script>
 <script src="js/star-observatory-game.js?v=2074-C"></script>
 <script src="js/star-observatory.js?v=1974-G"></script>
 <script src="js/order-game.js?v=1910-G"></script>
@@ -1219,15 +1221,8 @@ try {
       if (armed || readyRequested) return;
       readyRequested = true;
       artReady.then(function () {
-        /* V2103 C 사용자: 로딩 중엔 하늘 영상이 천천히 → 광장(3D) 준비되면 영상이 멈춘 위치에서 실제 3D 카메라가 빠르게 내려옴 → 도착하면 GET NOW. 광장이 20초 넘게 안 되면 예전처럼 GET NOW 먼저 */
-        return Promise.race([plazaReady, new Promise(function (r) { setTimeout(r, Math.max(0, 20000 - (performance.now() - start))); })]).then(function () {
-          var H = window.MoleGame && window.MoleGame.Home3DLive, sk = window.__splashSky;
-          if (!H || !H.skyDescend || H.state() !== 'INTRO') return;
-          var u0 = sk.u();
-          var ms = 500 + 1500 * (1 - u0), go = H.skyDescend(u0, ms);
-          requestAnimationFrame(function () { requestAnimationFrame(function () { sk.stop(); s.classList.add('is-live'); }); });
-          return Promise.race([go, new Promise(function (r) { setTimeout(r, ms + 1500); })]); /* 3D 가 멈춰 있어도 GET NOW 는 뜸 */
-        });
+        /* V2105 C 사용자: 광장(3D)까지 준비되면 GET NOW. 광장이 20초 넘게 안 되면 GET NOW 먼저 */
+        return Promise.race([plazaReady, new Promise(function (r) { setTimeout(r, Math.max(0, 20000 - (performance.now() - start))); })]);
       }).then(function () {
         if (!armed) readyTimer = setTimeout(arm, Math.max(0, 700 - (performance.now() - start)));
       }).catch(function () {
@@ -1320,7 +1315,7 @@ try {
     function preloadAllArt() {
       var label = s.querySelector('.splash-loading-label');
       var fill = s.querySelector('.splash-loading-fill');
-      var required = [window.__splashSky.poster, 'assets/home2/wide-purple.png']; /* V2103 C */
+      var required = ['assets/loading-mole-v2105/bg.webp', 'assets/home2/wide-purple.png']; /* V2105 C */
       required = required.concat(window.MoleAssetLoader.collect(document.body));
       window.__moleStartupAssets = required;
       window.addEventListener('mole-assets-updated', function () {
@@ -1352,7 +1347,7 @@ try {
     function settleStartupArt() {
       if (startupDecode) return startupDecode;
       // Optional home icons/pseudo-elements must never prevent entering the game.
-      startupDecode = window.MoleAssetLoader.preparePaths([window.__splashSky.poster, 'assets/home2/wide-purple.png']).then(function () { /* V2103 C */
+      startupDecode = window.MoleAssetLoader.preparePaths(['assets/loading-mole-v2105/bg.webp', 'assets/home2/wide-purple.png']).then(function () { /* V2105 C */
         s.dataset.startupDecoded = 'true'; resolveArtReady();
       }).catch(function () {
         startupDecode = null; s.dataset.startupRetry = 'true';
@@ -1398,7 +1393,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2104-C';
+            var latest = 'v=2105-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1425,7 +1420,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2104-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2105-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {

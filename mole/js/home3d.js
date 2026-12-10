@@ -118,9 +118,7 @@
     let cancelPortraitEntry = null;
     const api = {
       state: () => st.state,
-      introDone() { const ok = st.introDone(); if (ok) wake(); return ok; },
-      skyDescend(u0, ms) { return new Promise((done) => { sky = { u0, at: performance.now(), ms, done }; wake(); }); }, /* V2103 C: 첫 로딩 영상 끝 위치(u0)부터 ms 동안 */
-      open(action, returnView) {
+      introDone() { const ok = st.introDone(); if (ok) wake(); return ok; },      open(action, returnView) {
         if (doorEntry || drowning) return false;
         if (action === 'starObservatory' && (!lookout?.resting || !canObserveAtNight())) return false;
         st.saveView(returnView || view);
@@ -408,7 +406,7 @@
       view.x = next.x; view.z = next.z;
     }
     // 시작 카메라: 구멍 안에서는 아래에서 올려다봄(큰 두더지팡 게임기 간판까지 보이게), 점프해 나오면 보통 각도로(사용자 지시 2026-11-06)
-    const INTRO_PITCH = -0.1, CAM_T = 0.9; let sky = null /* V2103 C: 첫 로딩 하늘에서 내려오기 { u0, at, ms, done } */, camK = 0, camLift = 0, boardCam = 0, boardAim = 0; /* boardCam = 게시판 앞 카메라(V1653 C) */ /* camLift = 날기 높이 따라 카메라 올림(V1635 C) */
+    const INTRO_PITCH = -0.1, CAM_T = 0.9; let camK = 0, camLift = 0, boardCam = 0, boardAim = 0; /* boardCam = 게시판 앞 카메라(V1653 C) */ /* camLift = 날기 높이 따라 카메라 올림(V1635 C) */
     function jumping() { return !!air || (jumpAt >= 0 && time - jumpAt < IN.jump.T); }
     function jump() {
       if (drowning) return;
@@ -468,7 +466,7 @@
         // 첫 로딩 화면(GET NOW → 검은 화면)이 걷히고 가운데부터 열릴 때 등장 시작
         // 첫 로딩 화면(#splash)·검은 원 덮개(power-on-overlay, 열리기 전)가 있을 때만 대기. 준비 후 6초 지나면 무조건 시작(안전장치)
         const sp = document.getElementById('splash'), ov = document.getElementById('power-on-overlay');
-        const covered = rise <= 0 && (time - readyAt < 6 || (sp && sp.classList.contains('is-live'))) && ((sp && !sp.hidden) || (ov && !ov.hidden && !ov.classList.contains('is-expand'))); /* V2103 C 사용자: 하늘에서 내려온 첫 화면(is-live)이 떠 있는 동안엔 6초 안전장치 없이 GET NOW 누를 때까지 땅속 */
+        const covered = rise <= 0 && (time - readyAt < 6 || (sp && !sp.hidden)) && ((sp && !sp.hidden) || (ov && !ov.hidden && !ov.classList.contains('is-expand'))); /* V2103 C 사용자: 하늘에서 내려온 첫 화면(is-live)이 떠 있는 동안엔 6초 안전장치 없이 GET NOW 누를 때까지 땅속 */
         rise = covered ? 0 : rise + dt; walking = false;
         if (hop) { // 구멍 밖으로 뛰어나오는 중
           const k = Math.min(1, (time - jumpAt) / IN.jump.T);
@@ -667,12 +665,6 @@
       } else if (st.state === 'EXPLORE' && !lookout && !riding && !arcadeCamera) {
         const night = MG.Home3DRenderer.plazaNightAt(Date.now()) * (1 - Math.min(1, boardCam * 2));
         cv = plazaExploreCamera(cv, night);
-      }
-      if (sky) { /* V2103 C 사용자: 첫 로딩 하늘 영상(섬 4개 비스듬히 → 시작 화면)에서 이어 실제 3D 카메라로 빠르게 내려옴 — 영상 찍은 식과 같음 */
-        const u = Math.min(1, sky.u0 + (1 - sky.u0) * Math.min(1, (performance.now() - sky.at) / sky.ms));
-        if (u >= 1) { const done = sky.done; sky = null; done(); }
-        else { const k = u * u * (3 - 2 * u), Lp = (a, b) => a + (b - a) * k, ex = cv.cx ?? cv.x, ez = cv.cz ?? cv.z;
-          cv = { ...cv, cx: Lp(0, ex), cz: Lp(0, ez), fy: Lp(0, cv.fy || 1.35), pitch: Lp(1.2, cv.pitch), dist: Math.exp(Lp(Math.log(250), Math.log(cv.dist || 7.5))), fieldOfView: Lp(Math.PI / 3, cv.fieldOfView), far: 700 }; }
       }
       rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO', loading: st.state === 'INTRO' && !!document.getElementById('splash') })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
       if (revealFrame && rd.active()) { revealFrame = false; ui.frameReady(); }
