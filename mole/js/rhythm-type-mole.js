@@ -120,15 +120,15 @@
             const flip=Math.PI*up-Math.PI/2*down-Math.PI/2*rise,hop=Math.sin(Math.PI*Math.max(0,Math.min(1,(p-.1)/.15)))*.7;
             const lift=2.55*up-2.0*down-.55*rise+hop,legs=up*(1-down);
             shift('Body',0,-.15*smooth(p/.1)*(1-up),0);
-            turn('Root',0,flip);turn('Root',1,6*Math.PI*smooth((p-.25)/.47));shift('Root',0,lift,0);
+            if(fade>1e-3){turn('Root',0,flip/fade);turn('Root',1,6*Math.PI*smooth((p-.25)/.47)/fade);} /* V2099 C: 끝부분 흐려짐(fade)이 회전에 곱해지면 마지막에 옆·뒤를 봄 → 회전은 흐려짐 없이 */shift('Root',0,lift,0);
             for(const [side,sign] of sides){turn('UpperArm'+side,2,-sign*.75*legs);shift('Foot'+side,-.45*sign*legs,0,0);}
           }else if(name==='DanceBabyFreeze'){
             // 옆으로 누워 한 손 짚고 다리 굽혀 멈춤
-            turn('Root',2,1.25*k);shift('Root',.55*k,.75*k,0);turn('Head',2,-.6*k);
+            turn('Root',2,2.12*k);shift('Root',.55*k,1.85*k,0); /* V2099 C 사용자: 손이 바닥 짚으면 몸은 옆으로 눕게(+50도), 손이 바닥에 잠기지 않게 높이 올림 */turn('Head',2,-.6*k);turn('Hand.L',0,2.2*k);turn('UpperArm.L',2,-.35*k); /* V2099 C 사용자: 바닥 짚는 손바닥이 바닥에 닿게 손목 꺾기(1.7 → 더 꺾어 2.2) + 팔 시계 20도 확정 */
             for(const [side,sign] of sides){turn('UpperArm'+side,2,sign>0?-.9*k:.7*k);turn('UpperArm'+side,0,-.45*k); /* V2096 C 사용자: 팔이 몸에 파묻힘 → 위 팔은 몸 밖 하늘 쪽, 두 팔 약간 앞으로 */shift('Foot'+side,-.15*sign*k,0,.35*k);}
           }else if(name==='DanceAirChair'){
             // 한 손으로 몸 띄워 의자 자세
-            turn('Root',2,.85*k);shift('Root',.35*k,.55*k,0);turn('Head',2,-.45*k);
+            turn('Root',2,1.72*k);shift('Root',.35*k,1.35*k,0);turn('Head',2,-.45*k);turn('Hand.L',0,2.2*k);turn('UpperArm.L',2,-.35*k);
             for(const [side,sign] of sides){turn('UpperArm'+side,2,sign>0?-.7*k:.6*k);turn('UpperArm'+side,0,-.45*k);shift('Foot'+side,0,0,.6*k);}
           }else if(name==='DanceToprock'){
             // 서서 발차기 + 팔짱
