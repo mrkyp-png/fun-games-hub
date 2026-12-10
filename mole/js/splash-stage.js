@@ -6,9 +6,13 @@
   var stage = document.currentScript && document.currentScript.previousElementSibling;
   if (!stage || !stage.classList.contains('sp-stage')) return;
   var D = 'assets/loading-mole-v2105/';
-  var bg = stage.querySelector('.sp-bg'), sea = stage.querySelector('.sp-sea'), cloud = stage.querySelector('.sp-cloud');
-  var sc = sea.getContext('2d'), cc = cloud.getContext('2d');
-  var SEA_Y = 698; /* bg.webp(780×1688) 안 바다 띠 시작(수평선) — 높이 = sea.height */
+  var sea = stage.querySelector('.sp-sea'), cloud = stage.querySelector('.sp-cloud'), mole = stage.querySelector('.sp-mole');
+  var sc = sea.getContext('2d'), cc = cloud.getContext('2d'), mc = mole.getContext('2d');
+  /* V2106 C 사용자: 게임 바다처럼 물결 — 게임 바다를 4초 찍어 이음새 없이 이은 48장(6×8 한 장) · 두더지 쉬는 동작 31장(8×4 한 장, 머리카락 = 게임 걷기 동작의 머리카락 뼈 흔들림만 가져옴)
+     한 장 그림에서 잘라 그려 프레임마다 색이 달라지는 깜빡임 없음 */
+  function sheet(src) { var i = new Image(); i.src = D + src; return i; }
+  var seaSheet = sheet('sea-sheet.webp'), moleSheet = sheet('mole-idle-sheet2.webp');
+  function ready(i) { return i.complete && i.naturalWidth > 0; }
 
   function lang() {
     var v = null;
@@ -16,7 +20,7 @@
     if (v !== 'ko' && v !== 'en') v = ((navigator.language || 'en').slice(0, 2).toLowerCase() === 'ko') ? 'ko' : 'en';
     return v;
   }
-  var TEXT = lang() === 'ko' ? ['두더지', '팡!'] : ['MOLE', 'PANG!'];
+  var TEXT = lang() === 'ko' ? ['두더지 팡!'] : ['MOLE', 'PANG!']; /* 사용자: 한글은 한 줄 */
 
   /* 글자 모양 안쪽에만 구름 덩어리 자리를 뽑음(덩어리가 획 밖·획 사이 틈으로 넘치지 않게 → 느낌표 점, 팡의 ㅇ 받침도 떨어져 보임) */
   function layout(W, H) {
@@ -59,7 +63,7 @@
   });
 
   function drawCloud(t) {
-    var W = cloud.width, H = cloud.height, bob = Math.sin(t * .8) * 6, drift = Math.sin(t * .23) * 8;
+    var W = cloud.width, H = cloud.height, bob = Math.sin(t * .8) * 11, drift = Math.sin(t * .23) * 14; /* 사용자: 아주 살짝 더 */
     lc.clearRect(0, 0, W, H); lc.filter = 'brightness(1.15) contrast(1.05)';
     for (var i = 0; i < pts.length; i++) {
       var q = pts[i], wob = Math.sin(t * q.sp + q.p), s = q.s * (1 + .06 * wob);
@@ -73,14 +77,9 @@
     cc.filter = 'none'; cc.drawImage(L, 0, 0);
   }
 
-  /* 바다 출렁임: 배경 그림의 바다 띠를 가로줄마다 조금씩 좌우로 밀어 다시 그림(멀수록 작게) */
-  function drawSea(t) {
-    var W = sea.width, H = sea.height;
-    for (var y = 0; y < H; y += 2) {
-      var depth = .35 + .65 * (y / H), off = (Math.sin(y * .35 - t * 1.6) * 1.6 + Math.sin(y * .11 + t * .9) * 1.2) * depth;
-      sc.drawImage(bg, 0, SEA_Y + y, W, 2, off, y, W, 2);
-      sc.drawImage(bg, off > 0 ? 0 : W - 2, SEA_Y + y, 2, 2, off > 0 ? 0 : W - 2, y, Math.abs(off) + 2, 2); /* 밀려 빈 가장자리 메움 */
-    }
+  function drawFrame(ctx, img, f, cols) {
+    var w = ctx.canvas.width, h = ctx.canvas.height;
+    ctx.clearRect(0, 0, w, h); ctx.drawImage(img, (f % cols) * w, Math.floor(f / cols) * h, w, h, 0, 0, w, h);
   }
 
   function tick(now) {
@@ -89,7 +88,8 @@
     if (now - last < 33) return; /* 30fps 로 충분(휴대폰 부담) */
     last = now;
     var t = now / 1000;
-    if (bg.complete && bg.naturalWidth) drawSea(t);
+    if (ready(seaSheet)) drawFrame(sc, seaSheet, Math.floor(t * 12) % 48, 6);
+    if (ready(moleSheet)) drawFrame(mc, moleSheet, Math.floor(t * 15) % 31, 8);
     if (pts) drawCloud(t);
   }
   requestAnimationFrame(tick);
