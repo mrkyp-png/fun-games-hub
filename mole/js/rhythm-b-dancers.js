@@ -250,7 +250,7 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
     if (m.fading) { ctx2.globalAlpha = vis; ctx2.drawImage(sp, ox, oy); }
     else { ctx2.globalAlpha = 1; ctx2.drawImage(sp, ox, oy); if (vis < .99) { tintCtx.globalCompositeOperation = 'copy'; tintCtx.globalAlpha = 1; tintCtx.drawImage(sp, 0, 0); tintCtx.globalCompositeOperation = 'source-atop'; tintCtx.fillStyle = '#05060c'; tintCtx.fillRect(0, 0, spriteW, spriteH); ctx2.globalAlpha = (1 - vis) * .9; ctx2.drawImage(tintC, ox, oy); } }
     // V1839 C 사용자: 조명 방식만 V1830 으로 복귀 — 두더지 몸에 칸 색 물들임 없음(선명도·금색·차례·칸 색은 유지)
-    if (m.zap > 0) { tintCtx.globalCompositeOperation = 'copy'; tintCtx.globalAlpha = 1; tintCtx.drawImage(sp, 0, 0); tintCtx.globalCompositeOperation = 'source-atop'; tintCtx.fillStyle = LANE_COLORS[m.lane]; tintCtx.fillRect(0, 0, spriteW, spriteH); ctx2.globalAlpha = m.zap * .7; ctx2.drawImage(tintC, ox, oy); } /* V2081 C: 레이저 관통 = 칸 색 물들임(0.45초 동안 옅어짐) */
+    if (m.zap > 0) { tintCtx.globalCompositeOperation = 'copy'; tintCtx.globalAlpha = 1; tintCtx.drawImage(sp, 0, 0); tintCtx.globalCompositeOperation = 'source-atop'; tintCtx.fillStyle = board.classList.contains('rb-fever') ? '#ffd21f' : LANE_COLORS[m.lane] /* V2085 C 피버 = 금색 */; tintCtx.fillRect(0, 0, spriteW, spriteH); ctx2.globalAlpha = m.zap * .7; ctx2.drawImage(tintC, ox, oy); } /* V2081 C: 레이저 관통 = 칸 색 물들임(0.45초 동안 옅어짐) */
     if (m.light > 1) { ctx2.globalCompositeOperation = 'lighter'; ctx2.globalAlpha = Math.min(1, m.alpha * (m.light - 1) * .6); ctx2.drawImage(sp, ox, oy); }
     ctx2.restore();
     if (m.hp === -2) { holdText(cx, cy, cell, m.color, t); holdCount(cx, cy + feet, cell, m.color, m.tt - t, 60 / (bpm || 120)); } /* V1885 C 사용자: 롱노트 = 나타날 때 HOLD 글자(누르면 사라짐) */
@@ -306,7 +306,8 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
    cx2.filter = 'blur(' + blur + 'px)'; cx2.globalAlpha = .9; cx2.drawImage(glc, 0, 0); cx2.drawImage(glc, 0, 0); cx2.filter = 'none'; cx2.globalAlpha = 1; cx2.drawImage(body, 0, 0); sprites.set(key, c); return c;
   }  /* V1884 C 사용자: 곡 바꾸면 앞 곡 두더지 세트(3D 화면·미리 그린 그림 수백 장)를 지움 — 쌓이면 휴대폰 메모리 넘침 */
   function dispose() { disposed = true; ready = false; warmJobs = null; sprites.clear(); poseCache.clear(); try { gl && gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { /* 이미 사라진 화면 */ } }
-  return { render, hit, miss, clear, dispose, hold, unhold, loading, ready: () => ready, debugSprite: (clip, time, cell, glass, gold) => { ensureSprites(cell); warmJobs = []; sprites.clear(); return makeSprite(clip, frameOf(clip, time), glass || GLASSES[0], !!gold); } /* 검토용: 춤 한 장면 그림 */ };
+  function zapAll(t) { live.forEach(d => { d.zapAt = t; }); } /* V2085 C 사용자: 피버 시작 = 보이는 두더지 전부 물듦 */
+  return { render, hit, miss, clear, dispose, hold, unhold, loading, zapAll, ready: () => ready, debugSprite: (clip, time, cell, glass, gold) => { ensureSprites(cell); warmJobs = []; sprites.clear(); return makeSprite(clip, frameOf(clip, time), glass || GLASSES[0], !!gold); } /* 검토용: 춤 한 장면 그림 */ };
  }
  MG.RhythmBDancers = { create };
 })(window);
