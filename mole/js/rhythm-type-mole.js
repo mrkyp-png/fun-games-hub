@@ -204,7 +204,7 @@ precision highp float;in vec3 vNormal,vWorld;in vec4 vColor;in vec2 vUV;in float
 uniform sampler2D uBeamTexture;uniform vec4 uBeamRects[4],uBeamAxes[4],uBeamCells[4],uCanvasFit;uniform vec3 uEmitters[4],uBeamColors[4];uniform int uBeamCount;out vec4 frag;
 void main(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용자: 뒤통수는 짧게 보이되(대머리 X) 모자 챙 아래로 내려가는 맨 아래 부분(높이 2.42 아래)만 뺌 — 모자 쓴 높이에서 밖으로 나오는 점 5개 이하 *//* V1873 C 사용자: 모자가 높이 떴다 내려올 때 뒤통수로 삐져나옴 → 머리 아래쪽(뒤통수) 모히칸은 모자가 거의 다 떴을 때만 *//* V1867 C 사용자: 그래도 뒤에 조금 나옴 → 모자가 충분히 뜨기 전엔 모히칸을 아예 안 그림 *//* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 */if(uShadow){float r=length(vUV*2.-1.);frag=vec4(0.,0.,.03,(1.-smoothstep(.1,1.,r))*.34);return;}
 vec3 n=normalize(vNormal);float key=max(0.,dot(n,normalize(vec3(-.4,.85,.65))));float rim=max(0.,dot(n,normalize(vec3(.75,.35,-.65))));
-vec3 color=uColor.rgb*vColor.rgb*(.40+key*.63)+vec3(.035,.055,.10)*rim;color*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V1864 C 사용자: 모자가 뜰수록 그림자 작아지고 옅어짐 *//* V1860 C 사용자: 밀짚모자 챙 아래 얼굴 그림자(비치와 같은 값) */
+vec3 color=uColor.rgb*vColor.rgb*(.07+key*.11)+vec3(.035,.055,.10)*rim;float glow=pow(1.-max(0.,dot(n,normalize(vec3(0.,3.,8.)-vWorld))),2.4);color+=vec3(.25,.8,1.)*glow*.95;/* V2095 C 사용자: 리듬팡 첫 화면 두더지 어둡게 + 테두리 빛(네온 하늘색), 조명 받는 곳은 그대로 밝아짐 */color*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V1864 C 사용자: 모자가 뜰수록 그림자 작아지고 옅어짐 *//* V1860 C 사용자: 밀짚모자 챙 아래 얼굴 그림자(비치와 같은 값) */
 if(uBeamReady){
   vec2 pixel=vec2(gl_FragCoord.x,uCanvasFit.w-gl_FragCoord.y),design=(pixel-uCanvasFit.yz)/uCanvasFit.x;
   for(int i=0;i<4;i++){if(i>=uBeamCount)break;

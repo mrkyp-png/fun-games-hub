@@ -7743,6 +7743,7 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 #rhythm-screen.is-type-b .rb-song-modal, #rhythm-screen.is-type-b .rp-select { background: #141d33 !important; isolation: isolate; }
 #rhythm-screen .rp-type-panel::before, #rhythm-screen .rb-song-modal::before, #rhythm-screen .rp-select::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: url('assets/rhythm/v1791/bg-stage.webp') center / cover no-repeat; filter: blur(7px) brightness(.85); }
+#rhythm-screen .rp-type-panel::before { filter: blur(7px) brightness(.4); } /* V2095 C 사용자: 타입 선택 화면 배경만 더 어둡게(조명·두더지는 위 층이라 그대로) */
 /* V1791 C 사용자: '난이도를 고르세요' 상자 = 별 없는 남색 무광+금색 테(이미지젠), 앨범 칸 = 남색 배경·금갈색 테, 앨범 그림 테 = 은은한 금색 */
 #rhythm-screen .rx-sub { aspect-ratio: 2096 / 324; background-image: url('assets/rhythm/ui/v1791/sub-navy.png'); }
 #rhythm-screen .rb-song-choice { border-color: #9c8456 !important; background: linear-gradient(135deg, #1f2c4a, #151e35) !important; }
