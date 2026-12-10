@@ -11,7 +11,7 @@
   /* V1879 C 사용자: 곡별 두더지 — 'repair' = 비치 맨 왼쪽(모히칸·주황 조끼·이마 고글), 'safe' = 비치 맨 오른쪽(밀짚모자·초록 SAFE 조끼). 둘 다 네온 선글라스만 씀 */
   const REPAIR = OUTFIT === 'repair', SAFE = OUTFIT === 'safe', PERM = OUTFIT === 'perm' /* V1880 C 사용자: 5번 곡 = 비치 3번째(검은 파마·분홍 조끼) */, HS = REPAIR ? 'mohawk' : SAFE ? 'forelock' : PERM ? 'curly' : STYLE;
   /* V2064 C 사용자: 6번 곡 주인공 = 목도리 두더지(Tripo + 직접 리깅, 그림 텍스처). 춤은 같은 종류를 이 모델 뼈대로 만든 것(1박 = 0.5초) */
-  const MUFF = OUTFIT === 'muffler', MUFF_S = 3.88 /* V2065 C 사용자: 한참 작음 — 실제 그림 키 180 vs 기본 231 → 1.28배, 날씬하니 더 크게. 그림 칸은 그대로(사용자) → 머리가 칸 안에 들어가는 최대 1.1배(3.53 × 1.1) */, MUFF_DY = -.075 /* 발 높이를 다른 두더지와 같게(그림에서 7px 위에 떠 있었음) */;
+  const MUFF = OUTFIT === 'muffler', MUFF_S = 3.49 /* V2101 C 사용자: 목도리 두더지 10% 작게(3.88 → 3.49) */ /* V2065 C 사용자: 한참 작음 — 실제 그림 키 180 vs 기본 231 → 1.28배, 날씬하니 더 크게. 그림 칸은 그대로(사용자) → 머리가 칸 안에 들어가는 최대 1.1배(3.53 × 1.1) */, MUFF_DY = -.075 /* 발 높이를 다른 두더지와 같게(그림에서 7px 위에 떠 있었음) */;
   const MV = MUFF ? [['DanceFreestyle', 1.0], ['DanceSideStep', 1.0], ['DanceArmWave', 1.0], ['DanceHop', .5], ['DanceTwist', .5], ['DanceRobot', .5], ['DanceBabyFreeze', 2.0], ['DanceAirChair', 2.0], ['DanceToprock', 2.0], ['DanceSpinLand', 2.0]] : MOVES;
   const canvas = document.createElement('canvas'); canvas.className = 'rb-dancers'; canvas.setAttribute('aria-hidden', 'true'); board.appendChild(canvas);
   const spots = Array.from({ length: 9 }, (_, lane) => { const el = document.createElement('i'); el.className = 'rb-dance-spot'; el.setAttribute('aria-hidden', 'true');
@@ -245,7 +245,7 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
     const cx = (26 + (m.lane % 3) * 300 + 150) / 952 * w, cy = (EXT + 26 + Math.floor(m.lane / 3) * 300 + 150) / 952 * w, feet = FEET * cell, ox = -spriteW / 2, oy = -TOP * cell - feet;
     if (m.whirl >= 0) whirlFx(cx, cy + feet, cell, m.color, m.whirl); /* V1885 C: 발밑에서 칸 색 회오리 */
     if (m.hp !== -1) holdRing(cx, cy + feet, cell, m.color, m.hp, m.hl); /* V1885 C 사용자: 롱노트 게이지 고리(길이만큼 그려진 빈 고리 → 누르는 동안 차오름) */
-    ctx2.save(); ctx2.translate(cx, cy + feet); if (m.tilt) ctx2.rotate(-m.tilt); if (m.spin || m.lift) { const pv = feet * 1.2; ctx2.translate(0, -m.lift * cell - pv); ctx2.rotate(m.spin); ctx2.translate(0, pv); } /* V1885 C: 몸 가운데를 축으로 돌며 튀어 오름 */ if (m.scale !== 1) ctx2.scale(m.scale, m.scale);
+    ctx2.save(); ctx2.translate(cx, cy + feet); if (m.tilt) ctx2.rotate(-m.tilt); if (m.spin || m.lift) { const pv = feet * 1.2; ctx2.translate(0, -m.lift * cell - pv); ctx2.rotate(m.spin); ctx2.translate(0, pv); } /* V1885 C: 몸 가운데를 축으로 돌며 튀어 오름 */ if (m.scale !== 1) ctx2.scale(m.scale, m.scale); { const bs = m.yawK >= 0 ? 1 : BBS(m.clip); if (bs !== 1) ctx2.scale(1 / bs, 1 / bs); }
     // V1840 C 사용자: 발판이 두더지 앞에 보임 — 나타나는 두더지·다음 차례 두더지를 반투명(뒤 발판이 비침) 대신 불투명하게 그리고 어둡게만 함. 사라질 때만 투명
     const vis = Math.max(0, Math.min(1, m.alpha * Math.min(1, m.light)));
     if (m.fading) { ctx2.globalAlpha = vis; ctx2.drawImage(sp, ox, oy); }
@@ -259,7 +259,7 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
   }
   // V1830 C 사용자 FPS: 두더지를 매 화면 3D 로 새로 그리지 않음 — 휴대폰에서 같은 3D 로 장면마다 한 번만 그려 두고(초당 20장 분량) 붙여 씀
   // V1831 C: 휴대폰 선명도로 그리되 두더지 둘레 빈 공간은 잘라냄(가로 0.9칸 × 세로 0.95칸) — 메모리 절약
-  const FPS_S = 20, FEET = .344, TOP = .5, CW = .9, CH = .95; let spriteW = 0, spriteH = 0, spriteCell = 0; const sprites = new Map(); let warmJobs = null;
+  const FPS_S = 20, FEET = .344, TOP = .5, CW = .9, CH = .95, BBS = clip => /Headspin|BabyFreeze|AirChair|SpinLand/.test(clip) ? .62 : 1; /* V2101 C 사용자: 비보이 동작 때 두더지 잘림 → 그림 칸은 그대로(메모리), 큰 동작만 발 기준 0.62배로 그리고 화면에서 다시 키움 */ let spriteW = 0, spriteH = 0, spriteCell = 0; const sprites = new Map(); let warmJobs = null;
   const tintC = document.createElement('canvas'), tintCtx = tintC.getContext('2d');
   function ensureSprites(cell) {
    const W = Math.round(cell * CW), H = Math.round(cell * CH); if (W === spriteW && H === spriteH) return; spriteW = W; spriteH = H; spriteCell = cell; sprites.clear(); glc.width = W; glc.height = H; tintC.width = W; tintC.height = H;
@@ -292,7 +292,8 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
    const key = clip + '|' + fr + '|' + glass + (gold ? '|g' : '') + (yk >= 0 ? '|y' + yk : ''); let c = sprites.get(key); if (c) return c; const W = spriteW, H = spriteH; if (!W) return null;
    gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
    const P = R.identity(), ppu = spriteCell / 3.2; P[0] = 2 * ppu / W; P[5] = 2 * ppu / H; P[10] = -2 / 50; P[12] = 0; P[13] = 2 * (H - TOP * spriteCell) / H - 1; /* 몸 가운데 = 위에서 0.5칸 */
-   gl.uniformMatrix4fv(U.VP, false, R.multiply(P, R.lookAt([0, 1.2, 8], [0, 1.1, 0])));
+   const bs = yk >= 0 ? 1 : BBS(clip), M = R.identity(); M[0] = bs; M[5] = bs; M[13] = (1 - 2 * (TOP + FEET) * spriteCell / H) * (1 - bs); /* 발 줄(화면에 놓는 기준점)을 축으로 줄임 */
+   gl.uniformMatrix4fv(U.VP, false, R.multiply(R.multiply(M, P), R.lookAt([0, 1.2, 8], [0, 1.1, 0])));
    const pose = cachedPose(clip, fr / FPS_S), ya = yk >= 0 ? yk * Math.PI * 2 / YAW_N : 0, S = MUFF ? SIZE * MUFF_S : SIZE, inst = R.transform({ translation: [0, MUFF ? MUFF_DY : 0, 0], scale: [S, S, S], rotation: [0, Math.sin(ya / 2), 0, Math.cos(ya / 2)] });
    gl.uniform1f(U.Light, 1); gl.uniform1f(U.Alpha, 1); gl.uniform3fv(U.Tint, [0, 0, 0]); let lastNode = -1;
    { /* 렌즈 반짝임: 춤 조각 시작 후 0.05~0.45초(클립 시간) 동안 빛줄기가 지나감 */ const tm = fr / FPS_S; let st = -1; for (const [c, s] of MV) if (c === clip && s <= tm + 1e-6 && s > st) st = s; const g = st < 0 ? -1 : (tm - st - .05) / .4; gl.uniform1f(U.Glint, g >= 0 && g <= 1 ? g : -1); gl.uniform1f(U.Spin, glass === 'star' && OUTFIT !== 'suit' ? tm * Math.PI / 5 : 0); /* V1854 C 사용자: 별 천천히 회전 1초 36° — 대기 2초 반복 = 72°(별 한 칸)라 이음매 없음 */ }
