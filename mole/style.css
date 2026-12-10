@@ -10305,6 +10305,8 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 .rb-fever-bar { position:absolute; left:100%; top:calc(50% + .9em); translate:6px 0; width:2.2em; height:4px; border-radius:2px; background:rgba(255,210,31,.25); overflow:hidden; pointer-events:none; }
 .rb-fever-bar i { position:absolute; inset:0; background:#ffd21f; box-shadow:0 0 6px rgba(255,190,0,.9); transform-origin:0 50%; will-change:transform; }
 .rb-fever-bar[hidden] { display:none !important; }
+.rb-fever-count { position:absolute; left:50%; translate:-50% -50%; z-index:5 /* 두더지(7) 뒤 */; font-weight:900; font-size:7rem; line-height:1; color:#ffd21f; opacity:.18; text-shadow:0 0 18px rgba(255,190,0,.8); pointer-events:none; } /* V2088 C 사용자: 피버 남은 초 연하게 */
+.rb-fever-count[hidden] { display:none !important; }
 .rb-fever-x2 { position:absolute; left:100%; top:50%; translate:6px -50%; font-weight:900; font-size:1.1em; color:#ffd21f; text-shadow:0 0 6px rgba(255,190,0,.9); pointer-events:none; white-space:nowrap; }
 .rb-fever-x2[hidden] { display:none !important; }
 

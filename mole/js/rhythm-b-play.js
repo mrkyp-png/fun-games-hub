@@ -86,16 +86,21 @@
   let feverUntil=0;
   /* V2085 C 사용자: 피버 남은 시간 막대(×2 옆, 8초 동안 줄어듦 — 게임 시계 따라 transform 만) */
   const feverBar=document.createElement('span');feverBar.className='rb-fever-bar';feverBar.hidden=true;feverBar.innerHTML='<i></i>';feverX2.after(feverBar);
-  function feverReset(){feverUntil=0;feverLit.fill(0);board.classList.remove('rb-fever');feverX2.hidden=true;feverBar.hidden=true;feverEls.forEach(e=>{e.lit=false;});}
+  /* V2088 C 사용자: 피버 남은 초를 게임판(위 무대 가운데)에 연하게 큰 숫자로 */
+  const feverCount=document.createElement('b');feverCount.className='rb-fever-count';feverCount.setAttribute('aria-hidden','true');feverCount.hidden=true;feverCount.style.top=((26+450)/2078*100)+'%';board.appendChild(feverCount);
+  function feverReset(){feverUntil=0;feverLit.fill(0);board.classList.remove('rb-fever');feverX2.hidden=true;feverBar.hidden=true;feverCount.hidden=true;feverEls.forEach(e=>{e.lit=false;});}
   function feverPerfect(lane,t){if(!DANCE_MODE)return;const e=feverEls[lane],fresh=!(t<feverUntil||feverLit[lane]);
    if(!reducedMotion.matches){clearTimeout(e.wait);e.wait=setTimeout(()=>{if(fresh&&feverLit[lane]&&!feverUntil){feverSpark(e);e.lit=true;} /* V2084 C: 원은 버튼 레이저가 닿을 때 켜짐 */feverShoot(e);},120);} /* V2083 C 사용자: 버튼에서 쏜 레이저(0.24초 중 머리 도착 0.12초)가 발판 원에 닿을 때 무대 레이저 발사 */
    if(t<feverUntil||feverLit[lane])return;feverLit[lane]=1;if(reducedMotion.matches)e.lit=true;
    if(feverLit.every(Boolean)){feverUntil=t+FEVER_S;board.classList.add('rb-fever');feverX2.hidden=false;feverBar.hidden=false;feverEls.forEach(f=>{f.lit=false;});
-    if(!reducedMotion.matches)setTimeout(()=>{if(!feverUntil)return;feverEls.forEach(feverShoot);const dz=dancersOn();if(dz&&dz.zapAll)dz.zapAll(time());},120);}} /* V2085 C 사용자: 피버 시작 = 원 삭제(숨기기 X, 번개도 멈춤) + 9칸 빛기둥 한꺼번에·두더지 전부 물듦 */
-  function feverShoot(e){if(e.anim)e.anim.forEach(a=>a.cancel());e.anim=[animateEffect(e.pillar,[{opacity:.6},{opacity:.6,offset:.7},{opacity:0}],480) /* V2086 C 사용자: 레이저 투명도 40%(캐릭터 가림) */,animateEffect(e.ring,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.front,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.pillar.firstChild.firstChild,[{transform:'scaleY(0)'},{transform:'scaleY(1)',offset:.175},{transform:'scaleY(1)'}],480)];} /* 사용자: 솟는 속도 2배(0.17초 → 0.08초) */ /* 사용자: 밑동은 원에 붙은 채 머리만 위로 쑥(꼬리가 떨어지면 칼로 자른 듯 보임) */ /* 사용자: 판 아래에서 위로 쑥 레이저 — 원 아래는 가려져 판 밑에서 올라오고, 원을 뚫고 위로 빠져나감 */
+    if(root.MoleGame&&root.MoleGame.HitFx&&root.MoleGame.HitFx.dopamineUpWord)root.MoleGame.HitFx.dopamineUpWord(board); /* V2088 C 사용자: 피버 알림 = 두더지 게임 피버와 같은 "도파민 업!" 글자 */
+    if(!reducedMotion.matches)setTimeout(()=>{if(!feverUntil)return;const dz=dancersOn();if(dz&&dz.zapAll)dz.zapAll(time());},120);}} /* V2085 C 사용자: 피버 시작 = 원 삭제(번개도 멈춤) + 두더지 전부 물듦 · V2088 C 9칸 빛기둥 한꺼번에는 삭제 */
+  let stageFloors=null;
+  function feverShoot(e){if(!stageFloors||!stageFloors.length)stageFloors=board.querySelectorAll('.rb-stage-floor');const fl=stageFloors[feverEls.indexOf(e)];if(fl)animateEffect(fl,[{scale:'1'},{scale:'.86',offset:.35},{scale:'1.06',offset:.7},{scale:'1'}],200); /* V2088 C 사용자: PERFECT = 위 발판 쿵 눌림(레이저 도착 때, scale 만 — 기존 translate·transform 안 건드림) */
+   if(e.anim)e.anim.forEach(a=>a.cancel());e.anim=[animateEffect(e.pillar,[{opacity:.6},{opacity:.6,offset:.7},{opacity:0}],480) /* V2086 C 사용자: 레이저 투명도 40%(캐릭터 가림) */,animateEffect(e.ring,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.front,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.pillar.firstChild.firstChild,[{transform:'scaleY(0)'},{transform:'scaleY(1)',offset:.175},{transform:'scaleY(1)'}],480)];} /* 사용자: 솟는 속도 2배(0.17초 → 0.08초) */ /* 사용자: 밑동은 원에 붙은 채 머리만 위로 쑥(꼬리가 떨어지면 칼로 자른 듯 보임) */ /* 사용자: 판 아래에서 위로 쑥 레이저 — 원 아래는 가려져 판 밑에서 올라오고, 원을 뚫고 위로 빠져나감 */
   function feverMiss(t){if(!DANCE_MODE||t<feverUntil)return;const on=[];feverLit.forEach((v,i)=>{if(v)on.push(i);});if(!on.length)return;const i=on[Math.floor(Math.random()*on.length)];feverLit[i]=0;feverEls[i].lit=false;}
   function feverTick(t){if(DANCE_MODE&&!reducedMotion.matches&&(t>=sparkNext||t<sparkNext-1)){sparkNext=t+.12;feverEls.forEach(e=>{if(e.lit)feverSpark(e);});}
-   if(feverUntil&&t>=feverUntil)feverReset();else if(feverUntil)feverBar.firstChild.style.transform='scaleX('+Math.max(0,(feverUntil-t)/FEVER_S).toFixed(3)+')';} /* V2085 C 사용자: 피버 박자 깜빡임 없앰, 남은 시간 막대 */
+   if(feverUntil&&t>=feverUntil)feverReset();else if(feverUntil){feverBar.firstChild.style.transform='scaleX('+Math.max(0,(feverUntil-t)/FEVER_S).toFixed(3)+')';const n=String(Math.max(1,Math.ceil(feverUntil-t)));if(feverCount.textContent!==n)feverCount.textContent=n;feverCount.hidden=false;}} /* V2085 C 사용자: 피버 박자 깜빡임 없앰, 남은 시간 막대 */
   function feverMul(t){return t<feverUntil?2:1;}
   // V 1155 G: visual slots are reusable; chart notes and judgement remain independent.
   // V1824 C 네온 새 방식 시험판(?neon2=1): 위 판 3D 춤 두더지 + 앞 스포트. 판정·채보는 그대로
