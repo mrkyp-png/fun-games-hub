@@ -200,7 +200,7 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
   function track(n) { if (!live.has(n.id)) live.set(n.id, { n, lane: n.lane, move: -1, glass: (n.chordSize || 1) >= 2 ? 'star' : GLASSES[Math.floor(Math.random() * GLASSES.length)], gold: (n.chordSize || 1) >= 2 /* V1869 C 사용자: 두 칸 이상 동시 출현 = 금색 두더지 */ }); return live.get(n.id); } /* V1848 C 사용자: 두더지마다 선글라스 무작위 */
   // 같은 박자 동시 노트는 같은 춤(단체 춤)
   const chordMoves = new Map();
-  function hit(n, grade, t) { const d = track(n); d.hitAt = t; d.grade = grade; const key = n.targetTime.toFixed(3); if (!chordMoves.has(key)) { const mv = pickMove(n); chordMoves.set(key, d.gold && !GOLD_MOVES.includes(mv) ? GOLD_MOVES[mv % GOLD_MOVES.length] : mv); } d.move = chordMoves.get(key); } /* V1870 C 사용자: 금색 두더지는 춤 2가지만(미리 그리는 양 줄임) */
+  function hit(n, grade, t) { const d = track(n); d.hitAt = t; d.grade = grade; d.zapAt = grade === 'PERFECT' ? t : null; /* V2081 C 사용자: PERFECT 레이저가 관통할 때 두더지가 칸 색으로 잠깐 물듦 */ const key = n.targetTime.toFixed(3); if (!chordMoves.has(key)) { const mv = pickMove(n); chordMoves.set(key, d.gold && !GOLD_MOVES.includes(mv) ? GOLD_MOVES[mv % GOLD_MOVES.length] : mv); } d.move = chordMoves.get(key); } /* V1870 C 사용자: 금색 두더지는 춤 2가지만(미리 그리는 양 줄임) */
   function miss(n, t) { const d = track(n); d.missAt = t; }
   function clear() { shownStage = -1; board.dataset.danceStage = '0'; live.clear(); chordMoves.clear(); spots.forEach(s => { s.style.opacity = '0'; }); if (ctx2) ctx2.clearRect(0, 0, canvas.width, canvas.height); }
   const ease = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
@@ -225,7 +225,7 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
     else if (n.state === 'pending') { if (n.hold > 0) hp = -2; const u = ease((t - (n.targetTime - LEAD)) / LEAD), rk = Math.min(2, rankOf(n)); alpha = (.35 + .65 * u) * RANK_ALPHA[rk]; light = .35 + .8 * Math.max(0, 1 - Math.abs(t - n.targetTime) / .12) * .9 + .25 * u; time = t; spotLevel[d.lane] = Math.max(spotLevel[d.lane], .18 + .5 * u + (Math.abs(t - n.targetTime) < .1 ? .4 : 0)); }
     else { live.delete(id); continue; }
     if (isChord(n)) padGold[d.lane] = 1;
-    list.push({ lane: d.lane, glass: d.glass, gold: d.gold, color: colorOf(d), fading: d.hitAt != null || d.missAt != null, alpha, light, clip, time, scale, tilt, spin, lift, whirl, hp, yawK, tt: n.targetTime, hl: n.hold || 0, lit: d.hitAt != null ? 1 - (t - d.hitAt) / danceLen : d.missAt != null ? 0 : Math.max(0, Math.min(1, .3 + .7 * Math.max(0, (t - (n.targetTime - LEAD)) / LEAD))) });
+    list.push({ lane: d.lane, glass: d.glass, gold: d.gold, color: colorOf(d), fading: d.hitAt != null || d.missAt != null, alpha, light, clip, time, scale, tilt, spin, lift, whirl, hp, yawK, tt: n.targetTime, hl: n.hold || 0, zap: d.zapAt != null ? Math.max(0, 1 - (t - d.zapAt) / .45) : 0, lit: d.hitAt != null ? 1 - (t - d.hitAt) / danceLen : d.missAt != null ? 0 : Math.max(0, Math.min(1, .3 + .7 * Math.max(0, (t - (n.targetTime - LEAD)) / LEAD))) });
     targets.push({ lane: d.lane, color: colorOf(d), level: d.hitAt != null ? .55 * alpha : d.missAt != null ? .15 * alpha : (.18 + .32 * Math.max(0, (t - (n.targetTime - LEAD)) / LEAD) + (Math.abs(t - n.targetTime) < .1 ? .2 : 0)) * RANK_LIGHT[Math.min(2, rankOf(n))] });
    }
    const lift = +board.style.getPropertyValue('--combo-lift') || 0; /* V1892 C 사용자: 콤보 단계만큼 위 발판이 더 밝게(발판 밝기 값에 더함 — 매 프레임 하던 계산 그대로, 부담 없음) */ for (let i = 0; i < 9; i++) { const v = Math.min(1, spotLevel[i]); const s = spots[i]; const o = v.toFixed(2), lo = Math.min(1, v + lift).toFixed(2); if (s.style.opacity !== o) { s.style.opacity = o; s.style.setProperty('--spot-color', LANE_COLORS[i]); } if (floors[i]._lit !== lo) { floors[i]._lit = lo; floors[i].style.setProperty('--lit', lo); } }
@@ -249,6 +249,7 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
     if (m.fading) { ctx2.globalAlpha = vis; ctx2.drawImage(sp, ox, oy); }
     else { ctx2.globalAlpha = 1; ctx2.drawImage(sp, ox, oy); if (vis < .99) { tintCtx.globalCompositeOperation = 'copy'; tintCtx.globalAlpha = 1; tintCtx.drawImage(sp, 0, 0); tintCtx.globalCompositeOperation = 'source-atop'; tintCtx.fillStyle = '#05060c'; tintCtx.fillRect(0, 0, spriteW, spriteH); ctx2.globalAlpha = (1 - vis) * .9; ctx2.drawImage(tintC, ox, oy); } }
     // V1839 C 사용자: 조명 방식만 V1830 으로 복귀 — 두더지 몸에 칸 색 물들임 없음(선명도·금색·차례·칸 색은 유지)
+    if (m.zap > 0) { tintCtx.globalCompositeOperation = 'copy'; tintCtx.globalAlpha = 1; tintCtx.drawImage(sp, 0, 0); tintCtx.globalCompositeOperation = 'source-atop'; tintCtx.fillStyle = LANE_COLORS[m.lane]; tintCtx.fillRect(0, 0, spriteW, spriteH); ctx2.globalAlpha = m.zap * .7; ctx2.drawImage(tintC, ox, oy); } /* V2081 C: 레이저 관통 = 칸 색 물들임(0.45초 동안 옅어짐) */
     if (m.light > 1) { ctx2.globalCompositeOperation = 'lighter'; ctx2.globalAlpha = Math.min(1, m.alpha * (m.light - 1) * .6); ctx2.drawImage(sp, ox, oy); }
     ctx2.restore();
     if (m.hp === -2) { holdText(cx, cy, cell, m.color, t); holdCount(cx, cy + feet, cell, m.color, m.tt - t, 60 / (bpm || 120)); } /* V1885 C 사용자: 롱노트 = 나타날 때 HOLD 글자(누르면 사라짐) */

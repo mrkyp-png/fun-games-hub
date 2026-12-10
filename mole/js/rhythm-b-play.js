@@ -70,6 +70,25 @@
    source.connect(gain);gain.connect(context.destination);source.start(when);source.stop(when+buffer.duration);sources.push(source);
   }
   const colors=['#086aff','#ff1529','#00ffc0','#05e52e','#a500ff','#ff0099','#eef3ff','#00cfff','#c3a8ff'];/* V1833 C */
+  /* V2081 C 사용자: 발판 피버 — PERFECT = 그 칸 발판에서 칸 색 빛기둥이 솟고 발판에 노란 빛이 남음, MISS = 노란 발판 하나 꺼짐.
+     9개 다 노랑 = FEVER 8초 점수 2배(노란 발판이 박자마다 밝아짐, 판정 글자 옆 ×2). 요소는 미리 만들고 투명도·크기만 바꿈(폰 깜빡임 원칙) */
+  const FEVER_S=8,feverLit=new Uint8Array(9),feverX2=document.createElement('b');feverX2.className='rb-fever-x2';feverX2.textContent='×2';feverX2.hidden=true;hud.querySelector('[data-rb-judge]').parentElement.appendChild(feverX2);
+  const feverEls=Array.from({length:9},(_,lane)=>{const x=((26+(lane%3)*300+150)/952*100)+'%',y=((26+Math.floor(lane/3)*300+262)/2078*100)+'%';
+   const glow=document.createElement('i');glow.className='rb-fever-floor';glow.setAttribute('aria-hidden','true');glow.style.left=x;glow.style.top=y;board.appendChild(glow);
+   const pillar=document.createElement('i');pillar.className='rb-fever-pillar';pillar.setAttribute('aria-hidden','true');pillar.style.left=x;pillar.style.top=y;pillar.style.setProperty('--pillar-color',colors[lane]);pillar.innerHTML='<i class="rb-fever-shaft"><i class="rb-fever-laser"></i></i>';board.appendChild(pillar);
+   const ring=document.createElement('i');ring.className='rb-fever-ring';ring.setAttribute('aria-hidden','true');ring.style.left=x;ring.style.top=y;ring.style.setProperty('--pillar-color',colors[lane]);board.appendChild(ring); /* 사용자: 레이저는 두더지를 관통(앞), 원 고리는 두더지 발밑(뒤) */
+   const front=document.createElement('i');front.className='rb-fever-front';front.setAttribute('aria-hidden','true');front.style.left=x;front.style.top=y;front.style.backgroundImage='url("assets/rhythm-b/circuit-rim-'+lane+([2,6,8].includes(lane)?'-v1833':'')+'.svg")';board.appendChild(front); /* 사용자: 원 앞쪽 회로판은 그대로 — 레이저 위에 앞 절반을 다시 그려 빛이 원 구멍을 통과하는 느낌 */
+   return {glow,pillar,ring,front,anim:null};});
+  let feverUntil=0,feverBeat=-1;
+  function feverReset(){feverUntil=0;feverBeat=-1;feverLit.fill(0);board.classList.remove('rb-fever');feverX2.hidden=true;feverEls.forEach(e=>e.glow.classList.remove('is-lit'));}
+  function feverPerfect(lane,t){if(!DANCE_MODE)return;const e=feverEls[lane];
+   if(!reducedMotion.matches){if(e.anim)e.anim.forEach(a=>a.cancel());e.anim=[animateEffect(e.pillar,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.ring,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.front,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.pillar.firstChild.firstChild,[{transform:'scaleY(0)'},{transform:'scaleY(1)',offset:.35},{transform:'scaleY(1)'}],480)];} /* 사용자: 밑동은 원에 붙은 채 머리만 위로 쑥(꼬리가 떨어지면 칼로 자른 듯 보임) */ /* 사용자: 판 아래에서 위로 쑥 레이저 — 원 아래는 가려져 판 밑에서 올라오고, 원을 뚫고 위로 빠져나감 */
+   if(t<feverUntil||feverLit[lane])return;feverLit[lane]=1;e.glow.classList.add('is-lit');
+   if(feverLit.every(Boolean)){feverUntil=t+FEVER_S;board.classList.add('rb-fever');feverX2.hidden=false;}}
+  function feverMiss(t){if(!DANCE_MODE||t<feverUntil)return;const on=[];feverLit.forEach((v,i)=>{if(v)on.push(i);});if(!on.length)return;const i=on[Math.floor(Math.random()*on.length)];feverLit[i]=0;feverEls[i].glow.classList.remove('is-lit');}
+  function feverTick(t){if(!feverUntil)return;if(t>=feverUntil){feverReset();return;}
+   const b=Math.floor((t-state.firstBeat)/(60/state.bpm));if(b!==feverBeat&&!reducedMotion.matches){feverBeat=b;feverEls.forEach(e=>animateEffect(e.glow,[{opacity:1},{opacity:.55}],60000/state.bpm*.9));}}
+  function feverMul(t){return t<feverUntil?2:1;}
   // V 1155 G: visual slots are reusable; chart notes and judgement remain independent.
   // V1824 C 네온 새 방식 시험판(?neon2=1): 위 판 3D 춤 두더지 + 앞 스포트. 판정·채보는 그대로
   /* V1825 C 사용자: 새 방식이 기본. 예전 방식으로 되돌리려면 DANCE_MODE 를 false 로(주소 ?neon2=0 이면 예전 방식) */
@@ -257,21 +276,21 @@
   }
   function stopAudio(){hitSources.forEach(s=>{try{s.stop();}catch(e){}});hitSources.clear();sources.forEach(s=>{try{s.stop();}catch(e){}});sources=[];melodyGain=null;}
   function clearRings(){visibleNotes.length=0;for(const pool of notePools)for(const slot of pool){if(slot.owner)releaseNoteVisual(slot.owner);else{slot.el.hidden=true;slot.el.remove();}}}
-  function stop(){if(dancers)dancers.clear();if(opts.onStop)opts.onStop();generation++;cancelAnimationFrame(frame);frame=0;stopAudio();clearEffects();clearRings();clearLights();clearCues();resetSpace();updateProgress(0);updateCombo(0,true);state=null;error.hidden=true;}
+  function stop(){if(dancers)dancers.clear();if(opts.onStop)opts.onStop();generation++;cancelAnimationFrame(frame);frame=0;stopAudio();clearEffects();clearRings();clearLights();clearCues();resetSpace();updateProgress(0);updateCombo(0,true);feverReset();state=null;error.hidden=true;}
   /* V1885 C 사용자: 롱노트 끝 — 끝까지 누르면 누를 때 등급 점수 한 번 더·콤보 +1, 끝나기 0.2초 넘게 일찍 떼면 MISS·콤보 끊김 */
-  function holdEnd(n,ok,t){const i=state.holds.indexOf(n);if(i<0)return;state.holds.splice(i,1);n.holdUntil=0;if(ok){const g=n.holdGrade;state.cnt[g]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);state.score+=rules.points(g,state.combo);label(g,g);showTiming(g);}else{state.cnt.MISS++;state.combo=0;label('MISS','MISS');showTiming('MISS');}const dz=dancersOn();if(dz&&dz.unhold)dz.unhold(n,t,ok);updateHud();}
+  function holdEnd(n,ok,t){const i=state.holds.indexOf(n);if(i<0)return;state.holds.splice(i,1);n.holdUntil=0;if(ok){const g=n.holdGrade;state.cnt[g]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);state.score+=rules.points(g,state.combo)*feverMul(t);label(g,g);showTiming(g);}else{state.cnt.MISS++;state.combo=0;feverMiss(t);label('MISS','MISS');showTiming('MISS');}const dz=dancersOn();if(dz&&dz.unhold)dz.unhold(n,t,ok);updateHud();}
   function release(lane){if(!state||state.ended||state.paused||!state.holds||!state.holds.length)return;const t=time();for(const n of [...state.holds])if(n.lane===lane&&t<n.holdUntil-.2)holdEnd(n,false,t);}
   function finish(clear){
    if(!state||state.ended)return;
    if(clear)updateProgress(1);
-   state.ended=true;clearLights();clearCues();cancelAnimationFrame(frame);frame=0;stopAudio();clearEffects();clearRings();
+   state.ended=true;clearLights();clearCues();cancelAnimationFrame(frame);frame=0;stopAudio();clearEffects();clearRings();feverReset();
    opts.onFinish({score:state.score,combo:state.combo,maxCombo:state.maxCombo,cnt:{...state.cnt},totalNotes:state.notes.length+state.notes.filter(n=>n.hold>0).length,diff:state.diff,practice:state.practice},clear);
   }
   function miss(note){
    if(!state||state.ended)return;
    if(!note||note.state!=='pending')return;
    note.state='miss';{const dz=dancersOn();if(dz)dz.miss(note,time());}releaseNoteVisual(note);darkenLane(note.lane);if(opts.onNoteEnd)opts.onNoteEnd(note.lane);
-   state.cnt.MISS++;if(note.hold>0)state.cnt.MISS++;/* V1885 C: 롱노트 머리를 놓치면 끝도 MISS */state.combo=0;muteMelody(false);label('MISS','MISS');updateHud();
+   state.cnt.MISS++;if(note.hold>0)state.cnt.MISS++;/* V1885 C: 롱노트 머리를 놓치면 끝도 MISS */state.combo=0;feverMiss(time());muteMelody(false);label('MISS','MISS');updateHud();
    showTiming('MISS');
   }
   function hasCharacter(lane){if(!state||state.ended||state.loading||time()<0||(state.playAt&&context.currentTime<state.playAt))return false;if(state.activeVisualsByLane[lane]>0)return true;const t=time(),notes=state.notesByLane[lane],good=rules.diffs[state.diff].judge.lateMs/1000;let i=state.laserCursors[lane];while(i<notes.length){const n=notes[i];if(n.state!=='pending'||t>n.targetTime+good){i++;continue;}state.laserCursors[lane]=i;return t>=n.spawnTime;}state.laserCursors[lane]=i;return false;}
@@ -286,7 +305,7 @@
    // Like A: an existing future note outside the input window remains pending until its deadline.
    const grade=rules.grade(delta*1000,state.diff,t>best.targetTime);if(!grade)return false;
    best.state='hit';hitSound(best,grade);successEffect(best,t,grade);if(best.hold>0){best.holdUntil=best.targetTime+best.hold;best.holdGrade=grade;state.holds.push(best);const dz=dancersOn();if(dz&&dz.hold)dz.hold(best,best.holdUntil);} /* V1885 C 사용자: 롱노트 — 누른 채로 끝까지(끝 판정은 holdEnd) */darkenLane(best.lane);state.cnt[grade]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);
-   state.score+=rules.points(grade,state.combo);muteMelody(true);label(grade,grade);updateHud();
+   state.score+=rules.points(grade,state.combo)*feverMul(t);if(grade==='PERFECT')feverPerfect(lane,t);muteMelody(true);label(grade,grade);updateHud();
    showTiming(grade,(t-best.targetTime)*1000);
    showPowerWord('perfect-'+lane,'PANG!',timingColors[grade]); /* V2070 C 사용자: 아래 버튼 글자 = PANG!(모든 등급), 색 = 판정판(JUDGEMENT) 등급 색 */
    vibrate(160);
@@ -335,6 +354,7 @@
    for(let lane=0;lane<9;lane++){const notes=state.notesByLane[lane];let cursor=state.laserCursors[lane];while(cursor<notes.length&&(notes[cursor].state!=='pending'||t>notes[cursor].targetTime+goodWindow))cursor++;state.laserCursors[lane]=cursor;}
     if(!state.ended&&t>=0&&!DANCE_MODE)updateCues(t);
    {const dz=dancersOn();if(dz&&!state.ended)dz.render(t,state.notes,state.renderCursor,state.bpm,state.combo);}
+   feverTick(t);
    if(!state.ended&&t>=state.duration)finish(true);
    if(!state.ended)frame=requestAnimationFrame(tick);
   }
