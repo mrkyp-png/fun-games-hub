@@ -42,11 +42,6 @@
 </script>
 <meta name="color-scheme" content="light">
 <title data-i18n="mole.title">두더지팡!</title>
-<!-- Loading stage and performers are preloaded; the removed billboard is not required. -->
-<link rel="preload" as="image" href="assets/loading-clay-v1744/stage-2x.webp">
-<link rel="preload" as="image" href="assets/loading-clay-v1744/characters-4x.webp">
-<link rel="preload" as="image" href="assets/loading-clay-v1745g/front-panel-clean.webp">
-
 <link rel="preload" as="image" href="assets/home2/wide-purple.png">
 <link rel="manifest" href="manifest.json?v=2078-C">
 <meta name="theme-color" content="#000000">
@@ -329,6 +324,14 @@
 #splash .splash-stage { filter:brightness(1.3) saturate(1.1); }
 #splash .splash-front-face,#splash .splash-front-cap::before { filter:brightness(1); }
 #splash.is-art { background:linear-gradient(180deg,#4fa0e8 0%,#3f8ad6 65%,#2f6fc0 100%); }
+/* V2103 C 사용자: 로딩 = 섬 4개 하늘에서 광장으로 내려오기(영상) → 광장 준비되면 실제 3D 카메라가 이어서 빠르게 내려옴 → GET NOW */
+#splash, #splash.is-art, #splash:not(.is-art) { background:#0b2a5c!important; }
+#splash::before, #splash::after { content:none!important; }
+#splash .splash-sky { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; transition:opacity .3s linear; }
+#splash.is-live, #splash.is-live.is-art { background:transparent!important; }
+#splash.is-live .splash-sky { opacity:0!important; }
+body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash) #game-screen canvas.h3-canvas { visibility:visible!important; } /* 첫 화면이 남아 있는 동안 광장 위 상자·버튼·동전 표시는 전부 숨김(3D 그림만) */
+#splash.is-live .splash-loading { display:none!important; } /* 3D 로 내려오는 동안 로딩 글자·막대도 숨김 */
 
 /* Extend only the original rope strips above the unchanged sign. */
 </style>
@@ -337,7 +340,7 @@
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
-<div id="splash" role="img" aria-label="두더지팡!"><div class="splash-stage" aria-hidden="true"><svg class="loading-equalizer" viewBox="0 0 941 860" preserveAspectRatio="none" aria-hidden="true"><defs><mask id="loading-meter-active"><rect class="loading-meter-column" x="407" y="603" width="11" height="50" fill="white" style="--meter-time:0.42s;--meter-delay:0.00s"/><rect class="loading-meter-column" x="420" y="570" width="14" height="83" fill="white" style="--meter-time:0.55s;--meter-delay:-0.21s"/><rect class="loading-meter-column" x="437" y="586" width="14" height="67" fill="white" style="--meter-time:0.68s;--meter-delay:-0.42s"/><rect class="loading-meter-column" x="453" y="557" width="15" height="96" fill="white" style="--meter-time:0.81s;--meter-delay:-0.63s"/><rect class="loading-meter-column" x="470" y="542" width="16" height="111" fill="white" style="--meter-time:0.94s;--meter-delay:-0.84s"/><rect class="loading-meter-column" x="488" y="570" width="16" height="83" fill="white" style="--meter-time:0.42s;--meter-delay:-1.05s"/><rect class="loading-meter-column" x="506" y="581" width="15" height="72" fill="white" style="--meter-time:0.55s;--meter-delay:-1.26s"/><rect class="loading-meter-column" x="523" y="596" width="11" height="57" fill="white" style="--meter-time:0.68s;--meter-delay:-1.47s"/></mask></defs><image href="assets/loading-clay-v1744/stage-2x.webp" width="941" height="1672" mask="url(#loading-meter-active)" style="filter:brightness(1.45)"/></svg><svg class="loading-stage-lines" viewBox="0 0 941 860" preserveAspectRatio="none" aria-hidden="true"><defs><mask id="loading-trace-1" maskUnits="userSpaceOnUse" x="0" y="0" width="941" height="860"><ellipse cx="470.34" cy="603.59" rx="117" ry="106.71" transform="rotate(-1.83 470.34 603.59)" stroke="white" pathLength="100" style="animation-delay:-0s"/><ellipse cx="469.4" cy="606.41" rx="97.31" ry="96.02" transform="rotate(1.36 469.4 606.41)" stroke="white" pathLength="100" style="animation-delay:-1s"/><ellipse cx="176.23" cy="566.31" rx="26.87" ry="32.64" transform="rotate(-9.38 176.23 566.31)" stroke="white" pathLength="100" style="animation-delay:-2s"/><ellipse cx="173.91" cy="655.68" rx="28.5" ry="34.27" transform="rotate(-3.45 173.91 655.68)" stroke="white" pathLength="100" style="animation-delay:-3s"/><ellipse cx="764.77" cy="566.34" rx="26.89" ry="32.49" transform="rotate(9.53 764.77 566.34)" stroke="white" pathLength="100" style="animation-delay:-4s"/><ellipse cx="765.58" cy="655.53" rx="28.22" ry="34.6" transform="rotate(2.89 765.58 655.53)" stroke="white" pathLength="100" style="animation-delay:-5s"/></mask></defs><image href="assets/loading-clay-v1744/stage-2x.webp" x="0" y="0" width="941" height="1672" mask="url(#loading-trace-1)" style="filter:brightness(1.8);opacity:.9"/></svg></div><div class="splash-front-cap" aria-hidden="true"><svg class="loading-pad-glow" viewBox="0 0 941 540" preserveAspectRatio="none" aria-hidden="true"><defs><radialGradient id="loading-pad-light-0"><stop stop-color="#40d9ff" stop-opacity=".65"/><stop offset=".45" stop-color="#40d9ff" stop-opacity=".25"/><stop offset="1" stop-color="#40d9ff" stop-opacity="0"/></radialGradient><radialGradient id="loading-pad-light-1"><stop stop-color="#bc40f3" stop-opacity=".65"/><stop offset=".45" stop-color="#bc40f3" stop-opacity=".25"/><stop offset="1" stop-color="#bc40f3" stop-opacity="0"/></radialGradient><radialGradient id="loading-pad-light-2"><stop stop-color="#ffae23" stop-opacity=".65"/><stop offset=".45" stop-color="#ffae23" stop-opacity=".25"/><stop offset="1" stop-color="#ffae23" stop-opacity="0"/></radialGradient><radialGradient id="loading-pad-light-3"><stop stop-color="#f449bd" stop-opacity=".65"/><stop offset=".45" stop-color="#f449bd" stop-opacity=".25"/><stop offset="1" stop-color="#f449bd" stop-opacity="0"/></radialGradient></defs><ellipse cx="152.81" cy="108.97" rx="66.848" ry="33.3525" transform="rotate(-5.21 152.81 108.97)" class="pad-emission" fill="url(#loading-pad-light-0)" style="--pad-duration:3.74s;--pad-delay:0.0s"/><ellipse cx="363.8" cy="109.23" rx="67.04" ry="33.945" transform="rotate(-1.69 363.8 109.23)" class="pad-emission" fill="url(#loading-pad-light-1)" style="--pad-duration:4.08s;--pad-delay:-0.5s"/><ellipse cx="575.36" cy="108.83" rx="67.144" ry="33.8925" transform="rotate(1.98 575.36 108.83)" class="pad-emission" fill="url(#loading-pad-light-2)" style="--pad-duration:4.42s;--pad-delay:-1.0s"/><ellipse cx="789.53" cy="108.63" rx="68.11200000000001" ry="34.1175" transform="rotate(3.31 789.53 108.63)" class="pad-emission" fill="url(#loading-pad-light-3)" style="--pad-duration:4.76s;--pad-delay:-1.5s"/></svg><svg class="loading-stage-lines" viewBox="0 0 941 540" preserveAspectRatio="none" aria-hidden="true"><defs><mask id="loading-trace-2" maskUnits="userSpaceOnUse" x="0" y="0" width="941" height="540"><ellipse cx="152.81" cy="108.97" rx="83.56" ry="44.47" transform="rotate(-5.21 152.81 108.97)" stroke="white" pathLength="100" style="animation-delay:-0s"/><ellipse cx="363.8" cy="109.23" rx="83.8" ry="45.26" transform="rotate(-1.69 363.8 109.23)" stroke="white" pathLength="100" style="animation-delay:-1s"/><ellipse cx="575.36" cy="108.83" rx="83.93" ry="45.19" transform="rotate(1.98 575.36 108.83)" stroke="white" pathLength="100" style="animation-delay:-2s"/><ellipse cx="789.53" cy="108.63" rx="85.14" ry="45.49" transform="rotate(3.31 789.53 108.63)" stroke="white" pathLength="100" style="animation-delay:-3s"/></mask></defs><image href="assets/loading-clay-v1745g/front-panel-clean.webp" x="0" y="0" width="941" height="812" mask="url(#loading-trace-2)" style="filter:brightness(1.8);opacity:.9"/></svg></div><div class="splash-front-face" aria-hidden="true"></div><img loading="lazy" decoding="async" class="splash-performers" src="assets/loading-clay-v1744/characters-4x.webp" alt=""><svg class="splash-glasses" viewBox="0 0 2172 724" aria-hidden="true"><defs><linearGradient id="loading-glasses-shine"><stop stop-color="#c7f4ff" stop-opacity="0"/><stop offset=".45" stop-color="#d8f8ff" stop-opacity=".18"/><stop offset=".58" stop-color="#ffffff" stop-opacity=".75"/><stop offset="1" stop-color="#c7f4ff" stop-opacity="0"/></linearGradient><clipPath id="loading-glasses-0" clipPathUnits="userSpaceOnUse"><path d="M372 146 Q416 151 464 180 Q472 203 436 220 Q403 227 376 207 Q361 184 372 146 Z"/><path d="M516 203 Q556 204 596 224 Q594 259 567 273 Q540 280 519 250 Z"/></clipPath><clipPath id="loading-glasses-1" clipPathUnits="userSpaceOnUse"><path d="M815 184 Q851 187 890 205 Q910 219 895 238 Q877 253 847 246 Q815 240 811 216 Z"/><path d="M960 224 Q1000 219 1034 229 Q1036 266 1010 283 Q984 290 966 267 Z"/></clipPath><clipPath id="loading-glasses-2" clipPathUnits="userSpaceOnUse"><path d="M1224 158 Q1270 163 1321 188 Q1320 224 1288 233 Q1248 242 1230 220 Z"/><path d="M1360 208 Q1400 201 1438 212 L1441 228 Q1449 254 1420 268 Q1394 279 1373 255 Z"/></clipPath><clipPath id="loading-glasses-3" clipPathUnits="userSpaceOnUse"><path d="M1698 245 Q1730 236 1768 239 Q1780 272 1758 294 Q1725 301 1699 279 Z"/><path d="M1823 221 Q1872 199 1910 199 Q1922 237 1900 257 Q1850 280 1827 252 Z"/></clipPath></defs><g clip-path="url(#loading-glasses-0)"><g transform="translate(350 0)"><path class="splash-glasses-sweep" style="--glasses-delay:3s" d="M-80 100 L-25 100 L-115 340 L-170 340 Z" fill="url(#loading-glasses-shine)"/></g></g><g clip-path="url(#loading-glasses-1)"><g transform="translate(800 0)"><path class="splash-glasses-sweep" style="--glasses-delay:0s" d="M-80 100 L-25 100 L-115 340 L-170 340 Z" fill="url(#loading-glasses-shine)"/></g></g><g clip-path="url(#loading-glasses-2)"><g transform="translate(1200 0)"><path class="splash-glasses-sweep" style="--glasses-delay:0s" d="M-80 100 L-25 100 L-115 340 L-170 340 Z" fill="url(#loading-glasses-shine)"/></g></g><g clip-path="url(#loading-glasses-3)"><g transform="translate(1680 0)"><path class="splash-glasses-sweep" style="--glasses-delay:3s" d="M-80 100 L-25 100 L-115 340 L-170 340 Z" fill="url(#loading-glasses-shine)"/></g></g></svg><div class="splash-notes" aria-hidden="true"><svg width="0" height="0" style="position:absolute"><defs><symbol id="splash-note-single" viewBox="0 0 32 32"><path d="M13 5V24M13 5C14 12 25 8 23 17" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="9" cy="24" rx="5" ry="3.6" transform="rotate(-20 9 24)" fill="#000" stroke="#000" stroke-width="2.5"/><path d="M13 5V24M13 5C14 12 25 8 23 17" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="9" cy="24" rx="5" ry="3.6" transform="rotate(-20 9 24)" fill="currentColor"/></symbol><symbol id="splash-note-quarter" viewBox="0 0 32 32"><path d="M18 5V24" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="14" cy="24" rx="5" ry="3.6" transform="rotate(-20 14 24)" fill="#000" stroke="#000" stroke-width="2.5"/><path d="M18 5V24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="14" cy="24" rx="5" ry="3.6" transform="rotate(-20 14 24)" fill="currentColor"/></symbol><symbol id="splash-note-pair" viewBox="0 0 32 32"><path d="M12 8V25M27 4V21M12 8L27 4" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="8" cy="25" rx="5" ry="3.6" transform="rotate(-20 8 25)" fill="#000" stroke="#000" stroke-width="2.5"/><ellipse cx="23" cy="21" rx="5" ry="3.6" transform="rotate(-20 23 21)" fill="#000" stroke="#000" stroke-width="2.5"/><path d="M12 8V25M27 4V21M12 8L27 4" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="8" cy="25" rx="5" ry="3.6" transform="rotate(-20 8 25)" fill="currentColor"/><ellipse cx="23" cy="21" rx="5" ry="3.6" transform="rotate(-20 23 21)" fill="currentColor"/></symbol><symbol id="splash-note-double" viewBox="0 0 32 32"><path d="M12 8V25M27 4V21M12 8L27 4M12 13L27 9" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="8" cy="25" rx="5" ry="3.6" transform="rotate(-20 8 25)" fill="#000" stroke="#000" stroke-width="2.5"/><ellipse cx="23" cy="21" rx="5" ry="3.6" transform="rotate(-20 23 21)" fill="#000" stroke="#000" stroke-width="2.5"/><path d="M12 8V25M27 4V21M12 8L27 4M12 13L27 9" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="8" cy="25" rx="5" ry="3.6" transform="rotate(-20 8 25)" fill="currentColor"/><ellipse cx="23" cy="21" rx="5" ry="3.6" transform="rotate(-20 23 21)" fill="currentColor"/></symbol><symbol id="splash-note-triple" viewBox="0 0 32 32"><path d="M9 10V26M19 7V23M29 4V20M9 10L29 4" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="5" cy="26" rx="5" ry="3.6" transform="rotate(-20 5 26)" fill="#000" stroke="#000" stroke-width="2.5"/><ellipse cx="15" cy="23" rx="5" ry="3.6" transform="rotate(-20 15 23)" fill="#000" stroke="#000" stroke-width="2.5"/><ellipse cx="25" cy="20" rx="5" ry="3.6" transform="rotate(-20 25 20)" fill="#000" stroke="#000" stroke-width="2.5"/><path d="M9 10V26M19 7V23M29 4V20M9 10L29 4" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="5" cy="26" rx="5" ry="3.6" transform="rotate(-20 5 26)" fill="currentColor"/><ellipse cx="15" cy="23" rx="5" ry="3.6" transform="rotate(-20 15 23)" fill="currentColor"/><ellipse cx="25" cy="20" rx="5" ry="3.6" transform="rotate(-20 25 20)" fill="currentColor"/></symbol></defs></svg><svg class="splash-note" viewBox="0 0 32 32" style="left:15%;top:58%;color:#5cdeff;--note-duration:2.2s;--note-delay:0s"><use href="#splash-note-single"/></svg><svg class="splash-note" viewBox="0 0 32 32" style="left:85%;top:55%;color:#ff72b6;--note-duration:2.4s;--note-delay:-0.5s"><use href="#splash-note-quarter"/></svg><svg class="splash-note" viewBox="0 0 32 32" style="left:24%;top:74%;color:#ffda54;--note-duration:2.6s;--note-delay:-1s"><use href="#splash-note-pair"/></svg><svg class="splash-note" viewBox="0 0 32 32" style="left:68%;top:70%;color:#bb87ff;--note-duration:2.8s;--note-delay:-1.5s"><use href="#splash-note-double"/></svg><svg class="splash-note" viewBox="0 0 32 32" style="left:89%;top:91%;color:#67f2c5;--note-duration:3s;--note-delay:-2s"><use href="#splash-note-triple"/></svg></div><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
+<div id="splash" role="img" aria-label="두더지팡!"><video class="splash-sky" muted playsinline preload="auto" aria-hidden="true"></video><script>/* V2103 C 사용자: 광장 낮·밤(8시간 주기, home3d-renderer plazaLightAt 과 같은 식)에 맞는 하늘 영상 */(function(){var v=document.currentScript.previousElementSibling,ph=((Date.now()+108e5)%288e5)/288e5,h=Math.sin(Math.sin(ph*2*Math.PI)*.92),d=Math.max(0,Math.min(1,(-h-.065)/.23)),b="assets/loading-sky-v2103/sky-"+(d*d*(3-2*d)>.5?"night":"day");v.poster=b+"-0.webp";v.src=b+".mp4";var U=[0,.2,.35,.48,.58,.68],sk=window.__splashSky={video:v,poster:b+"-0.webp",fb:null,u:function(){return sk.fb?sk.fb.u:v.duration?.7*Math.min(1,v.currentTime/v.duration):0;},stop:function(){v.pause();if(sk.fb)sk.fb.stop=1;}};/* 절전 모드 등으로 영상이 안 나오면 같은 장면 그림 6장을 겹쳐 넘기며 8초 동안 내려옴 */function fb(){if(sk.fb||sk.u()>0)return;var a=new Image(),c=new Image(),t0=performance.now(),f=sk.fb={u:0,stop:0};U.forEach(function(x,i){new Image().src=b+"-f"+i+".webp";});a.className=c.className="splash-sky splash-sky-fb";c.style.opacity=0;v.parentNode.insertBefore(a,v.nextSibling);v.parentNode.insertBefore(c,a.nextSibling);v.style.display="none";v.pause();(function tick(){if(f.stop)return;var u=Math.min(U[5],U[5]*(performance.now()-t0)/8000),i=0;while(i<4&&u>=U[i+1])i++;var k=Math.min(1,(u-U[i])/(U[i+1]-U[i])),sa=b+"-f"+i+".webp",sc=b+"-f"+(i+1)+".webp";f.u=u;if(a.dataset.s!==sa){a.src=sa;a.dataset.s=sa;}if(c.dataset.s!==sc){c.src=sc;c.dataset.s=sc;}a.style.transform="scale("+(1+.25*k)+")";c.style.transform="scale("+(.8+.2*k)+")";c.style.opacity=k;requestAnimationFrame(tick);})();}v.addEventListener("error",fb);setTimeout(function(){if(!(v.currentTime>0))fb();},2500);try{var p=v.play();if(p&&p.catch)p.catch(fb);}catch(e){fb();}})();</script><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
 <script>
   (function () { // V1470: 시작 화면 필수 이미지 3장을 실제로 decode한 뒤 표시
     var s = document.getElementById('splash'), done = false;
@@ -347,7 +350,7 @@
       var t = document.getElementById('build-tag');
       if (t && s) { var v = document.createElement('span'); v.className = 'splash-ver'; v.textContent = t.textContent; s.appendChild(v); }
     });
-    var requiredArt = ['assets/loading-clay-v1744/stage-2x.webp', 'assets/loading-clay-v1744/characters-4x.webp', 'assets/loading-clay-v1745g/front-panel-clean.webp', 'assets/home2/wide-purple.png'];
+    var requiredArt = [window.__splashSky.poster, 'assets/home2/wide-purple.png']; /* V2103 C: 옛 무대·밴드 그림 대신 하늘 영상 첫 장면 */
     var requiredArtAttempts = 0;
     function loadArt(url) {
       return new Promise(function (resolve) {
@@ -856,7 +859,7 @@
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2102 C</div>
+        <div id="build-tag" aria-hidden="true">V 2103 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1156,7 +1159,7 @@ try {
 <script src="js/home3d-intro.js?v=1910-G"></script>
 <script src="js/home3d-text.js?v=1910-G"></script>
 <script src="js/home3d-board.js?v=1975-G"></script>
-<script src="js/home3d.js?v=2079-C"></script>
+<script src="js/home3d.js?v=2103-C"></script>
 <script src="js/star-observatory-game.js?v=2074-C"></script>
 <script src="js/star-observatory.js?v=1974-G"></script>
 <script src="js/order-game.js?v=1910-G"></script>
@@ -1216,6 +1219,16 @@ try {
       if (armed || readyRequested) return;
       readyRequested = true;
       artReady.then(function () {
+        /* V2103 C 사용자: 로딩 중엔 하늘 영상이 천천히 → 광장(3D) 준비되면 영상이 멈춘 위치에서 실제 3D 카메라가 빠르게 내려옴 → 도착하면 GET NOW. 광장이 20초 넘게 안 되면 예전처럼 GET NOW 먼저 */
+        return Promise.race([plazaReady, new Promise(function (r) { setTimeout(r, Math.max(0, 20000 - (performance.now() - start))); })]).then(function () {
+          var H = window.MoleGame && window.MoleGame.Home3DLive, sk = window.__splashSky;
+          if (!H || !H.skyDescend || H.state() !== 'INTRO') return;
+          var u0 = sk.u();
+          var ms = 500 + 1500 * (1 - u0), go = H.skyDescend(u0, ms);
+          requestAnimationFrame(function () { requestAnimationFrame(function () { sk.stop(); s.classList.add('is-live'); }); });
+          return Promise.race([go, new Promise(function (r) { setTimeout(r, ms + 1500); })]); /* 3D 가 멈춰 있어도 GET NOW 는 뜸 */
+        });
+      }).then(function () {
         if (!armed) readyTimer = setTimeout(arm, Math.max(0, 700 - (performance.now() - start)));
       }).catch(function () {
         var label = document.querySelector('#splash .splash-loading-label');
@@ -1307,8 +1320,7 @@ try {
     function preloadAllArt() {
       var label = s.querySelector('.splash-loading-label');
       var fill = s.querySelector('.splash-loading-fill');
-      var required = ['assets/home2/splash-art.webp', 'assets/loading-clay-v1744/stage-2x.webp',
-        'assets/loading-clay-v1744/characters-4x.webp', 'assets/loading-clay-v1745g/front-panel-clean.webp', 'assets/home2/wide-purple.png'];
+      var required = [window.__splashSky.poster, 'assets/home2/wide-purple.png']; /* V2103 C */
       required = required.concat(window.MoleAssetLoader.collect(document.body));
       window.__moleStartupAssets = required;
       window.addEventListener('mole-assets-updated', function () {
@@ -1340,10 +1352,7 @@ try {
     function settleStartupArt() {
       if (startupDecode) return startupDecode;
       // Optional home icons/pseudo-elements must never prevent entering the game.
-      startupDecode = window.MoleAssetLoader.preparePaths([
-        'assets/loading-clay-v1744/stage-2x.webp', 'assets/loading-clay-v1744/characters-4x.webp',
-        'assets/loading-clay-v1745g/front-panel-clean.webp', 'assets/home2/wide-purple.png'
-      ]).then(function () {
+      startupDecode = window.MoleAssetLoader.preparePaths([window.__splashSky.poster, 'assets/home2/wide-purple.png']).then(function () { /* V2103 C */
         s.dataset.startupDecoded = 'true'; resolveArtReady();
       }).catch(function () {
         startupDecode = null; s.dataset.startupRetry = 'true';
@@ -1389,7 +1398,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2102-C';
+            var latest = 'v=2103-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1416,7 +1425,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2102-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2103-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
