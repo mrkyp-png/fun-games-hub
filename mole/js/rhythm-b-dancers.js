@@ -176,15 +176,15 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
    const f0 = R.point(back, R.point(prev, [q[0], q[1], q[2] + 1])), yaw = Math.atan2(f0[0] - was[0], f0[2] - was[2]);
    const flare = gain * .6 * Math.max(0, lag[1]), twist = Math.max(-SKIRT_MAX, Math.min(SKIRT_MAX, yaw * gain * .5));
    const toP = R.transform({ translation: q }), fromP = R.transform({ translation: q.map(v => -v) }), turn = R.transform({ rotation: [0, Math.sin(twist / 2), 0, Math.cos(twist / 2)] });
-   const o0 = R.point(now, q), sag = a => { const w = R.point(now, [q[0] + Math.sin(a), q[1], q[2] + Math.cos(a)]); return 1.2 * Math.max(0, o0[1] - w[1]); }; /* V2099 C 사용자: 몸이 옆으로 누우면 아래쪽 옷자락이 아래로 처짐(땅 쪽을 향한 밑단만 바깥=아래로) */
+   const o0 = R.point(now, q), sag = a => { const w = R.point(now, [q[0] + Math.sin(a), q[1], q[2] + Math.cos(a)]); return Math.min(.5, 2.2 * Math.max(0, o0[1] - w[1])); }; /* V2100 C 사용자: 조끼 아래 좀 더 처지게(1.2 → 2.2, 흔들림 한도와 따로 더함) */ /* V2099 C 사용자: 몸이 옆으로 누우면 아래쪽 옷자락이 아래로 처짐(땅 쪽을 향한 밑단만 바깥=아래로) */
    for (let k = 0; k < SKIRT_N; k++) {
     const a = k * 2 * Math.PI / SKIRT_N, nx = Math.sin(a), nz = Math.cos(a);
-    const th = Math.max(-SKIRT_MAX, Math.min(SKIRT_MAX, gain * (lag[0] * nx + lag[2] * nz) + flare + sag(a)) /* 몸이 있던 쪽(뒤처진 쪽) 밑단은 바깥, 반대쪽은 안쪽 */), s = Math.sin(th / 2);
+    const th = Math.max(-SKIRT_MAX, Math.min(SKIRT_MAX, gain * (lag[0] * nx + lag[2] * nz) + flare)) + sag(a) /* 몸이 있던 쪽(뒤처진 쪽) 밑단은 바깥, 반대쪽은 안쪽 */, s = Math.sin(th / 2);
     const tilt = R.transform({ rotation: [-nz * s, 0, nx * s, Math.cos(th / 2)] }); // 축 = 바깥 방향 × 위 → 밑단이 바깥으로
     out.set(R.multiply(bodyPal, R.multiply(toP, R.multiply(turn, R.multiply(tilt, fromP)))), (base.length / 16 + k) * 16);
    }
    out.set(bodyPal, (base.length / 16 + SKIRT_N) * 16); // 목걸이·음표 뼈 = 몸통 그대로(팔 따라 올리지 않음)
-   if (VEST_PIVOT) { const vq = VEST_PIVOT, vTo = R.transform({ translation: vq }), vFrom = R.transform({ translation: vq.map(v => -v) }); for (let k = 0; k < SKIRT_N; k++) { const a = k * 2 * Math.PI / SKIRT_N, nx = Math.sin(a), nz = Math.cos(a), th = Math.max(0, Math.min(SKIRT_MAX, gain * (lag[0] * nx + lag[2] * nz) + flare + sag(a))), s = Math.sin(th / 2), tilt = R.transform({ rotation: [-nz * s, 0, nx * s, Math.cos(th / 2)] }); out.set(R.multiply(bodyPal, R.multiply(vTo, R.multiply(tilt, vFrom))), (base.length / 16 + k) * 16); } } /* V1882 C: 짧은 조끼 밑단(1·2번 곡, 네온 치마 없음) = 옷자락 뼈를 조끼용(축 = 밑단 윗선, 바깥으로만)으로 덮어씀 */
+   if (VEST_PIVOT) { const vq = VEST_PIVOT, vTo = R.transform({ translation: vq }), vFrom = R.transform({ translation: vq.map(v => -v) }); for (let k = 0; k < SKIRT_N; k++) { const a = k * 2 * Math.PI / SKIRT_N, nx = Math.sin(a), nz = Math.cos(a), th = Math.max(0, Math.min(SKIRT_MAX, gain * (lag[0] * nx + lag[2] * nz) + flare)) + sag(a), s = Math.sin(th / 2), tilt = R.transform({ rotation: [-nz * s, 0, nx * s, Math.cos(th / 2)] }); out.set(R.multiply(bodyPal, R.multiply(vTo, R.multiply(tilt, vFrom))), (base.length / 16 + k) * 16); } } /* V1882 C: 짧은 조끼 밑단(1·2번 곡, 네온 치마 없음) = 옷자락 뼈를 조끼용(축 = 밑단 윗선, 바깥으로만)으로 덮어씀 */
    return out;
   }
   // V1846 C 사용자: 팔을 올리면 조끼도 같이 — 광장·진입 화면과 같은 규칙(더 높이 든 팔꿈치 기준, 통통 점프 0.6·다른 춤 0.7). 몸통·옷자락 뼈만 모양 그대로 위로(반지·손은 그대로)
