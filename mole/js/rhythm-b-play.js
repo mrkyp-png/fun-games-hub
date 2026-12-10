@@ -74,12 +74,11 @@
      9개 다 노랑 = FEVER 8초 점수 2배(노란 발판이 박자마다 밝아짐, 판정 글자 옆 ×2). 요소는 미리 만들고 투명도·크기만 바꿈(폰 깜빡임 원칙) */
   const FEVER_S=8,feverLit=new Uint8Array(9),feverX2=document.createElement('b');feverX2.className='rb-fever-x2';feverX2.textContent='×2';feverX2.hidden=true;hud.querySelector('[data-rb-judge]').parentElement.appendChild(feverX2);
   const feverEls=Array.from({length:9},(_,lane)=>{const x=((26+(lane%3)*300+150)/952*100)+'%',y=((26+Math.floor(lane/3)*300+262)/2078*100)+'%';
-   const glow=document.createElement('i');glow.className='rb-fever-floor';glow.setAttribute('aria-hidden','true');glow.style.left=x;glow.style.top=y;glow.style.setProperty('--pillar-color',colors[lane]);board.appendChild(glow);
    const pillar=document.createElement('i');pillar.className='rb-fever-pillar';pillar.setAttribute('aria-hidden','true');pillar.style.left=x;pillar.style.top=y;const hu=26+Math.floor(lane/3)*300+262+600;pillar.style.height=(hu/2078*100)+'%';pillar.style.setProperty('--hu',hu); /* 사용자: 아랫줄도 윗줄과 같은 자리에서 솟게 — 밑동·머리 크기는 --hu 로 길이와 무관하게 */ /* 사용자: 빛기둥은 화면 위 끝까지(칸 줄마다 길이 다름) */pillar.style.setProperty('--pillar-color',colors[lane]);pillar.innerHTML='<i class="rb-fever-shaft"><i class="rb-fever-laser"></i></i>';board.appendChild(pillar);
    const front=document.createElement('i');front.className='rb-fever-front';front.setAttribute('aria-hidden','true');front.style.left=x;front.style.top=y;front.style.backgroundImage='url("assets/rhythm-b/circuit-rim-'+lane+([2,6,8].includes(lane)?'-v1833':'')+'.svg")';board.appendChild(front); /* 사용자: 원 앞쪽 회로판은 그대로 — 레이저 위에 앞 절반을 다시 그려 빛이 원 구멍을 통과하는 느낌 */
    const sparks=document.createElement('i');sparks.className='rb-fever-sparks';sparks.setAttribute('aria-hidden','true');sparks.style.left=x;sparks.style.top=y;sparks.innerHTML='<img src="assets/fx-v1/lightning-arc.webp" alt="">'.repeat(4);board.appendChild(sparks); /* V2084 C 사용자: 원이 켜질 때 발판 가장자리 번개(네온 스네이크 AI 번개 그림, 하늘색 그대로) */
    const ring=document.createElement('i');ring.className='rb-fever-ring';ring.setAttribute('aria-hidden','true');ring.style.left=x;ring.style.top=y;ring.style.setProperty('--pillar-color',colors[lane]);board.appendChild(ring); /* 사용자: 빛기둥이 올라올 때 생기는 원은 있어야 함 */
-   return {glow,pillar,ring,front,sparks,anim:null};});
+   return {lit:false,pillar,ring,front,sparks,anim:null};}); /* V2087 C 사용자: 원 빛 삭제 — 켜짐 여부(lit)만 남겨 번개에 씀 */
   /* 번개 2개를 가장자리 무작위 자리에 0.18초 깜빡 — 미리 만든 그림 4장을 번갈아 자리·투명도만 바꿈
      V2084 C 사용자: 원이 켜져 있는 동안 0.12초마다 계속(feverTick) */
   let sparkNext=0;
@@ -87,15 +86,15 @@
   let feverUntil=0;
   /* V2085 C 사용자: 피버 남은 시간 막대(×2 옆, 8초 동안 줄어듦 — 게임 시계 따라 transform 만) */
   const feverBar=document.createElement('span');feverBar.className='rb-fever-bar';feverBar.hidden=true;feverBar.innerHTML='<i></i>';feverX2.after(feverBar);
-  function feverReset(){feverUntil=0;feverLit.fill(0);board.classList.remove('rb-fever');feverX2.hidden=true;feverBar.hidden=true;feverEls.forEach(e=>e.glow.classList.remove('is-lit'));}
+  function feverReset(){feverUntil=0;feverLit.fill(0);board.classList.remove('rb-fever');feverX2.hidden=true;feverBar.hidden=true;feverEls.forEach(e=>{e.lit=false;});}
   function feverPerfect(lane,t){if(!DANCE_MODE)return;const e=feverEls[lane],fresh=!(t<feverUntil||feverLit[lane]);
-   if(!reducedMotion.matches){clearTimeout(e.wait);e.wait=setTimeout(()=>{if(fresh&&feverLit[lane]&&!feverUntil){feverSpark(e);e.glow.classList.add('is-lit');} /* V2084 C: 원은 버튼 레이저가 닿을 때 켜짐 */feverShoot(e);},120);} /* V2083 C 사용자: 버튼에서 쏜 레이저(0.24초 중 머리 도착 0.12초)가 발판 원에 닿을 때 무대 레이저 발사 */
-   if(t<feverUntil||feverLit[lane])return;feverLit[lane]=1;if(reducedMotion.matches)e.glow.classList.add('is-lit');
-   if(feverLit.every(Boolean)){feverUntil=t+FEVER_S;board.classList.add('rb-fever');feverX2.hidden=false;feverBar.hidden=false;feverEls.forEach(f=>f.glow.classList.remove('is-lit'));
+   if(!reducedMotion.matches){clearTimeout(e.wait);e.wait=setTimeout(()=>{if(fresh&&feverLit[lane]&&!feverUntil){feverSpark(e);e.lit=true;} /* V2084 C: 원은 버튼 레이저가 닿을 때 켜짐 */feverShoot(e);},120);} /* V2083 C 사용자: 버튼에서 쏜 레이저(0.24초 중 머리 도착 0.12초)가 발판 원에 닿을 때 무대 레이저 발사 */
+   if(t<feverUntil||feverLit[lane])return;feverLit[lane]=1;if(reducedMotion.matches)e.lit=true;
+   if(feverLit.every(Boolean)){feverUntil=t+FEVER_S;board.classList.add('rb-fever');feverX2.hidden=false;feverBar.hidden=false;feverEls.forEach(f=>{f.lit=false;});
     if(!reducedMotion.matches)setTimeout(()=>{if(!feverUntil)return;feverEls.forEach(feverShoot);const dz=dancersOn();if(dz&&dz.zapAll)dz.zapAll(time());},120);}} /* V2085 C 사용자: 피버 시작 = 원 삭제(숨기기 X, 번개도 멈춤) + 9칸 빛기둥 한꺼번에·두더지 전부 물듦 */
   function feverShoot(e){if(e.anim)e.anim.forEach(a=>a.cancel());e.anim=[animateEffect(e.pillar,[{opacity:.6},{opacity:.6,offset:.7},{opacity:0}],480) /* V2086 C 사용자: 레이저 투명도 40%(캐릭터 가림) */,animateEffect(e.ring,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.front,[{opacity:1},{opacity:1,offset:.7},{opacity:0}],480),animateEffect(e.pillar.firstChild.firstChild,[{transform:'scaleY(0)'},{transform:'scaleY(1)',offset:.175},{transform:'scaleY(1)'}],480)];} /* 사용자: 솟는 속도 2배(0.17초 → 0.08초) */ /* 사용자: 밑동은 원에 붙은 채 머리만 위로 쑥(꼬리가 떨어지면 칼로 자른 듯 보임) */ /* 사용자: 판 아래에서 위로 쑥 레이저 — 원 아래는 가려져 판 밑에서 올라오고, 원을 뚫고 위로 빠져나감 */
-  function feverMiss(t){if(!DANCE_MODE||t<feverUntil)return;const on=[];feverLit.forEach((v,i)=>{if(v)on.push(i);});if(!on.length)return;const i=on[Math.floor(Math.random()*on.length)];feverLit[i]=0;feverEls[i].glow.classList.remove('is-lit');}
-  function feverTick(t){if(DANCE_MODE&&!reducedMotion.matches&&(t>=sparkNext||t<sparkNext-1)){sparkNext=t+.12;feverEls.forEach(e=>{if(e.glow.classList.contains('is-lit'))feverSpark(e);});}
+  function feverMiss(t){if(!DANCE_MODE||t<feverUntil)return;const on=[];feverLit.forEach((v,i)=>{if(v)on.push(i);});if(!on.length)return;const i=on[Math.floor(Math.random()*on.length)];feverLit[i]=0;feverEls[i].lit=false;}
+  function feverTick(t){if(DANCE_MODE&&!reducedMotion.matches&&(t>=sparkNext||t<sparkNext-1)){sparkNext=t+.12;feverEls.forEach(e=>{if(e.lit)feverSpark(e);});}
    if(feverUntil&&t>=feverUntil)feverReset();else if(feverUntil)feverBar.firstChild.style.transform='scaleX('+Math.max(0,(feverUntil-t)/FEVER_S).toFixed(3)+')';} /* V2085 C 사용자: 피버 박자 깜빡임 없앰, 남은 시간 막대 */
   function feverMul(t){return t<feverUntil?2:1;}
   // V 1155 G: visual slots are reusable; chart notes and judgement remain independent.
