@@ -856,7 +856,7 @@
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2093 C</div>
+        <div id="build-tag" aria-hidden="true">V 2094 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -995,7 +995,7 @@ window.FGH.rollOut = function (el, done) {
 <script src="js/shape-transition.js?v=1910-G"></script>
 <script src="js/rhythm-b-routes.js"></script>
 <script src="js/rhythm-b-flow.js?v=2085-C"></script>
-<script src="js/rhythm-b-play.js?v=2093-C"></script>
+<script src="js/rhythm-b-play.js?v=2094-C"></script>
 <script src="js/rhythm-b.js?v=2083-C"></script>
 <script src="js/rhythm-lyrics.js"></script>
 <script src="js/rhythm-beach-ocean.js?v=1910-G"></script>
@@ -1389,7 +1389,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2093-C';
+            var latest = 'v=2094-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1416,7 +1416,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2093-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2094-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
