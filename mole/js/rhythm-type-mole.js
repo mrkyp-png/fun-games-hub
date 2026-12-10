@@ -111,11 +111,11 @@
             turn('Forearm'+side,2,-sign*1.35);turn('Hand'+side,2,sign*.3*k);}
         }else if(variant>=5){
           // V2096 C 비보이: 2박 한 동작 — 0~.45 웅크려 모음, .45~.65 휙, 끝 자세 유지, .9~1 원래 자세로
-          const u=(beat%2)/2,prep=smooth(u/.45)*(1-smooth((u-.45)/.15)),k=smooth((u-.45)/.2)*(1-smooth((u-.9)/.1));
+          const u=(beat%2)/2,prep=smooth(u/.35)*(1-smooth((u-.35)/.15)),k=smooth((u-.35)/.15)*(1-smooth((u-.9)/.1)); /* V2097 C 사용자: 끝 자세가 정확히 둘째 박(u=.5)에 쿵 — 모으기 0~.7박, 휙 .7~1박 */
           shift('Body',0,-.15*prep,0);
           if(name==='DanceHeadspin'){
             // 거꾸로 머리 대고 한 바퀴 → 다리 V
-            turn('Root',0,Math.PI*k);turn('Root',1,2*Math.PI*smooth((u-.5)/.4)*k);shift('Root',0,2.55*k,0);
+            turn('Root',0,Math.PI*k);turn('Root',1,2*Math.PI*smooth((u-.35)/.15)*k);shift('Root',0,2.55*k,0);
             for(const [side,sign] of sides){turn('UpperArm'+side,2,-sign*.75*k);shift('Foot'+side,-.45*sign*k,0,0);}
           }else if(name==='DanceBabyFreeze'){
             // 옆으로 누워 한 손 짚고 다리 굽혀 멈춤
@@ -123,7 +123,7 @@
             for(const [side,sign] of sides){turn('UpperArm'+side,2,sign>0?-.9*k:.7*k);turn('UpperArm'+side,0,-.45*k); /* V2096 C 사용자: 팔이 몸에 파묻힘 → 위 팔은 몸 밖 하늘 쪽, 두 팔 약간 앞으로 */shift('Foot'+side,-.15*sign*k,0,.35*k);}
           }else if(name==='DanceWindmill'){
             // 등 대고 누워 다리 벌려 반 바퀴
-            turn('Root',0,1.45*k);turn('Root',1,Math.PI*smooth((u-.45)/.4)*k);shift('Root',0,.55*k,0);
+            turn('Root',0,1.45*k);turn('Root',1,Math.PI*smooth((u-.35)/.15)*k);shift('Root',0,.55*k,0);
             for(const [side,sign] of sides){turn('UpperArm'+side,2,-sign*.9*k);shift('Foot'+side,-.5*sign*k,0,0);}
           }else if(name==='DanceAirChair'){
             // 한 손으로 몸 띄워 의자 자세
@@ -136,8 +136,8 @@
             shift('Foot.R',0,.2*k,.7*k);turn('Foot.R',0,-.8*k);
           }else{
             // 뛰어 한 바퀴 → 한 무릎 꿇고 손가락 위로
-            const crouch=smooth(u/.1)*(1-smooth((u-.1)/.1)),j=Math.sin(Math.PI*Math.max(0,Math.min(1,(u-.1)/.5))),l=smooth((u-.55)/.1)*(1-smooth((u-.9)/.1));
-            shift('Body',0,.15*prep-.15*crouch-.35*l,0);shift('Root',0,.9*j,0);turn('Root',1,2*Math.PI*smooth((u-.1)/.5));turn('Body',0,.15*l);
+            const crouch=smooth(u/.05)*(1-smooth((u-.05)/.05)),j=Math.sin(Math.PI*Math.max(0,Math.min(1,(u-.05)/.4))),l=smooth((u-.4)/.1)*(1-smooth((u-.9)/.1));
+            shift('Body',0,.15*prep-.15*crouch-.35*l,0);shift('Root',0,.9*j,0);turn('Root',1,2*Math.PI*smooth((u-.05)/.4));turn('Body',0,.15*l);
             shift('Foot.L',0,0,-.45*l);turn('UpperArm.R',2,1.35*l);turn('UpperArm.R',0,-.35*l);turn('UpperArm.L',2,-.75*l);turn('UpperArm.L',0,-.35*l); /* V2096 C 사용자: 오른손 머리·모자 속으로 파묻힘 → 옆 위로 비스듬히, 약간 앞으로 */
           }
         }else{
