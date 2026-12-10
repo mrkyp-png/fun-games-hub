@@ -468,7 +468,7 @@
         // 첫 로딩 화면(GET NOW → 검은 화면)이 걷히고 가운데부터 열릴 때 등장 시작
         // 첫 로딩 화면(#splash)·검은 원 덮개(power-on-overlay, 열리기 전)가 있을 때만 대기. 준비 후 6초 지나면 무조건 시작(안전장치)
         const sp = document.getElementById('splash'), ov = document.getElementById('power-on-overlay');
-        const covered = rise <= 0 && time - readyAt < 6 && ((sp && !sp.hidden) || (ov && !ov.hidden && !ov.classList.contains('is-expand')));
+        const covered = rise <= 0 && (time - readyAt < 6 || (sp && sp.classList.contains('is-live'))) && ((sp && !sp.hidden) || (ov && !ov.hidden && !ov.classList.contains('is-expand'))); /* V2103 C 사용자: 하늘에서 내려온 첫 화면(is-live)이 떠 있는 동안엔 6초 안전장치 없이 GET NOW 누를 때까지 땅속 */
         rise = covered ? 0 : rise + dt; walking = false;
         if (hop) { // 구멍 밖으로 뛰어나오는 중
           const k = Math.min(1, (time - jumpAt) / IN.jump.T);
@@ -674,7 +674,7 @@
         else { const k = u * u * (3 - 2 * u), Lp = (a, b) => a + (b - a) * k, ex = cv.cx ?? cv.x, ez = cv.cz ?? cv.z;
           cv = { ...cv, cx: Lp(0, ex), cz: Lp(0, ez), fy: Lp(0, cv.fy || 1.35), pitch: Lp(1.2, cv.pitch), dist: Math.exp(Lp(Math.log(250), Math.log(cv.dist || 7.5))), fieldOfView: Lp(Math.PI / 3, cv.fieldOfView), far: 700 }; }
       }
-      rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO' })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
+      rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO', loading: st.state === 'INTRO' && !!document.getElementById('splash') })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
       if (revealFrame && rd.active()) { revealFrame = false; ui.frameReady(); }
       if (ui && ui.setBoardHand) { /* 게시판 손: 카메라가 다 붙었을 때 가운데 칸 아래 */
         let hp = null; if (boardAim && boardCam > 0.3 && rd.vp()) { const c = document.querySelector('#home3d .h3-canvas'), B = L.BOARD, pm = boardPanels().find((p) => p.kind === 'daily' && !p.back), q = c && pm && projectPlaza(root.StudioRig.point(pm.world, [0, -B.PANEL_H * 0.62, 0]));

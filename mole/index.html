@@ -340,7 +340,7 @@ body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
-<div id="splash" role="img" aria-label="두더지팡!"><video class="splash-sky" muted playsinline preload="auto" aria-hidden="true"></video><script>/* V2103 C 사용자: 광장 낮·밤(8시간 주기, home3d-renderer plazaLightAt 과 같은 식)에 맞는 하늘 영상 */(function(){var v=document.currentScript.previousElementSibling,ph=((Date.now()+108e5)%288e5)/288e5,h=Math.sin(Math.sin(ph*2*Math.PI)*.92),d=Math.max(0,Math.min(1,(-h-.065)/.23)),b="assets/loading-sky-v2103/sky-"+(d*d*(3-2*d)>.5?"night":"day");v.poster=b+"-0.webp";v.src=b+".mp4";var U=[0,.2,.35,.48,.58,.68],sk=window.__splashSky={video:v,poster:b+"-0.webp",fb:null,u:function(){return sk.fb?sk.fb.u:v.duration?.7*Math.min(1,v.currentTime/v.duration):0;},stop:function(){v.pause();if(sk.fb)sk.fb.stop=1;}};/* 절전 모드 등으로 영상이 안 나오면 같은 장면 그림 6장을 겹쳐 넘기며 8초 동안 내려옴 */function fb(){if(sk.fb||sk.u()>0)return;var a=new Image(),c=new Image(),t0=performance.now(),f=sk.fb={u:0,stop:0};U.forEach(function(x,i){new Image().src=b+"-f"+i+".webp";});a.className=c.className="splash-sky splash-sky-fb";c.style.opacity=0;v.parentNode.insertBefore(a,v.nextSibling);v.parentNode.insertBefore(c,a.nextSibling);v.style.display="none";v.pause();(function tick(){if(f.stop)return;var u=Math.min(U[5],U[5]*(performance.now()-t0)/8000),i=0;while(i<4&&u>=U[i+1])i++;var k=Math.min(1,(u-U[i])/(U[i+1]-U[i])),sa=b+"-f"+i+".webp",sc=b+"-f"+(i+1)+".webp";f.u=u;if(a.dataset.s!==sa){a.src=sa;a.dataset.s=sa;}if(c.dataset.s!==sc){c.src=sc;c.dataset.s=sc;}a.style.transform="scale("+(1+.25*k)+")";c.style.transform="scale("+(.8+.2*k)+")";c.style.opacity=k;requestAnimationFrame(tick);})();}v.addEventListener("error",fb);setTimeout(function(){if(!(v.currentTime>0))fb();},2500);try{var p=v.play();if(p&&p.catch)p.catch(fb);}catch(e){fb();}})();</script><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
+<div id="splash" role="img" aria-label="두더지팡!"><video class="splash-sky" muted playsinline preload="auto" aria-hidden="true"></video><script>/* V2103 C 사용자: 광장 낮·밤(8시간 주기, home3d-renderer plazaLightAt 과 같은 식)에 맞는 하늘 영상 */(function(){var v=document.currentScript.previousElementSibling,ph=((Date.now()+108e5)%288e5)/288e5,h=Math.sin(Math.sin(ph*2*Math.PI)*.92),d=Math.max(0,Math.min(1,(-h-.065)/.23)),b="assets/loading-sky-v2103/sky-"+(d*d*(3-2*d)>.5?"night":"day");v.poster=b+"-0.webp";v.src=b+"-v2.mp4";var U=[0,.2,.35,.48,.58,.68],sk=window.__splashSky={video:v,poster:b+"-0.webp",fb:null,u:function(){return sk.fb?sk.fb.u:v.duration?.7*Math.min(1,v.currentTime/v.duration):0;},stop:function(){v.pause();if(sk.fb)sk.fb.stop=1;}};/* 절전 모드 등으로 영상이 안 나오면 같은 장면 그림 6장을 겹쳐 넘기며 8초 동안 내려옴 */function fb(){if(sk.fb||sk.u()>0)return;var a=new Image(),c=new Image(),t0=performance.now(),f=sk.fb={u:0,stop:0};U.forEach(function(x,i){new Image().src=b+"-f"+i+".webp";});a.className=c.className="splash-sky splash-sky-fb";c.style.opacity=0;v.parentNode.insertBefore(a,v.nextSibling);v.parentNode.insertBefore(c,a.nextSibling);v.style.display="none";v.pause();(function tick(){if(f.stop)return;var u=Math.min(U[5],U[5]*(performance.now()-t0)/8000),i=0;while(i<4&&u>=U[i+1])i++;var k=Math.min(1,(u-U[i])/(U[i+1]-U[i])),sa=b+"-f"+i+".webp",sc=b+"-f"+(i+1)+".webp";f.u=u;if(a.dataset.s!==sa){a.src=sa;a.dataset.s=sa;}if(c.dataset.s!==sc){c.src=sc;c.dataset.s=sc;}a.style.transform="scale("+(1+.25*k)+")";c.style.transform="scale("+(.8+.2*k)+")";c.style.opacity=k;requestAnimationFrame(tick);})();}v.addEventListener("error",fb);setTimeout(function(){if(!(v.currentTime>0))fb();},2500);try{var p=v.play();if(p&&p.catch)p.catch(fb);}catch(e){fb();}})();</script><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
 <script>
   (function () { // V1470: 시작 화면 필수 이미지 3장을 실제로 decode한 뒤 표시
     var s = document.getElementById('splash'), done = false;
@@ -859,7 +859,7 @@ body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2103 C</div>
+        <div id="build-tag" aria-hidden="true">V 2104 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1153,13 +1153,13 @@ try {
 <script src="js/home3d-layout.js?v=2062-C"></script>
 <script src="js/home3d-state.js?v=1939-G"></script>
 <script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
-<script src="js/home3d-renderer.js?v=2077-C"></script>
+<script src="js/home3d-renderer.js?v=2104-C"></script>
 <script src="js/home3d-ui.js?v=1974-G"></script>
 <script src="js/home3d-signs.js?v=2011-G"></script>
 <script src="js/home3d-intro.js?v=1910-G"></script>
 <script src="js/home3d-text.js?v=1910-G"></script>
 <script src="js/home3d-board.js?v=1975-G"></script>
-<script src="js/home3d.js?v=2103-C"></script>
+<script src="js/home3d.js?v=2104-C"></script>
 <script src="js/star-observatory-game.js?v=2074-C"></script>
 <script src="js/star-observatory.js?v=1974-G"></script>
 <script src="js/order-game.js?v=1910-G"></script>
@@ -1398,7 +1398,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2103-C';
+            var latest = 'v=2104-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1425,7 +1425,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2103-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2104-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {

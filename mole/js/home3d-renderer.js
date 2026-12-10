@@ -676,7 +676,9 @@ void main(){
       npc.y = y;
     }
     /* 그림자 칸에도, 화면에도 같은 모습으로 그림(주인공 두더지와 같은 방식) */
+    let loadingView = false; /* V2104 C 사용자: 첫 로딩 화면 동안 목도리 두더지·구름 안 그림 */
     function drawNpc(shadowDrawing = false) {
+      if (loadingView) return;
       if (!npc || !npc.worlds) return;
       const parts = npc.parts.filter((m) => m.texBase).map((m) => [m, R.multiply(npc.inst, npc.worlds[m.node]), R.palette(npc.rig, npc.worlds, m.node)]);
       if (!shadowDrawing) { /* V2071 C 사용자: 특별 NPC = 밝은 분홍 테두리 — 조금 부풀린 뒷면만 먼저 그려 몸 밖 윤곽에만 보임, 2초 주기로 밝아졌다 어두워짐 */
@@ -1034,6 +1036,7 @@ void main(){
       // 한 프레임 그리기. view={x,z,heading,yaw,pitch}, pose={clip, t, loop, y}(y=두더지 높이)
       render(view, pose) {
         if (!active()) return;
+        loadingView = !!pose.loading;
         lastView = view; lastPose = pose;
         // 화면 크기는 바뀔 때만 읽음(매 프레임 배치 계산 방지), 해상도는 fps 따라 1.25~2배(adaptRes)
         adaptRes();
@@ -1268,7 +1271,7 @@ void main(){
           }
         }
         if (!view.rideCamera && !view.observatoryRoof) drawMole();
-        drawClouds();
+        if (!loadingView) drawClouds(); /* V2104 C 사용자: 첫 로딩 화면 동안 구름 없음(밤에 위에서 보면 검은 덩어리, 영상에도 없음) */
         if (volcanoSmoke && !view.observatoryWindow) {
           const forward = cam.focus.map((value, axis) => value - cam.eye[axis]);
           const puffs = Array.from({ length: 6 }, (_, index) => {
