@@ -237,8 +237,9 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
    const preHold = []; for (let id = renderCursor; id < notes.length; id++) { const n = notes[id]; if (n.spawnTime > t) break; if (n.hold > 0 && n.state === 'pending' && !live.has(n.id)) preHold.push(n); } /* V1886 C 사용자: HOLD 는 제일 먼저 — 노트가 출발하는 순간부터(두더지 나오기 전) 발판에 HOLD·빈 고리 */
    const EXT = 480 /* V2067 C: 그림판 위쪽 여유(판 좌표 1.6칸 = 회오리 높이) — style.css .rb-dancers 와 같은 값 */, bw = board.clientWidth, bh = board.clientHeight, dpr = Math.min(root.devicePixelRatio || 1, 2), ch = bh * (936 + EXT) / 2078; /* V1831 C 사용자: 흐림 → 휴대폰 선명도(최대 2배) */
    const w = Math.round(bw * dpr), h = Math.round(ch * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
-   ctx2.clearRect(0, 0, w, h); makeBudget = 1; /* V1883 C 사용자 FPS: 한 화면에 새로 그리는 춤 그림은 1장까지 */ if (!list.length && !preHold.length) return;
-   const cell = 300 / 952 * w; ensureSprites(cell);
+   ctx2.clearRect(0, 0, w, h); makeBudget = 1; /* V1883 C 사용자 FPS: 한 화면에 새로 그리는 춤 그림은 1장까지 */
+   const cell = 300 / 952 * w; ensureSprites(cell); /* V2112 C 사용자: 6번 곡 첫 두더지 때 느려짐 — 미리 그리기를 첫 두더지가 나올 때가 아니라 곡 시작부터 */
+   if (!list.length && !preHold.length) return;
    for (const n of preHold) { const cx = (26 + (n.lane % 3) * 300 + 150) / 952 * w, cy = (EXT + 26 + Math.floor(n.lane / 3) * 300 + 150) / 952 * w, col = (n.chordSize || 1) >= 2 ? GOLD : LANE_COLORS[n.lane]; holdRing(cx, cy + FEET * cell, cell, col, -2, n.hold); holdText(cx, cy, cell, col, t); holdCount(cx, cy + FEET * cell, cell, col, n.targetTime - t, 60 / (bpm || 120)); }
    for (const m of list) {
     const sp = m.yawK >= 0 ? yawSprite(m.glass, m.gold, m.yawK) : sprite(m.clip, m.time, m.glass, m.gold); if (!sp) continue;
@@ -264,6 +265,7 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
   function ensureSprites(cell) {
    const W = Math.round(cell * CW), H = Math.round(cell * CH); if (W === spriteW && H === spriteH) return; spriteW = W; spriteH = H; spriteCell = cell; sprites.clear(); glc.width = W; glc.height = H; tintC.width = W; tintC.height = H;
    warmJobs = []; for (const gold of [true, false]) for (const g of gold ? ['star'] : GLASSES) for (let yk = 1; yk < YAW_N; yk++) warmJobs.push(['Idle', 0, g, gold, yk]); /* 회오리 방향 그림 */ for (const gold of [true, false]) /* V1883 C 사용자: 금색(동시 출현) 그림을 먼저 — 한꺼번에 여러 마리라 즉석 그리기가 몰림 */ for (const g of gold ? ['star'] : GLASSES) { for (let f = 0; f < 2 * FPS_S; f++) warmJobs.push(['Idle', f, g, gold]); MV.forEach(([clip, start], mi) => { if (gold && !GOLD_MOVES.includes(mi)) return; const f0 = Math.round(start * FPS_S); for (let f = f0; f <= f0 + Math.ceil(1.15 * FPS_S); f++) warmJobs.push([clip, f, g, gold]); }); for (let f = 0; f <= 4 * HS_FPS; f++) warmJobs.push(['DanceHeadspin', f, g, gold]); /* V2098 C: 롱노트 헤드스핀 4초 분량도 미리 그림 */ } /* V1870 C 사용자: FPS — 금색은 별 선글라스·춤 2가지만 */ /* V1869 C: 금색 두더지도 미리 그림(일반 먼저) */
+   { const rank = j => j[4] != null ? 2 : j[0] === 'Idle' ? 0 : j[0] === 'DanceHeadspin' ? 3 : 1; warmJobs.sort((a, b) => rank(a) - rank(b)); } /* V2112 C: 처음 쓰는 대기 → 춤 → 회오리 → 헤드스핀 순(같은 단계 안에선 금색 먼저 그대로) */
    (function step() { if (!warmJobs || !warmJobs.length) return; const deadline = performance.now() + 6; while (warmJobs.length && performance.now() < deadline) { const [c, fr, g, gd, yk] = warmJobs.shift(); makeSprite(c, fr, g, gd, yk ?? -1); } if (warmJobs.length) setTimeout(step, 16); })();
   }  /* V1885 C 사용자: 10콤보 회오리 — 소용돌이 빛줄기 3개 + 반짝이(2D 선 몇 개라 부담 거의 없음) */
   function holdRing(x, y, cell, color, p, len) {
@@ -285,7 +287,7 @@ vec3 base=uUseTex?pow(texture(uTex,vUV).rgb,vec3(2.2)):uColor.rgb*vColor.rgb;/* 
    ctx2.restore();
   }
   function frameOf(clip, time) { let fr = Math.round(time * fpsOf(clip)); if (clip === 'Idle') fr = ((fr % (2 * FPS_S)) + 2 * FPS_S) % (2 * FPS_S); return fr; }
-  let makeBudget = 1; function sprite(clip, time, glass = GLASSES[0], gold = false) { const fr = frameOf(clip, time), K = f => clip + '|' + f + '|' + glass + (gold ? '|g' : ''), have = sprites.get(K(fr)); if (have) return have; if (makeBudget > 0) { makeBudget--; return makeSprite(clip, fr, glass, gold); } for (let d = 1; d <= 6; d++) { const c = sprites.get(K(fr - d)) || sprites.get(K(fr + d)); if (c) return c; } return sprites.get(clip + '|' + fr + '|' + glass) || makeSprite(clip, fr, glass, gold); } /* V1883 C: 1장 넘으면 바로 옆 장면(±6)·일반 색 그림으로 잠깐 대신, 다음 화면에 그림 */
+  let makeBudget = 1; function sprite(clip, time, glass = GLASSES[0], gold = false) { const fr = frameOf(clip, time), K = f => clip + '|' + f + '|' + glass + (gold ? '|g' : ''), have = sprites.get(K(fr)); if (have) return have; if (makeBudget > 0) { makeBudget--; return makeSprite(clip, fr, glass, gold); } for (let d = 1; d <= 6; d++) { const c = sprites.get(K(fr - d)) || sprites.get(K(fr + d)); if (c) return c; } return sprites.get(clip + '|' + fr + '|' + glass) || sprites.get('Idle|' + (fr % (2 * FPS_S)) + '|' + glass + (gold ? '|g' : '')) || sprites.get('Idle|0|' + glass + (gold ? '|g' : '')) || sprites.get('Idle|0|' + glass) || makeSprite(clip, fr, glass, gold); } /* V2112 C: 1장 넘으면 대기 그림으로 잠깐 대신(한 화면에 여러 장 그리다 멈칫하던 것) */ /* V1883 C: 1장 넘으면 바로 옆 장면(±6)·일반 색 그림으로 잠깐 대신, 다음 화면에 그림 */
   const YAW_N = 12; /* V1887 C 사용자: 회오리 = 세로축(y) 회전 — 서 있는 자세 한 장면을 12방향으로 미리 그림 */
   function yawSprite(glass, gold, yk) { const k = 'Idle|0|' + glass + (gold ? '|g' : '') + '|y' + yk; return sprites.get(k) || (makeBudget > 0 ? (makeBudget--, makeSprite('Idle', 0, glass, gold, yk)) : sprites.get('Idle|0|' + glass + (gold ? '|g' : '')) || makeSprite('Idle', 0, glass, gold, yk)); }
   function makeSprite(clip, fr, glass = GLASSES[0], gold = false, yk = -1) {

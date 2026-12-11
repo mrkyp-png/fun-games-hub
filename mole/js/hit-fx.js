@@ -889,8 +889,11 @@
   // 스킬 "타겟팅"(§54~58) — 실제 버튼보드의 타겟 구멍 위에 조준 링 + 타겟팅 원형 아이콘을
   // 표시(화면 중앙 고정 금지, 실제 좌표 사용). iconUrl = assets/skills/targeting.png.
   function targetLock(boardEl, xFrac, yFrac, iconUrl) {
-    return spawnAt(boardEl, 'hit-fx-target', xFrac, yFrac,
+    /* V2112 C 사용자: 과녁 위로 두더지 조각이 칼로 자른 듯 보임 — 과녁이 게임판 안(두더지 3D 그림 z27 아래)에 있었음 → 두더지 그림보다 위층에 띄움 */
+    const d = spawnTop(boardEl, 'hit-fx-target', xFrac, yFrac,
       '<img class="hit-fx-target-ico" src="' + iconUrl + '" alt="">');
+    d.style.width = (boardEl.getBoundingClientRect().width * 0.3) + 'px';
+    return d;
   }
 
   // 골드해머 지진: 발동/피격 구멍의 갈색 먼지 파동 링 + 흙먼지.

@@ -358,7 +358,7 @@
    updateProgress(state.duration>0?t/state.duration:0);
    if(inCount){const stageCount=String(3-stage);if(state.startPhase!==stage)showStart(stage,[state.readySecondAt,state.readyGoAt-state.readySecondAt,countIn-state.readyGoAt][stage]*1000);if(state.count!==stageCount){state.count=stageCount;label(stageCount);}}
    else if(state.count!=='GO'){state.count='GO';label('GO!');}
-   if(inCount){frame=requestAnimationFrame(tick);return;}
+   if(inCount){{const dz=dancersOn();if(dz&&!state.ended)dz.render(t,state.notes,state.renderCursor,state.bpm,state.combo);}/* V2112 C: 3·2·1 동안 두더지 그림 미리 만들기 시작 */frame=requestAnimationFrame(tick);return;}
    const D=rules.diffs[state.diff];
    // V 1124: upper portal has no idle motion; only note-active rims.
     for(let id=state.renderCursor;t>=0&&id<state.notes.length;id++){
@@ -381,7 +381,8 @@
    stop();dancersOn((options&&options.outfit)||'base');/* V1827 C 사용자: 시작할 때 예전 원이 잠깐 보이던 것 — 새 방식 표시를 시작 즉시 켬 */const token=generation;error.hidden=true;label('LOADING');startShade.hidden=false;startShade.style.opacity='.9';
    state={diff,practice:!!(options&&options.practice),notes:[],score:0,combo:0,maxCombo:0,cnt:{PERFECT:0,GREAT:0,GOOD:0,MISS:0},holds:[],paused:false,ended:false,loading:true,t0:Infinity,lat:0,count:null,startPhase:-1,renderCursor:0,renderOrdered:true,pressCursors:Array(9).fill(0),laserCursors:Array(9).fill(0),activeVisualsByLane:Array(9).fill(0)};updateHud();
    try{
-    const [data]=await Promise.all([opts.loadSong(),opts.prepareAssets?opts.prepareAssets():Promise.resolve()]);if(token!==generation)return false;
+    const dz0=dancersOn();/* V2112 C 사용자: 6번 곡 첫 두더지 때 느려짐 — 두더지 3D 가 다 준비되기 전에 곡이 시작돼, 첫 두더지가 나오는 순간 준비·그림 만들기가 몰렸음 → 준비될 때까지 LOADING 에서 기다림 */
+    const [data]=await Promise.all([opts.loadSong(),opts.prepareAssets?opts.prepareAssets():Promise.resolve(),dz0&&dz0.loading?dz0.loading:Promise.resolve()]);if(token!==generation)return false;
     context=data.ctx;state.lat=rules.latency?rules.latency(context):0;
     const readyBuffers=await loadReadyAudio(context);if(token!==generation)return false;
     if(opts.onSong)opts.onSong(data.song);
