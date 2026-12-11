@@ -119,6 +119,8 @@
   opacity:.94;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512' preserveAspectRatio='none'%3E%3Cpath fill-rule='evenodd' d='M255 210C363 210 477 259 478 333C484 405 389 466 256 467C123 467 30 408 33 334C35 260 145 210 255 210ZM255 269C360 269 416 320 417 354C410 386 341 411 256 411C171 411 100 386 93 355C94 320 150 269 255 269Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
+/* V2115 C 사용자: 4라운드(노란 판)만 알림 링 = 하늘색 — 노란 링이 판과 구분 안 됨 */
+#game-screen.clay-round-one[data-board-tone="yellow"]:not(.is-start):not(.gs-order) .checkerboard-cell.is-hammer-target::before { background:linear-gradient(#7fe6ff 41%,#3fd8ff 69%,#00b4f0 91%); }
 /* Keep existing cap artwork, palette and feedback. Only each cell frame matches the board. */
 #game-screen#game-screen.clay-round-one:not(.is-start) :is(.checkerboard-cell,.lane-button) { --checker-rim:#f3f3f3; border-radius:var(--cell-radius); }
 .ns-nine-pad .lane-button::after,
