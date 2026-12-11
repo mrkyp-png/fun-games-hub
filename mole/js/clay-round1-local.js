@@ -352,7 +352,8 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
      drawMesh(d,false,w?R.multiply(R.transform({translation:[0,-.3*w,-.9*w]}),base):base);
      gl.uniform1i(loc.uForegroundProp,false);continue;
     }
-    gl.uniform3f(loc.uOutlineRgb,0,0,0);drawMesh(d,true,null,false,null,.75);drawMesh(d); /* V2106 C 사용자: 광장 목도리 두더지처럼 검은 얇은 테두리(뒤집은 껍데기 — 머리카락·몸 사이엔 선 없음) */
+    /* V2107 C 사용자: 수염·눈에는 테두리 없음(얼굴 위로 검은 껍데기가 비쳐 보임) */
+    if(!/^(Eye espresso|Clay squeezed eyes|Surprise )/.test(d.materialName||'')){gl.uniform3f(loc.uOutlineRgb,0,0,0);drawMesh(d,true,null,false,null,.75);}drawMesh(d); /* V2106 C 사용자: 광장 목도리 두더지처럼 검은 얇은 테두리(뒤집은 껍데기 — 머리카락·몸 사이엔 선 없음) */
    }
    const bActor=m._behavior&&behaviorActors.get(m._behavior);
    if(bActor&&act===baseActor){

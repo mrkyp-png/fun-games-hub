@@ -352,7 +352,7 @@ if(uHatShade>.65){
  float band=smoothstep(2.04,2.15,P0.y)*(1.-smoothstep(2.36,2.49,P0.y));
  P0.z+=.032*rear*centre*band*smoothstep(.65,.90,uHatShade);
 }
-if(uShrink){vec3 d=P0-vec3(0.,2.25,-.10);float r=length(d);vec3 q=d/vec3(.86,.53,.76);float rs=r/max(length(q),1e-4);float keep=mix(.243,.81,uLift);if(aPosition.y<2.55)keep=min(keep,.22);/* V1874 C 사용자: 뒤통수 대머리 대신 짧게(챙 높이까지만) *//* V1871·V1872 C 사용자: 뒤통수로 삐져나옴 → 모히칸 길이 전체 10%씩 두 번 줄임 *//* V1864 C 사용자: 가운데서 길이가 뚝 줄던 것 — 모자 뜨면 모히칸 전체가 같이 솟음 */P0=vec3(0.,2.25,-.10)+d/max(r,1e-4)*(rs+max(0.,r-rs)*keep*.9);}/* V1862 C 사용자: 모자 쓰면 모히칸 모두 짧게(모자 밖으로 안 나옴), 점프로 모자가 뜨면 이마·정수리만 원래 길이로 솟음(uLift 0→1), 뒤통수는 늘 짧게 *//* V1861 C 사용자: 밀짚모자 쓴 광장 두더지 모히칸 = 모자 밖으로 안 나오게 짧게(머리 위 털 길이 30%) */if(uCloth.w>0.){float w=pow(clamp((uHem.x-P0.y)/(uHem.x-uHem.y),0.,1.),1.3);vec2 rad=normalize(P0.xz-uHem.zw+vec2(1e-4)),L=uCloth.xz;float inw=dot(L,rad);if(inw<0.)L-=rad*inw;P0+=(vec3(L.x,uCloth.y,L.y)+vec3(rad.x,0.,rad.y)*max(0.,uCloth.y)*.8)*w;}/* V1860 C 사용자: 광장 주황 조끼 밑단 — 걷기·점프보다 늦게 따라옴 */vec4 p=uModel*skin*vec4(P0,1.);if(uOutline>0.&&(uNpcRim>2.5||!(aPosition.y>.54&&aPosition.y<.64&&aPosition.z>.15&&abs(aPosition.x)>.085)))p.xyz+=normalize(uNormal*mat3(skin)*aNormal)*uOutline;/* 사용자: 수염(코 양옆)은 테두리 없음 *//* V2071 C: 목도리 두더지 NPC 분홍 테두리 껍데기(조금 부풀려 뒤에 그림) */if(uRhythmBars){float h=.68+.27*sin(uTime*.6981317008+aUV.x*4.*.9);p.y=uBarBase+(p.y-uBarBase)*h;}if(uGlass){float opened=clamp(uGlassOpen,0.,1.);opened=opened*opened*(3.-2.*opened);p.y-=2.40*opened;}
+if(uShrink){vec3 d=P0-vec3(0.,2.25,-.10);float r=length(d);vec3 q=d/vec3(.86,.53,.76);float rs=r/max(length(q),1e-4);float keep=mix(.243,.81,uLift);if(aPosition.y<2.55)keep=min(keep,.22);/* V1874 C 사용자: 뒤통수 대머리 대신 짧게(챙 높이까지만) *//* V1871·V1872 C 사용자: 뒤통수로 삐져나옴 → 모히칸 길이 전체 10%씩 두 번 줄임 *//* V1864 C 사용자: 가운데서 길이가 뚝 줄던 것 — 모자 뜨면 모히칸 전체가 같이 솟음 */P0=vec3(0.,2.25,-.10)+d/max(r,1e-4)*(rs+max(0.,r-rs)*keep*.9);}/* V1862 C 사용자: 모자 쓰면 모히칸 모두 짧게(모자 밖으로 안 나옴), 점프로 모자가 뜨면 이마·정수리만 원래 길이로 솟음(uLift 0→1), 뒤통수는 늘 짧게 *//* V1861 C 사용자: 밀짚모자 쓴 광장 두더지 모히칸 = 모자 밖으로 안 나오게 짧게(머리 위 털 길이 30%) */if(uCloth.w>0.){float w=pow(clamp((uHem.x-P0.y)/(uHem.x-uHem.y),0.,1.),1.3);vec2 rad=normalize(P0.xz-uHem.zw+vec2(1e-4)),L=uCloth.xz;float inw=dot(L,rad);if(inw<0.)L-=rad*inw;P0+=(vec3(L.x,uCloth.y,L.y)+vec3(rad.x,0.,rad.y)*max(0.,uCloth.y)*.8)*w;}/* V1860 C 사용자: 광장 주황 조끼 밑단 — 걷기·점프보다 늦게 따라옴 */vec4 p=uModel*skin*vec4(P0,1.);vec4 wj=step(16.5,aJoints)*step(aJoints,vec4(20.5));if(uOutline>0.&&(uNpcRim>2.5?dot(wj,aWeights)<.3/* V2107 C 사용자: 광장 두더지 수염(뼈 17~20)엔 테두리 없음 */:!(aPosition.y>.54&&aPosition.y<.64&&aPosition.z>.15&&abs(aPosition.x)>.085)))p.xyz+=normalize(uNormal*mat3(skin)*aNormal)*uOutline;/* 사용자: 수염(코 양옆)은 테두리 없음 *//* V2071 C: 목도리 두더지 NPC 분홍 테두리 껍데기(조금 부풀려 뒤에 그림) */if(uRhythmBars){float h=.68+.27*sin(uTime*.6981317008+aUV.x*4.*.9);p.y=uBarBase+(p.y-uBarBase)*h;}if(uGlass){float opened=clamp(uGlassOpen,0.,1.);opened=opened*opened*(3.-2.*opened);p.y-=2.40*opened;}
 vec4 animatedColor=aColor;
 if(uNotes){float side=dot(p.xz-uNoteGate.xy,uNoteGate.zw);if(abs(side)>1.25&&p.y>1.85){
  float phase=uTime*3.4+(side>0.?1.25:0.);
@@ -732,8 +732,7 @@ void main(){
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
       U.SkyViewport = gl.getUniformLocation(program, 'uSkyViewport');
       U.EastTerrace = gl.getUniformLocation(program, 'uEastTerrace');
-      U.NpcRim = gl.getUniformLocation(program, 'uNpcRim');
-      U.Outline = gl.getUniformLocation(program, 'uOutline');
+      U.NpcRim = gl.getUniformLocation(program, 'uNpcRim');      U.Outline = gl.getUniformLocation(program, 'uOutline');
       U.TerraceCenter = gl.getUniformLocation(program, 'uTerraceCenter');
       gl.uniform2f(U.TerraceCenter, observatorySite.x, observatorySite.z);
       U.SkyLens = gl.getUniformLocation(program, 'uSkyLens');
@@ -1090,8 +1089,8 @@ void main(){
           const body = rig.model.json.nodes.findIndex(n => n.name === 'Body');
           if (body >= 0) playerClothLag = stepClothLag(clothState ||= {}, R.multiply(inst, worlds[body]), now);
         }
-        const drawMole = (visibleSurfaceOnly = false, rim = false) => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 && !pose.intro ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = R.multiply(R.transform({ translation: [0, hatOff, 0] }), pose.intro ? R.multiply(inst, HAT_SEAT) : inst); /* V1868 C 사용자: 첫 시작 화면(구멍에서 올라옴)에서만 모자를 더 깊이, 이후엔 원래대로(눈썹·뒤 챙 뚫림 없음) */ hatShadeK = 1 - Math.min(1, hatOff / (sc * 1.8 * .5)); hatLiftN = root.MoleGame.MoleAppearances.hairSpring(hairState, Math.min(1, hatOff / (sc * 1.8 * .35)), now); /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ const drawParts = () => {
-          for (const m of actor) draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true, playerClothLag);
+        const drawMole = (visibleSurfaceOnly = false, rim = false) => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 && !pose.intro ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = R.multiply(R.transform({ translation: [0, hatOff, 0] }), pose.intro ? R.multiply(inst, HAT_SEAT) : inst); /* V1868 C 사용자: 첫 시작 화면(구멍에서 올라옴)에서만 모자를 더 깊이, 이후엔 원래대로(눈썹·뒤 챙 뚫림 없음) */ hatShadeK = 1 - Math.min(1, hatOff / (sc * 1.8 * .5)); hatLiftN = root.MoleGame.MoleAppearances.hairSpring(hairState, Math.min(1, hatOff / (sc * 1.8 * .35)), now); /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ let shellPass = false; const drawParts = () => {
+          for (const m of actor) { if (shellPass && /^(Eye espresso|Clay squeezed eyes)/.test(m.matName)) continue; /* V2107 C 사용자: 수염·눈엔 테두리 없음 */ draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true, playerClothLag); }
         };
         if (visibleSurfaceOnly && pose.fade) {
           gl.colorMask(false, false, false, false);
@@ -1104,9 +1103,10 @@ void main(){
           gl.depthFunc(gl.LESS);
         } else {
           if (rim && !pose.fade) { /* V2106 C 사용자: 로딩 화면 목도리 두더지처럼 검은 얇은 테두리 — 모자·조끼까지 부풀린 검은 껍데기를 먼저(깊이 안 씀) 그리고 몸으로 덮어 바깥 윤곽만 남김(모자·머리 사이엔 선 없음) */
-            gl.uniform1f(U.NpcRim, 3); gl.uniform1f(U.Outline, .035); gl.depthMask(false); /* 3 = 주인공(목도리 두더지 전용 수염 빼기 안 씀) */
-            drawParts();
-            gl.depthMask(true); gl.uniform1f(U.NpcRim, 0); gl.uniform1f(U.Outline, 0);
+            /* V2107 C 사용자: 건물·다른 두더지 옆에서 테두리 깨짐·앞뒤 바뀜 → 껍데기도 깊이를 남기고 뒷면만 그림(몸이 앞면으로 덮음). 꼬리처럼 몸 위로 겹친 곳에도 선. 굵기 절반 */
+            gl.uniform1f(U.NpcRim, 3); gl.uniform1f(U.Outline, .0175); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); /* 3 = 주인공(목도리 두더지 전용 수염 빼기 안 씀) */
+            shellPass = true; drawParts(); shellPass = false;
+            gl.cullFace(gl.BACK); gl.disable(gl.CULL_FACE); gl.uniform1f(U.NpcRim, 0); gl.uniform1f(U.Outline, 0);
           }
           drawParts();
         } if (pose.fade) { for (const m of actor) m.color = m.color0; gl.disable(gl.BLEND); } };
