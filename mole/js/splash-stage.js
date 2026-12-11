@@ -38,9 +38,20 @@
     var d = g.getImageData(0, 0, W, H).data, pts = [], step = 5, seed = 7;
     function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
     function inside(x, y) { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < W && y < H && d[(y * W + x) * 4 + 3] > 128; }
+    /* V2114 C 사용자: 풍성하게 부풀려도 떨어진 조각(팡의 ㅇ 받침·느낌표 점 등)끼리 붙지 않게 — 글자 조각마다 번호를 매겨 다른 조각 가까이엔 덩어리를 안 둠 */
+    var lab = new Int32Array(W * H), nLab = 0, stack = [];
+    for (var i0 = 0; i0 < W * H; i0++) {
+      if (lab[i0] || d[i0 * 4 + 3] <= 128) continue;
+      nLab++; lab[i0] = nLab; stack.push(i0);
+      while (stack.length) { var q0 = stack.pop(), qx = q0 % W, qy = (q0 - qx) / W;
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (o) { var nx = qx + o[0], ny = qy + o[1], ni = ny * W + nx; if (nx >= 0 && ny >= 0 && nx < W && ny < H && !lab[ni] && d[ni * 4 + 3] > 128) { lab[ni] = nLab; stack.push(ni); } }); }
+    }
+    function labAt(x, y) { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < W && y < H ? lab[y * W + x] : 0; }
+    function clearOfOthers(x, y, r, me) { for (var k = 0; k < 16; k++) for (var t = .6; t <= 1.8; t += .4) { var l = labAt(x + Math.cos(k * .3927) * r * t, y + Math.sin(k * .3927) * r * t); if (l && l !== me) return false; } return true; }
     for (var y = 0; y < H; y += step) for (var x = 0; x < W; x += step) {
-      var jx = x + (rnd() - .5) * step, jy = y + (rnd() - .5) * step, r = (6.5 + rnd() * 3.5) * fs / 170, ok = inside(jx, jy);
-      for (var k = 0; k < 8 && ok; k++) ok = inside(jx + Math.cos(k * .785) * r * .7, jy + Math.sin(k * .785) * r * .7);
+      var jx = x + (rnd() - .5) * step, jy = y + (rnd() - .5) * step, r = (9 + rnd() * 5) * fs / 170 /* V2114 C 사용자: 풍성·뽀송 — 구름 덩어리 1.4배 */, ok = inside(jx, jy);
+      for (var k = 0; k < 8 && ok; k++) ok = inside(jx + Math.cos(k * .785) * r * .45, jy + Math.sin(k * .785) * r * .45); /* V2114 C: 덩어리가 획 가장자리 밖으로 살짝 부풀게(.7→.45) */
+      if (ok) ok = clearOfOthers(jx, jy, r, labAt(jx, jy));
       if (ok) pts.push({ x: jx, y: jy, s: r, r: rnd() * 6.28, f: rnd() < .5 ? -1 : 1, p: rnd() * 6.28, sp: .6 + rnd() * .6 });
     }
     pts.sort(function (a, b) { return b.y - a.y; }); /* 아래 덩어리 먼저 → 위 덩어리의 밝은 윗면이 덮음 */

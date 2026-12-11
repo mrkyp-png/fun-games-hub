@@ -75,7 +75,8 @@
 #home3d .h3-mailtxt span{font-size:12px;font-weight:600;opacity:.75;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all}
 #home3d .h3-mailrw{display:flex;align-items:center;gap:2px;font-weight:900;font-size:13px}
 #home3d .h3-mailrw img{width:22px;height:22px;object-fit:contain}
-#home3d .h3-mailrw em{font-style:normal}
+#home3d .h3-mailrw img[src*="ticket-single"]{scale:1.8} /* V2114 C 사용자: 메일함 티켓 크기 = 하트 크기(티켓 그림은 둘레 빈칸이 커서 작아 보였음) */
+#home3d .h3-mailrw em{font-style:normal;min-width:3.3em;text-align:left} /* V2114 C 사용자: 개수 칸 폭 고정 → 하트·티켓·동전 그림이 같은 세로줄 */
 #home3d .h3-mail-gift{width:18px;height:18px;border-radius:4px;background:linear-gradient(90deg,transparent 40%,#ffd45a 40% 60%,transparent 60%),#e8707a}
 #home3d .h3-mail-get{border:0;border-radius:12px;padding:8px 10px;font:800 13px system-ui,sans-serif;color:#fff;background:linear-gradient(#ffad52,#f0821c);box-shadow:0 3px 0 #a8520c}
 #home3d .h3-mail-get:disabled{background:#c9bfb2;box-shadow:0 3px 0 #a69b8d}

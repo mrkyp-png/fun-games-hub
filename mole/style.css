@@ -1305,8 +1305,8 @@ body { background: var(--lm-page); }
 .lane-item-icon { position: relative; z-index: 2; display: flex; align-items: center;
   justify-content: center; width: 88%; height: 88%; pointer-events: none; }
 .lane-item-icon img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
-/* V2113 C 사용자: 아래 스킬 원 오른쪽에 남은 개수 */
-.lane-item-count { position: absolute; right: -14%; top: 50%; transform: translateY(-50%); z-index: 3; min-width: 1.6em; padding: .1em .35em; border-radius: 999px;
+/* V2113 C 사용자: 아래 스킬 원에 남은 개수 / V2114 C 사용자: 원 오른쪽 아래 대각선 바깥 — 스킬 그림 안 가리게 */
+.lane-item-count { position: absolute; left: 85%; top: 85%; transform: translate(-15%, -15%); z-index: 3; min-width: 1.6em; padding: .1em .35em; border-radius: 999px;
   background: rgba(20, 24, 40, .82); border: 2px solid #fff; color: #fff; font: 900 clamp(11px, 3.4vw, 16px)/1.1 sans-serif; text-align: center; pointer-events: none; }
 /* 물결 — 장착된 원을 눌렀을 때만(시안 링) */
 .lane-item::before {
@@ -6298,6 +6298,7 @@ html, body, .cosmic-bg { background: #0a1230; }
 .mb-date::before { content: '🕓 '; font-size: 0.6rem; }
 .mb-reward { position: relative; flex: 0 0 17%; aspect-ratio: 1; border-radius: 8px; background: rgba(170, 130, 80, 0.25); display: flex; align-items: center; justify-content: center; }
 .mb-reward img { width: 82%; height: 82%; object-fit: contain; }
+.mb-reward img[src*="ticket-single"] { scale: 1.8; } /* V2114 C 사용자: 편지함 티켓 크기 = 하트 크기(티켓 그림은 둘레 빈칸이 커서 작아 보였음) */
 .mb-amt { position: absolute; right: 2px; bottom: 0; font-family: 'Jua', sans-serif; font-size: 0.66rem; color: #fff; -webkit-text-stroke: 2.5px #3a1a05; paint-order: stroke fill; white-space: nowrap; }
 .mb-reward.is-pop img { animation: mb-pop 0.5s ease-out forwards; }
 @keyframes mb-pop { 0% { transform: scale(1); opacity: 1; } 40% { transform: scale(1.5); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
