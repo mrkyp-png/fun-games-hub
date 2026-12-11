@@ -334,7 +334,7 @@ uniform vec4 uObservatoryAxis;
 precision highp float;
 in vec3 aPosition;in vec3 aNormal;in vec4 aColor;in vec4 aJoints;in vec4 aWeights;in vec2 aUV;
 uniform mat4 uVP,uModel,uBones[48];uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate,uCloth,uHem;uniform bool uShrink;uniform float uLift,uHatShade;
-uniform bool uSkyPass;uniform mat3 uSkyRay;uniform float uOutline,uNpcRim;
+uniform bool uSkyPass;uniform mat3 uSkyRay;uniform float uOutline,uNpcRim,uTailOnly;uniform vec3 uEye;
 out vec3 vWorld,vNormal;out vec4 vColor;out vec2 vUV;out float vRestY;
 float seaH(vec2 p,float t){return .06*sin(.55*p.x+1.1*t)+.04*sin(.8*p.y-.9*t+1.3)+.02*sin(.37*(p.x+p.y)+1.7*t);}
 void main(){
@@ -352,7 +352,7 @@ if(uHatShade>.65){
  float band=smoothstep(2.04,2.15,P0.y)*(1.-smoothstep(2.36,2.49,P0.y));
  P0.z+=.032*rear*centre*band*smoothstep(.65,.90,uHatShade);
 }
-if(uShrink){vec3 d=P0-vec3(0.,2.25,-.10);float r=length(d);vec3 q=d/vec3(.86,.53,.76);float rs=r/max(length(q),1e-4);float keep=mix(.243,.81,uLift);if(aPosition.y<2.55)keep=min(keep,.22);/* V1874 C 사용자: 뒤통수 대머리 대신 짧게(챙 높이까지만) *//* V1871·V1872 C 사용자: 뒤통수로 삐져나옴 → 모히칸 길이 전체 10%씩 두 번 줄임 *//* V1864 C 사용자: 가운데서 길이가 뚝 줄던 것 — 모자 뜨면 모히칸 전체가 같이 솟음 */P0=vec3(0.,2.25,-.10)+d/max(r,1e-4)*(rs+max(0.,r-rs)*keep*.9);}/* V1862 C 사용자: 모자 쓰면 모히칸 모두 짧게(모자 밖으로 안 나옴), 점프로 모자가 뜨면 이마·정수리만 원래 길이로 솟음(uLift 0→1), 뒤통수는 늘 짧게 *//* V1861 C 사용자: 밀짚모자 쓴 광장 두더지 모히칸 = 모자 밖으로 안 나오게 짧게(머리 위 털 길이 30%) */if(uCloth.w>0.){float w=pow(clamp((uHem.x-P0.y)/(uHem.x-uHem.y),0.,1.),1.3);vec2 rad=normalize(P0.xz-uHem.zw+vec2(1e-4)),L=uCloth.xz;float inw=dot(L,rad);if(inw<0.)L-=rad*inw;P0+=(vec3(L.x,uCloth.y,L.y)+vec3(rad.x,0.,rad.y)*max(0.,uCloth.y)*.8)*w;}/* V1860 C 사용자: 광장 주황 조끼 밑단 — 걷기·점프보다 늦게 따라옴 */vec4 p=uModel*skin*vec4(P0,1.);vec4 wj=step(16.5,aJoints)*step(aJoints,vec4(20.5));if(uOutline>0.&&(uNpcRim>2.5?dot(wj,aWeights)<.3/* V2107 C 사용자: 광장 두더지 수염(뼈 17~20)엔 테두리 없음 */:!(aPosition.y>.54&&aPosition.y<.64&&aPosition.z>.15&&abs(aPosition.x)>.085)))p.xyz+=normalize(uNormal*mat3(skin)*aNormal)*uOutline;/* 사용자: 수염(코 양옆)은 테두리 없음 *//* V2071 C: 목도리 두더지 NPC 분홍 테두리 껍데기(조금 부풀려 뒤에 그림) */if(uRhythmBars){float h=.68+.27*sin(uTime*.6981317008+aUV.x*4.*.9);p.y=uBarBase+(p.y-uBarBase)*h;}if(uGlass){float opened=clamp(uGlassOpen,0.,1.);opened=opened*opened*(3.-2.*opened);p.y-=2.40*opened;}
+if(uShrink){vec3 d=P0-vec3(0.,2.25,-.10);float r=length(d);vec3 q=d/vec3(.86,.53,.76);float rs=r/max(length(q),1e-4);float keep=mix(.243,.81,uLift);if(aPosition.y<2.55)keep=min(keep,.22);/* V1874 C 사용자: 뒤통수 대머리 대신 짧게(챙 높이까지만) *//* V1871·V1872 C 사용자: 뒤통수로 삐져나옴 → 모히칸 길이 전체 10%씩 두 번 줄임 *//* V1864 C 사용자: 가운데서 길이가 뚝 줄던 것 — 모자 뜨면 모히칸 전체가 같이 솟음 */P0=vec3(0.,2.25,-.10)+d/max(r,1e-4)*(rs+max(0.,r-rs)*keep*.9);}/* V1862 C 사용자: 모자 쓰면 모히칸 모두 짧게(모자 밖으로 안 나옴), 점프로 모자가 뜨면 이마·정수리만 원래 길이로 솟음(uLift 0→1), 뒤통수는 늘 짧게 *//* V1861 C 사용자: 밀짚모자 쓴 광장 두더지 모히칸 = 모자 밖으로 안 나오게 짧게(머리 위 털 길이 30%) */if(uCloth.w>0.){float w=pow(clamp((uHem.x-P0.y)/(uHem.x-uHem.y),0.,1.),1.3);vec2 rad=normalize(P0.xz-uHem.zw+vec2(1e-4)),L=uCloth.xz;float inw=dot(L,rad);if(inw<0.)L-=rad*inw;P0+=(vec3(L.x,uCloth.y,L.y)+vec3(rad.x,0.,rad.y)*max(0.,uCloth.y)*.8)*w;}/* V1860 C 사용자: 광장 주황 조끼 밑단 — 걷기·점프보다 늦게 따라옴 */vec4 p=uModel*skin*vec4(P0,1.);vec4 wj=step(5.5,aJoints)*step(aJoints,vec4(11.5))+step(16.5,aJoints)*step(aJoints,vec4(22.5));/* V2108 C 사용자: 눈썹·눈·수염(뼈 6~11, 17~22) */if(uOutline>0.&&(uNpcRim>2.5?dot(wj,aWeights)<.3/* V2107 C 사용자: 광장 두더지 수염(뼈 17~20)엔 테두리 없음 */:!(aPosition.y>.54&&aPosition.y<.64&&aPosition.z>.15&&abs(aPosition.x)>.085)))p.xyz+=normalize(uNormal*mat3(skin)*aNormal)*uOutline;/* 사용자: 수염(코 양옆)은 테두리 없음 *//* V2071 C: 목도리 두더지 NPC 분홍 테두리 껍데기(조금 부풀려 뒤에 그림) */if(uRhythmBars){float h=.68+.27*sin(uTime*.6981317008+aUV.x*4.*.9);p.y=uBarBase+(p.y-uBarBase)*h;}if(uGlass){float opened=clamp(uGlassOpen,0.,1.);opened=opened*opened*(3.-2.*opened);p.y-=2.40*opened;}
 vec4 animatedColor=aColor;
 if(uNotes){float side=dot(p.xz-uNoteGate.xy,uNoteGate.zw);if(abs(side)>1.25&&p.y>1.85){
  float phase=uTime*3.4+(side>0.?1.25:0.);
@@ -364,6 +364,7 @@ if(uNotes){float side=dot(p.xz-uNoteGate.xy,uNoteGate.zw);if(abs(side)>1.25&&p.y
  animatedColor.rgb=hue<1.?mix(mint,pink,blend):(hue<2.?mix(pink,yellow,blend):mix(yellow,mint,blend));
 }}
 vWorld=p.xyz;vNormal=normalize(uNormal*mat3(skin)*aNormal);if(uSea){float e=.2;p.y+=seaH(p.xz,uTime);float hx=seaH(p.xz+vec2(e,0.),uTime)-seaH(p.xz-vec2(e,0.),uTime),hz=seaH(p.xz+vec2(0.,e),uTime)-seaH(p.xz-vec2(0.,e),uTime);vNormal=normalize(vec3(-hx/(2.*e),1.,-hz/(2.*e)));vWorld=p.xyz;}vColor=animatedColor;vUV=aUV;
+ if(uOutline>0.&&uNpcRim>2.5&&uTailOnly<.5)p.xyz+=normalize(uEye-p.xyz)*.12;/* V2108 C 사용자: 발 밑 테두리가 바닥에 묻힘 → 껍데기를 화면 쪽으로 조금 당김 */
  vec4 clip=uVP*p;
  if(uObservatoryAxis.w>0.0&&clip.w>0.15){
   // Align the projected centerline to its foot, preserving the tower's height and depth.
@@ -375,6 +376,8 @@ vWorld=p.xyz;vNormal=normalize(uNormal*mat3(skin)*aNormal);if(uSea){float e=.2;p
    clip.x=mix(clip.x,upright,uObservatoryAxis.w);
   }
  }
+ /* V2108 C 사용자: 꼬리 테두리 — 꼬리 뼈(23)에 붙은 점만 남기고 나머지는 화면 밖으로 */
+ if(uTailOnly>.5&&(aJoints.x==23.?aWeights.x:0.)+(aJoints.y==23.?aWeights.y:0.)+(aJoints.z==23.?aWeights.z:0.)+(aJoints.w==23.?aWeights.w:0.)<.5)clip=vec4(2.,2.,2.,1.);
  gl_Position=clip;}`;
   const FS = `#version 300 es
 precision highp float;
@@ -732,7 +735,8 @@ void main(){
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
       U.SkyViewport = gl.getUniformLocation(program, 'uSkyViewport');
       U.EastTerrace = gl.getUniformLocation(program, 'uEastTerrace');
-      U.NpcRim = gl.getUniformLocation(program, 'uNpcRim');      U.Outline = gl.getUniformLocation(program, 'uOutline');
+      U.NpcRim = gl.getUniformLocation(program, 'uNpcRim');
+      U.TailOnly = gl.getUniformLocation(program, 'uTailOnly');      U.Outline = gl.getUniformLocation(program, 'uOutline');
       U.TerraceCenter = gl.getUniformLocation(program, 'uTerraceCenter');
       gl.uniform2f(U.TerraceCenter, observatorySite.x, observatorySite.z);
       U.SkyLens = gl.getUniformLocation(program, 'uSkyLens');
@@ -1104,11 +1108,17 @@ void main(){
         } else {
           if (rim && !pose.fade) { /* V2106 C 사용자: 로딩 화면 목도리 두더지처럼 검은 얇은 테두리 — 모자·조끼까지 부풀린 검은 껍데기를 먼저(깊이 안 씀) 그리고 몸으로 덮어 바깥 윤곽만 남김(모자·머리 사이엔 선 없음) */
             /* V2107 C 사용자: 건물·다른 두더지 옆에서 테두리 깨짐·앞뒤 바뀜 → 껍데기도 깊이를 남기고 뒷면만 그림(몸이 앞면으로 덮음). 꼬리처럼 몸 위로 겹친 곳에도 선. 굵기 절반 */
-            gl.uniform1f(U.NpcRim, 3); gl.uniform1f(U.Outline, .0175); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); /* 3 = 주인공(목도리 두더지 전용 수염 빼기 안 씀) */
+            /* V2108 C: 휴대폰에서 깊이 기록 방식은 얼굴 위 지글선 → V2106 방식(깊이 안 씀)으로. 끊김은 그리는 순서(목도리 두더지·구름 다음)로 막음 */
+            gl.uniform1f(U.NpcRim, 3); gl.uniform1f(U.Outline, .0175); gl.depthMask(false); /* 3 = 주인공(목도리 두더지 전용 수염 빼기 안 씀) */
             shellPass = true; drawParts(); shellPass = false;
-            gl.cullFace(gl.BACK); gl.disable(gl.CULL_FACE); gl.uniform1f(U.NpcRim, 0); gl.uniform1f(U.Outline, 0);
+            gl.depthMask(true); gl.uniform1f(U.NpcRim, 0); gl.uniform1f(U.Outline, 0);
           }
           drawParts();
+          if (rim && !pose.fade) { /* V2108 C 사용자: 꼬리 테두리 — 몸을 그린 뒤 꼬리 껍데기 뒷면만(깊이 비교만, 안 씀) */
+            gl.uniform1f(U.NpcRim, 3); gl.uniform1f(U.Outline, .0175); gl.uniform1f(U.TailOnly, 1); gl.depthMask(false); gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
+            drawParts();
+            gl.cullFace(gl.BACK); gl.disable(gl.CULL_FACE); gl.depthMask(true); gl.uniform1f(U.TailOnly, 0); gl.uniform1f(U.NpcRim, 0); gl.uniform1f(U.Outline, 0);
+          }
         } if (pose.fade) { for (const m of actor) m.color = m.color0; gl.disable(gl.BLEND); } };
         const drawClouds = () => { clouds.forEach((m, i) => { const c = cloudPos(i, now); gl.uniform1i(U.Cloud, 1); draw(m, R.transform({ translation: [c[0], c[1], c[2]], scale: [c[3], c[3], c[3]] }), null); gl.uniform1i(U.Cloud, 0); }); };
         // 그림자: 해 쪽에서 섬 전체(반지름 16)를 내려다보는 직교 카메라. 섬·건물은 1초마다, 두더지·구름은 매 프레임
@@ -1275,7 +1285,6 @@ void main(){
             { const keepLift = hatLiftN, keepShade = hatShadeK; hatLiftN = 0; hatShadeK = 1; /* V1864 C 사용자: 게임기 안착 두더지 = 모자 쓴 채(모히칸 안 나옴) */ for (const m of actor) draw(m, R.multiply(i2, w2[m.node]), R.palette(rig, w2, m.node), true); hatLiftN = keepLift; hatShadeK = keepShade; }
           }
         }
-        if (!view.rideCamera && !view.observatoryRoof) drawMole(false, true);
         if (!loadingView) drawClouds(); /* V2104 C 사용자: 첫 로딩 화면 동안 구름 없음(밤에 위에서 보면 검은 덩어리, 영상에도 없음) */
         if (volcanoSmoke && !view.observatoryWindow) {
           const forward = cam.focus.map((value, axis) => value - cam.eye[axis]);
@@ -1297,6 +1306,7 @@ void main(){
           gl.disable(gl.BLEND);
         }
         drawNpc(); /* V2077 C 사용자: 목도리 두더지 지날 때 구름이 앞에 옴 — 분홍 테두리는 깊이를 안 남겨서 뒤에 그린 구름·연기가 덮음 → 먼 하늘(구름·연기) 다음에 그림 */
+        if (!view.rideCamera && !view.observatoryRoof) drawMole(false, true); /* V2108 C 사용자: 목도리 두더지·구름이 뒤에서 덮어 테두리 끊김 → 그 다음에 그림 */
         if (view.observatoryRoof) drawMole(true, true);
         if (translucentTower.length) {
           // Blend the visible stone surface once, even where the front and back overlap.
