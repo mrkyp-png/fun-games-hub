@@ -1306,7 +1306,7 @@ body { background: var(--lm-page); }
   justify-content: center; width: 88%; height: 88%; pointer-events: none; }
 .lane-item-icon img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
 /* V2113 C 사용자: 아래 스킬 원에 남은 개수 / V2114 C 사용자: 원 오른쪽 아래 대각선 바깥 — 스킬 그림 안 가리게 */
-.lane-item-count { position: absolute; left: 85%; top: 85%; transform: translate(-15%, -15%); z-index: 3; min-width: 1.6em; padding: .1em .35em; border-radius: 999px;
+.lane-item-count { position: absolute; right: -30%; bottom: -24%; z-index: 3; /* V2116 C 사용자: 원 오른쪽 아래 모서리(스킬 그림 안 가림), 오른쪽·아래 끝을 버튼 칸 안에 고정 → 세 자리 숫자도 옆 버튼·판 테두리에 안 잘림 */ min-width: 1.6em; padding: .1em .35em; border-radius: 999px;
   background: rgba(20, 24, 40, .82); border: 2px solid #fff; color: #fff; font: 900 clamp(11px, 3.4vw, 16px)/1.1 sans-serif; text-align: center; pointer-events: none; }
 /* 물결 — 장착된 원을 눌렀을 때만(시안 링) */
 .lane-item::before {
