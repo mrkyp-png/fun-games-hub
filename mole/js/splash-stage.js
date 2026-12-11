@@ -6,8 +6,9 @@
   var stage = document.currentScript && document.currentScript.previousElementSibling;
   if (!stage || !stage.classList.contains('sp-stage')) return;
   var D = 'assets/loading-mole-v2105/';
-  /* V2107 C 사용자: 로딩 중 끊김 — 바다·두더지는 index.html CSS(한 장 그림을 화면 장치가 넘김), 여기서는 구름 글자를 한 번만 그림. 둥실·흐름도 CSS */
-  var cloud = stage.querySelector('.sp-cloud canvas'), cc = cloud.getContext('2d');
+  var bg = stage.querySelector('.sp-bg'), sea = stage.querySelector('.sp-sea'), cloud = stage.querySelector('.sp-cloud');
+  var sc = sea.getContext('2d'), cc = cloud.getContext('2d');
+  var SEA_Y = 698; /* bg.webp(780×1688) 안 바다 띠 시작(수평선) — 높이 = sea.height */
 
   function lang() {
     var v = null;
@@ -15,7 +16,7 @@
     if (v !== 'ko' && v !== 'en') v = ((navigator.language || 'en').slice(0, 2).toLowerCase() === 'ko') ? 'ko' : 'en';
     return v;
   }
-  var TEXT = lang() === 'ko' ? ['두더지 팡!'] : ['MOLE', 'PANG!']; /* 사용자: 한글은 한 줄 */
+  var TEXT = lang() === 'ko' ? ['두더지', '팡!'] : ['MOLE', 'PANG!'];
 
   /* 글자 모양 안쪽에만 구름 덩어리 자리를 뽑음(덩어리가 획 밖·획 사이 틈으로 넘치지 않게 → 느낌표 점, 팡의 ㅇ 받침도 떨어져 보임) */
   function layout(W, H) {
@@ -47,7 +48,7 @@
     return pts;
   }
 
-  var puff = new Image(), pts = null, L = document.createElement('canvas'), lc = L.getContext('2d');
+  var puff = new Image(), pts = null, L = document.createElement('canvas'), lc = L.getContext('2d'), last = 0;
   L.width = cloud.width; L.height = cloud.height;
   puff.src = D + 'puff.webp';
   var fontReady = (typeof FontFace === 'function')
@@ -55,16 +56,15 @@
     : Promise.resolve();
   Promise.all([fontReady, puff.decode ? puff.decode().catch(function () {}) : Promise.resolve()]).then(function () {
     pts = layout(cloud.width - 60, cloud.height - 30);
-    drawCloud();
   });
 
-  function drawCloud() {
-    var W = cloud.width, H = cloud.height;
+  function drawCloud(t) {
+    var W = cloud.width, H = cloud.height, bob = Math.sin(t * .8) * 6, drift = Math.sin(t * .23) * 8;
     lc.clearRect(0, 0, W, H); lc.filter = 'brightness(1.15) contrast(1.05)';
     for (var i = 0; i < pts.length; i++) {
-      var q = pts[i], s = q.s;
-      lc.save(); lc.translate(30 + q.x, 15 + q.y);
-      lc.rotate(q.r); lc.scale(q.f, 1); lc.drawImage(puff, -s, -s, s * 2, s * 2); lc.restore();
+      var q = pts[i], wob = Math.sin(t * q.sp + q.p), s = q.s * (1 + .06 * wob);
+      lc.save(); lc.translate(30 + q.x + drift + wob * 1.5, 15 + q.y + bob + Math.cos(t * q.sp * .8 + q.p) * 1.5);
+      lc.rotate(q.r + wob * .05); lc.scale(q.f, 1); lc.drawImage(puff, -s, -s, s * 2, s * 2); lc.restore();
     }
     lc.filter = 'none';
     /* 두더지처럼 검은 얇은 테두리: 구름 모양을 검게 8방향 3px 밀어 깔고 그 위에 구름(떨어진 조각마다 따로 테두리) */
@@ -72,4 +72,25 @@
     for (var k = 0; k < 8; k++) cc.drawImage(L, Math.cos(k * .785) * 3, Math.sin(k * .785) * 3);
     cc.filter = 'none'; cc.drawImage(L, 0, 0);
   }
+
+  /* 바다 출렁임: 배경 그림의 바다 띠를 가로줄마다 조금씩 좌우로 밀어 다시 그림(멀수록 작게) */
+  function drawSea(t) {
+    var W = sea.width, H = sea.height;
+    for (var y = 0; y < H; y += 2) {
+      var depth = .35 + .65 * (y / H), off = (Math.sin(y * .35 - t * 1.6) * 1.6 + Math.sin(y * .11 + t * .9) * 1.2) * depth;
+      sc.drawImage(bg, 0, SEA_Y + y, W, 2, off, y, W, 2);
+      sc.drawImage(bg, off > 0 ? 0 : W - 2, SEA_Y + y, 2, 2, off > 0 ? 0 : W - 2, y, Math.abs(off) + 2, 2); /* 밀려 빈 가장자리 메움 */
+    }
+  }
+
+  function tick(now) {
+    if (!stage.isConnected) return; /* 첫 화면이 사라지면 멈춤 */
+    requestAnimationFrame(tick);
+    if (now - last < 33) return; /* 30fps 로 충분(휴대폰 부담) */
+    last = now;
+    var t = now / 1000;
+    if (bg.complete && bg.naturalWidth) drawSea(t);
+    if (pts) drawCloud(t);
+  }
+  requestAnimationFrame(tick);
 })();

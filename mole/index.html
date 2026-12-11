@@ -330,27 +330,9 @@
 #splash .sp-stage { position:absolute; left:50%; top:50%; width:max(100vw, calc(100dvh * 390 / 844)); aspect-ratio:390 / 844; transform:translate(-50%, -50%); z-index:0; pointer-events:none; } /* 세로 기준 그림(390×844)을 화면에 꽉 채움 */
 #splash .sp-stage > * { position:absolute; display:block; }
 #splash .sp-bg { left:0; top:0; width:100%; height:100%; }
-#splash .sp-sea { left:0; top:40.88%; width:100%; height:9.48%; } /* 게임 바다 물결 고리(수평선~울타리, 배경 그림과 같은 자리) */
+#splash .sp-sea { left:0; top:41.35%; width:100%; height:4.74%; } /* 그림 속 바다 띠(수평선~울타리 위) */
 #splash .sp-cloud { left:0; top:7%; width:100%; height:22.04%; }
-#splash .sp-mole { left:20.51%; top:33.77%; width:58.97%; aspect-ratio:345 / 460; }
-/* V2107 C 사용자: 로딩 중 끊김 — 바다·두더지·구름 움직임을 코드 대신 화면 장치(CSS transform)가 넘김 → 로딩 일꾼이 바빠도 안 멈춤 */
-#splash .sp-sprite { overflow:hidden; }
-#splash .sp-sea { clip-path:inset(2px 0); } /* V2108 C 사용자: 수평선에 이웃 칸 가장자리 줄이 생겼다 없어짐 → 위아래 끝 2점 잘라냄(밑에 배경 그림의 같은 바다) */
-#splash .sp-mole { clip-path:inset(1px); }
-#splash .sp-rows { position:absolute; left:0; top:0; will-change:transform; }
-#splash .sp-rows img { display:block; width:100%; height:100%; will-change:transform; filter:none; } /* 첫 화면 공통 img 그림자가 큰 한 장 그림에 붙어 네모 상자로 보임 → 끔 */
-#splash .sp-sea .sp-rows { width:600%; height:800%; animation:sp-y 4s steps(8) infinite; }
-#splash .sp-sea .sp-rows img { animation:sp-x .5s steps(6) infinite; }
-#splash .sp-mole .sp-rows { width:800%; height:400%; animation:sp-y 2.1333s steps(4) infinite; }
-#splash .sp-mole .sp-rows img { animation:sp-x .5333s steps(8) infinite; }
-#splash .sp-cloud { will-change:transform; animation:sp-drift 13.6s ease-in-out infinite alternate; }
-#splash .sp-bob { position:absolute; inset:0; will-change:transform; animation:sp-bob 3.9s ease-in-out infinite alternate; }
-#splash .sp-bob canvas { display:block; width:100%; height:100%; will-change:transform; animation:sp-puff 2.6s ease-in-out infinite alternate; }
-@keyframes sp-x { to { transform:translateX(-100%); } }
-@keyframes sp-y { to { transform:translateY(-100%); } }
-@keyframes sp-drift { from { transform:translateX(-1.8%); } to { transform:translateX(1.8%); } }
-@keyframes sp-bob { from { transform:translateY(-3%); } to { transform:translateY(3%); } }
-@keyframes sp-puff { from { transform:scale(1); } to { transform:scale(1.02); } }
+#splash .sp-mole { left:23.08%; top:34.36%; width:53.85%; }
 body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash) #game-screen canvas.h3-canvas { visibility:visible!important; } /* 첫 화면이 남아 있는 동안 광장 위 상자·버튼·동전 표시는 전부 숨김(3D 그림만) */
 
 /* Extend only the original rope strips above the unchanged sign. */
@@ -360,7 +342,7 @@ body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
-<div id="splash" role="img" aria-label="두더지팡!"><div class="sp-stage" aria-hidden="true"><img class="sp-bg" src="assets/loading-mole-v2105/bg.webp" alt=""><div class="sp-sea sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/sea-sheet.webp" alt="" decoding="async"></div></div><div class="sp-cloud"><div class="sp-bob"><canvas width="780" height="372"></canvas></div></div><div class="sp-mole sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/mole-idle-sheet3.webp" alt="" decoding="async"></div></div></div><script src="js/splash-stage.js?v=2107-C"></script><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
+<div id="splash" role="img" aria-label="두더지팡!"><div class="sp-stage" aria-hidden="true"><img class="sp-bg" src="assets/loading-mole-v2105/bg.webp" alt=""><canvas class="sp-sea" width="780" height="80"></canvas><canvas class="sp-cloud" width="780" height="372"></canvas><img class="sp-mole" src="assets/loading-mole-v2105/mole-idle.webp" alt=""></div><script src="js/splash-stage.js?v=2111-C"></script><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
 <script>
   (function () { // V1470: 시작 화면 필수 이미지 3장을 실제로 decode한 뒤 표시
     var s = document.getElementById('splash'), done = false;
@@ -879,7 +861,7 @@ body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2110 C</div>
+        <div id="build-tag" aria-hidden="true">V 2111 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1155,7 +1137,7 @@ try {
 <script src="js/rhythm-dance-beats.js?v=1910-G"></script>
 <script src="js/rhythm-type-mole.js?v=2100-C"></script>
 <script src="js/rhythm-b-dancers.js?v=2102-C"></script>
-<script src="js/clay-round1-local.js?v=2108-C"></script>
+<script src="js/clay-round1-local.js?v=1985-G"></script>
 <script src="js/pop-elements.js?v=1979-G"></script>
 <script src="js/hole-layer.js?v=1936-G"></script>
 <script src="js/hit-fx.js?v=1980-G"></script>
@@ -1173,13 +1155,13 @@ try {
 <script src="js/home3d-layout.js?v=2062-C"></script>
 <script src="js/home3d-state.js?v=1939-G"></script>
 <script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
-<script src="js/home3d-renderer.js?v=2108-C"></script>
+<script src="js/home3d-renderer.js?v=2104-C"></script>
 <script src="js/home3d-ui.js?v=1974-G"></script>
 <script src="js/home3d-signs.js?v=2011-G"></script>
 <script src="js/home3d-intro.js?v=1910-G"></script>
 <script src="js/home3d-text.js?v=1910-G"></script>
 <script src="js/home3d-board.js?v=1975-G"></script>
-<script src="js/home3d.js?v=2105-C"></script>
+<script src="js/home3d.js?v=2111-C"></script>
 <script src="js/star-observatory-game.js?v=2074-C"></script>
 <script src="js/star-observatory.js?v=1974-G"></script>
 <script src="js/order-game.js?v=1910-G"></script>
@@ -1411,7 +1393,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2110-C';
+            var latest = 'v=2111-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1438,7 +1420,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2110-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2111-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
