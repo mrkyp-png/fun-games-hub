@@ -281,7 +281,7 @@ body { background: var(--lm-page); }
 @keyframes ms-hit-flash { 0%, 100% { filter: none; } 35% { filter: brightness(2.2); } }
 #hud-hearts.life-bonus { animation: life-bonus 0.5s ease-out; }
 /* 성공/실패 결과 화면(.overlay z10)이 떠도 상태판 4칸은 그대로 보이게(사용자 지정 V1318 C) */
-#mole-board:has(#gameover-overlay:not([hidden])) #mole-status { z-index: 11; }
+#game-screen.gs-open-gameover-in-board #mole-board #mole-status { z-index: 11; } /* V2113 C: 옛 #mole-board:has(#gameover-overlay) — 결과 창은 판 밖이라 원래도 적용 안 됨(그대로 유지) */
 
 /* 게임 중 현재 적용된 패시브 스킬 표시(§31) — 하트 반대쪽(좌측 상단), 아이콘+이름 캡슐. */
 .skl-passive-hud { position: absolute; left: 2.5%; top: 50px; z-index: 7; display: flex; flex-direction: column;
@@ -1305,6 +1305,9 @@ body { background: var(--lm-page); }
 .lane-item-icon { position: relative; z-index: 2; display: flex; align-items: center;
   justify-content: center; width: 88%; height: 88%; pointer-events: none; }
 .lane-item-icon img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
+/* V2113 C 사용자: 아래 스킬 원 오른쪽에 남은 개수 */
+.lane-item-count { position: absolute; right: -14%; top: 50%; transform: translateY(-50%); z-index: 3; min-width: 1.6em; padding: .1em .35em; border-radius: 999px;
+  background: rgba(20, 24, 40, .82); border: 2px solid #fff; color: #fff; font: 900 clamp(11px, 3.4vw, 16px)/1.1 sans-serif; text-align: center; pointer-events: none; }
 /* 물결 — 장착된 원을 눌렀을 때만(시안 링) */
 .lane-item::before {
   content: ''; position: absolute; inset: 0; border-radius: 50%;
@@ -1611,7 +1614,7 @@ img.gold-model-source { visibility:hidden !important; }
 .hit-fx-target::before { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid #ff4d4d;
   box-shadow: 0 0 14px 4px rgba(255,77,77,0.7); animation: hit-fx-target-ring 1.1s ease-out forwards; }
 .hit-fx-target-ico { position: absolute; inset: 8%; width: 84%; height: 84%; object-fit: contain;
-  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); }
+  filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5)); opacity: .5; /* V2113 C 사용자: 타겟팅 아이콘 투명도 50% */ }
 @keyframes hit-fx-target-pop {
   0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
   15% { transform: translate(-50%, -50%) scale(1.15); opacity: 1; }
@@ -5831,7 +5834,7 @@ html, body, .cosmic-bg { background: #0a1230; }
 /* v971(사용자 지정): 라운드 동그라미가 아래 토글버튼에 가려지던 것 — 줄 사이 간격 키움 { gap: 3.4cqw; }
 
 /* v972(사용자 지정): 이야기 화면(분홍) 떠 있는 동안 프로필 사진 잔상 — 그동안만 숨김 */
-#game-screen:has(#start-intro-overlay:not([hidden])) #btn-back-to-hub { opacity: 0 !important; pointer-events: none; }
+#game-screen.gs-open-start-intro-overlay #btn-back-to-hub { opacity: 0 !important; pointer-events: none; }
 /* v974(사용자 지정): 리듬팡 첫 화면(난이도 선택 중)엔 녹색 HP바 숨김 — 게임 시작하면 보임 */
 #rhythm-screen:has([data-rp-select]:not([hidden])) .rp-hpbar { visibility: hidden; }
 /* v978(사용자 지정): 스코어 TOP3 카드 이름 글자판이 눌려 잘리던 것 — 이름·알약·점수는 줄어들지 않게, 사진 원을 조금 줄여 공간 확보 */
@@ -8863,7 +8866,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
    The -bright20 files already contain that adjustment; do not brighten them twice. */
 #shop-screen img[src*="/coin4-"],
 #shop-screen img[src*="/coin-option-"]:not([src*="-bright20."]),
-#game-screen:has(#shop-screen:not([hidden])) .h2-pill-ic[src$="/ic-coin.png"] { filter:brightness(1.2)!important; }
+#game-screen.gs-open-shop-screen .h2-pill-ic[src$="/ic-coin.png"] { filter:brightness(1.2)!important; }
 #shop-screen .shop-card--weapon-product .shop-card-btn { font-size:3.7cqw!important; -webkit-text-stroke:0!important; }
 #shop-screen .shop-card--weapon-product .shop-card-pill { display:none!important; }
 #shop-screen .shop-card-badge--hero .hero-weapon--gold { transform:translate(-50%,-50%) rotate(45deg)!important; }
@@ -9274,8 +9277,8 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 #settings-screen .st2-plank img { display:none; }
 #settings-screen .st2-plank { display:flex; justify-content:center; align-items:center; }
 #settings-screen .st2-lbl { position:static; transform:none; display:block; line-height:normal; margin:0; padding:0; text-box:trim-both cap alphabetic; } /* V1526 C: 나무판 글자 Flex 가로·세로 가운데. text-box 로 글꼴 위아래 빈칸을 잘라 실제 글자 모양 기준 가운데(좁으면 JS 가 scaleX 만) */
-#game-screen.is-start:has(#lane-button-bar[data-nav="inventory"]) { overflow:visible; }
-#game-screen.is-start .dialpad:has(#lane-button-bar[data-nav="inventory"]) { position:relative; z-index:20; contain:layout; }
+#game-screen.is-start.gs-nav-inventory { overflow:visible; }
+#game-screen.is-start.gs-nav-inventory .dialpad { position:relative; z-index:20; contain:layout; }
 #game-screen.is-start #lane-button-bar[data-nav="inventory"] .lane-button--nav-active { z-index:1000; }
 /* Empty material display: map the glass bounds (1150..1590, 30..430) through stage nine-slicing. */
 #workshop-screen .ws-item--r.is-unsel { left:calc(1150 / 1632 * 100%); right:calc(42 / 1632 * 100%); top:calc(var(--w) * -0.035 + var(--w) * 507 / 857 * 30 / 964); width:auto; height:calc(var(--w) * 507 / 857 * 400 / 964 + var(--w) * 0.035); aspect-ratio:auto; }
@@ -9648,7 +9651,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 /* V1637 C 사용자: 설정 창 테두리 = 메일함 팝업(shop-coin-choice-card)과 통일, 폰 가운데 */
 #settings-screen.board-screen { top:calc(50% - var(--sqh) / 2); box-shadow:none; border-radius:22px; }
 #settings-screen.st2-screen::before { border:var(--popup-gold-border); border-radius:var(--popup-gold-radius); background:#fff5d9; box-shadow:var(--popup-gold-shadow); }
-#game-screen:has(#settings-screen:not([hidden])) #more-menu { visibility:hidden; } /* 설정 창을 가운데로 옮기니 뒤의 더보기 판이 드러남 → 설정 열려 있을 때만 숨김 */
+#game-screen.gs-open-settings-screen #more-menu { visibility:hidden; } /* 설정 창을 가운데로 옮기니 뒤의 더보기 판이 드러남 → 설정 열려 있을 때만 숨김 */
 /* V1637 C 사용자: 문의하기 창 = 설정 창과 같은 좌우·위아래 폭(설정 창 자리를 그대로 덮음) */
 #settings-screen .shop-coin-choice-dialog:has(.ct-popup-card) { padding:0!important; background:none!important; backdrop-filter:none!important; }
 #settings-screen .ct-popup-card { width:100%!important; max-width:none!important; height:100%!important; max-height:none!important; margin:0!important; }
@@ -9755,7 +9758,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
   overscroll-behavior: contain;
   padding: var(--inventory-edge);
 }
-#game-screen:has(#inventory-screen:not([hidden])) #more-menu { visibility: hidden; }
+#game-screen.gs-open-inventory-screen #more-menu { visibility: hidden; }
 #inventory-screen.inventory-panel[hidden] { display: none; }
 #inventory-screen.inventory-panel::before,
 #inventory-screen.inventory-panel::after { content: none; }
@@ -10185,9 +10188,9 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 /* V1733 C 사용자: 차양막 위 상점 간판 삭제 */
 #shop-screen .shop-banner-nameplate { display:none!important; }
 /* V1733 C 사용자: 상점을 감싸는 메뉴 판(#more-menu 하늘색 바탕·흰 테두리) 삭제 — 상점이 열려 있을 때만 투명 */
-#game-screen:has(#shop-screen:not([hidden])) #more-menu { visibility:hidden; } /* 인벤토리·설정과 같은 방법 */
-#game-screen:has(:is(#score-screen,#daily-screen,#quest-screen):not([hidden])) #more-menu { display:none; }
-#game-screen:has(#shop-screen:not([hidden])) #shop-screen { visibility:visible; }
+#game-screen.gs-open-shop-screen #more-menu { visibility:hidden; } /* 인벤토리·설정과 같은 방법 */
+#game-screen:is(.gs-open-score-screen,.gs-open-daily-screen,.gs-open-quest-screen) #more-menu { display:none; }
+#game-screen.gs-open-shop-screen #shop-screen { visibility:visible; }
 /* V1734 C 사용자: 토글박스(상점 아래 탭)의 티켓 그림 키움 */
 #shop-screen [data-shop-tab="ticket"] .shop-tab-ico { margin-left:auto!important; margin-right:auto!important; } /* V1735 C 사용자: 탭 티켓 가운데 안 맞음 → 아이콘 자리를 탭 가운데로 */
 #shop-screen [data-shop-tab="ticket"] .shop-tab-ico img { object-fit:contain!important; object-position:50% 50%!important; scale:1.6; transform-origin:50% 50%; } /* 사용자: 총 1.6배 */

@@ -1027,7 +1027,15 @@
       el.classList.toggle('lane-item--empty', !it);
       const iconEl = el.querySelector('.lane-item-icon');
       if (iconEl) iconEl.innerHTML = it ? '<img alt="" src="' + it.icon + '">' : '';
+      renderSkillCount(el, it);
     });
+  }
+  // V2113 C 사용자: 아래 스킬 원 오른쪽에 남은 개수
+  function renderSkillCount(el, it) {
+    let c = el.querySelector('.lane-item-count');
+    if (!it) { if (c) c.remove(); return; }
+    if (!c) { c = document.createElement('b'); c.className = 'lane-item-count'; el.appendChild(c); }
+    c.textContent = String(Math.max(0, MG.Skills.getQuantity(it.id) || 0));
   }
 
   // 알리 펀치 전용 "별표"(다이얼패드 실제 '✱' 키, 구멍12) — 스킬 슬롯 2칸 더(기획서 §8, 총 4개).
@@ -1047,6 +1055,7 @@
       el.classList.toggle('lane-item--empty', !it);
       const iconEl = el.querySelector('.lane-item-icon');
       if (iconEl) iconEl.innerHTML = it ? '<img alt="" src="' + it.icon + '">' : '';
+      renderSkillCount(el, it);
     });
   }
 

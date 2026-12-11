@@ -42,15 +42,19 @@ function stopBoardShake(){
  for(const shake of boardShakes.values())shake.animation.cancel();
  boardShakes.clear();
 }
+let shakeRectGen=0;addEventListener('resize',()=>{shakeRectGen++});
 function shakeBoard(board,xFrac,yFrac){
  if(!active||!ready||!board?.animate)return false;
  if(board!==document.getElementById('mole-board')&&(!feverField||board!==document.getElementById('fever-hole-board')))return false;
+ const sNow=shakeNow();if(sNow-(board._lastShake||0)<150)return true;board._lastShake=sNow; /* V2113 C 사용자: 몰아칠 때 흔들기는 0.15초에 한 번 */
  cancelAnimationFrame(board._shakeRaf);
  // V1710 C 사용자: 타격 위치(xFrac·yFrac)가 있으면 그 구멍 칸만 흔듦(칸 그림 + 그 칸 두더지). 없으면(지진 등) 판 전체
  let target=board,region=null;
  if(Number.isFinite(xFrac)&&Number.isFinite(yFrac)){
-  const r=board.getBoundingClientRect(),px=r.left+xFrac*r.width,py=r.top+yFrac*r.height;
-  const cell=[...board.querySelectorAll('.checkerboard-cell')].find(c=>{const b=c.getBoundingClientRect();return px>=b.left&&px<=b.right&&py>=b.top&&py<=b.bottom});
+  /* V2113 C 사용자: 몰아칠 때 fps 저하 — 때릴 때마다 판·칸 10개 위치를 새로 재던 것(배치 재계산) → 칸 위치를 판 기준 비율로 기억(칸 수·화면 크기 바뀌면 다시) */
+  const cells=board.querySelectorAll('.checkerboard-cell');let fc=board._cellFrac;
+  if(!fc||fc.n!==cells.length||fc.gen!==shakeRectGen||!fc.list.every(x=>x[0].isConnected)){const r=board.getBoundingClientRect();fc=board._cellFrac={n:cells.length,gen:shakeRectGen,list:[...cells].map(c=>{const b=c.getBoundingClientRect();return [c,(b.left-r.left)/r.width,(b.right-r.left)/r.width,(b.top-r.top)/r.height,(b.bottom-r.top)/r.height]})};}
+  const hitCell=fc.list.find(([,l,rr,t,bb])=>xFrac>=l&&xFrac<=rr&&yFrac>=t&&yFrac<=bb),cell=hitCell&&hitCell[0];
   if(cell){target=cell.querySelector('.checkerboard-cell-art')||cell;region=Number(cell.dataset.boardTile??cell.dataset.region)}
  }
  // A hit can arrive after this frame's canvas draw. Queue the restart too.
@@ -264,9 +268,12 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
  const angle=Math.PI/6,eye=[0,1+10*Math.sin(angle),10*Math.cos(angle)];
  const goldenEyes=['Eye.L','Eye.R'].map(name=>model.json.nodes.findIndex(node=>node.name===name));
  gl.uniform3fv(loc.uEye,eye);
+ /* V2113 C 사용자: 몰아칠 때 fps 저하 — 매 화면 clientWidth 로 배치 계산을 강제하던 것 → 판 크기는 바뀔 때만(ResizeObserver) 기억 */
+ const elSize=new WeakMap(),sizeRO=root.ResizeObserver?new ResizeObserver(es=>es.forEach(e=>elSize.set(e.target,[e.target.clientWidth,e.target.clientHeight]))):null;
+ const cw=el=>{if(!el)return 0;let s=elSize.get(el);if(!s||!sizeRO){s=[el.clientWidth,el.clientHeight];elSize.set(el,s);sizeRO?.observe(el)}return s[0]},ch=el=>{cw(el);return elSize.get(el)[1]};
  const render=()=>{
   syncBoardShake();
-  const dpr=Math.min(devicePixelRatio||1,1.5),size=Math.max(1,Math.round(board.clientWidth*dpr));
+  const dpr=Math.min(devicePixelRatio||1,1.5),size=Math.max(1,Math.round(cw(board)*dpr));
   const horizontal=feverField&&root.matchMedia('(orientation:landscape)').matches;
   /* V1726 C 사용자: 맨 아래 줄 두더지의 소품(콜라병 등)이 판 아래로 내려가면 버튼판 뒤로 숨던 것 — 캔버스를 아래로도 같은 만큼 늘려 버튼판 앞에 그림 */
   const headroom=Math.round(size*.16),footroom=headroom,viewportHeight=size+headroom+footroom;
@@ -281,7 +288,7 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
   const viewProjection=R.multiply(projection,R.lookAt(eye,[0,1,0]));
   gl.uniformMatrix4fv(loc.uVP,false,viewProjection);
   gl.uniform2f(loc.uViewportY,size/viewportHeight,(footroom-headroom)/viewportHeight);
-  const boardAspect=board.clientWidth/Math.max(1,board.clientHeight);
+  const boardAspect=cw(board)/Math.max(1,ch(board));
   gl.activeTexture(gl.TEXTURE0+2);gl.bindTexture(gl.TEXTURE_2D,rimTexture);gl.uniform1f(loc.uRimWidth,size/gridSize);gl.uniform1f(loc.uRimHeight,494/418/gridSize*size*boardAspect);
   if(!active)return;
   const foregroundBombs=[];
@@ -297,7 +304,7 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
    const region=lower?lowerRegion:upperRegion;
    const shake=lower?lowerShake:upperShake;
    const [sx,sy]=region==null||m.regionId===region?shake:[0,0];
-   const boardWidth=Math.max(1,(lower?lowerBoard:board)?.clientWidth??board.clientWidth);
+   const boardWidth=Math.max(1,cw(lower?lowerBoard:board)||cw(board));
    const pixelScale=size/boardWidth;
    const offsetX=(x-.5)*2+sx/boardWidth*2;
    const offsetY=(.5-y-Math.cos(angle)*.2/span)*2-sy/boardWidth*2;
@@ -330,7 +337,7 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
     gl.uniform4fv(loc.uColor,color);gl.uniform1f(loc.uRoughness,d.roughness);gl.uniform1i(loc.uHasBase,d.hasBase);gl.uniform1i(loc.uHasNormal,d.hasNormal);gl.uniform1f(loc.uNormalScale,d.normalScale);
     d.double?gl.disable(gl.CULL_FACE):gl.enable(gl.CULL_FACE);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,d.base);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,d.normal);
     bind(d.positions,attr.aPosition,3);bind(m.kind==='mole'&&d.colorVariants&&!m.golden&&!isRed(m)&&!hasTint(m)?d.colorVariants.mohawk:isColored(m)&&d.animalHead?d.animalHead[m.golden?animalVariants.length:isRed(m)?animalVariants.length+1:hasTint(m)?animalVariants.length+2+m.tint:animalIndex(m.poseIndex)]:d.vertexColors,attr.aColor,d.colorSize);bind(d.normals,attr.aNormal,3);bind(d.uv,attr.aUV,2);bind(d.joints,attr.aJoints,4);bind(d.weights,attr.aWeights,4);
-    gl.uniform1f(loc.uOutline,outline?span/Math.max(1,board.clientWidth)*1.4:0);gl.uniform1i(loc.uOutlinePass,outline);
+    gl.uniform1f(loc.uOutline,outline?span/Math.max(1,cw(board))*1.4:0);gl.uniform1i(loc.uOutlinePass,outline);
     if(outline){gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT)}else gl.cullFace(gl.BACK);
     if(d.indices){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,d.indices);gl.drawElements(gl.TRIANGLES,d.indexCount,gl.UNSIGNED_INT,0)}else gl.drawArrays(gl.TRIANGLES,0,d.count);
    }

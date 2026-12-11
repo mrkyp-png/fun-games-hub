@@ -522,15 +522,39 @@
     return audioCtx;
   }
 
+  /* V2113 C 사용자: 피버·AI·타겟팅 몰아칠 때 fps 10 이하 — 효과 조각 동시 개수 제한 + 몰아칠 때(0.15초 안 연속 타격) 가볍게.
+     중요 연출(과녁·스킬 글자·황금·파워업)은 제한 없음. 넘치면 화면에 안 붙는 빈 조각을 돌려줌(부르는 쪽 style 설정 그대로 안전) */
+  const FX_CAP = 24, FX_KEEP = /hit-fx-(target|burstword|golden|powerup)/;
+  let fxLive = 0, burstUntil = 0, lastHitAt = 0;
+  function fxAllowed(cls) { return FX_KEEP.test(cls) || fxLive < FX_CAP; }
+  function fxTrack(d, life) {
+    fxLive++; let gone = false;
+    const done = () => { if (gone) return; gone = true; fxLive--; d.remove(); };
+    d.addEventListener('animationend', () => { if (!life) done(); }, { once: true });
+    setTimeout(done, life || 1200); // 애니메이션 미동작 환경 대비 안전 제거
+  }
+  function bursting() { return performance.now() < burstUntil; }
+  function noteHit() {
+    const now = performance.now();
+    if (now - lastHitAt < 150) burstUntil = now + 400;
+    lastHitAt = now;
+  }
+  /* 판 화면 위치 — 효과마다 새로 재면 브라우저가 배치를 다시 계산(때릴 때마다 멈칫) → 0.25초·화면 크기 바뀔 때까지 기억 */
+  let rectGen = 0; root.addEventListener('resize', () => { rectGen++; });
+  function boardRect(el) {
+    const c = el._fxRect, now = performance.now();
+    if (c && c.gen === rectGen && now - c.t < 250) return c.r;
+    const r = el.getBoundingClientRect(); el._fxRect = { r, t: now, gen: rectGen }; return r;
+  }
   function spawnAt(boardEl, cls, xFrac, yFrac, html) {
     const d = document.createElement('div');
     d.className = cls;
     d.style.left = (xFrac * 100) + '%';
     d.style.top = (yFrac * 100) + '%';
+    if (!fxAllowed(cls)) return d;
     if (html) d.innerHTML = html;
     boardEl.appendChild(d);
-    d.addEventListener('animationend', () => d.remove(), { once: true });
-    setTimeout(() => d.remove(), 1200); // 애니메이션 미동작 환경 대비 안전 제거
+    fxTrack(d, 0);
     return d;
   }
 
@@ -764,10 +788,11 @@
   }
 
   function moleHit(boardEl, xFrac, yFrac, noWord) {
+    noteHit();
     shake(boardEl, xFrac, yFrac);
     if (!noWord) spawnAt(boardEl, 'hit-fx-burst', xFrac, yFrac, '<span>' + window.FGH.I18N.t('mole.fx.bam') + '</span>'); // 처치 땐 scorePop 의 PANG! 이 대신
     starBurst(boardEl, xFrac, yFrac);
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0, n = bursting() ? 2 : 5; i < n; i++) { /* V2113 C: 몰아칠 때 먼지 5 → 2 */
       const p = spawnAt(boardEl, 'hit-fx-dust', xFrac, yFrac);
       p.style.setProperty('--dx', (Math.round((Math.random() - 0.5) * 60)) + 'px');
     }
@@ -875,14 +900,15 @@
   }
   // V1717 C: 두더지 3D 그림(캔버스)보다 위층 — 화면 고정 위치로 게임판 좌표에 띄움
   function spawnTop(boardEl, cls, xFrac, yFrac, html, life) {
-    const r = boardEl.getBoundingClientRect(), d = document.createElement('div');
+    const d = document.createElement('div');
     d.className = cls + ' fx-top';
+    if (!fxAllowed(cls) || (cls === 'hit-fx-fun' && bursting() && fxLive > 6)) return d; /* 몰아칠 때 글자 효과 줄임 */
+    const r = boardRect(boardEl);
     d.style.left = (r.left + xFrac * r.width) + 'px';
     d.style.top = (r.top + yFrac * r.height) + 'px';
     if (html) d.innerHTML = html;
     document.body.appendChild(d);
-    d.addEventListener('animationend', () => { if (!life) d.remove(); }, { once: true });
-    setTimeout(() => d.remove(), life || 1200);
+    fxTrack(d, life);
     return d;
   }
 

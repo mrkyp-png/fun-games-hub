@@ -20,7 +20,7 @@
 <style id="loading-first-paint">
   /* Keep the initial canvas black before external styles and artwork arrive. */
   html { background:#000; }
-  body:has(#splash) { background:#000!important; }
+  body.has-splash { background:#000!important; }
   #splash { position:fixed; inset:0; z-index:9999; background:#000; }
   #splash:not(.is-art) { background:#000!important; }
 </style>
@@ -55,8 +55,8 @@
 <script>/* V1820 C 사용자: 모양(css) 파일이 받아지지 않으면(빠지면 몇 달 전 버튼이 보임) 바로 한 번 더 받음 */document.addEventListener("error",function(e){var l=e.target;if(l&&l.tagName==="IMG"){var s=l.currentSrc||l.src;if(!s||l.dataset.retry||/^(data|blob):/.test(s))return;l.dataset.retry="1";setTimeout(function(){l.src=s+(s.indexOf("?")<0?"?":"&")+"r="+Date.now();},500);return;}if(!l||l.tagName!=="LINK"||l.rel!=="stylesheet"||l.dataset.retry)return;var n=l.cloneNode();n.dataset.retry="1";n.href=l.href+(l.href.indexOf("?")<0?"?":"&")+"r="+Date.now();l.parentNode.insertBefore(n,l.nextSibling);},true);/* V1822 C 사용자: 깨진 그림(IMG)도 0.5초 뒤 한 번 더 받음 */</script>
 <link rel="stylesheet" href="../cosmic-theme.css">
 <link rel="stylesheet" href="../common/settings.css">
-<link rel="stylesheet" href="style.css?v=2095-C">
-<link rel="stylesheet" href="clay-round1-local.css?v=2008-G">
+<link rel="stylesheet" href="style.css?v=2113-C">
+<link rel="stylesheet" href="clay-round1-local.css?v=2113-C">
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=1910-G">
 <link rel="stylesheet" href="neon-snake.css?v=2062-C">
@@ -351,14 +351,14 @@
 @keyframes sp-drift { from { transform:translateX(-1.8%); } to { transform:translateX(1.8%); } }
 @keyframes sp-bob { from { transform:translateY(-3%); } to { transform:translateY(3%); } }
 @keyframes sp-puff { from { transform:scale(1); } to { transform:scale(1.02); } }
-body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash) #game-screen canvas.h3-canvas { visibility:visible!important; } /* 첫 화면이 남아 있는 동안 광장 위 상자·버튼·동전 표시는 전부 숨김(3D 그림만) */
+body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #game-screen canvas.h3-canvas { visibility:visible!important; } /* 첫 화면이 남아 있는 동안 광장 위 상자·버튼·동전 표시는 전부 숨김(3D 그림만) */
 
 /* Extend only the original rope strips above the unchanged sign. */
 </style>
 <link rel="stylesheet" href="workshop-enhance.css?v=1910-G">
-<link rel="stylesheet" href="home3d.css?v=2075-C">
+<link rel="stylesheet" href="home3d.css?v=2113-C">
 </head>
-<body>
+<body class="has-splash">
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
 <div id="splash" role="img" aria-label="두더지팡!"><div class="sp-stage" aria-hidden="true"><img class="sp-bg" src="assets/loading-mole-v2105/bg.webp" alt=""><div class="sp-sea sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/sea-sheet.webp" alt="" decoding="async"></div></div><div class="sp-cloud"><div class="sp-bob"><canvas width="780" height="372"></canvas></div></div><div class="sp-mole sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/mole-idle-sheet3.webp" alt="" decoding="async"></div></div></div><script src="js/splash-stage.js?v=2107-C"></script><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
 <script>
@@ -879,7 +879,7 @@ body:has(#splash) #game-screen { visibility:hidden!important; } body:has(#splash
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2112 C</div>
+        <div id="build-tag" aria-hidden="true">V 2113 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1155,12 +1155,12 @@ try {
 <script src="js/rhythm-dance-beats.js?v=1910-G"></script>
 <script src="js/rhythm-type-mole.js?v=2100-C"></script>
 <script src="js/rhythm-b-dancers.js?v=2112-C"></script>
-<script src="js/clay-round1-local.js?v=2112-C"></script>
+<script src="js/clay-round1-local.js?v=2113-C"></script>
 <script src="js/pop-elements.js?v=1979-G"></script>
 <script src="js/hole-layer.js?v=1936-G"></script>
-<script src="js/hit-fx.js?v=2112-C"></script>
+<script src="js/hit-fx.js?v=2113-C"></script>
 <script src="js/game-hammer-models.js?v=1910-G"></script>
-<script src="js/lane-hammer.js?v=1910-G"></script>
+<script src="js/lane-hammer.js?v=2113-C"></script>
 <script src="js/lane-cannon.js?v=1910-G"></script>
 <script src="js/game-cannon-model-v1509.js?v=1533-C"></script>
 <script src="js/lane-boxing.js"></script>
@@ -1202,7 +1202,7 @@ try {
 <script src="js/pang-cannon-controls.js?v=1910-G"></script>
 <script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=1975-G"></script>
 <script src="js/pang-cannon.js?v=2011-G"></script>
-<script src="js/game.js?v=2062-C"></script>
+<script src="js/game.js?v=2113-C"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=1910-G"></script>
 <script>
@@ -1389,7 +1389,7 @@ try {
         // then reveal home from the center. The history intro is no longer loaded.
         s.classList.add('is-closing');
         revealHomeScatter();
-        setTimeout(function () { s.remove(); }, 1040);
+        setTimeout(function () { s.remove(); document.body.classList.remove('has-splash'); /* V2113 C: 로딩 화면 이름표(옛 :has 대신) 떼기 */ }, 1040);
       }, 150); });
     }
     startButton.addEventListener('pointerdown', go);
@@ -1411,7 +1411,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2112-C';
+            var latest = 'v=2113-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1438,7 +1438,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2112-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2113-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
@@ -1551,6 +1551,20 @@ try {
   })();
 </script>
 <script src="js/install-guide.js?v=2062-C"></script>
+<script>
+  /* V2113 C 사용자: 두더지 몰아칠 때 fps 저하 — CSS :has() 22개가 때릴 때마다 게임 화면 전체를 다시 확인하던 것.
+     창이 열리고 닫힐 때만 #game-screen 에 보이지 않는 이름표(gs-open-창id, gs-nav-inventory)를 붙였다 뗌. 화면 모습은 그대로 */
+  (function () {
+    var gs = document.getElementById('game-screen'); if (!gs) return;
+    ['gameover-overlay', 'round-intro-overlay', 'fever-result-overlay', 'settings-screen', 'inventory-screen', 'score-screen', 'daily-screen', 'quest-screen', 'shop-screen', 'rhythm-screen'].forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      function upd() { gs.classList.toggle('gs-open-' + id, !el.hidden); }
+      upd(); new MutationObserver(upd).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    });
+    var bar = document.getElementById('lane-button-bar');
+    if (bar) { var nav = function () { gs.classList.toggle('gs-nav-inventory', bar.getAttribute('data-nav') === 'inventory'); }; nav(); new MutationObserver(nav).observe(bar, { attributes: true, attributeFilter: ['data-nav'] }); }
+  })();
+</script>
 </body>
 </html>
 

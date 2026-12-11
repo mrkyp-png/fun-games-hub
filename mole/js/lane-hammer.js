@@ -121,9 +121,9 @@
         deg = lerp(READY_DEG, HIT_DEG, k);
         if (!fired && t >= chopSec) {
           fired = true;
-          img.classList.remove('lane-hammer-img--hit');
-          void img.offsetWidth;
-          img.classList.add('lane-hammer-img--hit');
+          /* V2113 C 사용자: 몰아칠 때 fps 저하 — offsetWidth 강제 배치 계산으로 다시 재생하던 것 → 같은 찌그러짐(style.css lane-hammer-squash)을 바로 재생 */
+          if (img.animate) { if (img._squash) img._squash.cancel(); img._squash = img.animate([{ transform: 'scale(1, 1)' }, { transform: 'scale(1.12, 0.9)', offset: 0.35 }, { transform: 'scale(1, 1)' }], { duration: 160, easing: 'ease-out' }); }
+          else { img.classList.remove('lane-hammer-img--hit'); void img.offsetWidth; img.classList.add('lane-hammer-img--hit'); }
           if (impactCb) { const cb = impactCb; impactCb = null; cb(); }
           phase = 'rise'; t = 0; fromDeg = deg;
         }
