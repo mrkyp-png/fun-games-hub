@@ -9632,6 +9632,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 .rm-shape-transition > i { position:absolute; display:block; will-change:transform; }
 /* V1623 C: FPS 표시 위치(왼쪽 위 고정) — V1621 C 에서 roundmap-window.css 와 함께 지워졌던 것 되살림 */
 #fps-meter { position:fixed; left:4px; top:calc(env(safe-area-inset-top,0px) + 4px); z-index:2147483600; padding:2px 6px; border-radius:6px; background:rgba(0,0,0,.7); color:#7f7; font:700 12px/1.2 monospace; pointer-events:none; max-width:92vw; word-break:break-all; white-space:pre-line; } /* V1335 C 기록은 FPS 밑 줄 */
+#fps-meter:empty { display:none; } /* V2132 C 사용자: 로딩 중 숫자 채우기 전 빈 상자가 왼쪽 위 검은 막대(선)로 보임 → 비어 있으면 숨김 */
 
 /* V1637 C 사용자: 설정 창 = 지금 게임 톤(파스텔 3D) — 나무판 없앰, 이름판 크림+분홍, 버튼·스위치 파스텔 하늘색, 카드 크림+금색 테두리 */
 #settings-screen .st2-wood { display:none; }
