@@ -314,7 +314,7 @@
   }
   function hasCharacter(lane){if(!state||state.ended||state.loading||time()<0||(state.playAt&&context.currentTime<state.playAt))return false;if(state.activeVisualsByLane[lane]>0)return true;const t=time(),notes=state.notesByLane[lane],good=rules.diffs[state.diff].judge.lateMs/1000;let i=state.laserCursors[lane];while(i<notes.length){const n=notes[i];if(n.state!=='pending'||t>n.targetTime+good){i++;continue;}state.laserCursors[lane]=i;return t>=n.spawnTime;}state.laserCursors[lane]=i;return false;}
   function press(lane,lag){
-   if(!state||state.ended||state.paused||time()<0||(state.playAt&&context.currentTime<state.playAt))return;
+   if(!state||state.ended||state.loading||state.paused||time()<0||(state.playAt&&context.currentTime<state.playAt))return; /* V2143 C: 곡 준비 중(칸별 음표 없음) 누르면 오류 → 무시 */
    const t=time()-(lag||0),notes=state.notesByLane[lane],good=rules.diffs[state.diff].judge.lateMs/1000;let cursor=state.pressCursors[lane]; // V1365 C: 실제 누른 시각(프레임 밀림 제외)
    while(cursor<notes.length&&(notes[cursor].state!=='pending'||t>notes[cursor].targetTime+good))cursor++;
    state.pressCursors[lane]=cursor;

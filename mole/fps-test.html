@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fps 시험</title>
+<!-- V2143 C 사용자: 태블릿 fps 원인 가르기 — 게임과 분리된 아주 가벼운 시험 페이지(숫자만 / 도형 하나 3D / 글자 하나 움직임) -->
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #7f7; font: 16px/1.5 monospace; overflow: hidden; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: none; }
+  #info { position: fixed; left: 12px; top: 12px; right: 12px; z-index: 2; background: #000c; padding: 10px; border: 1px solid #7f7; border-radius: 8px; white-space: pre-wrap; }
+  #bar { position: fixed; left: 12px; bottom: 16px; z-index: 2; display: flex; gap: 10px; }
+  button { font: bold 16px sans-serif; padding: 12px 14px; border-radius: 8px; border: 1px solid #7f7; background: #000; color: #7f7; }
+  #mover { position: fixed; top: 50%; left: 0; font: bold 40px sans-serif; color: #fc6; display: none; animation: go 2s linear infinite alternate; }
+  @keyframes go { to { transform: translateX(70vw); } }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="mover">PANG!</div>
+<pre id="info">재는 중…</pre>
+<div id="bar"><button id="b3d">3D 도형 꺼짐</button><button id="bcss">글자 움직임 꺼짐</button></div>
+<script>
+  var gl3d = false, css = false, n = 0, info = document.getElementById('info'), cv = document.getElementById('gl'), mover = document.getElementById('mover');
+  var g = cv.getContext('webgl'), dev = '3D 안 됨', prog = null, ang = 0;
+  if (g) {
+    var ext = g.getExtension('WEBGL_debug_renderer_info');
+    dev = ext ? g.getParameter(ext.UNMASKED_RENDERER_WEBGL) : g.getParameter(g.RENDERER);
+    var sh = function (t, s) { var o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); return o; };
+    prog = g.createProgram();
+    g.attachShader(prog, sh(g.VERTEX_SHADER, 'attribute vec2 p;uniform float a;void main(){float c=cos(a),s=sin(a);gl_Position=vec4(c*p.x-s*p.y,s*p.x+c*p.y,0.,1.);}'));
+    g.attachShader(prog, sh(g.FRAGMENT_SHADER, 'precision mediump float;void main(){gl_FragColor=vec4(.3,.8,1.,1.);}'));
+    g.linkProgram(prog); g.useProgram(prog);
+    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer());
+    g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, .6, -.5, -.4, .5, -.4]), g.STATIC_DRAW);
+    var loc = g.getAttribLocation(prog, 'p'); g.enableVertexAttribArray(loc); g.vertexAttribPointer(loc, 2, g.FLOAT, false, 0, 0);
+  }
+  function size() { cv.width = Math.round(innerWidth * devicePixelRatio); cv.height = Math.round(innerHeight * devicePixelRatio); }
+  function frame() {
+    n++;
+    if (gl3d && g) { g.viewport(0, 0, cv.width, cv.height); g.clearColor(.07, .07, .1, 1); g.clear(g.COLOR_BUFFER_BIT); ang += .03; g.uniform1f(g.getUniformLocation(prog, 'a'), ang); g.drawArrays(g.TRIANGLES, 0, 3); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  setInterval(function () {
+    info.textContent = '그리기 ' + n + '회/초\n3D 도형 ' + (gl3d ? '켜짐' : '꺼짐') + ' / 글자 움직임 ' + (css ? '켜짐' : '꺼짐') + '\n화면 ' + innerWidth + 'x' + innerHeight + ' 선명도 ' + devicePixelRatio + '\n3D 장치: ' + dev;
+    n = 0;
+  }, 1000);
+  document.getElementById('b3d').onclick = function () { gl3d = !gl3d; this.textContent = '3D 도형 ' + (gl3d ? '켜짐' : '꺼짐'); cv.style.display = gl3d ? 'block' : 'none'; if (gl3d) size(); };
+  document.getElementById('bcss').onclick = function () { css = !css; this.textContent = '글자 움직임 ' + (css ? '켜짐' : '꺼짐'); mover.style.display = css ? 'block' : 'none'; };
+  addEventListener('resize', function () { if (gl3d) size(); });
+</script>
+</body>
+</html>
