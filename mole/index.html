@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script>/* V2127 C 사용자: 태블릿(넓은 화면)에서도 폰과 같은 화면 — 페이지 로딩을 멈추고 가운데에 폰 비율(390:845) 틀로 같은 페이지를 띄움. 틀 안은 vw·vh·창 크기가 폰과 같아 배치·글자가 그대로 */
-(function(){var w=innerWidth,h=innerHeight;if(window.top!==window||Math.min(w,h)<600||w/h<0.6||!(window.matchMedia&&matchMedia('(pointer: coarse)').matches))return;
+(function(){var w=innerWidth,h=innerHeight;/* V2129 C: 카톡 등 메신저 안 브라우저면 틀 만들지 않음 — 아래 '기본 브라우저로 다시 열기'가 먼저 돌아야 함(틀 안에서 카톡 넘기기가 막혀 빈 화면이던 원인) */if(/KAKAOTALK|\bLine\/|Instagram|FBAN|FBAV|BAND\/|everytimeApp|DaumApps|KAKAOSTORY/i.test(navigator.userAgent))return;if(window.top!==window||Math.min(w,h)<600||w/h<0.6||!(window.matchMedia&&matchMedia('(pointer: coarse)').matches))return;
 window.stop();var d=document,r=d.documentElement,b=d.createElement('body'),f=d.createElement('iframe'),s=d.createElement('style'),m=d.createElement('meta');
 m.name='viewport';m.content='width=device-width, initial-scale=1, viewport-fit=cover';d.head.appendChild(m);
 s.textContent='html,body{margin:0;height:100%;overflow:hidden;background:#0a1230}iframe{position:absolute;top:0;left:50%;transform:translateX(-50%);height:100%;width:min(100vw,calc(100vh * 390 / 845));border:0;display:block}';d.head.appendChild(s);
@@ -885,7 +885,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2128 C</div>
+        <div id="build-tag" aria-hidden="true">V 2129 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1424,7 +1424,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2128-C';
+            var latest = 'v=2129-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1451,7 +1451,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2128-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2129-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
