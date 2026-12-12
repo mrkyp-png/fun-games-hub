@@ -16,9 +16,10 @@
 <meta name="twitter:title" content="MOLE PANG">
 <meta name="twitter:description" content="귀여운 동물들과 함께 즐기는 MOLE PANG 리듬 액션 게임입니다.">
 <meta name="twitter:image" content="https://mrkyp-png.github.io/fun-games-hub/mole/assets/share/loading-stage-v1579-2efcd9f68423.jpg">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<script>/* V2133 C 사용자: 태블릿에서 아이콘·상황판 크기가 폰과 다르고 fps 낮음 — 앱은 폰 폭(390) 기준이라, 태블릿(짧은 쪽 600 이상 터치 화면)만 화면 폭을 390 으로 알려 폰과 같은 배치를 화면에 맞게 키움(그릴 점 수도 폰 수준). 폰은 그대로 */
-(function(){var m=document.querySelector('meta[name="viewport"]');if(m&&Math.min(screen.width,screen.height)>=600&&window.matchMedia&&matchMedia('(pointer: coarse)').matches)m.setAttribute('content','width=390, user-scalable=no, viewport-fit=cover');})();</script>
+<script>/* V2133 C 사용자: 태블릿에서 아이콘·상황판 크기가 폰과 다르고 fps 낮음 — 앱은 폰 폭(390) 기준이라, 태블릿(짧은 쪽 600 이상 터치 화면)만 화면 폭을 390 으로 알려 폰과 같은 배치를 화면에 맞게 키움(그릴 점 수도 폰 수준). 폰은 그대로
+   V2134 C: 실제 태블릿은 열린 뒤 바꾼 화면 폭 설정을 무시함 → 처음부터 기기에 맞는 설정 하나만 적음 */
+(function(){var tab=false;try{tab=Math.min(screen.width,screen.height)>=600&&(navigator.maxTouchPoints>0||(window.matchMedia&&matchMedia('(pointer: coarse)').matches));}catch(e){}
+document.write('<meta name="viewport" content="'+(tab?'width=390, user-scalable=no, viewport-fit=cover':'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover')+'">');})();</script>
 <style id="loading-first-paint">
   /* Keep the initial canvas black before external styles and artwork arrive. */
   html { background:#000; }
@@ -881,7 +882,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2133 C</div>
+        <div id="build-tag" aria-hidden="true">V 2134 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1420,7 +1421,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2133-C';
+            var latest = 'v=2134-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1447,7 +1448,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2133-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2134-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
