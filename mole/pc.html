@@ -38,7 +38,8 @@
   function fitPhone() {
     // V2136 C 사용자: 터치 태블릿(데스크톱 모드)은 틀을 화면 높이에 맞게 키움 — 노트북은 예전처럼 줄이기만
     const touchTablet = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
-    const scale = Math.min(touchTablet ? Infinity : 1, window.innerWidth / 390, window.innerHeight / 844);
+    // V2141 C 점검: 게임 안 [틀 확대 끄기] 버튼(?diag=1)이 window.__dgScale1 을 켜면 키우지 않음
+    const scale = Math.min(touchTablet && !window.__dgScale1 ? Infinity : 1, window.innerWidth / 390, window.innerHeight / 844);
     preview.style.width = (390 * scale) + 'px';
     preview.style.height = (844 * scale) + 'px';
     frame.style.transform = 'scale(' + scale + ')';
