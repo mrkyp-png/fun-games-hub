@@ -239,6 +239,8 @@ void main(){
   vec3 stoneColor=mix(vec3(.014,.03,.09),vec3(.07,.24,.46),smoothstep(.035,.48,tone));
   color=stoneColor*l+stoneColor*(.09+.16*breath);
   color+=vein*vec3(.035,.48,1.)*(.34+.33*wave+.13*breath);
+  /* V2117 C 사용자: 손목 띠 은색 */
+  float strap=smoothstep(.12,.25,clay.g-clay.b)*smoothstep(.55,.75,clay.g/max(clay.r,.001));color=mix(color,vec3(.5,.53,.58)*(l+.15),strap);
   /* V2030 C: 무적 중 돌주먹 황금빛(두더지팡 무적 글러브 황금색과 같은 연출) */
   if(golden>0.){vec3 gold=mix(vec3(.30,.18,.02),vec3(1.,.80,.22),smoothstep(.035,.48,tone))*l+vec3(.18,.12,.02)*breath;gold+=vein*vec3(1.,.86,.35)*(.45+.35*wave);color=mix(color,gold,golden);}
  }

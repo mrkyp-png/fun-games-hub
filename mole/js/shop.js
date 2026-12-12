@@ -84,7 +84,7 @@
     { id: 'hammer', name: '뿅망치', nameEn: 'Mallet', thumb: 'assets/inventory/ui-v1379/approved-mallet-redend-v1405.webp', price: null, coinPrice: null },
     { id: 'cannon', name: '팡팡 캐논', nameEn: 'Pang Pang Cannon', thumb: 'assets/weapons/cannon-a1-nol-v1392.png', price: 10000, coinPrice: 100000 },
     { id: 'goldhammer', name: '골드 묠니르', nameEn: 'Gold Mjolnir', thumb: 'assets/weapons/goldpaw-v1382.webp', price: 50000, coinPrice: 500000 },
-    { id: 'alipunch', name: '돌주먹', nameEn: 'Stone Fist', thumb: 'assets/weapons/kingpunch-stone-idle.webp', price: 100000, coinPrice: 1000000 }
+    { id: 'alipunch', name: '돌주먹', nameEn: 'Stone Fist', thumb: 'assets/weapons/kingpunch-ingame-idle-v2117.webp', price: 100000, coinPrice: 1000000 }
   ];
 
   function create(opts) {
@@ -860,7 +860,7 @@
       var rewardImages = {
         cannon: 'assets/weapon-stills-v1509/cannon-hero.png',
         goldhammer: 'assets/weapon-stills-v1509/goldhammer-15.png',
-        alipunch: 'assets/weapons/kingpunch-stone-pair.webp'
+        alipunch: 'assets/weapons/kingpunch-ingame-pair-v2117.webp'
       };
       var bulkRounds = ['cannon', 'goldhammer', 'alipunch'].map(function (weaponId, index) {
         var round = index + 1;
