@@ -1650,6 +1650,8 @@
         selective('game-enhance-glove-' + (index + 1), '6 -3 -3 0 -.06', redTint);
         selective('game-enhance-lightning-' + (index + 1), '-2 -2 4 0 -.06', blueTint);
         if (index === 0) selective('game-enhance-glove-gold', '6 -3 -3 0 -.06', '.2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 .2126 .7152 .0722 0 0 0 0 0 1 0', true);
+        // V2126 C 사용자: 남색 3D 돌주먹은 위 필터(빨간·검은 부분만 금색)로 안 바뀜 → 무적(커질 때)엔 주먹 전체를 밝기 따라 노란 금색으로
+        if (index === 0) { const g3 = document.createElementNS(ns, 'filter'); g3.id = 'game-enhance-glove-gold-3d'; g3.setAttribute('color-interpolation-filters', 'sRGB'); g3.innerHTML = '<feColorMatrix type="matrix" values=".47 1.57 .16 0 .15 .47 1.57 .16 0 .15 .47 1.57 .16 0 .15 0 0 0 1 0"/><feComponentTransfer><feFuncR type="table" tableValues=".16 .70 .95 1 1"/><feFuncG type="table" tableValues=".07 .43 .72 .91 .98"/><feFuncB type="table" tableValues=".01 .05 .18 .50 .85"/></feComponentTransfer>'; defs.appendChild(g3); }
       });
       document.body.appendChild(svg);
     }

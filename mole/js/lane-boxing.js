@@ -17,7 +17,7 @@
   const GONE_FADE_SEC = 0.12;
   const GONE_HOLD_SEC = 0.16;
   const BACK_FADE_SEC = 0.16;
-  const IDLE_ROLL = 32;
+  const IDLE_ROLL = 45; // V2126 C 사용자: 대기 = 세운 주먹에서 오른쪽은 반시계 45도, 왼쪽은 그 거울상
   const IDLE_SCALE = 1.04;
   const IDLE_SHIFT_Y = -4;
 
@@ -101,7 +101,7 @@
       img.classList.toggle('lane-boxing-idle-art', idle);
       if (idle) {
         const sign = side === 'R' ? -1 : 1;
-        img.style.transform = `translateY(${IDLE_SHIFT_Y}%) rotate(${sign * IDLE_ROLL}deg) scale(${-sign * IDLE_SCALE}, ${IDLE_SCALE})`;
+        img.style.transform = `translateY(${IDLE_SHIFT_Y}%) rotate(${sign * IDLE_ROLL}deg) scale(${sign * IDLE_SCALE}, ${IDLE_SCALE})`; // V2126 C 사용자: 왼쪽은 그 주먹 그림 그대로, 오른쪽은 거울상(엄지가 왼쪽)
       } else img.style.transform = imgTransform(side, override?.deg ?? rotTable[s], src);
       model3D?.update({ phase: s }); // V1808 C 사용자: 대기도 3D(V1795 G 의 대기 그림 표시 제거)
     }
