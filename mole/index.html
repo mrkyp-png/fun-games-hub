@@ -27,6 +27,8 @@ if(/[?&]diag=1/.test(location.search))(function(){var raf=window.requestAnimatio
 /* V2140 C 사용자: 원인 찾기 — 브라우저가 0.05초 넘게 붙잡은 장면을 나눠 잼: 게임 코드 / 화면 맞추기(스타일·배치) / 나머지(그리기 준비). 이런 장면이 0인데 fps 낮으면 = 브라우저 그래픽 단계(칠하기·합치기) */
 var lf={n:0,dur:0,scr:0,lay:0,rend:0};try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){lf.n++;lf.dur+=e.duration;var s=0;(e.scripts||[]).forEach(function(x){s+=x.duration;});lf.scr+=s;var end=e.startTime+e.duration;if(e.styleAndLayoutStart)lf.lay+=end-e.styleAndLayoutStart;if(e.renderStart&&e.styleAndLayoutStart)lf.rend+=e.styleAndLayoutStart-e.renderStart;});}).observe({type:'long-animation-frame',buffered:false});}catch(e){lf.n=-1;}window.__dgLf=lf;
 addEventListener('load',function(){var m=document.querySelector('meta[name="viewport"]'),mq=function(q){try{return matchMedia(q).matches}catch(e){return '?'}},d=document.createElement('pre');d.style.cssText='position:fixed;left:2%;right:2%;top:46px;z-index:2147483647;pointer-events:none;background:#000c;color:#7f7;font:11px/1.35 monospace;padding:6px;white-space:pre-wrap;word-break:break-all;border:1px solid #7f7;border-radius:6px';document.body.appendChild(d);var head=['기기 '+screen.width+'x'+screen.height+' 앱 '+innerWidth+'x'+innerHeight+' 선명도 '+devicePixelRatio,'터치 '+navigator.maxTouchPoints+' 손가락 '+mq('(pointer: coarse)')+' 태블릿 '+window.__vpTab+' 틀 안 '+(window.top!==window),'화면폭 '+(m?m.content:'없음'),((document.getElementById('build-tag')||{}).textContent||'')+' '+navigator.userAgent.replace(/^Mozilla\/5\.0 /,'')];
+/* V2142 C 사용자: 3D를 그리는 장치 이름 — 그래픽 장치(예: Adreno)인지, CPU가 대신 그리는지(예: SwiftShader) */
+try{var tc=document.createElement('canvas'),tg=tc.getContext('webgl2')||tc.getContext('webgl'),gi=tg&&tg.getExtension('WEBGL_debug_renderer_info');head.push('3D 장치: '+(tg?(gi?tg.getParameter(gi.UNMASKED_RENDERER_WEBGL):tg.getParameter(tg.RENDERER)):'3D 안 됨'));if(tg&&tg.getExtension('WEBGL_lose_context'))tg.getExtension('WEBGL_lose_context').loseContext();}catch(e){head.push('3D 장치: 확인 실패');}
 /* V2138 C 사용자: 판 끄기 버튼 3개 — 누를 때마다 그 판만 숨김/보임(범인 찾기용) */
 var offs={},PL=[['레이저','.rb-laser-canvas'],['두더지 춤','.rb-dancers'],['광장 판','#home3d canvas.h3-canvas']],apply=function(){PL.forEach(function(q){[].forEach.call(document.querySelectorAll(q[1]),function(c){if(offs[q[0]]){c.style.setProperty('visibility','hidden','important');c.__dgOff=1;}else if(c.__dgOff){c.style.removeProperty('visibility');c.__dgOff=0;}});});};setInterval(apply,500);var bar=document.createElement('div');bar.style.cssText='position:fixed;right:2%;top:8px;z-index:2147483647;display:flex;gap:6px';PL.forEach(function(p){var b=document.createElement('button');b.type='button';b.style.cssText='font:bold 12px sans-serif;padding:6px 8px;border-radius:6px;border:1px solid #7f7;background:#000c;color:#7f7';var paint=function(){b.textContent=p[0]+(offs[p[0]]?' 꺼짐':' 켜짐');b.style.color=offs[p[0]]?'#f77':'#7f7';};paint();b.addEventListener('click',function(e){e.stopPropagation();offs[p[0]]=!offs[p[0]];paint();apply();});['pointerdown','touchstart','mousedown'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});bar.appendChild(b);});document.body.appendChild(bar);
 /* V2141 C 사용자: 마지막 가르기 — [빛 효과] 화면 전체 빛 테두리·그림자·흐림 끄기, [틀 확대] 틀 키우기 끄기(틀 안일 때만) */
@@ -898,7 +900,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2141 C</div>
+        <div id="build-tag" aria-hidden="true">V 2142 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1437,7 +1439,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2141-C';
+            var latest = 'v=2142-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1464,7 +1466,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2141-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2142-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
