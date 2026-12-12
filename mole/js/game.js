@@ -1510,6 +1510,8 @@
     Promise.resolve(reveal).finally(() => {
       clearTimeout(timer);
       loading?.remove();
+      // V2131 C 사용자: 리듬팡 진입 음악은 로딩이 끝나 두더지가 나올 때부터
+      if (!el.hidden) setRhythmEntryBgm(true);
     }).catch((error) => console.warn('Rhythm Pang entry assets unavailable', error));
   }
   function showStartScreen(opts) {

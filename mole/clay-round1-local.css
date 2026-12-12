@@ -52,6 +52,15 @@
   --clay-panel-start:calc(var(--clay-rail-free) - var(--clay-rail-gap) - 2 * var(--clay-rail-depth));
   --cell-radius:6px; --cell-line:1px; --cell-bezel:2px; --cell-stroke:#565960;
 }
+/* V2131 C 사용자: 태블릿에서 위 상황판이 작게(두께 16px) 나옴 — 넓은 화면은 게임판이 세로에 맞춰 커져 남는 공간을 다 쓰고, 남은 것도 아래 여백이 가져감
+   → 폭 600 이상 세로 화면만: 게임판을 45px 몫만큼 줄이고 아래 여백·간격을 12px 까지로 → 상황판 두께 폰과 같은 44px. 폰(600 미만)·네온 스네이크는 그대로 */
+@media(min-width:600px) and (orientation:portrait) {
+  #game-screen.clay-round-one:not(.is-start) {
+    --clay-pad-size:calc(min(var(--clay-cross-length) - 4px,(var(--clay-main-length) - 55px) / 2) * .95);
+    --clay-field-end-gap:min(var(--clay-cross-margin),max(2px,calc(var(--clay-main-spare) - 40px)),12px);
+    --clay-rail-gap:max(4px,min(var(--clay-cross-margin),calc(var(--clay-rail-free) - 36px),12px));
+  }
+}
 @media(orientation:landscape) {
   #game-screen.clay-round-one:not(.is-start),.neon-snake.ns-board-layout {
     --clay-cross-length:100dvh; --clay-main-length:100dvw;
