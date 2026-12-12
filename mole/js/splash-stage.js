@@ -8,6 +8,19 @@
   var D = 'assets/loading-mole-v2105/';
   /* V2107 C 사용자: 로딩 중 끊김 — 바다·두더지는 index.html CSS(한 장 그림을 화면 장치가 넘김), 여기서는 구름 글자를 한 번만 그림. 둥실·흐름도 CSS */
   var cloud = stage.querySelector('.sp-cloud canvas'), cc = cloud.getContext('2d');
+  /* V2122 C 사용자: 로딩 두더지 살짝 좌우 흔들림 — 칸 크기가 화면 점의 소수(예 689.9점)라 칸마다 반올림이 달라 1점씩 튐 → 칸 크기를 화면 점 정수로 맞춤(한 번, 화면 크기 바뀔 때만) */
+  var spMole = stage.querySelector('.sp-mole');
+  function snapMole() {
+    if (!spMole) return;
+    var dpr = window.devicePixelRatio || 1;
+    spMole.style.width = ''; spMole.style.height = '';
+    var r = spMole.getBoundingClientRect();
+    if (!r.width) return;
+    spMole.style.width = Math.round(r.width * dpr) / dpr + 'px';
+    spMole.style.height = Math.round(r.height * dpr) / dpr + 'px';
+  }
+  snapMole();
+  window.addEventListener('resize', snapMole);
 
   function lang() {
     var v = null;
