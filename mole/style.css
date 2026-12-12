@@ -10233,6 +10233,21 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 #shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-bump-word { top:var(--shop-king-fx-y,50%); line-height:1; }
 /* 좌우 글러브 그림을 바꾸고 칸의 기울기와 타격 동작은 유지한다. */
 #shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .king-glove > img { transform:scaleX(-1)!important; }
+/* V2120 C 사용자: 상점 돌주먹 = 보관함 보유 칸과 같은 대각선 배치(왼쪽 위·오른쪽 아래) + 쨉쨉 크로스, 2.8초 반복 */
+#shop-screen .shop-weapon-motion[data-shop-motion="alipunch"],#shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-thumb--pair { height:115px; }
+#shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-thumb--pair { display:block; }
+#shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-thumb--pair > .king-glove { position:absolute; margin:0; width:78%; height:auto; max-width:none!important; aspect-ratio:52 / 88; left:28.6%; top:31%; translate:-50% -50%; rotate:30deg; transform-origin:50% 50%; animation:shop-kp-jab 2.8s ease-out infinite; }
+#shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-thumb--pair > .king-glove + .king-glove { left:71.3%; top:68.8%; rotate:-30deg; scale:-1 1; animation:shop-kp-cross 2.8s ease-out infinite; }
+#shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-combo-word { position:absolute; transform:translate(-50%,-50%); color:#ffd23f; font:900 15px/1.1 'Jua',sans-serif; -webkit-text-stroke:.6px #6b3a00; text-shadow:0 1px 1px #6b3a00,0 0 4px #6b3a00; white-space:nowrap; opacity:0; pointer-events:none; z-index:3; }
+#shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-combo-word--jab { left:44%; top:-4%; animation:shop-kp-jabword 2.8s ease-out infinite; }
+#shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-combo-word--cross { left:54%; top:28%; animation:shop-kp-crossword 2.8s ease-out infinite; }
+#shop-screen .shop-weapon-shadow-host--king .shop-weapon-shadow { animation:shop-kp-shadow 2.8s ease-out infinite; }
+@keyframes shop-kp-jab { 0%,6%,18%,22%,34%,100% { transform:none; } 10%,12%,26%,28% { transform:translateY(-14px); } }
+@keyframes shop-kp-cross { 0%,42%,62%,100% { transform:none; } 47%,53% { transform:translate(-18px,-71px) rotate(-6deg); } }
+@keyframes shop-kp-jabword { 0%,7%,19%,23%,35%,100% { opacity:0; transform:translate(-50%,-50%) scale(.6); } 10%,15%,26%,31% { opacity:1; transform:translate(-50%,-50%) scale(1); } }
+@keyframes shop-kp-crossword { 0%,45%,66%,100% { opacity:0; transform:translate(-50%,-50%) scale(.6); } 49% { opacity:1; transform:translate(-50%,-50%) scale(1.2); } 60% { opacity:1; transform:translate(-50%,-50%) scale(1); } }
+@keyframes shop-kp-shadow { 0%,6%,18%,22%,34%,42%,62%,100% { transform:translateX(-50%) scaleX(1); } 10%,12%,26%,28% { transform:translateX(-50%) scaleX(.94); } 47%,53% { transform:translateX(-50%) scaleX(.84); } }
+@media(prefers-reduced-motion:reduce){ #shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-thumb--pair > .king-glove,#shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-combo-word{ animation:none; } }
 /* V1822 C 사용자: 네온 — RHYTHM 글자는 리듬 바 안, 가사는 리듬 바 아래 줄(내린 아래 줄 위)로 */
 #rhythm-screen.is-type-b .rb-timing-gauge .rb-timing-caption--center { top:34%; transform:translate(-50%,-50%); }
 #rhythm-screen.is-type-b .rp-lyrics.rp-lyrics--neon-hud { height:17px; line-height:17px; z-index:6; font-size:14px!important; } /* 사용자: 글자 작게, 리듬 글자 있던 줄에 */

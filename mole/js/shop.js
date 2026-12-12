@@ -70,7 +70,7 @@
   function weaponArt(w) {
     if (w.id === 'alipunch') {
       return '<div class="shop-weapon-motion" data-shop-motion="alipunch"><div class="inv-thumb inv-thumb--pair"><span class="king-glove"><img alt="" src="' + w.thumb + '"></span>' +
-        '<span class="king-glove inv-thumb-mirror"><img alt="" src="' + w.thumb + '"></span><span class="inv-bump-spark">✨</span><span class="inv-bump-word">POWER UP</span></div></div>';
+        '<span class="king-glove inv-thumb-mirror"><img alt="" src="' + w.thumb + '"></span><span class="inv-combo-word inv-combo-word--jab" aria-hidden="true">JAB!</span><span class="inv-combo-word inv-combo-word--cross" aria-hidden="true">CROSS!</span></div></div>';
     }
     return ''; // The other three weapons are rendered only by the 3D engine.
   }
@@ -445,6 +445,13 @@
           var centerShift = unit._shopGoldAligned ? desiredCenter - (rect.top + rect.height / 2) : 0;
           unit.style.setProperty('--shop-weapon-shift-y',(centerShift + (bounds?(44-bounds.y)*scale:0))+'px');
           if (unit._shopGoldAligned) unit.parentElement.style.setProperty('--shop-king-offset-y','0px');
+          // V2120 C 사용자: 대각선 배치(120×115 상자) — 주먹 보이는 높이 = 골드 묠니르 높이, 가로·세로 같은 배율
+          var KP_VIS_H = 1.02, KP_VIS_CY = 3;
+          var kpScale = Math.min((targetBottom - targetTop) / (115 * KP_VIS_H), artWidth / 120);
+          unit.style.setProperty('--shop-weapon-scale', kpScale);
+          unit.style.setProperty('--shop-weapon-scale-x', kpScale);
+          unit.style.setProperty('--shop-weapon-shift-x', centerShiftX + 'px');
+          unit.style.setProperty('--shop-weapon-shift-y', ((targetTop + targetBottom) / 2 - (rect.top + rect.height / 2) - KP_VIS_CY * kpScale) + 'px');
         } else unit.style.setProperty('--shop-weapon-scale', Math.min(rect.width * .82 / size[0], rect.height * .76 / size[1]));
       });
       el.querySelectorAll('.shop-tab-ico img').forEach(function (img) {
