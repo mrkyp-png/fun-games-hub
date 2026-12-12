@@ -55,7 +55,7 @@
 <script>/* V1820 C 사용자: 모양(css) 파일이 받아지지 않으면(빠지면 몇 달 전 버튼이 보임) 바로 한 번 더 받음 */document.addEventListener("error",function(e){var l=e.target;if(l&&l.tagName==="IMG"){var s=l.currentSrc||l.src;if(!s||l.dataset.retry||/^(data|blob):/.test(s))return;l.dataset.retry="1";setTimeout(function(){l.src=s+(s.indexOf("?")<0?"?":"&")+"r="+Date.now();},500);return;}if(!l||l.tagName!=="LINK"||l.rel!=="stylesheet"||l.dataset.retry)return;var n=l.cloneNode();n.dataset.retry="1";n.href=l.href+(l.href.indexOf("?")<0?"?":"&")+"r="+Date.now();l.parentNode.insertBefore(n,l.nextSibling);},true);/* V1822 C 사용자: 깨진 그림(IMG)도 0.5초 뒤 한 번 더 받음 */</script>
 <link rel="stylesheet" href="../cosmic-theme.css">
 <link rel="stylesheet" href="../common/settings.css">
-<link rel="stylesheet" href="style.css?v=2120-C">
+<link rel="stylesheet" href="style.css?v=2121-C">
 <link rel="stylesheet" href="clay-round1-local.css?v=2115-C">
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=1910-G">
@@ -341,7 +341,7 @@
 #splash .sp-rows img { display:block; width:100%; height:100%; will-change:transform; filter:none; } /* 첫 화면 공통 img 그림자가 큰 한 장 그림에 붙어 네모 상자로 보임 → 끔 */
 #splash .sp-sea .sp-rows { width:600%; height:800%; animation:sp-y 4s steps(8) infinite; }
 #splash .sp-sea .sp-rows img { animation:sp-x .5s steps(6) infinite; }
-#splash .sp-mole .sp-rows { width:800%; height:400%; animation:sp-y 2.1333s steps(4) infinite; }
+#splash .sp-mole .sp-rows { width:800%; height:400%; animation:sp-y 2.1332s steps(4) infinite; } /* V2121 C 사용자: 두더지 좌우 흔들림 — 줄 넘김(2.1333초)이 칸 넘김(.5333초×4=2.1332초)과 어긋나 가끔 1초 전 그림이 끼어듦 → 정확히 4배로 */
 #splash .sp-mole .sp-rows img { animation:sp-x .5333s steps(8) infinite; }
 #splash .sp-cloud { will-change:transform; animation:sp-drift 13.6s ease-in-out infinite alternate; }
 #splash .sp-bob { position:absolute; inset:0; will-change:transform; animation:sp-bob 3.9s ease-in-out infinite alternate; }
@@ -879,7 +879,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2120 C</div>
+        <div id="build-tag" aria-hidden="true">V 2121 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1411,7 +1411,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2120-C';
+            var latest = 'v=2121-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1438,7 +1438,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2120-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2121-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {

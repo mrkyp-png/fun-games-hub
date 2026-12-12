@@ -10243,10 +10243,10 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 #shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-combo-word--cross { left:54%; top:28%; animation:shop-kp-crossword 2.8s ease-out infinite; }
 #shop-screen .shop-weapon-shadow-host--king .shop-weapon-shadow { animation:shop-kp-shadow 2.8s ease-out infinite; }
 @keyframes shop-kp-jab { 0%,6%,18%,22%,34%,100% { transform:none; } 10%,12%,26%,28% { transform:translateY(-14px); } }
-@keyframes shop-kp-cross { 0%,42%,62%,100% { transform:none; } 47%,53% { transform:translate(-18px,-71px) rotate(-6deg); } }
+@keyframes shop-kp-cross { 0%,42%,57.5%,100% { transform:none; } 44.5%,53% { transform:translate(-18px,-71px) rotate(-6deg); } }
 @keyframes shop-kp-jabword { 0%,7%,19%,23%,35%,100% { opacity:0; transform:translate(-50%,-50%) scale(.6); } 10%,15%,26%,31% { opacity:1; transform:translate(-50%,-50%) scale(1); } }
-@keyframes shop-kp-crossword { 0%,45%,66%,100% { opacity:0; transform:translate(-50%,-50%) scale(.6); } 49% { opacity:1; transform:translate(-50%,-50%) scale(1.2); } 60% { opacity:1; transform:translate(-50%,-50%) scale(1); } }
-@keyframes shop-kp-shadow { 0%,6%,18%,22%,34%,42%,62%,100% { transform:translateX(-50%) scaleX(1); } 10%,12%,26%,28% { transform:translateX(-50%) scaleX(.94); } 47%,53% { transform:translateX(-50%) scaleX(.84); } }
+@keyframes shop-kp-crossword { 0%,43%,66%,100% { opacity:0; transform:translate(-50%,-50%) scale(.6); } 46% { opacity:1; transform:translate(-50%,-50%) scale(1.2); } 60% { opacity:1; transform:translate(-50%,-50%) scale(1); } }
+@keyframes shop-kp-shadow { 0%,6%,18%,22%,34%,42%,57.5%,100% { transform:translateX(-50%) scaleX(1); } 10%,12%,26%,28% { transform:translateX(-50%) scaleX(.94); } 44.5%,53% { transform:translateX(-50%) scaleX(.84); } }
 @media(prefers-reduced-motion:reduce){ #shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-thumb--pair > .king-glove,#shop-screen .shop-weapon-motion[data-shop-motion="alipunch"] .inv-combo-word{ animation:none; } }
 /* V1822 C 사용자: 네온 — RHYTHM 글자는 리듬 바 안, 가사는 리듬 바 아래 줄(내린 아래 줄 위)로 */
 #rhythm-screen.is-type-b .rb-timing-gauge .rb-timing-caption--center { top:34%; transform:translate(-50%,-50%); }
