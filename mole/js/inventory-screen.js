@@ -22,7 +22,7 @@
       stats: [['Hole 16 → 15', 'Holes 16 → 15'],
               ['주변 두더지 지진 연타 15% (2·3타 두더지 소탕 포함)', '15% quake — chain-hits nearby moles (clears 2·3-hit moles too)'],
               ['-', '-']] },
-    { id: 'alipunch', name: '돌주먹', nameEn: 'Stone Fist', thumb: 'assets/weapons/kingpunch-ingame-idle-v2117.webp', rarity: 'legend', skillSlots: 2,
+    { id: 'alipunch', name: '돌주먹', nameEn: 'Stone Fist', thumb: 'assets/weapons/kingpunch-ingame-idle-v2118.webp', rarity: 'legend', skillSlots: 2,
       desc: ['전설적인 복서의 강력한 글러브!\n고유 효과 발동 시 5초 동안 무적이 되어\n동물도 안전하게 타격할 수 있습니다.', 'A legendary boxer’s powerful gloves!\nThe special effect grants 5 seconds of\ninvincibility, allowing safe animal hits.'],
       stats: [['Hole 16 → 14', 'Holes 16 → 14'],
               ['무적 5초 확률 20% (모든 동물 타격 가능), 2·3타 두더지 소탕 포함', '20% chance — 5s invincibility (any animal is safe to hit), clears 2·3-hit moles'],
@@ -106,7 +106,7 @@
         var stills = {
           cannon: 'assets/weapon-stills-v1509/cannon-front.png',
           goldhammer: 'assets/weapon-stills-v1509/goldhammer-15.png',
-          alipunch: 'assets/weapons/kingpunch-ingame-pair-v2117.webp'
+          alipunch: 'assets/weapons/kingpunch-ingame-pair-v2118.webp'
         };
         entries = WEAPONS.filter(function (w) { return MG.ItemInventory.owns('weapon', w.id); }).map(function (w) {
           return { id: w.id, name: nameOf(w), art: stills[w.id] || w.thumb, level: MG.Workshop.weaponLevel(w.id), equipped: equipped() === w.id };
@@ -151,7 +151,7 @@
             for (var g = 0; g < 2; g++) {
               var glove = document.createElement('span');
               glove.className = 'king-glove inventory-stone-glove';
-              var still = document.createElement('img'); still.alt = ''; still.src = 'assets/weapons/kingpunch-ingame-display-v2117.webp';
+              var still = document.createElement('img'); still.alt = ''; still.src = 'assets/weapons/kingpunch-ingame-display-v2118.webp';
               glove.appendChild(still); layout.appendChild(glove);
             }
             stonePair.appendChild(layout);
@@ -367,7 +367,7 @@
     var WEAPON_ART = {hammer:[89,84.5,-4.5,4.75],cannon:[81,84,0,-.5],goldhammer:[86,95,-4.5,4.5],alipunch:[88,63,0,0]};
     var STONE_WEAPON_SCALE = 1.44;
     var STONE_SKILL_SCALE = 1.68;
-    var STONE_DISPLAY_ART = 'assets/weapons/kingpunch-ingame-display-v2117.webp';
+    var STONE_DISPLAY_ART = 'assets/weapons/kingpunch-ingame-display-v2118.webp';
     function weaponThumbHtml(w, skillPreview) {
       if (MG.WeaponModels && w.id !== 'alipunch') return '<div class="inv-weapon-model" data-model-weapon="' + w.id + '"><img alt="" src="' + w.thumb + '"></div>';
         // Weapon preview: two left jabs then a right cross. Skill effects remain separate.

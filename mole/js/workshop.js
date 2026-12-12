@@ -18,7 +18,7 @@
   var WEAPONS = [
     { id: 'cannon', ko: '팡팡 캐논', en: 'Pang Pang Cannon', img: 'assets/weapon-stills-v1509/cannon-front.png', done: 'assets/weapon-stills-v1509/cannon-front.png' },
     { id: 'goldhammer', ko: '골드 묠니르', en: 'Gold Mjolnir', img: 'assets/weapon-stills-v1509/goldhammer-15.png', done: 'assets/weapon-stills-v1509/goldhammer-15.png' },
-    { id: 'alipunch', ko: '돌주먹', en: 'Stone Fist', img: 'assets/weapons/kingpunch-ingame-pair-v2117.webp', done: 'assets/weapons/kingpunch-ingame-pair-v2117.webp' }
+    { id: 'alipunch', ko: '돌주먹', en: 'Stone Fist', img: 'assets/weapons/kingpunch-ingame-pair-v2118.webp', done: 'assets/weapons/kingpunch-ingame-pair-v2118.webp' }
   ];
 
   // ---- 저장(단일 기준값) ----
