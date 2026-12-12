@@ -213,6 +213,14 @@
         localStorage.setItem('mole.diag.bGameSilence1858C', '1');
       }
     } catch (e) { /* Storage may be unavailable. */ }
+    // V2145 C 사용자: '에러메세지는 삭제안됨' — 리듬팡 네온 곡 준비 중 누름 오류(rhythm-b-play.js 318줄 notesByLane)는 V2143 C 에서 고침 → 남은 기록 1회 지움
+    try {
+      if (!localStorage.getItem('mole.diag.rbLoadingPress2145C')) {
+        diag = diag.filter((line) => !/@rhythm-b-play.js[^:]*:318/.test(line));
+        localStorage.setItem('mole.diag', JSON.stringify(diag));
+        localStorage.setItem('mole.diag.rbLoadingPress2145C', '1');
+      }
+    } catch (e) { /* Storage may be unavailable. */ }
     // V2062 C 사용자: '에러메세지 삭제' — 목도리 두더지 작업 중 잠깐 난 home3d-renderer 'Assignment to constant variable'(바로 고침) 남은 기록 1회 지움
     try {
       if (!localStorage.getItem('mole.diag.npcConst2062C')) {
