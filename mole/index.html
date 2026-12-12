@@ -26,6 +26,8 @@ if(/[?&]diag=1/.test(location.search))(function(){var raf=window.requestAnimatio
 (function tick(){raf(function(){n++;tick();});})();try{new PerformanceObserver(function(l){lt+=l.getEntries().length;}).observe({entryTypes:['longtask']});}catch(e){lt=-1;}
 /* V2140 C 사용자: 원인 찾기 — 브라우저가 0.05초 넘게 붙잡은 장면을 나눠 잼: 게임 코드 / 화면 맞추기(스타일·배치) / 나머지(그리기 준비). 이런 장면이 0인데 fps 낮으면 = 브라우저 그래픽 단계(칠하기·합치기) */
 var lf={n:0,dur:0,scr:0,lay:0,rend:0};try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){lf.n++;lf.dur+=e.duration;var s=0;(e.scripts||[]).forEach(function(x){s+=x.duration;});lf.scr+=s;var end=e.startTime+e.duration;if(e.styleAndLayoutStart)lf.lay+=end-e.styleAndLayoutStart;if(e.renderStart&&e.styleAndLayoutStart)lf.rend+=e.styleAndLayoutStart-e.renderStart;});}).observe({type:'long-animation-frame',buffered:false});}catch(e){lf.n=-1;}window.__dgLf=lf;
+/* V2144 C 사용자: 3D 그리기 명령 수 — 판을 숨겨도 뒤에서 그림, 명령 처리는 점검 표시에 안 잡힘 → 1초 동안 명령 수·명령 보낸 3D 판 수 */
+var dc={n:0,s:new Set()};function dgWrap(P){if(!P)return;['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','drawRangeElements'].forEach(function(k){var o=P[k];if(typeof o!=='function')return;P[k]=function(){dc.n++;dc.s.add(this);return o.apply(this,arguments);};});}try{dgWrap(window.WebGLRenderingContext&&WebGLRenderingContext.prototype);dgWrap(window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype);}catch(e){}
 addEventListener('load',function(){var m=document.querySelector('meta[name="viewport"]'),mq=function(q){try{return matchMedia(q).matches}catch(e){return '?'}},d=document.createElement('pre');d.style.cssText='position:fixed;left:2%;right:2%;top:46px;z-index:2147483647;pointer-events:none;background:#000c;color:#7f7;font:11px/1.35 monospace;padding:6px;white-space:pre-wrap;word-break:break-all;border:1px solid #7f7;border-radius:6px';document.body.appendChild(d);var head=['기기 '+screen.width+'x'+screen.height+' 앱 '+innerWidth+'x'+innerHeight+' 선명도 '+devicePixelRatio,'터치 '+navigator.maxTouchPoints+' 손가락 '+mq('(pointer: coarse)')+' 태블릿 '+window.__vpTab+' 틀 안 '+(window.top!==window),'화면폭 '+(m?m.content:'없음'),((document.getElementById('build-tag')||{}).textContent||'')+' '+navigator.userAgent.replace(/^Mozilla\/5\.0 /,'')];
 /* V2142 C 사용자: 3D를 그리는 장치 이름 — 그래픽 장치(예: Adreno)인지, CPU가 대신 그리는지(예: SwiftShader) */
 try{var tc=document.createElement('canvas'),tg=tc.getContext('webgl2')||tc.getContext('webgl'),gi=tg&&tg.getExtension('WEBGL_debug_renderer_info');head.push('3D 장치: '+(tg?(gi?tg.getParameter(gi.UNMASKED_RENDERER_WEBGL):tg.getParameter(tg.RENDERER)):'3D 안 됨'));if(tg&&tg.getExtension('WEBGL_lose_context'))tg.getExtension('WEBGL_lose_context').loseContext();}catch(e){head.push('3D 장치: 확인 실패');}
@@ -36,7 +38,7 @@ var bar2=document.createElement('div');bar2.style.cssText='position:fixed;right:
 mk('빛 효과',function(){return !fx.textContent;},function(){fx.textContent=fx.textContent?'':'*,*::before,*::after{filter:none!important;-webkit-filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important}';});
 if(window.top!==window)mk('틀 확대',function(){try{return !top.__dgScale1;}catch(e){return true;}},function(){try{top.__dgScale1=!top.__dgScale1;top.fitPhone();}catch(e){}});document.body.appendChild(bar2);
 setInterval(function(){var cs=[].slice.call(document.querySelectorAll('canvas')).filter(function(c){return c.offsetParent!==null&&c.width>1;}),px=0;cs.forEach(function(c){px+=c.width*c.height;});var big=cs.slice().sort(function(a,b){return b.width*b.height-a.width*a.height;}).slice(0,3).map(function(c){return (c.id||c.className||'캔버스').toString().slice(0,18)+' '+c.width+'x'+c.height;});
-d.textContent=head.concat(['그리기 '+n+'회/초  계산 평균 '+(n?(js/n).toFixed(1):0)+'ms 최대 '+mx.toFixed(0)+'ms  멈춤 '+lt+'번','보이는 그림판 '+cs.length+'개 점 '+(px/1e4).toFixed(0)+'만','큰 것: '+big.join(' / '),(lf.n<0?'긴 장면: 이 브라우저는 못 잼':'긴 장면 '+lf.n+'번'+(lf.n>0?' 평균 '+(lf.dur/lf.n).toFixed(0)+'ms = 코드 '+(lf.scr/lf.n).toFixed(0)+' + 화면맞추기 '+(lf.lay/lf.n).toFixed(0)+' + 그리기 '+(lf.rend/lf.n).toFixed(0)+' (ms)':''))]).join('\n');n=0;js=0;mx=0;lt=0;if(lf.n>0)lf.n=lf.dur=lf.scr=lf.lay=lf.rend=0;},1000);});})();</script>
+d.textContent=head.concat(['그리기 '+n+'회/초  계산 평균 '+(n?(js/n).toFixed(1):0)+'ms 최대 '+mx.toFixed(0)+'ms  멈춤 '+lt+'번','보이는 그림판 '+cs.length+'개 점 '+(px/1e4).toFixed(0)+'만','큰 것: '+big.join(' / '),'3D 그리기 명령 '+dc.n+'회/초 (한 장면 '+(n?Math.round(dc.n/n):0)+'개), 명령 보낸 3D 판 '+dc.s.size+'개',(lf.n<0?'긴 장면: 이 브라우저는 못 잼':'긴 장면 '+lf.n+'번'+(lf.n>0?' 평균 '+(lf.dur/lf.n).toFixed(0)+'ms = 코드 '+(lf.scr/lf.n).toFixed(0)+' + 화면맞추기 '+(lf.lay/lf.n).toFixed(0)+' + 그리기 '+(lf.rend/lf.n).toFixed(0)+' (ms)':''))]).join('\n');dc.n=0;dc.s.clear();n=0;js=0;mx=0;lt=0;if(lf.n>0)lf.n=lf.dur=lf.scr=lf.lay=lf.rend=0;},1000);});})();</script>
 <style id="loading-first-paint">
   /* Keep the initial canvas black before external styles and artwork arrive. */
   html { background:#000; }
@@ -900,7 +902,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2143 C</div>
+        <div id="build-tag" aria-hidden="true">V 2144 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1439,7 +1441,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2143-C';
+            var latest = 'v=2144-C';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1466,7 +1468,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2143-C').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2144-C').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
