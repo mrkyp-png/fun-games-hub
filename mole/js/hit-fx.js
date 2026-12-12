@@ -779,7 +779,11 @@
   // 알리 펀치 무적 발동 — 두더지 위치가 아니라 보드 중앙에서, 점처럼 작게 시작해
   // 보드를 채우도록 커지다가 흐려지며 사라진다(사용자 지시).
   function powerUpWord(boardEl) {
-    return spawnAt(boardEl, 'hit-fx-powerup', 0.5, 0.5, 'POWER UP');
+    // V2127 C 사용자: POWER UP 글자는 두더지·주먹보다 제일 앞 — 화면 맨 위층에 게임판 크기 틀(넘치면 잘림, 예전처럼 판 안에서만 보임)을 두고 그 가운데에 글자
+    const box = spawnTop(boardEl, 'hit-fx-powerup-clip', 0, 0, '<div class="hit-fx-powerup" style="left:50%;top:50%">POWER UP</div>', 0);
+    const r = boardRect(boardEl);
+    box.style.width = r.width + 'px'; box.style.height = r.height + 'px';
+    return box;
   }
 
   // 피버타임 진입 문구(사용자 지정: "도파민 업! 문구 삽입") — POWER UP 과 같은 연출 재사용.

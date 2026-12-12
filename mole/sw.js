@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v2126-C';
+const CACHE = 'mole-game-v2127-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -1262,33 +1262,44 @@ self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting());
 });
 
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    // V1822 C 사용자: 새 버전마다 저장해 둔 그림까지 다 지워서, 처음 열 때 그림을 새로 받다 깨지는 일이 반복됨
-    // → 지우기 전에 예전 저장본의 그림(png·jpg·webp·svg·glb 등)은 새 저장본으로 옮겨 둠(코드·모양 파일은 옮기지 않음)
-    (async () => {
-      const keys = await caches.keys(), next = await caches.open(CACHE);
-      for (const k of keys) {
-        if (k === CACHE) continue;
-        try {
-          const old = await caches.open(k);
-          for (const r of await old.keys()) {
-            if (!/\.(png|jpe?g|webp|gif|svg|glb|mp3|ogg|woff2?)(?:$|\?)/i.test(r.url)) continue;
-            if (await next.match(r)) continue;
+// V1822 C 사용자: 새 버전마다 저장해 둔 그림까지 다 지워서, 처음 열 때 그림을 새로 받다 깨지는 일이 반복됨
+// → 지우기 전에 예전 저장본의 그림(png·jpg·webp·svg·glb 등)은 새 저장본으로 옮겨 둠(코드·모양 파일은 옮기지 않음)
+// V2127 C 사용자: 업데이트 직후 fps 20대 — 옮기기 수백 개를 activate 안에서 한꺼번에 해서, 끝날 때까지 모든 파일 요청이 멈추고 휴대폰이 바빴음
+// → activate 는 바로 끝내고, 옮기기는 뒤에서 20개씩 쉬어 가며(그동안 옛 저장본 그림도 그대로 쓰임)
+let migrating = null, migrated = false;
+function migrateOldCaches() {
+  if (migrated) return Promise.resolve();
+  if (migrating) return migrating;
+  migrating = (async () => {
+    const keys = await caches.keys(), next = await caches.open(CACHE);
+    for (const k of keys) {
+      if (k === CACHE) continue;
+      try {
+        const old = await caches.open(k), reqs = await old.keys();
+        for (let i = 0; i < reqs.length; i++) {
+          const r = reqs[i];
+          if (/\.(png|jpe?g|webp|gif|svg|glb|mp3|ogg|woff2?)(?:$|\?)/i.test(r.url) && !(await next.match(r))) {
             const res = await old.match(r);
             if (res) await next.put(r, res);
           }
-        } catch (_) {}
-        await caches.delete(k);
-      }
-      await self.clients.claim();
-    })()
-  );
+          if (i % 20 === 19) await new Promise((f) => setTimeout(f, 150));
+        }
+      } catch (_) {}
+      await caches.delete(k);
+    }
+    migrated = true;
+  })().finally(() => { migrating = null; });
+  return migrating;
+}
+self.addEventListener('activate', (e) => {
+  e.waitUntil(self.clients.claim());
+  migrateOldCaches().catch(() => {});
 });
 
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   if (e.request.headers.has('range')) return; /* V2103 C: 로딩 하늘 영상(부분 요청)은 서비스워커를 거치지 않고 바로 받음 — 아이폰 영상 재생 */
+  if (!migrated) e.waitUntil(migrateOldCaches().catch(() => {})); /* V2127 C: 뒤에서 옮기는 중 서비스워커가 잠들어 멈추지 않게 */
 
   // Images are immutable or versioned assets in this game. Return the local copy
   // immediately when available; waiting for the network made cached icons appear late.
