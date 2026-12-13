@@ -158,6 +158,9 @@
       gameStarted(options) { const ok = st.gameStarted(); if (ok) { stop(); if (ui) ui.setFeature(false); const keep = !!(options && options.keepVisible); opts.host.classList.toggle('game-entry-pending',keep); if (!keep) show(false); } return ok; },
       revealGame() { if (st.state === 'GAMEPLAY') { show(false); opts.host.classList.remove('game-entry-pending'); } },
       renderAllowed: () => st.state === 'INTRO' || st.state === 'EXPLORE',
+      /* V2147 C 사용자: 네온 스네이크 긴 판에서 '화면 연결이 끊겼어요' — 게임 중에도 광장 3D(그래픽 메모리 약 135MB)가 남아 휴대폰 한도 넘김.
+         게임에 들어가면 광장 3D 를 내려놓음 → 기존 끊김 처리(watchCanvas)가 돌아올 때 조용히 다시 켬(V2079 C pendingRestore) */
+      releaseGpu() { if (rd && !api.renderAllowed()) rd.retire(true); },
       inputEnabled: () => st.inputEnabled(),
       refreshHud,
       saveView: (v) => st.saveView(v),

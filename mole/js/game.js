@@ -900,7 +900,7 @@
     if (action === 'neonSnake') {
       if(!MG.NeonSnake) return false;
       stopBgm();
-      MG.NeonSnake.open({onClose:()=>{playScreenBgm('home');refreshBoardStats();if(home3d)home3d.homeShown();}}).catch(err=>{console.error('NEON SNAKE entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();});
+      MG.NeonSnake.open({onClose:()=>{playScreenBgm('home');refreshBoardStats();if(home3d)home3d.homeShown();}}).then(()=>{if(home3d)home3d.releaseGpu?.();}).catch(err=>{console.error('NEON SNAKE entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();});
       return true;
     }
     // V1531 C 사용자: 두더지팡 그림은 GO 와 같이 홈일 때만 진입(메일함·설정·아이템이 위에 열려 있으면 무시).

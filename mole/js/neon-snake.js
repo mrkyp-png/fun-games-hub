@@ -640,7 +640,7 @@
     }
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
     // V2036 C 사용자: 4~5타 바위를 칠 때 회전이 안 보임 → 팔이 도는 중에는 뻗기 대신 회전을 보여 줌(번쩍·소리·흔들림은 그대로)
-    renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,aiBolts:state.state==='playing'&&aiRemaining>0,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
+    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,aiBolts:state.state==='playing'&&aiRemaining>0,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}
@@ -676,7 +676,12 @@
      ...audioAssets.map(warmAudio),
      root.MoleAssetLoader?.preparePaths([...MG.PangCannon.moleResultArt,moleIcon,moleBlinkIcon,recordArt]).catch(e=>console.warn('Neon Snake result artwork preparation',e))
     ]);
-    renderer??=await MG.NeonSnakeRenderer.create(canvas,()=>{pause();notify(t('화면 연결이 끊겼어요. 광장으로 돌아간 후 다시 입장해 주세요.','Graphics connection lost. Re-enter from the plaza.'),60);},assetController.signal,{fists:hasFists});
+    /* V2147 C 사용자: 일시정지 뒤 '화면 연결이 끊겼어요' — 브라우저가 3D 화면을 껐다 돌려주면(webglcontextrestored) 3D 를 다시 만들어 그 판 그대로 이어 하기. gen = 옛 3D 의 꺼짐 알림 무시 */
+    let rendererGen=0;const lostText=()=>t('화면 연결이 끊겼어요. 광장으로 돌아간 후 다시 입장해 주세요.','Graphics connection lost. Re-enter from the plaza.');
+    const makeRenderer=()=>{const gen=++rendererGen;return MG.NeonSnakeRenderer.create(canvas,()=>{if(gen!==rendererGen||closed)return;pause();renderer=null;notify(t('화면이 잠시 꺼졌어요. 다시 켜는 중…','Graphics paused. Restoring…'),60);
+     canvas.addEventListener('webglcontextrestored',async()=>{if(closed||gen!==rendererGen)return;try{const next=await makeRenderer();if(closed){next.dispose();return;}renderer=next;renderer.render(state||C.createState(0),clock);notify(t('화면이 다시 켜졌어요.','Graphics restored.'),1.5);if(state&&state.state==='paused')pauseMenu();}catch(e){console.warn('Neon Snake renderer restore',e);notify(lostText(),60);}},{once:true});
+    },assetController.signal,{fists:hasFists});};
+    renderer??=await makeRenderer();
     if(closed){renderer.dispose();return;}
     $('.ns-heart-badge img').src=icons.heart;
     $('.ns-mole-icon img').src=moleIcon;

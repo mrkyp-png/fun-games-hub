@@ -237,7 +237,7 @@
 .star-card__pattern { position:absolute; inset:30.5% 14% auto; width:72%; height:39%; object-fit:contain; filter:drop-shadow(0 0 5px #3a8dca); }
 .star-card__sparkles { position:absolute; inset:30.5% 14% 30.5%; pointer-events:none; }
 /* V2073 C 사용자: 별 뒤 연상 그림(클레이 반투명), flip = 카드 별·그림 180° 돌려 인물이 바로 서 보임 */
-.star-card__figure { position:absolute; inset:30.5% 14% 30.5%; pointer-events:none; opacity:.35; }
+.star-card__figure { position:absolute; inset:30.5% 14% 30.5%; pointer-events:none; opacity:.5; } /* V2147 C 사용자: 별 뒤 그림 진하기 50% (별·선은 그대로) */
 .star-card__figure img { position:absolute; height:auto; max-width:none; }
 .star-card[data-flip] :is(.star-card__pattern,.star-card__sparkles,.star-card__figure) { rotate:180deg; }
 /* V2074 C 사용자: 도감 작은 카드 아래 칸 = 영어 이름, 큰 카드 오른쪽 위 ⓘ(인벤토리 ? 아이콘) → 자세한 설명창(창 폭 = 설정 창, 금색 테두리) */

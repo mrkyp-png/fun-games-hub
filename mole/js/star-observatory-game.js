@@ -11,7 +11,19 @@
   const REWARD_BY_RANK = { N: 1, R: 2, SR: 3 };
   /* V2073 C: 별자리 연상 그림. a·b = [카드 별 번호(그리는 순서), 그림 속 그 별 x 비율, y 비율], ratio = 그림 가로/세로 */
   const FIGURE_ART = {
-    Cep: { src: 'assets/home3d/constellations/cep-clay-v2073.webp', ratio: 697 / 505, a: [8, .27389, .08673], b: [0, .72353, .59327], flip: true }
+    Cep: { src: 'assets/home3d/constellations/cep-clay-v2073.webp', ratio: 697 / 505, a: [8, .27389, .08673], b: [0, .72353, .59327], flip: true },
+    // V2147 C 사용자: SR 카드는 이미지젠 클레이 — 오리온(바이어 배치: 베텔게우스=오른 어깨, 리겔=왼발, 왼쪽 위=몽둥이, 오른쪽 줄=사자 가죽). 그림은 카드 별 그림판과 같은 768x624 → 별 위치 그대로
+    Ori: { src: 'assets/home3d/constellations/ori-clay-v2147.webp', ratio: 768 / 624, a: [1, .371, .085], b: [16, .591, .874], flip: false },
+    // V2147 C: 큰곰(바이어: 손잡이 세 별=긴 꼬리, ο=코, ι·κ=앞발, ν·ξ·λ·μ=뒷발)
+    UMa: { src: 'assets/home3d/constellations/uma-clay-v2147.webp', ratio: 768 / 624, a: [6, .069, .361], b: [14, .869, .087], flip: false },
+    // V2147 C: 작은곰(바이어: 북극성=꼬리 끝, δ·ε=꼬리, 국자 네 별=몸, 코카브=어깨)
+    UMi: { src: 'assets/home3d/constellations/umi-clay-v2147.webp', ratio: 768 / 624, a: [6, .515, .085], b: [1, .402, .724], flip: false },
+    // V2147 C: 카시오페이아(바이어: α=가슴, γ=허리, δ=무릎, ε=발, β=왕좌) — 카드에선 거꾸로라 180° 돌려 그림 + flip
+    Cas: { src: 'assets/home3d/constellations/cas-clay-v2147.webp', ratio: 768 / 624, a: [0, .069, .17], b: [3, .666, .83], flip: true },
+    // V2147 C: 전갈(바이어: β·δ·ν=머리·집게, 안타레스=심장, ε~θ=꼬리, λ·κ·ι=독침)
+    Sco: { src: 'assets/home3d/constellations/sco-clay-v2147.webp', ratio: 768 / 624, a: [2, .794, .085], b: [10, .247, .915], flip: false },
+    // V2147 C: 남십자(신화 인물 없음 = 십자가: γ=위, α=아래, β=왼쪽, δ=오른쪽 끝)
+    Cru: { src: 'assets/home3d/constellations/cru-jewel-v2147.webp', ratio: 768 / 624, a: [3, .499, .064], b: [2, .562, .902], flip: false }
   };
   let cards = readCards(), revision = 0;
   let daily = { day: '', solved: 0 };
