@@ -23,7 +23,14 @@
     // V2147 C: 전갈(바이어: β·δ·ν=머리·집게, 안타레스=심장, ε~θ=꼬리, λ·κ·ι=독침)
     Sco: { src: 'assets/home3d/constellations/sco-clay-v2147.webp', ratio: 768 / 624, a: [2, .794, .085], b: [10, .247, .915], flip: false },
     // V2147 C: 남십자(신화 인물 없음 = 십자가: γ=위, α=아래, β=왼쪽, δ=오른쪽 끝)
-    Cru: { src: 'assets/home3d/constellations/cru-jewel-v2147.webp', ratio: 768 / 624, a: [3, .499, .064], b: [2, .562, .902], flip: false }
+    Cru: { src: 'assets/home3d/constellations/cru-jewel-v2147.webp', ratio: 768 / 624, a: [3, .499, .064], b: [2, .562, .902], flip: false },
+    // V2149 C 사용자: R 카드 = 금색 그림자(이미지젠 한 장에 6칸 → 잘라 붙임), N 카드 = 하늘색 그림자
+    Leo: { src: 'assets/home3d/constellations/leo-shadow-v2149.webp', ratio: 768 / 624, a: [4, 0.069, 0.656], b: [8, 0.931, 0.314], flip: false },
+    Tau: { src: 'assets/home3d/constellations/tau-shadow-v2149.webp', ratio: 768 / 624, a: [6, 0.203, 0.085], b: [11, 0.814, 0.915], flip: false },
+    Gem: { src: 'assets/home3d/constellations/gem-shadow-v2149.webp', ratio: 768 / 624, a: [4, 0.231, 0.085], b: [10, 0.622, 0.915], flip: false },
+    Cyg: { src: 'assets/home3d/constellations/cyg-shadow-v2149.webp', ratio: 768 / 624, a: [0, 0.205, 0.822], b: [5, 0.772, 0.085], flip: false },
+    Aql: { src: 'assets/home3d/constellations/aql-shadow-v2149.webp', ratio: 768 / 624, a: [3, 0.205, 0.736], b: [6, 0.795, 0.085], flip: false },
+    Lyr: { src: 'assets/home3d/constellations/lyr-shadow-v2149.webp', ratio: 768 / 624, a: [1, 0.575, 0.085], b: [4, 0.282, 0.915], flip: false }
   };
   let cards = readCards(), revision = 0;
   let daily = { day: '', solved: 0 };
