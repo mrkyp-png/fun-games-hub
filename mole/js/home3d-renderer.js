@@ -734,6 +734,7 @@ void main(){
       U.EastTerrace = gl.getUniformLocation(program, 'uEastTerrace');
       U.NpcRim = gl.getUniformLocation(program, 'uNpcRim');
       U.Outline = gl.getUniformLocation(program, 'uOutline');
+      gl.useProgram(program); gl.uniform1i(U.ShadowS, 1); gl.uniform1i(U.ShadowM, 2); gl.uniform1i(U.ShadowN, 3); /* V2148 C 사용자: 그림자 그림 연결 번호를 처음부터 정해 둠 — 켜진 직후 하늘 그리기에서 평면·그림자 그림이 같은 0번에 꽂혀 브라우저가 건너뛰던 오류(GL_INVALID_OPERATION) 없앰 */
       U.TerraceCenter = gl.getUniformLocation(program, 'uTerraceCenter');
       gl.uniform2f(U.TerraceCenter, observatorySite.x, observatorySite.z);
       U.SkyLens = gl.getUniformLocation(program, 'uSkyLens');
