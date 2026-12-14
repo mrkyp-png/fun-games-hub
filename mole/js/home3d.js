@@ -808,7 +808,7 @@
       document.addEventListener('visibilitychange', wake);
       fetch('assets/home3d/islands/islands-walk.json?v=1784').then((r) => r.json()).then((j) => L.setIslands(j.islands)).catch(() => {}); /* V1705 C: 동서남북 섬 걷기 자료 */
       const props = [ /* V1633 C: 디스코 팡팡(배치만) */
-        { url: 'assets/home3d/cheomseongdae.glb', observatoryStone: true, world: root.StudioRig.transform({
+        { url: 'assets/home3d/cheomseongdae-v2155.glb', observatoryStone: true, world: root.StudioRig.transform({
           translation: [observatory.x, observatory.groundY, observatory.z],
           rotation: [0, Math.sin(observatory.faceYaw / 2), 0, Math.cos(observatory.faceYaw / 2)],
           scale: [observatory.scale, observatory.scale, observatory.scale]

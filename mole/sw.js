@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v2154-C';
+const CACHE = 'mole-game-v2155-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -316,7 +316,7 @@ const SHELL = [
   './assets/home3d/islands/island_east.glb',
   './js/star-observatory.js',
   './js/star-observatory-game.js',
-  './assets/home3d/cheomseongdae.glb',
+  './assets/home3d/cheomseongdae-v2155.glb',
   './assets/home3d/observatory-telescope.glb',
   './assets/home3d/observatory-sky.json',
   './assets/home3d/observatory-questions.json',
@@ -566,7 +566,6 @@ const SHELL = [
   './assets/rhythm/ui-status-v1164/combo.png',
   './assets/rhythm/ui-status-v1164/time.png',
   './assets/loading-clay-v1744/stage-2x.webp',
-  './assets/loading-clay-v1744/characters-4x.webp',
   './assets/loading-clay-v1745g/front-panel-clean.webp',
   './audio/rp/meet-me-halfway.mp3',
   './audio/rp/meet-me-halfway.json',
@@ -644,12 +643,6 @@ const SHELL = [
   './icons/icon-512-duo.png',
   './icons/icon-192-duo-mask.png',
   './icons/icon-512-duo-mask.png',
-  './assets/board-scene.jpg',
-  './assets/board-scene-spring.jpg',
-  './assets/board-scene-summer.jpg',
-  './assets/board-scene-autumn.jpg',
-  './assets/board-scene-winter.jpg',
-  './assets/board-scene-night.jpg',
   './assets/avatar-mole.png',
   './assets/avatar-hippo.png',
   './assets/cloud1.png',

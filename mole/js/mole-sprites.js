@@ -121,10 +121,7 @@
     hammer.src = 'assets/weapons/mallet-clay-v1739.png';
     preloadRefs.push(hammer);
     // V1400 C 사용자: 게임 입장 때 보드 배경이 늦게 떠 진한 청색이 보임 → 라운드 배경 그림도 미리 받아 디코드.
-    ['board-scene', 'board-scene-spring', 'board-scene-summer', 'board-scene-autumn', 'board-scene-winter'].forEach(function (n) {
-      const bg = new Image(); bg.src = 'assets/' + n + '.jpg?v=1376';
-      preloadRefs.push(bg);
-    });
+    /* V2155 C 사용자: 보드 배경 그림(board-scene) 안 씀 → 미리 받기 뺌(게임 중 약 160MB) */
     preloadReady = Promise.allSettled(preloadRefs.map(img => img.decode?.()));
     return preloadReady;
   }
