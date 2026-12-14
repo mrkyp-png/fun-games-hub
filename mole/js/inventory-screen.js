@@ -63,6 +63,7 @@
     var nextBtn = el.querySelector('[data-inv-next]');
     el.querySelector('[data-back="inventory"]')?.addEventListener('click', opts.onClose);
     var active = 'weapon';
+    var costumeDrop = false; /* V2158 C 사용자: 코스튬을 바꿀 때만 진열장 위에서 떨어지는 연출(V1405 C 것 되살림) */
     var costumeSelectedId = null; // 코스튬 탭 안에서만 쓰는 "선택" 상태(착용 상태와 별개, §14)
     // 사용자 지정(2026-09-26): 액티브/패시브를 탭 전환이 아니라 한 화면에 박스 2개로 동시
     // 표시(위=액티브, 아래=패시브), 상단 토글버튼은 삭제하고 [복원]만 유지. 각 박스 안
@@ -87,6 +88,7 @@
       if (active === 'weapon') {
         goTo(WEAPONS.findIndex(function (w) { return w.id === item.id; }));
       } else if (active === 'costume') {
+        costumeDrop = costumeSelectedId !== item.id;
         costumeSelectedId = item.id;
         renderCostumes();
       } else {
@@ -626,7 +628,7 @@
       }).join('');
       body.innerHTML = '<div class="ks-mount"><div class="ks-stage cs-stage">' +
         '<div class="ks-name"></div>' +
-        '<div class="ks-case"><div class="cs-ceil"></div><div class="cs-clip"><div class="cs-hero"><span class="cs-hero-img" data-team="' + sel.id + '" data-costume-label="' + (en ? sel.nameEn : sel.nameKo) + ' 3D"></span></div></div></div>' +
+        '<div class="ks-case' + (costumeDrop ? ' is-drop' : '') + '"><div class="cs-ceil"></div><div class="cs-clip"><div class="cs-hero"><span class="cs-hero-img" data-team="' + sel.id + '" data-costume-label="' + (en ? sel.nameEn : sel.nameKo) + ' 3D"></span></div></div></div>' +
         '<div class="ks-slotpanel cs-info"><div class="ks-slot-pill"><span class="cs-team"></span></div>' +
           '<div class="cs-effect">' + costumeEffectIcon(sel.id) + '<span class="cs-effect-txt"></span></div>' +
           '<div class="cs-acquire"></div></div>' +
@@ -655,8 +657,8 @@
         c.addEventListener('click', function (e) {
           if (!owned) return; // 사용자: 미보유 팀은 눌러도 위 진열장 안 바뀜(떨어지는 연출도 없음)
           var change = costumeSelectedId !== t.id;
-          if (e.target.closest('[data-cs-equip]') && owned && !isOn && !locked) { MG.CostumeTeams.equip(t.id); costumeSelectedId = t.id; renderCostumes(); return; }
-          if (change) { costumeSelectedId = t.id; renderCostumes(); }
+          if (e.target.closest('[data-cs-equip]') && owned && !isOn && !locked) { MG.CostumeTeams.equip(t.id); costumeSelectedId = t.id; costumeDrop = change; renderCostumes(); return; }
+          if (change) { costumeSelectedId = t.id; costumeDrop = true; renderCostumes(); }
         });
       });
       stage.querySelectorAll('.ks-press').forEach(function (b) {
@@ -664,6 +666,7 @@
         ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { b.addEventListener(ev, function () { b.classList.remove('is-down'); }); });
       });
       fitSkillStage();
+      costumeDrop = false;
       MG.CostumeModels?.create(stage.querySelector('.cs-hero-img'), sel.preview);
       MG.CostumeModels?.attachOutfits(stage);
       renderOwnedGrid();

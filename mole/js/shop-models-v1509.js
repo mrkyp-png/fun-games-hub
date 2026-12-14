@@ -211,6 +211,7 @@ async function create(host,id,index,options={}){
    const amount=options.external?view.pose.kick:progress>=0&&progress<1?(id!=='hammer'?(progress<.2?progress/.2:Math.pow((1-progress)/.8,2)):Math.sin(Math.PI*progress)):0;
    // Cannon reference: level side -> rear -> opposite side -> muzzle, one turn in 20s.
    let phase=reduced?0:elapsed*Math.PI*2/(costume?14000:20000);
+   if(options.motion==='inventory'&&(worn||outfit))phase=0; /* V2158 C 사용자: 보관함 코스튬 = 큰 두더지·보유 아이템 칸 모두 돌지 않고 제자리(큰 두더지는 눈만 깜빡) */
    if(id==='cannon'&&!reduced&&automatic){
     const quarter=Math.floor(elapsed/5000),age=elapsed-quarter*5000;
     // Hold the exact cardinal through the 200ms recoil, then traverse the next quadrant.
