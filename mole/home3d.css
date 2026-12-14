@@ -255,7 +255,7 @@
 .star-info__body { overflow-y:auto; padding:0 18px 18px; }
 .star-info__body section + section { margin-top:14px; }
 .star-info__body h4 { margin:0 0 4px; font-size:16px; color:#b8650f; }
-.star-info__body p { margin:0 0 4px; font-size:14.5px; line-height:1.5; word-break:keep-all; color:#54290b; }
+.star-info__body p { margin:0 0 4px; font-size:14.5px; line-height:1.5; word-break:keep-all; overflow-wrap:break-word; text-align:left; letter-spacing:-.2px; color:#54290b; } /* V2151 C 사용자: 설명 줄 좌우 끝을 고르게(줄 맞춤은 star-observatory-game.js fitLines) */
 .star-card__sparkle {
   position:absolute; width:clamp(4px,3.1cqw,10px); aspect-ratio:1; border-radius:50%;
   translate:-50% -50%; background:radial-gradient(circle,#fff 0%,#dbf5ff 22%,#91ccff85 48%,transparent 72%);

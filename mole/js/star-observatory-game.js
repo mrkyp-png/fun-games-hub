@@ -356,7 +356,7 @@
     /* V2074 C 사용자: 카드 오른쪽 위 ⓘ → 자세한 설명창(신화·대표 별·찾는 법·잘 보이는 때·재미있는 사실), 내용 = assets/home3d/observatory-info.json */
     let infoData = null;
     async function openInfo(pattern, trigger) {
-      try { infoData = infoData || await (await fetch('assets/home3d/observatory-info.json?v=2150-C')).json(); } catch (_) { infoData = {}; }
+      try { infoData = infoData || await (await fetch('assets/home3d/observatory-info.json?v=2151-C')).json(); } catch (_) { infoData = {}; }
       const rows = infoData[pattern.id]?.[ko ? 'ko' : 'en'];
       const dialog = add('dialog', 'star-info', panel);
       const head = add('div', 'star-info__header', dialog);
@@ -371,6 +371,30 @@
       dialog.addEventListener('close', () => { dialog.remove(); if (trigger.isConnected) trigger.focus(); }, { once: true });
       dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
       dialog.showModal();
+      if (rows) for (const p of body.querySelectorAll('section p')) fitLines(p);
+    }
+    /* V2151 C 사용자: 설명 줄 좌우 끝을 비슷하게 — 낱말은 안 끊고, 조금 긴 줄은 글자 폭을 살짝 줄여 넣고, 남는 줄은 양쪽 맞춤 */
+    function fitLines(p) {
+      const cs = getComputedStyle(p), W = p.clientWidth - 1, base = parseFloat(cs.letterSpacing) || 0;
+      const ctx = fitLines.c || (fitLines.c = document.createElement('canvas').getContext('2d'));
+      ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      const width = str => ctx.measureText(str).width + str.length * base;
+      const lines = []; let cur = [];
+      for (const w of p.textContent.split(' ')) {
+        const cand = cur.concat(w).join(' ');
+        const now = cur.join(' '), squeeze = (width(cand) - W) / (cand.length - 1), stretch = (W - width(now)) / Math.max(1, now.length - 1);
+        if (!cur.length || squeeze <= 0 || (squeeze <= 1 && squeeze < stretch)) cur.push(w); else { lines.push(cur); cur = [w]; }
+      }
+      lines.push(cur); p.textContent = '';
+      lines.forEach((ws, i) => {
+        const text = ws.join(' '), span = document.createElement('span'), n = Math.max(1, text.length - 1), slack = W - width(text);
+        span.textContent = text; span.style.display = 'block'; span.style.whiteSpace = 'nowrap';
+        if (i < lines.length - 1) {
+          span.style.textAlign = 'justify'; span.style.textAlignLast = 'justify';
+          span.style.letterSpacing = (base + (slack < 0 ? slack / n : Math.min(1.2, slack * 0.7 / n))) + 'px';
+        } else if (slack < 0) span.style.letterSpacing = (base + slack / n) + 'px';
+        p.appendChild(span);
+      });
     }
     function map(host, patterns) {
       const legend = add('div', 'star-book__legend', host);
