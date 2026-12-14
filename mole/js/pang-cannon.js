@@ -935,7 +935,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    pauseMenu();
    audio();
   }
-  function pauseMenu(){lastPhase='PAUSED';modal(t('일시정지','PAUSED'),'',[[t('▶ 계속하기','▶ Continue'),()=>{if(game.resume()){accum=0;last=0;hide();lastPhase='';updatePhase();audio();}}],[t('그만하기','Quit'),close]]);}
+  function pauseMenu(){lastPhase='PAUSED';modal(t('일시정지','PAUSED'),'',[[t('▶ 계속하기','▶ Continue'),()=>{if(game.resume()){accum=0;last=0;hide();lastPhase='';updatePhase();audio();}}],[t('그만하기','Quit'),()=>{/* V2165 C 사용자: 일시정지에서 그만하기 = 하트 1개 사용 */MG.Economy.spendHeart();close();}]]);}
   let celebration=null;
   function clearCelebration(){
    celebration?.remove();

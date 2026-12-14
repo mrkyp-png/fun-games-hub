@@ -778,3 +778,11 @@
   font: inherit;
   font-weight: 700;
 }
+/* V2165 C 사용자: 두더지팡 버튼판 알맹이 = 네온 스네이크 PUNCH 버튼과 같은 빛광(위 왼쪽 반사광·아래 그늘·테두리), 색은 라운드 색 그대로. 네온 스네이크 9칸은 안 바꿈 */
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-cap-well::before {
+  background:radial-gradient(circle at 36% 28%,color-mix(in srgb,var(--cap-top) 45%,white) 0,var(--cap-top) 22%,color-mix(in srgb,var(--cap-top) 78%,black) 62%,color-mix(in srgb,var(--cap-top) 50%,black) 100%);
+  box-shadow:inset 0 -5px 8px #0007,inset 0 3px 3px #ffffff55,0 0 0 2px #0008,0 2px 4px #000b;
+}
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button:active .lane-cap-well::before {
+  box-shadow:inset 0 -2px 5px #0007,inset 0 2px 2px #ffffff40,0 0 0 2px #000a,0 0 1px #000b; filter:brightness(.82);
+}

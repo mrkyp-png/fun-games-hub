@@ -1267,7 +1267,7 @@ void main(){
           if (mh) { // 지금 라운드 구멍: 두더지가 고개를 내밂(정면 = 섬 가운데 쪽 +z), 살짝 들썩
             const mp = mh.pose || { clip: 'RimIdle', t: now, loop: true }, w2 = root.MoleGame.MoleAppearances.pose(rig, mp.clip, mp.t, mp.loop, smileFace, now), sc = 0.31; // 게임과 같은 구멍 동작. 손 간격 2.16 × 0.31 ≈ 구멍 지름
             const jumpUp = mp.clip === 'Appear' ? 1.1 * Math.sin(Math.PI * Math.min(1, mp.t / 0.8)) : 0; // 게임: 튀어오를 때 1.1 위로
-            const i2 = R.transform({ translation: [mh.x, mh.y - 1.2 * sc + jumpUp * sc, mh.z], scale: [sc, sc, sc] }); // 사용자: 대기 = 두 손이 구멍 턱에 얹힘(RimIdle 손 높이 1.2)
+            const ms = mh.stand, i2 = ms ? R.transform({ translation: [ms.x, ms.y, ms.z], rotation: [0, Math.sin(ms.yaw / 2), 0, Math.cos(ms.yaw / 2)], scale: [ms.s, ms.s, ms.s] }) : R.transform({ translation: [mh.x, mh.y - 1.2 * sc + jumpUp * sc, mh.z], scale: [sc, sc, sc] }); /* V2165 C: 보스 말 위에 선 두더지 */ // 사용자: 대기 = 두 손이 구멍 턱에 얹힘(RimIdle 손 높이 1.2)
             { const keepLift = hatLiftN, keepShade = hatShadeK; hatLiftN = 0; hatShadeK = 1; /* V1864 C 사용자: 게임기 안착 두더지 = 모자 쓴 채(모히칸 안 나옴) */ for (const m of actor) draw(m, R.multiply(i2, w2[m.node]), R.palette(rig, w2, m.node), true); hatLiftN = keepLift; hatShadeK = keepShade; }
           }
         }

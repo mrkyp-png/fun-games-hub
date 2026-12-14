@@ -8,7 +8,7 @@
   const BEHAVIORS = ['bomb', 'drink', 'phone', 'thief']; // V1727 C 사용자: 담배 대신 폭탄 두더지
   // 설정 표(밸런스 조정은 여기서)
   const CONFIG = {
-    roundSeconds: 90,
+    roundSeconds: 60,              // V2165 C 사용자: 보스 단계마다 60초(1·2단계 = 총 120초), 모든 모드 같음
     hearts: 3,                    // 착한 두더지 오타격 3회 = 종료(하트와 실수 횟수는 한 값)
     goodCount: 3,                 // 16마리 중 착한(일반) 두더지 수
     clues: [0, 3, 4, 5, 6, 7, 8, 9, 10], // 라운드별 미션당 제시어 수
