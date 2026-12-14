@@ -1954,6 +1954,21 @@ img.gold-model-source { visibility:hidden !important; }
   55%  { transform: translate(-50%, -50%) scale(1); opacity: 1; }
   100% { transform: translate(-50%, -50%) scale(1); opacity: 0; }
 }
+.hit-fx-burstword.hit-fx-boss-mission {
+  font-size:clamp(22px,8vw,40px);
+  text-shadow:0 2px 10px #0008;
+  animation:boss-mission-success .72s ease-out forwards;
+}
+@keyframes boss-mission-success {
+  0% { transform:translate(-50%,-50%) scale(.55); color:#fff; opacity:0; }
+  30% { transform:translate(-50%,-50%) scale(1.25); color:color-mix(in srgb,var(--boss-color) 45%,white); opacity:1; }
+  60% { transform:translate(-50%,-50%) scale(1); color:#ffe08a; opacity:1; }
+  100% { transform:translate(-50%,-50%) scale(1); color:#ffe08a; opacity:0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .hit-fx-burstword.hit-fx-boss-mission { animation:boss-mission-fade .72s linear forwards; color:#ffe08a; }
+  @keyframes boss-mission-fade { 65% { opacity:1; } 100% { opacity:0; } }
+}
 
 /* 알리 펀치 무적 발동 "POWER UP" — 보드 중앙에서 점처럼 작게 시작해 보드를 채우도록
    커지다가 흐려지며 사라짐(사용자 지시, hit-fx-burstword와 별도). */
@@ -9069,9 +9084,9 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 :is(#shop-screen,#settings-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions .shop-card-btn { flex:1 1 0!important; width:auto!important; height:12cqw!important; min-width:0!important; min-height:0!important; margin:0!important; padding:2cqw!important; border:0!important; border-radius:999px!important; color:#fff!important; font:900 3.7cqw/1 'Jua',sans-serif!important; text-align:center!important; text-shadow:0 1px 1px rgba(30,80,10,.35)!important; box-shadow:0 4px 0 #1c8340,0 4px 1px rgba(0,0,0,.18),0 8px 10px rgba(0,0,0,.24),inset 0 2px 2px rgba(255,255,255,.8),inset 0 -3px 4px rgba(0,80,35,.4)!important; }
 :is(#shop-screen,#settings-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button[data-choice-action="confirm"],:is(#shop-screen,#settings-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button[data-choice-action="ok"] { background:linear-gradient(180deg,#74e389 0%,#47cc6a 46%,#2ea951 100%)!important; }
 :is(#shop-screen,#settings-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button[data-choice-action="cancel"] { background:linear-gradient(180deg,#ff8181 0%,#f04b4b 46%,#d83232 100%)!important; text-shadow:0 1px 1px rgba(100,15,15,.45)!important; box-shadow:0 4px 0 #9e2222,0 4px 1px rgba(0,0,0,.18),0 8px 10px rgba(0,0,0,.24),inset 0 2px 2px rgba(255,255,255,.72),inset 0 -3px 4px rgba(90,0,0,.36)!important; }
-/* V2161 C 배치에서 상점 차양·상품판·탭을 2px 위로 이동해 상하 여백을 맞춘다. */
-#shop-screen>.shop-banner { top:calc(-0.3cm - 6px)!important; }
-#shop-screen>.shop-cards-box,#shop-screen>.shop-tab-shell { top:calc(-0.3cm + 9px)!important; }
+/* V2161 C 배치에서 상점 차양·상품판·탭을 4px 위로 이동해 상하 여백을 맞춘다. */
+#shop-screen>.shop-banner { top:calc(-0.3cm - 8px)!important; }
+#shop-screen>.shop-cards-box,#shop-screen>.shop-tab-shell { top:calc(-0.3cm + 7px)!important; }
 /* Four-hour shop scenery; cards, controls and popup stacking stay independent. */
 #shop-screen[data-shop-theme="night"] { background-color:#071436!important; }
 #shop-screen>.shop-scenery,#shop-screen>.shop-sky { position:absolute!important; inset:0!important; z-index:0!important; pointer-events:none!important; overflow:hidden!important; }
@@ -10365,8 +10380,15 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 .rp-beach-balls { position:absolute; inset:0; pointer-events:none; z-index:3; overflow:visible; }
 #rhythm-screen.is-type-b .rp-beach-balls { display:none; }
 /* V2162 C 사용자: 보스 시작 알림(순서대로 잡아라 = 모드 8라운드 뒤 보스) */
-#game-screen .boss-banner { position:absolute; left:50%; top:30%; z-index:80; translate:-50% -50%; padding:10px 24px; border:3px solid #d6ad63; border-radius:18px; background:linear-gradient(180deg,#e2463c,#a51f24); color:#fff; font-weight:900; font-size:32px; letter-spacing:1px; white-space:nowrap; text-shadow:0 2px 0 #5a0d10; box-shadow:0 6px 18px rgba(0,0,0,.35); pointer-events:none; visibility:visible!important; animation:boss-banner 2.4s ease-out both; }
-#game-screen .boss-banner.is-final { background:linear-gradient(180deg,#7b3fb8,#3d1468); text-shadow:0 2px 0 #1e0838; }
+#game-screen .boss-banner {
+  position:absolute; left:50%; top:30%; z-index:80; translate:-50% -50%;
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
+  padding:10px 24px; border:3px solid color-mix(in srgb,var(--boss-color) 48%,white); border-radius:18px;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--boss-color) 70%,black),color-mix(in srgb,var(--boss-color) 48%,black));
+  color:#fff; font-weight:900; font-size:32px; letter-spacing:1px; white-space:nowrap; text-shadow:0 2px 0 #0008;
+  box-shadow:0 6px 18px rgba(0,0,0,.35); pointer-events:none; visibility:visible!important; animation:boss-banner 2.4s ease-out both;
+}
+#game-screen .boss-banner > small { font-size:clamp(14px,4.4vw,18px); line-height:1.2; text-shadow:0 2px 0 #0007; }
 @keyframes boss-banner { 0% { scale:.3; opacity:0; } 14% { scale:1.15; opacity:1; } 24% { scale:1; } 80% { scale:1; opacity:1; } 100% { scale:.9; opacity:0; } }
 /* 리듬팡 비치 하단 버튼 4개(스킬 3·일시정지): 위 왼쪽 반사광과 모래색 테두리,
    누르면 0.03초 만에 가로·세로 같은 비율로 줄며 오목하게(둘레 고르게 어둡게)·떼면 0.12초 뽁 복귀. 스킬 그림·개수 배지·켜짐 빛은 그대로 */

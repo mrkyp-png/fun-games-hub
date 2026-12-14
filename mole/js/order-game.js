@@ -15,7 +15,8 @@
     // 라운드별 제시어 종류 비율 [단일, 2개 조합, 3개 조합, 부정]
     mix: { 1: [1, 0, 0, 0], 2: [0.8, 0.2, 0, 0], 3: [0.5, 0.5, 0, 0], 4: [0.2, 0.8, 0, 0], 5: [0, 0.6, 0.4, 0], 6: [0, 0.4, 0.3, 0.3], 7: [0, 0.2, 0.4, 0.4], 8: [0.2, 0.25, 0.25, 0.3] },
     score: { single: 100, combo: 150, neg: 200, missionPerClue: 100 },
-    target: [0, 2000, 2500, 3000, 3500, 4000, 4500, 5000, 5500], // 라운드별 해금 목표 점수
+    missionGoal: [0, 5, 5, 4, 4, 3, 3, 3],
+    bossColor: [null, [69, 156, 203], [36, 125, 181], [194, 154, 53], [167, 118, 32], [218, 98, 82], [187, 61, 56], [150, 36, 61]],
     sinkSeconds: 0.6,             // 내려가는 시간
     repairSinkSeconds: 0.2,       // 정답 보충용으로 바꿀 두더지는 빨리 내려감
     riseSeconds: 0.45,            // 올라와 자리 잡는 시간(이 뒤부터 입력 받음)
@@ -25,6 +26,7 @@
   const MAX_ROUND = 7; /* V2162 C 사용자: 8단계 삭제, 보스로만 씀 */
   const BOSS = { easy: [1, 2], mid: [3, 4], legend: [5, 6, 7] }; /* V2162 C 사용자: 모드 8라운드 뒤 보스 = 아마추어 1·2 / 노말 3·4 / 프로 5·6 → 최종 보스 7 */
   const STORE_KEY = 'mole.order.v1';
+  const LEGACY_CLEAR_SCORE = [0, 2000, 2500, 3000, 3500, 4000, 4500, 5000];
 
   const pick = (arr, rnd) => arr[Math.min(arr.length - 1, Math.floor(rnd() * arr.length))];
   const pickExcept = (arr, not, rnd) => pick(arr.filter((v) => v !== not), rnd);
@@ -182,7 +184,7 @@
       });
     }
     return {
-      round, tick, press, impact, deploy: deployAll,
+      round, missionGoal: CONFIG.missionGoal[round], tick, press, impact, deploy: deployAll,
       getActivePops: () => holes.filter((h) => h.pop).map((h) => h.pop),
       mission: () => ({ clues, progress }),
       inputOpen: () => phase === 'play',
@@ -192,12 +194,27 @@
     };
   }
 
-  // 라운드별 최고 점수·해금 저장
-  function load() { try { const v = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); return { unlocked: Math.max(1, Math.min(MAX_ROUND, v.unlocked | 0 || 1)), best: v.best || {} }; } catch (e) { return { unlocked: 1, best: {} }; } }
-  function record(round, score) {
-    const s = load(), old = s.best[round] | 0, target = CONFIG.target[round], passed = score >= target;
-    const out = { best: Math.max(old, score), newBest: score > old, target, passed, unlockedNext: false, firstClear: passed && old < target };
+  function load() {
+    try {
+      const v = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+      const best = v.best || {};
+      let cleared = v.cleared;
+      if (!cleared) {
+        cleared = {};
+        for (let round = 1; round <= MAX_ROUND; round++) {
+          if (best[round] >= LEGACY_CLEAR_SCORE[round]) cleared[round] = true;
+        }
+      }
+      return { unlocked: Math.max(1, Math.min(MAX_ROUND, v.unlocked | 0 || 1)), best, cleared };
+    } catch (e) {
+      return { unlocked: 1, best: {}, cleared: {} };
+    }
+  }
+  function record(round, score, missions) {
+    const s = load(), old = s.best[round] | 0, passed = missions >= CONFIG.missionGoal[round];
+    const out = { best: Math.max(old, score), newBest: score > old, passed, unlockedNext: false, firstClear: passed && !s.cleared[round] };
     s.best[round] = out.best;
+    if (passed) s.cleared[round] = true;
     if (passed && round < MAX_ROUND && s.unlocked < round + 1) { s.unlocked = round + 1; out.unlockedNext = true; }
     try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) { /* 저장 불가 환경 무시 */ }
     return out;
@@ -217,8 +234,11 @@
     return parts.join(' ');
   }
 
-  function bossCleared(n) { const s = load(); return (s.best[n] | 0) >= CONFIG.target[n]; }
-  function nextBoss(light) { return (BOSS[light] || []).find((n) => !bossCleared(n)) || 0; } // 그 모드에서 아직 못 이긴 첫 보스(없으면 0)
+  function bossCleared(n) { return load().cleared[n] === true; }
+  function nextBoss(light) {
+    const { cleared } = load();
+    return (BOSS[light] || []).find((n) => !cleared[n]) || 0;
+  }
   const api = { BOSS, bossCleared, nextBoss, CONFIG, COLORS, HAIRS, BEHAVIORS, MAX_ROUND, create, matches, makeMission, generate, assign, load, record, clueLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.OrderGame = api; }

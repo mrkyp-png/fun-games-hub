@@ -1344,6 +1344,24 @@ void main(){
           const yaw = now * 0.8, sc = 0.62; // 높이만 0.65배(사용자: 보스 말 낮춰 뒤 구멍 보이게)
           gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
           draw(boss, R.transform({ translation: [fin.x, fin.y - 0.12, fin.z], rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], scale: [sc, sc * 0.65, sc] }), null);
+          const ripplePhase = (now % 3.4) / 1.35;
+          if (arcade.bossColor && arcade.moleOn && ripplePhase < 1 && waveRings[0]) {
+            const radius = .13 + .22 * ripplePhase;
+            const opacity = .85 * Math.sin(Math.PI * ripplePhase);
+            const [red, green, blue] = arcade.bossColor;
+            gl.uniform1i(U.Glow, 1);
+            gl.uniform1i(U.ExtraNote, 1);
+            gl.uniform3f(U.ExtraNoteColor, .5 + red / 510, .5 + green / 510, .5 + blue / 510);
+            gl.uniform1f(U.RhythmWaveOpacityLoss, 1 - opacity);
+            draw(waveRings[0], R.transform({
+              translation: [fin.x, fin.y - .12 + 1.11 * sc * .65, fin.z],
+              rotation: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2],
+              scale: [radius, radius, 1]
+            }), null);
+            gl.uniform1f(U.RhythmWaveOpacityLoss, 0);
+            gl.uniform1i(U.ExtraNote, 0);
+            gl.uniform1i(U.Glow, 0);
+          }
           gl.depthMask(true); gl.disable(gl.BLEND);
         }
         if (target) presentLens(target);

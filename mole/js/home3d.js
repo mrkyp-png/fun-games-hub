@@ -232,7 +232,9 @@
       if (cur && cur.boss) cur.from = arcadeState && arcadeState.mole && !arcadeState.mole.boss ? arcadeState.mole : null; /* V2165 C: 보스 말 위로 폴짝 = 있던 구멍에서 출발 */
       if (arcadeState && arcadeState.mole && cur && arcadeState.mole.n !== cur.n) popAt = time; // 다른 구멍으로 옮김 = 튀어나오기부터
       arcadeKey = key + '|' + buttons.map((b) => +b.unlocked).join('');
-      arcadeState = { holes, mole: cur || null, buttons, flash: [] }; rd.setArcade(arcadeState); rd.setScreen(l1, l2);
+      const bossRound = R0.boss ? MG.OrderGame.BOSS[R0.light][0] : null;
+      const bossColor = bossRound ? MG.OrderGame.CONFIG.bossColor[bossRound] : null;
+      arcadeState = { holes, mole: cur || null, buttons, flash: [], bossColor }; rd.setArcade(arcadeState); rd.setScreen(l1, l2);
     }
     /* 날기·배: air = 공중 {y, vy, flapAt} / onBoat = 갑판 위 {u, w}(배 기준 좌표) / boardAt = 배에 오른 시각 / offer = 보상 창 */
     const deepLast = {}, deepRun = {}; /* 고래·메갈로돈: 마지막으로 다 돈 시각, 도는 중 시작 시각 */
