@@ -311,6 +311,7 @@
    }
    // V2037 C 사용자: 미니맵에 두더지 길이 전체 표시(몸 = 하늘색, 선두 = 흰색 맨 위)
    const dot=(p,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc((p.x+.5)*cell,(p.y+.5)*cell,cell*.42,0,Math.PI*2);ctx.fill();};
+   if(state.boss){const color=C.BOSSES[state.boss.id].color;for(const part of state.boss.rival.body)dot(part,color);}
    for(const part of state.body.slice(1))dot(part,'#7fd4ff');
    dot(head,'#fff');
   }
@@ -447,11 +448,52 @@
    try{settleResult();}catch(e){error(e,()=>finishGoal(destination));return;}
    if(destination==='next')start(state.arenaId+1,state.combo,true);else close();
   }
+  // V2164 C 사용자: 보스 대결 규칙 창(다시 보지 않기 전까지 매번), 등장 이름, 상황 표시
+  const BOSS_RULES_KEY='mole.snakeBossRules.skip.v1';
+  function bossRules(go){
+   let skip=false;try{skip=localStorage.getItem(BOSS_RULES_KEY)==='1';}catch(e){}
+   if(skip){go();return;}
+   const boss=C.BOSSES[state.arenaId],box=document.createElement('div'),list=document.createElement('ol'),row=document.createElement('label'),check=document.createElement('input');
+   box.className='ns-boss-rules';list.className='ns-tutorial';
+   for(const text of [t('판에 별이 가득해요. 먹은 별은 다시 생기지 않아요.','The board is full of stars. Eaten stars do not come back.'),t('라이벌 맨 끝 꼬리에 닿으면 1마리를 뺏어 와요.','Touch the rival\'s last tail mole to steal it.'),t('라이벌 몸 중간에 부딪히면 멈추고 내 꼬리 1마리를 잃어요. 라이벌도 같아요.','Bumping into the rival\'s body stops you and costs one tail mole. Same for the rival.'),t('JUMP로 라이벌 몸과 내 몸을 뛰어넘을 수 있어요.','JUMP over the rival\'s body or your own.'),t('돌주먹 PUNCH로 라이벌 머리를 치면 3초 기절해요. 로켓 펀치는 라이벌 끝꼬리를 없애요.','Stone Fist PUNCH on the rival\'s head stuns it for 3s. Rocket punch removes its last tail mole.'),t('별이 다 없어지거나 90초가 지나면 꼬리가 더 긴 쪽이 이겨요.','When the stars run out or 90s pass, the longer line wins.'),t('처음 이기면 코인을 받아요.','Win for the first time to get coins.')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}
+   check.type='checkbox';row.className='ns-boss-skip';row.append(check,document.createTextNode(t('다시 보지 않기','Do not show again')));
+   box.append(list,row);
+   show(t('보스 대결','BOSS BATTLE')+' · '+t(boss.ko,boss.en),'',[[t('대결 시작','Start battle'),()=>{try{localStorage.setItem(BOSS_RULES_KEY,check.checked?'1':'0');}catch(e){}go();}],[t('취소','Cancel'),choice,true]],box);
+  }
+  function bossIntro(){
+   const boss=C.BOSSES[state.arenaId],el=document.createElement('div');
+   el.className='ns-boss-intro'+(state.arenaId===7?' is-king':'');el.style.setProperty('--boss',boss.color);
+   /* V2164 C 사용자: 처음에 '두더지 VS 두더지' */el.innerHTML='<em></em><b>BOSS</b><span></span>';el.querySelector('em').textContent=t('두더지 VS 두더지','MOLE VS MOLE');el.querySelector('span').textContent=t(boss.ko,boss.en);
+   fieldFx.appendChild(el);setTimeout(()=>el.remove(),2600);
+   canvas.parentElement?.classList.remove('ns-boss-shake');void canvas.offsetWidth;canvas.parentElement?.classList.add('ns-boss-shake');
+  }
+  function bossFlash(){const el=document.createElement('div');el.className='ns-boss-flash';fieldFx.appendChild(el);setTimeout(()=>el.remove(),450);}
+  function bossBonus(id){
+   let wins=[];try{wins=JSON.parse(localStorage.getItem('mole.snake.bossWins')||'[]');}catch(e){}
+   if(wins.includes(id))return 0;
+   wins.push(id);try{localStorage.setItem('mole.snake.bossWins',JSON.stringify(wins));}catch(e){}
+   const coins=(id+1)*100;MG.Economy.addCoins(coins);return coins;
+  }
+  let bossBar=null,rivalStars=null,myStars=null,bossAura=null;
+  function updateBossUi(arena){
+   const b=state.boss;
+   if(!b||state.finalResult){if(bossAura)bossAura.hidden=true;if(bossBar)bossBar.hidden=true;if(rivalStars)rivalStars.hidden=true;if(myStars)myStars.hidden=true;return;}
+   if(!bossBar){bossBar=document.createElement('div');bossBar.className='ns-boss-bar';fieldFx.appendChild(bossBar);}
+   const left=Math.max(0,Math.ceil((b.limit-b.ms)/1000)),mine=state.body.length+state.pendingGrowth,theirs=b.rival.body.length+b.rival.pending,boss=C.BOSSES[b.id];
+   const text='⏱ '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'   '+t('나','ME')+' '+mine+' : '+theirs+' '+t(boss.ko,boss.en);
+   bossBar.hidden=false;bossBar.style.setProperty('--boss',boss.color);if(bossBar.textContent!==text)bossBar.textContent=text;
+   const star=(el,on,at)=>{if(!on){if(el)el.hidden=true;return el;}if(!el){el=document.createElement('span');el.className='ns-stun-stars';el.textContent='★ ★ ★';el.setAttribute('aria-hidden','true');fieldFx.appendChild(el);}el.hidden=false;positionAtCell(el,at.x,at.y,arena,camera);return el;};
+   /* V2164 C 사용자: 보스마다 대표 효과(머리를 따라다니는 빛·움직임) */
+   if(!bossAura){bossAura=document.createElement('span');bossAura.setAttribute('aria-hidden','true');bossAura.innerHTML='<i></i><i></i><i></i><i></i>';fieldFx.appendChild(bossAura);}
+   bossAura.className='ns-boss-aura is-b'+b.id;bossAura.style.setProperty('--boss',boss.color);bossAura.hidden=b.rival.stun>0;positionAtCell(bossAura,b.rival.body[0].x,b.rival.body[0].y,arena,camera);
+   rivalStars=star(rivalStars,b.rival.stun>0,b.rival.body[0]);
+   myStars=star(myStars,b.stunMe>0,state.body[0]);
+  }
   function choice(){
    renderedState='clearChoice';
    const buttons=[];
    if(state.arenaId<C.ARENAS.length-1)buttons.push([t('다음 라운드','Next round'),()=>finishGoal('next')]);
-   buttons.push([t('기록 도전','Record challenge'),()=>{if(C.choose(state,true))startCountdown();}],[t('광장 복귀','Back to plaza'),()=>finishGoal('home')]);
+   buttons.push([t('보스 대결','Boss battle'),()=>bossRules(()=>{if(C.choose(state,true)){bossIntro();startCountdown();}})],[t('광장 복귀','Back to plaza'),()=>finishGoal('home')]);
    showSharedResult({title:t('성공','SUCCESS'),score:C.finalScore(state),coins:C.coins(state,'stageClear'),win:true,buttons});
    syncMusic();
   }
@@ -483,7 +525,8 @@
    const title=state.finalResult==='perfectClear'?t('완벽 클리어','PERFECT CLEAR'):win?t('성공','SUCCESS'):t('실패','FAIL');
    const next=win&&settled.records.arenas[id+1]?.unlocked;
    const buttons=[[next?t('다음 라운드','Next round'):t('다시하기','Retry'),()=>start(next?id+1:id,next?state.combo:0,!!next)],[t('광장 복귀','Back to plaza'),close]];
-   if(state.perfectChallenge)showRecordResult(buttons);
+   if(state.boss){const won=state.boss.won===true,bonus=won?bossBonus(id):0;showSharedResult({title:won?t('보스 승리','BOSS WIN'):t('보스 패배','BOSS LOST'),score:C.finalScore(state),coins:settled.coins+bonus,win:won,buttons});}
+   else if(state.perfectChallenge)showRecordResult(buttons);
    else showSharedResult({title,score:C.finalScore(state),coins:settled.coins,win,buttons});
    if(settled.unlocked>=0)fx('unlock');
    updatePlayUi();
@@ -521,10 +564,18 @@
      const el=document.createElement('span'),trail=document.createElement('img');
      el.className='ns-fist-shot';el.setAttribute('aria-hidden','true');
      trail.className='ns-fx ns-fist-trail';trail.alt='';trail.src='assets/fx-v1/fire-trail.webp';
-     shotSide=-shotSide;const face=C.DIR[state.direction];
+     shotSide=-shotSide;const face=C.DIR[e.face||state.direction];
      fieldFx.append(trail,el);fistFlights.push({el,trail,start:clock,event:e,face,side:shotSide,dur:fistFlightTime(e.origin,face,shotSide,{x:e.x,y:e.y})});
      continue;
     }
+    // V2164 C 사용자: 보스 대결 효과
+    if(e.type==='bossSteal'){if(e.by==='me'){scoreFloat(e.x,e.y,1,'jump');fx('eat');impactAt(e.x,e.y,'#5ff3ff');}else{impactAt(e.x,e.y,'#ff3b3b');bossFlash();notify(t('라이벌이 꼬리를 뺏어 갔어요!','The rival stole your tail!'),1.2);}Settings.vibrate([20,40,20]);continue;}
+    if(e.type==='bossTailCut'){impactAt(e.x,e.y,e.by==='me'?'#5ff3ff':'#ff3b3b');if(e.by!=='me'){bossFlash();notify(t('황금 대왕의 돌주먹! 꼬리 1마리를 잃었어요','Golden King fist! Lost one tail mole'),1.2);}continue;}
+    if(e.type==='bossClash'||e.type==='bossBump'){fx('collision');impactAt(e.x,e.y,'#ff3b3b');continue;}
+    if(e.type==='bossStun'){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};impactAt(e.x,e.y,'#ffe45c');stoneFistSound();Settings.vibrate([22,45,35]);continue;}
+    if(e.type==='bossPunch'){impactAt(e.x,e.y,'#ffc83a');stoneFistSound();continue;}
+    if(e.type==='meStunned'){bossFlash();notify(t('황금 대왕의 펀치! 2초 기절','Golden King punch! Stunned for 2s'),1.5);continue;}
+    if(e.type==='bossStart'||e.type==='bossEat'||e.type==='bossJump'||e.type==='bossEnd')continue;
     if(e.type==='shieldBlock'){fx('golden');continue;}
     if(e.type==='invincibleBlock'){fx('golden');continue;}
     // V2039 C 사용자: 맞은 칸·돌에 막힌 칸에서 바로 번쩍
@@ -577,13 +628,14 @@
      state.guarding=hitPointer!==null||releaseAt!==null||aiRemaining>0;
      if(aiRemaining>0&&C.canJump(state))state.jumpArmed=true;
      const previousBody=state.body.slice(),previousFacing=state.facing;
+     const previousRival=state.boss?{body:state.boss.rival.body.map(p=>({x:p.x,y:p.y})),facing:state.boss.rival.facing.slice()}:null;
      const moved=C.tick(state);
      // V2042 C 사용자: 불덩이에 맞은 뒤 두더지는 없어지고 뒤쪽이 앞으로 붙음 → 그 번호를 빼고 이어 그려 뒤쪽이 한 칸씩 당겨 오게
      const lost=state.events.find(e=>e.type==='tailHit'&&e.serial>seenEvent);
-     if(moved||lost){
+     if(moved||lost||previousRival){
       const fromBody=previousBody.slice(),fromFacing=previousFacing.slice();
       if(lost){fromBody.splice(lost.index,1);fromFacing.splice(lost.index,1);renderer?.dropFollower?.(state,lost.index);}
-      motion={previousBody:fromBody,previousFacing:fromFacing,elapsed:accum,duration:step};
+      motion={previousBody:fromBody,previousFacing:fromFacing,rivalPrevious:previousRival,elapsed:accum,duration:step};
       if(moved&&state.body.length>previousBody.length&&!reduceMotion?.matches)tailJoin={index:state.body.length-1,start:clock-accum};
      }
      events();transition();
@@ -603,6 +655,7 @@
     const arena=C.ARENAS[state.arenaId],head=state.body[0];
     camera=MG.NeonSnakeRenderer.followCamera(arena,head,motion?.previousBody[0]??head,progress,camera,state.state==='playing'?dt:0);
     drawMinimap(arena,head,camera);
+    updateBossUi(arena);
     drawTargets(arena);
     updateJumpKey();
     updateStuck(arena);
@@ -640,7 +693,7 @@
     }
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
     // V2036 C 사용자: 4~5타 바위를 칠 때 회전이 안 보임 → 팔이 도는 중에는 뻗기 대신 회전을 보여 줌(번쩍·소리·흔들림은 그대로)
-    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,aiBolts:state.state==='playing'&&aiRemaining>0,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,progress,camera,walking:state.state==='playing'&&!!motion});
+    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,aiBolts:state.state==='playing'&&aiRemaining>0,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,rivalPrevious:motion?.rivalPrevious,progress,camera,walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}

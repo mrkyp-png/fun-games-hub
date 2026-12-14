@@ -203,7 +203,7 @@ point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach.xy)+vec2(0.,attack.
 if(hull){float L=length(point.xz);if(L>1e-4)point.xz+=point.xz/L*hullWidth;}vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;stoneLocal=p;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
 local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);worldXZ=v.xz;vertMove=headingClip&&cos(a)>.7&&instance.y>-mapEdge.y+.05?1.:0.;/* V2060 C 사용자: 아래에서 맨 윗칸으로 올라오는 두더지는 (모든 칸) 도착하면 머리 앞, 맨 윗칸에서 아래로 내려가기 시작하면(아래를 보고 윗칸을 벗어나면) 위 테두리 뒤 */float row=v.z-v.y*${viewHeight};projRow=row;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04+(hull?.03:0.),1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV,worldXZ;in float projRow;flat in float vertMove;flat in vec2 cellCenter;uniform bool clipWorld,screenTop;uniform vec4 worldClip;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;out vec4 frag;
+precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV,worldXZ;in float projRow;flat in float vertMove;flat in vec2 cellCenter;uniform bool clipWorld,screenTop;uniform vec4 worldClip;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;uniform vec3 bossTint,hullColor;uniform float bossMix;out vec4 frag;
 void main(){
  /* V2057 C 사용자: 따라오는 두더지는 판 바깥(바닥 기준 칸 위치)에 있는 부분만 지움 → 판 칸에 선 두더지는 머리가 위로 다 보이고, 밖에서 들어오는 두더지는 테두리 뒤에서 나옴 */
  /* 사용자: 맨 윗줄(과 그 위)은 두더지가 모서리·테두리 앞으로(안 지움), 그 아래 좌우는 테두리 뒤로 — worldClip.z = 맨 윗줄 아래 선 */
@@ -213,7 +213,7 @@ void main(){
  /* V2059 C 사용자: 제일 아래줄에서 위로 갈 때 노이즈 → 아래쪽을 바닥(z) 기준으로 자르면 같은 화면 점에서 몸 앞면만 지워지고 뒷면·속이 보여 얼룩짐. 아래는 화면 끝(캔버스 끝)에서 자연히 잘리므로 지우지 않음 */
  /* V2059 C 사용자: 윗줄로 올라가거나 윗줄에서 내려오는(위아래로 움직이는) 두더지는 위 테두리 뒤, 옆으로 다니는 것은 머리 앞 */
  if(clipWorld&&(worldXZ.x<worldClip.x||worldXZ.x>worldClip.y||(screenTop||vertMove>.5?projRow:worldXZ.y)<worldClip.z))discard;
- if(hull){frag=vec4(.45,.92,1.,hullAlpha);return;}
+ if(hull){frag=vec4(hullColor,hullAlpha);return;}
  if(shadow){float a=(1.-smoothstep(.05,.5,length(local)))*.48;frag=vec4(.035,.04,.08,a);return;}
  if(neonTiles){
   float rim=max(abs(local.x),abs(local.y));
@@ -230,6 +230,8 @@ void main(){
  }
  float l=.48+.52*max(0.,dot(normalize(N),normalize(vec3(-.3,1.,.6))));
  vec3 color=C*l;
+ /* V2164 C 사용자: 보스 대결 라이벌 = 지금 두더지를 보스 색으로 물들임(밝기는 살려 눈·입 구분) */
+ if(bossMix>0.){float lum=dot(C,vec3(.3,.59,.11));color=mix(color,bossTint*l*(.35+lum*1.1),bossMix);}
  if(stone){
   vec3 clay=texture(stoneBase,stoneUV).rgb;
   float tone=dot(clay,vec3(.25,.62,.13));
@@ -274,6 +276,7 @@ void main(){
   const ghostUniform=gl.getUniformLocation(program,'ghost'),GHOSTS=8,GHOST_STEP=.25,SPIN_SPEED=60;/* V2027 C: 3배 속도에서 한 화면당 약 1rad씩 돌아 끊겨 보이지 않게 잔상 8개·간격 .25rad(약 2rad 원호) */
   // V2027 C 사용자: 모자 벗겨지면 대머리로 보임 → 날려 보내지 않고 15~25초마다 0.6초간 위로 살짝 통 튀었다 얹힘(모히칸 안 보임)
   const goldenUniform=gl.getUniformLocation(program,'golden');
+  const bossTintU=gl.getUniformLocation(program,'bossTint'),bossMixU=gl.getUniformLocation(program,'bossMix'),hullColorU=gl.getUniformLocation(program,'hullColor');
   const hullUniform=gl.getUniformLocation(program,'hull'),hullWidthUniform=gl.getUniformLocation(program,'hullWidth'),hullAlphaUniform=gl.getUniformLocation(program,'hullAlpha'),HULL_CULL=gl.FRONT;
   const hatMoveUniform=gl.getUniformLocation(program,'hatMove'),IDENTITY=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),HAT_FLY=.6,hatGap=()=>15+Math.random()*10;
   const HAT_LIFT=.12,HAT_SIDE=0,HAT_TILT=.2;
@@ -439,7 +442,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.SCISSOR_TEST);gl.scissor(Math.round((canvasWidth-fieldWidth)/2),0,fieldWidth,fieldHeight);
    }
-   gl.clearColor(29/255,32/255,60/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);
+   gl.clearColor(29/255,32/255,60/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);gl.uniform3f(hullColorU,.45,.92,1.);gl.uniform1f(bossMixU,0);
    gl.uniform2f(span,view.width,view.height);gl.uniform2f(cameraUniform,camera.x,camera.y);
    gl.uniform1f(fieldRatio,Math.min(1,fieldHeight/canvasHeight));gl.uniform1f(widthRatio,Math.min(1,fieldWidth/canvasWidth));drawCalls=0;triangles=0;
    const centerX=(arena.width-1)/2,centerZ=(arena.height-1)/2,tiles=[];
@@ -504,6 +507,23 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     }
     shadows.push([x-centerX,z-centerZ,0,i===0?.85:.74,.002]);
    }
+   // V2164 C 사용자: 보스 대결 라이벌 줄 — 지금 두더지 + 보스 색, 머리 1.3배, 내 몸 칸 위에 있으면 뛰어넘는 중(공중)
+   const rivalItems=[];
+   if(s.boss){
+    const r=s.boss.rival,prevR=fx.rivalPrevious,mine=new Set(s.body.map(p=>p.x+','+p.y));
+    for(let i=0;i<r.body.length;i++){
+     const point=r.body[i],old=prevR?.body?.[i],previous=old&&Math.abs(point.x-old.x)+Math.abs(point.y-old.y)<=2?old:point;
+     const x=previous.x+(point.x-previous.x)*progress,z=previous.y+(point.y-previous.y)*progress;
+     if(x<left-1||x>right||z<top-1||z>bottom+1)continue;
+     const facing=angle[r.facing[i]]??0,oldFacing=angle[prevR?.facing?.[i]]??facing,difference=facing-oldFacing;
+     const heading=oldFacing+Math.atan2(Math.sin(difference),Math.cos(difference))*turn;
+     const style=followers[(i+3)%followers.length],phase=(time/style.walkDuration+(i%4)*.25)%1;
+     const pose=fx.walking&&!(r.stun>0)?style.walk[Math.floor(phase*style.walk.length)]:style.idle;
+     const size=i===0?characterScale*1.3:characterScale*.91,up=mine.has(point.x+','+point.y)?JUMP:0;
+     rivalItems.push({pose,instance:[x-centerX,z-centerZ,heading,size,.004+up],inView:x>=column-.02&&x<=column+view.width-1+.02&&z>=row-.02});
+     shadows.push([x-centerX,z-centerZ,0,i===0?1.05:.74,.002]);
+    }
+   }
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(shadowUniform,true);
    draw(floor,shadows);
    gl.uniform1i(shadowUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
@@ -517,6 +537,19 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    gl.uniform1i(clipWorldU,1);gl.uniform4fv(worldClipU,worldClipNow);gl.uniform1i(screenTopU,screenTopNow);/* V2057 C 사용자: 위쪽 = 머리 앞, 좌우 = 테두리 앞 */
    gl.uniform1i(headingClipU,1);/* 따라오는 두더지만: 위아래를 보고(움직이고) 있으면 위 테두리 뒤 */
    for(const [pose,[clipped,free]] of groups){draw(pose,clipped);draw(pose,free);}
+   if(rivalItems.length){
+    const boss=MG.NeonSnakeCore.BOSSES[s.boss.id],hex=[1,3,5].map(k=>parseInt(boss.color.slice(k,k+2),16)/255),stunned=s.boss.rival.stun>0;
+    gl.uniform3f(bossTintU,...hex.map(v=>Math.pow(v,2.2)));gl.uniform1f(bossMixU,stunned?.45:.82);
+    const rg=new Map();for(const it of rivalItems){if(!rg.has(it.pose))rg.set(it.pose,[[],[]]);rg.get(it.pose)[it.inView?1:0].push(it.instance);}
+    for(const [pose,[clipped,free]] of rg){draw(pose,clipped);draw(pose,free);}
+    gl.uniform1f(bossMixU,0);
+    // 보스 색 윤곽 빛(숨 쉬듯), 기절이면 회색 깜빡
+    const pulse=.5+.5*Math.sin(time*4),blink=stunned?.5+.5*Math.sin(time*18):1;
+    gl.uniform3f(hullColorU,...(stunned?[.62,.62,.68]:hex));gl.uniform1i(hullUniform,true);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
+    for(const [w,a] of [[.09,(.14+.1*pulse)*blink],[.05,(.3+.2*pulse)*blink]]){gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);for(const [pose,[clipped,free]] of rg){draw(pose,clipped);draw(pose,free);}}
+    gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);gl.uniform3f(hullColorU,.45,.92,1.);
+   }
    gl.uniform1i(headingClipU,0);gl.uniform1i(clipWorldU,0);fieldClip();
    if(frontHead){
     // V2057 C 사용자: 위쪽 모서리에서 방향을 틀면 첫 번째 두더지 머리가 모서리 뒤로 감 → 선두는 안 자름(항상 테두리 앞)

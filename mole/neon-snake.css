@@ -397,4 +397,56 @@
 .ns-score-item :is(.ns-key-stat-label,.ns-key-stat-value){font-size:clamp(10px,6.5cqw,min(28px,55cqh))}
 .ns-score-item .ns-key-stat-label{opacity:1}
 .ns-score-icon{display:block;flex:none;width:var(--hud-icon-size);height:var(--hud-icon-size)}
-.ns-score-icon svg{display:block;width:100%;height:100%}
+.ns-score-icon svg{display:block;width:100%;height:100%}/* V2164 C 사용자: 보스 대결 — 규칙 창, 등장 이름, 시간·길이 표시, 기절 별, 빨간 번쩍, 등장 흔들림 */
+.ns-boss-rules .ns-tutorial{font-size:14px}
+.ns-boss-skip{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;font-size:14px}
+.ns-boss-skip input{width:18px;height:18px}
+.ns-boss-intro{position:absolute;left:50%;top:38%;z-index:30;translate:-50% -50%;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 26px;border:3px solid var(--boss);border-radius:18px;background:rgba(8,10,24,.82);box-shadow:0 0 22px var(--boss),inset 0 0 14px var(--boss);color:#fff;white-space:nowrap;animation:ns-boss-intro 2.6s ease-out both}
+.ns-boss-intro b{font-size:15px;letter-spacing:6px;color:var(--boss);text-shadow:0 0 8px var(--boss)}
+.ns-boss-intro span{font-size:28px;font-weight:900;text-shadow:0 0 10px var(--boss)}
+@keyframes ns-boss-intro{0%{scale:2.2;opacity:0}12%{scale:.92;opacity:1}20%{scale:1}82%{scale:1;opacity:1}100%{scale:.9;opacity:0}}
+.ns-boss-shake{animation:ns-boss-shake .5s ease-out}
+@keyframes ns-boss-shake{0%,100%{translate:0 0}20%{translate:-6px 3px}40%{translate:5px -4px}60%{translate:-4px 2px}80%{translate:3px -1px}}
+.ns-boss-bar{position:absolute;left:50%;top:6px;z-index:25;translate:-50% 0;padding:3px 12px;border:2px solid var(--boss);border-radius:12px;background:rgba(8,10,24,.78);box-shadow:0 0 10px var(--boss);color:#fff;font:700 14px/1.4 'Malgun Gothic',sans-serif;white-space:nowrap}
+.ns-boss-bar[hidden],.ns-stun-stars[hidden]{display:none}
+.ns-stun-stars{position:absolute;z-index:24;translate:-50% -190%;color:#ffe45c;font-size:13px;letter-spacing:1px;text-shadow:0 0 6px #ffb300;animation:ns-stun-spin .8s linear infinite}
+@keyframes ns-stun-spin{0%{transform:rotate(0deg) scaleX(1)}50%{transform:rotate(0deg) scaleX(-1)}100%{transform:rotate(0deg) scaleX(1)}}
+.ns-boss-flash{position:absolute;inset:0;z-index:26;box-shadow:inset 0 0 40px 12px rgba(255,40,40,.75);animation:ns-boss-flash .45s ease-out both}
+@keyframes ns-boss-flash{0%{opacity:1}100%{opacity:0}}
+.ns-boss-intro em{font-style:normal;font-size:20px;font-weight:900;color:#fff;letter-spacing:2px;text-shadow:0 0 8px #5ff3ff,0 0 16px var(--boss)}
+/* V2164 C 사용자: 보스별 대표 효과 — 머리를 따라다니는 빛 알갱이 4개, 보스마다 움직임이 다름 */
+.ns-boss-aura{position:absolute;z-index:23;width:0;height:0;pointer-events:none}
+.ns-boss-aura[hidden]{display:none}
+.ns-boss-aura i{position:absolute;left:-4px;top:-4px;width:8px;height:8px;border-radius:50%;background:var(--boss);box-shadow:0 0 8px 2px var(--boss);opacity:0}
+.ns-boss-aura i:nth-child(2){animation-delay:.25s!important}.ns-boss-aura i:nth-child(3){animation-delay:.5s!important}.ns-boss-aura i:nth-child(4){animation-delay:.75s!important}
+/* 1 꼬마 불꽃: 불씨가 위로 솟음 */
+.ns-boss-aura.is-b0 i{animation:nsb-fire 1s ease-out infinite}.ns-boss-aura.is-b0 i:nth-child(odd){margin-left:-9px}.ns-boss-aura.is-b0 i:nth-child(even){margin-left:9px}
+@keyframes nsb-fire{0%{transform:translateY(-10px) scale(1);opacity:1}100%{transform:translateY(-46px) scale(.3);opacity:0}}
+/* 2 주황 돌풍: 바람 줄무늬가 옆으로 흐름 */
+.ns-boss-aura.is-b1 i{width:22px;height:3px;border-radius:3px;animation:nsb-gust .9s linear infinite}.ns-boss-aura.is-b1 i:nth-child(2n){top:10px}.ns-boss-aura.is-b1 i:nth-child(3){top:-16px}
+@keyframes nsb-gust{0%{transform:translateX(-30px);opacity:0}30%{opacity:.9}100%{transform:translateX(30px);opacity:0}}
+/* 3 번개 두더지: 머리 둘레가 찌릿찌릿 번쩍 */
+.ns-boss-aura.is-b2 i{width:4px;height:16px;border-radius:2px;animation:nsb-zap .5s steps(2) infinite}.ns-boss-aura.is-b2 i:nth-child(1){transform:translate(-20px,-22px) rotate(25deg)}.ns-boss-aura.is-b2 i:nth-child(2){transform:translate(18px,-26px) rotate(-30deg)}.ns-boss-aura.is-b2 i:nth-child(3){transform:translate(-24px,4px) rotate(-20deg)}.ns-boss-aura.is-b2 i:nth-child(4){transform:translate(22px,2px) rotate(35deg)}
+@keyframes nsb-zap{0%{opacity:1}50%{opacity:0}}
+/* 4 독초 두더지: 초록 거품이 둥실 */
+.ns-boss-aura.is-b3 i{width:10px;height:10px;background:transparent;border:2px solid var(--boss);animation:nsb-bubble 1.4s ease-in infinite}.ns-boss-aura.is-b3 i:nth-child(odd){margin-left:-14px}.ns-boss-aura.is-b3 i:nth-child(even){margin-left:12px}
+@keyframes nsb-bubble{0%{transform:translateY(0) scale(.4);opacity:0}30%{opacity:1}90%{transform:translateY(-38px) scale(1.1);opacity:.8}100%{transform:translateY(-40px) scale(1.4);opacity:0}}
+/* 5 얼음 두더지: 서리 반짝임 */
+.ns-boss-aura.is-b4 i{width:6px;height:6px;border-radius:1px;rotate:45deg;background:#fff;animation:nsb-frost 1.2s ease-in-out infinite}.ns-boss-aura.is-b4 i:nth-child(1){margin:-24px 0 0 -18px}.ns-boss-aura.is-b4 i:nth-child(2){margin:-30px 0 0 16px}.ns-boss-aura.is-b4 i:nth-child(3){margin:2px 0 0 -24px}.ns-boss-aura.is-b4 i:nth-child(4){margin:6px 0 0 22px}
+@keyframes nsb-frost{0%,100%{transform:scale(.2);opacity:0}50%{transform:scale(1.3);opacity:1}}
+/* 6 심해 두더지: 물방울 고리가 퍼짐 */
+.ns-boss-aura.is-b5 i{left:-14px;top:-14px;width:28px;height:28px;background:transparent;border:2px solid var(--boss);animation:nsb-ring 1.6s ease-out infinite}.ns-boss-aura.is-b5 i:nth-child(2){animation-delay:.4s!important}.ns-boss-aura.is-b5 i:nth-child(3){animation-delay:.8s!important}.ns-boss-aura.is-b5 i:nth-child(4){animation-delay:1.2s!important}
+@keyframes nsb-ring{0%{transform:scale(.4);opacity:.9}100%{transform:scale(2.4);opacity:0}}
+/* 7 그림자 두더지: 짙은 보라 연기가 뒤로 흩어짐 */
+.ns-boss-aura.is-b6 i{left:-12px;top:-12px;width:24px;height:24px;background:radial-gradient(circle,var(--boss),transparent 70%);box-shadow:none;animation:nsb-shadow 1.2s ease-out infinite}.ns-boss-aura.is-b6 i:nth-child(odd){margin-left:-10px}.ns-boss-aura.is-b6 i:nth-child(even){margin-left:10px}
+@keyframes nsb-shadow{0%{transform:scale(.6);opacity:.9}100%{transform:translateY(18px) scale(2);opacity:0}}
+/* 8 황금 대왕: 머리 위 금빛 왕관 빛 + 빙글 도는 빛줄기 */
+.ns-boss-aura.is-b7 i{left:-2px;top:-34px;width:4px;height:22px;border-radius:2px;background:linear-gradient(#fff,var(--boss));transform-origin:2px 34px;animation:nsb-king 2.4s linear infinite}.ns-boss-aura.is-b7 i:nth-child(2){rotate:90deg}.ns-boss-aura.is-b7 i:nth-child(3){rotate:180deg}.ns-boss-aura.is-b7 i:nth-child(4){rotate:270deg}
+.ns-boss-aura.is-b7 i:nth-child(n){animation-delay:0s!important}
+.ns-boss-aura.is-b7::before{content:'';position:absolute;left:-16px;top:-46px;width:32px;height:14px;background:linear-gradient(#fff6b0,#ffc83a);clip-path:polygon(0 100%,0 20%,25% 60%,50% 0,75% 60%,100% 20%,100% 100%);filter:drop-shadow(0 0 6px #ffc83a);animation:nsb-crown 1s ease-in-out infinite alternate}
+@keyframes nsb-king{0%{transform:rotate(0deg);opacity:.85}100%{transform:rotate(360deg);opacity:.85}}
+@keyframes nsb-crown{0%{translate:0 0;filter:drop-shadow(0 0 4px #ffc83a)}100%{translate:0 -3px;filter:drop-shadow(0 0 12px #fff2a0)}}
+/* 황금 대왕 등장 = 큰 충격파 */
+.ns-boss-intro.is-king::after{content:'';position:absolute;left:50%;top:50%;width:60px;height:60px;margin:-30px;border-radius:50%;border:4px solid #ffc83a;box-shadow:0 0 30px #ffc83a;animation:nsb-wave 1s ease-out .15s both}
+@keyframes nsb-wave{0%{transform:scale(.3);opacity:1}100%{transform:scale(9);opacity:0}}
+@media (prefers-reduced-motion:reduce){.ns-boss-aura i,.ns-boss-aura::before,.ns-boss-intro.is-king::after{animation:none!important}}

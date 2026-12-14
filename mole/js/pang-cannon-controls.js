@@ -9,7 +9,7 @@
   function stick(name){const el=document.createElement('div'),knob=document.createElement('span');el.className='ppc-stick ppc-stick-'+name;el.appendChild(knob);return{el,knob,id:null,x:0,y:0};}
   const move=stick('move'),aimStick=stick('aim');let enabled=false,disposed=false,aim={u:.5,v:.42};host.append(move.el,aimStick.el,...buttons);
   const listeners=[];function listen(el,type,fn){el.addEventListener(type,fn);listeners.push(()=>el.removeEventListener(type,fn));}
-  function paint(s){const r=s.el.getBoundingClientRect().width*.32;s.knob.style.transform='translate('+s.x*r+'px,'+s.y*r+'px)';}
+  function paint(s){const r=s.el.getBoundingClientRect().width*.32;s.knob.style.transform='translate('+s.x*r+'px,'+s.y*r+'px)';s.el.classList.toggle('is-held',s.id!==null);/* V2164 C 사용자: 누르는 동안 알맹이 들어감 */}
   function set(s,e){const r=s.el.getBoundingClientRect(),max=r.width*.32;let x=(e.clientX-r.left-r.width/2)/max,y=(e.clientY-r.top-r.height/2)/max;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l;}s.x=x;s.y=y;paint(s);}
   function release(s){s.id=null;s.x=s.y=0;paint(s);}
   for(const s of [move,aimStick]){listen(s.el,'pointerdown',e=>{if(!enabled||s.id!==null)return;e.preventDefault();s.id=e.pointerId;s.el.setPointerCapture?.(e.pointerId);set(s,e);});listen(s.el,'pointermove',e=>{if(e.pointerId===s.id)set(s,e);});for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(s.el,type,e=>{if(e.pointerId===s.id)release(s);});}

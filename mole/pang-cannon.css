@@ -696,3 +696,10 @@
   from { opacity: 1; transform: translate(-50%, -50%) rotate(30deg); }
   to { opacity: 0; transform: translate(var(--chip-x), var(--chip-y)) rotate(var(--chip-spin)) scale(.4); }
 }
+/* V2164 C 사용자: 조이 버튼 = 네온 스네이크 PUNCH 버튼 스타일(금속 링 + 볼록 알맹이, 누르면 알맹이가 들어감). 이동 = 하늘색, 조준 = 빨강 */
+.pang-cannon .ppc-stick{border:0;background:radial-gradient(circle closest-side,#0a0e1440 0 84%,var(--ppc-line,#6ff4ff) 84% calc(84% + 2px),transparent calc(84% + 2px));box-shadow:0 4px 6px #0008}
+.pang-cannon .ppc-stick::before{content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;background:linear-gradient(160deg,#a3acb6 0%,#5b636d 35%,#262b32 60%,#6b737d 100%);-webkit-mask:radial-gradient(circle closest-side,transparent 90%,#000 90%);mask:radial-gradient(circle closest-side,transparent 90%,#000 90%);box-shadow:inset 0 0 0 1.5px #0009}
+.pang-cannon .ppc-stick span,.pang-cannon .ppc-stick-aim span{--c1:#e6fdff;--c2:#5fe0ff;--c3:#1a8fd0;--c4:#0b3f6e;background:radial-gradient(circle at 36% 28%,var(--c1) 0,var(--c2) 22%,var(--c3) 62%,var(--c4) 100%);box-shadow:inset 0 -5px 8px #0007,inset 0 3px 3px #ffffff55,0 0 0 2px #0008,0 2px 4px #000b;transition:scale .06s ease-out,filter .06s}
+.pang-cannon .ppc-stick-aim{--ppc-line:#ff6fd8}
+.pang-cannon .ppc-stick-aim span{--c1:#ff8f8f;--c2:#f2242c;--c3:#b30a12;--c4:#6e0006}
+.pang-cannon .ppc-stick.is-held span{scale:.92;filter:brightness(.85);box-shadow:inset 0 -2px 5px #0007,inset 0 2px 2px #ffffff40,0 0 0 2px #000a,0 0 1px #000b}
