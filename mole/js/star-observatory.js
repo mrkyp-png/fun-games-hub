@@ -688,7 +688,11 @@
       const ads = root.MoleGame.Ads;
       if (!ads?.rewarded || adMore.disabled) return;
       adMore.disabled = true;
-      ads.rewarded().then(ok => {
+      const watching = ads.rewarded();
+      /* V2154 C 사용자: 광고 창이 관측창(맨 위 대화상자) 뒤에 가려 안 보이던 것 → 관측창 안으로 옮겨 보이게 */
+      const overlay = document.body.lastElementChild;
+      if (overlay?.classList.contains('ad-overlay')) modal.appendChild(overlay);
+      watching.then(ok => {
         if (!ok) return;
         game.addBonusQuestion();
         if (!quizMode) changeMode.click();

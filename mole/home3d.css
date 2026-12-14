@@ -409,7 +409,7 @@
 .star-gift__progress { margin-top:8px !important; font-weight:700; color:#b8650f !important; }
 .star-gift__prize { color:#d2541a; font-weight:800; font-size:1.08em; }
 /* V2153 C 사용자: 관측 창 도감 오른쪽 광고 아이콘(+1문제) */
-.star-observatory__controls .star-observatory__ad { margin-inline:auto; padding-block:0; } /* 도감처럼 상자, 도감과 자유 관측 사이 가운데 */
+.star-observatory__controls .star-observatory__ad { margin-inline:0 auto; padding:0 10px; } /* V2154 C 사용자: 도감 바로 옆 상자(나머지 버튼 자리는 그대로) */
 .star-observatory__ad img { display:block; width:34px; height:34px; object-fit:contain; }
 .star-observatory__ad:active { transform:translateY(2px); filter:saturate(.65) brightness(.94); }
 .star-observatory__ad:disabled { opacity:.5; }
