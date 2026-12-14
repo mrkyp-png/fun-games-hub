@@ -793,12 +793,12 @@
 #game-screen#game-screen.clay-round-one:not(.is-start) .lane-button:active .lane-cap-well::before {
   background:radial-gradient(circle at 60% 74%,color-mix(in srgb,var(--cap-top) 55%,white) 0,var(--cap-top) 30%,color-mix(in srgb,var(--cap-top) 80%,black) 70%,color-mix(in srgb,var(--cap-top) 60%,black) 100%);
   box-shadow:inset 0 7px 12px #0008,inset 0 -2px 3px #ffffff50,0 0 0 2px #000a;
-  transform:scale(.94,.9); filter:none;
+  transform:scale(.92); filter:none;
 }
 /* V2166 C 사용자: 누르면 쑥(0.03초) 들어가고, 떼면 빠르게(0.12초) 뽁 복귀 */
 #game-screen#game-screen.clay-round-one:not(.is-start) .lane-button:active .lane-cap-well::before { transition-duration:30ms; }
 #game-screen#game-screen.clay-round-one:not(.is-start) .lane-button.is-cap-rebound:not(:active) .lane-cap-well::before { animation:checker-cap-pop 120ms ease-out !important; }
-@keyframes checker-cap-pop { 0% { transform:scale(.94,.9); } 60% { transform:scale(1.03); } 100% { transform:scale(1); } }
+@keyframes checker-cap-pop { 0% { transform:scale(.92); } 60% { transform:scale(1.03); } 100% { transform:scale(1); } }
 /* V2166 C 사용자: 눌렀을 때 = 테두리는 그대로, 원 안쪽 바깥 둘레가 빙 둘러 어두워져 쑥 들어간 느낌 */
 #game-screen#game-screen.clay-round-one:not(.is-start) .lane-button:active .lane-cap-well::before {
   background:radial-gradient(circle at 50% 60%,color-mix(in srgb,var(--cap-top) 70%,white) 0,var(--cap-top) 35%,color-mix(in srgb,var(--cap-top) 75%,black) 72%,color-mix(in srgb,var(--cap-top) 45%,black) 100%);

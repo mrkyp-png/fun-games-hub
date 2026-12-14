@@ -296,12 +296,12 @@
  const lengthOf=(body,pending)=>body.length+pending;
  function startBoss(s,random){
   const a=ARENAS[s.arenaId],head=s.body[0];
-  s.foods.length=0;
+  s.foods.length=0;s.body=[copy(head)];s.facing=[s.facing[0]||s.direction];s.pendingGrowth=0;/* V2167 C 사용자: 보스전은 나·보스 모두 한 마리부터 */
   const free=emptyCells(s),dist=p=>Math.abs(p.x-head.x)+Math.abs(p.y-head.y);
   const far=free.filter(p=>p.x>0&&p.y>0&&p.x<a.width-1&&p.y<a.height-1).sort((p,q)=>dist(q)-dist(p))[0]||free[0];
   const dx=head.x-far.x,dy=head.y-far.y,dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
   s.boss={id:s.arenaId,ms:0,limit:BOSS_MS,won:null,stunMe:0,punchCd:0,fistMs:0,clash:false,
-   rival:{body:[copy(far)],facing:[dir],direction:dir,pending:Math.max(0,s.body.length-1),stun:0,immune:0,acc:0,bumped:false}};
+   rival:{body:[copy(far)],facing:[dir],direction:dir,pending:0,stun:0,immune:0,acc:0,bumped:false}};
   const near=p=>dist(p)<=1||Math.abs(p.x-far.x)+Math.abs(p.y-far.y)<=1;
   const cells=emptyCells(s).filter(p=>!near(p)),count=Math.floor(a.total*BOSS_FOOD);
   for(let i=0;i<count&&cells.length;i++){const [cell]=cells.splice(randomIndex(cells,random),1);s.foods.push(candy(cell,i,s.arenaId));}
@@ -316,6 +316,17 @@
   r.stun=ticksFor(s,STUN_MS);r.immune=r.stun+ticksFor(s,STUN_IMMUNE_MS);
   event(s,'bossStun',{x:t.x,y:t.y,direction:s.direction});return true;
  }
+ function rivalOptions(s,r,a){
+  const head=r.body[0],own=r.pending>0?r.body:r.body.slice(0,-1),out=[];
+  for(const k of Object.keys(DIR)){
+   if(r.body.length>1&&k===opposite[r.direction])continue;
+   const v=DIR[k],n={x:head.x+v.x,y:head.y+v.y},o={x:n.x+v.x,y:n.y+v.y};if(!valid(n,a))continue;
+   const mi=s.body.findIndex(p=>same(p,n)),ownHit=own.slice(1).some(q=>same(q,n));
+   if(!ownHit&&(mi<0||(mi===s.body.length-1&&mi>0)))out.push({k,jump:false});
+   else if(mi!==0&&valid(o,a)&&!s.body.some(q=>same(q,o))&&!r.body.some(q=>same(q,o)))out.push({k,jump:true});
+  }
+  return out;
+ }
  function rivalMove(s,random){
   const b=s.boss,r=b.rival,boss=BOSSES[b.id],a=ARENAS[s.arenaId],head=r.body[0],myTail=s.body[s.body.length-1];
   const hunting=boss.hunt&&s.body.length>1&&Math.abs(myTail.x-head.x)+Math.abs(myTail.y-head.y)<=8;
@@ -326,7 +337,14 @@
    const free=Object.keys(DIR).filter(k=>k!==opposite[r.direction]).filter(k=>{const v=DIR[k],p={x:head.x+v.x,y:head.y+v.y};return valid(p,a)&&!r.body.slice(0,-1).some(q=>same(q,p))&&!s.body.some(q=>same(q,p));});
    if(free.length)d=free[Math.floor(roll(random)*free.length)];
   }
-  if(!d&&boss.jump)d=Object.keys(DIR).find(k=>{const v=DIR[k],n={x:head.x+v.x,y:head.y+v.y},o={x:n.x+v.x,y:n.y+v.y};return k!==opposite[r.direction]&&s.body.slice(1).some(q=>same(q,n))&&valid(o,a)&&!s.body.some(q=>same(q,o))&&!r.body.some(q=>same(q,o));});
+  /* V2167 C 사용자: 보스가 길이 막혀 멈추던 것 개선 — 고른 길이 막히면 다른 빈 길, 없으면 내 몸·자기 몸을 뛰어넘는 길(모든 보스 점프 가능) */
+  let opts=rivalOptions(s,r,a);
+  /* 완전히 갇히면 몸을 뒤집어 꼬리 쪽으로 빠져나감 */
+  if(!opts.length&&r.body.length>1){r.body.reverse();const t=r.body[0],n=r.body[1];r.direction=t.x>n.x?'right':t.x<n.x?'left':t.y>n.y?'down':'up';r.facing=r.body.map(()=>r.direction);event(s,'bossTurn',copy(t));opts=rivalOptions(s,r,a);d=null;}
+  /* 들어가면 갇히는 길(빈 공간이 몸 길이보다 작음)은 피하고 넓은 쪽으로 */
+  const room=o=>{const v=DIR[o.k],h=r.body[0];let st=o.jump?{x:h.x+2*v.x,y:h.y+2*v.y}:{x:h.x+v.x,y:h.y+v.y};const seen=new Set([st.x+','+st.y]),q=[st],busy=p=>s.body.some(c=>same(c,p))||r.body.some(c=>same(c,p));while(q.length&&seen.size<=r.body.length+4){const c=q.pop();for(const w of Object.values(DIR)){const n2={x:c.x+w.x,y:c.y+w.y},key=n2.x+','+n2.y;if(!seen.has(key)&&valid(n2,a)&&!busy(n2)){seen.add(key);q.push(n2);}}}return seen.size;};
+  if(opts.length){const sized=opts.map(o=>({o,n:room(o)})),need=r.body.length+2,cur=sized.find(x=>x.o.k===d);
+   if(!cur||cur.n<need){const ok=sized.filter(x=>x.n>=need),pool=ok.length?ok:[sized.reduce((m,x)=>x.n>m.n?x:m)];const plain=pool.filter(x=>!x.o.jump),pick=plain.length?plain:pool;d=pick[Math.floor(roll(random)*pick.length)].o.k;}}
   if(!d)return;
   const v=DIR[d],next={x:head.x+v.x,y:head.y+v.y};
   r.direction=d;r.facing[0]=d;
@@ -341,12 +359,13 @@
     s.body.pop();s.facing.pop();r.pending++;event(s,'bossSteal',{by:'rival',x:next.x,y:next.y});
    }else{
     const over={x:next.x+v.x,y:next.y+v.y};
-    if(boss.jump&&valid(over,a)&&!s.body.some(q=>same(q,over))&&!r.body.some(q=>same(q,over)))path=[over,next];
+    if(valid(over,a)&&!s.body.some(q=>same(q,over))&&!r.body.some(q=>same(q,over)))path=[over,next];
     else{if(!r.bumped){r.bumped=true;loseRival(r);event(s,'bossBump',{by:'rival',x:next.x,y:next.y});}return;}
    }
   }
   const colliders=r.pending>0?r.body:r.body.slice(0,-1);
-  if(path.some(p=>colliders.some(q=>same(q,p))))return;
+  if(path.length===1&&colliders.some(q=>same(q,next))){const over={x:next.x+v.x,y:next.y+v.y};if(valid(over,a)&&!s.body.some(q=>same(q,over))&&!r.body.some(q=>same(q,over)))path=[over,next];else return;}
+  if(path.some((p,i)=>i===0&&colliders.some(q=>same(q,p))))return;
   r.bumped=false;b.clash=false;
   for(const p of path.slice().reverse()){
    const fi=s.foods.findIndex(f=>same(f,p));
@@ -405,7 +424,7 @@
   if(s.state==='playing'&&!s.finalResult)bossEnd(s);
   return moved;
  }
- function choose(s,perfect,random=Math.random){if(s.state!=='clearChoice'||s.finalResult)return false;if(!perfect)return finish(s,'stageClear');s.perfectChallenge=true;s.rocks.length=0;s.weapons.length=0;startBoss(s,random);s.state='countdown';s.queued=null;return true;}
+ function choose(s,perfect,random=Math.random,record=false){if(s.state!=='clearChoice'||s.finalResult)return false;if(!perfect)return finish(s,'stageClear');s.perfectChallenge=true;s.rocks.length=0;s.weapons.length=0;if(!record)startBoss(s,random);/* V2167 C 사용자: 보스를 이긴 스테이지는 기록 도전(보스 없이) */s.state='countdown';s.queued=null;return true;}
  function pause(s){if(!['playing','countdown','clearChoice','clearConfirm'].includes(s.state)||s.finalResult)return false;s.resumeState=s.state==='clearChoice'?'clearChoice':'playing';if(!s.initialCountdown)s.queued=null;s.state='paused';return true;}
  function resume(s){if(s.state!=='paused')return false;s.state=s.resumeState==='clearChoice'?'clearChoice':'countdown';return true;}
  function canClear(s){return s.choiceShown&&s.perfectChallenge&&!s.finalResult;}

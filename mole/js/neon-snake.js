@@ -493,7 +493,9 @@
    renderedState='clearChoice';
    const buttons=[];
    if(state.arenaId<C.ARENAS.length-1)buttons.push([t('다음 라운드','Next round'),()=>finishGoal('next')]);
-   buttons.push([t('보스 대결','Boss battle'),()=>bossRules(()=>{if(C.choose(state,true)){bossIntro();startCountdown();}})],[t('광장 복귀','Back to plaza'),()=>finishGoal('home')]);
+   let beaten=false;try{beaten=JSON.parse(localStorage.getItem('mole.snake.bossWins')||'[]').includes(state.arenaId);}catch(e){}
+   /* V2167 C 사용자: 보스를 이긴 스테이지 = 기록 도전(기록 경신) 버튼, 아직 못 이기면 보스 대결 */
+   buttons.push(beaten?[t('기록 도전','Record challenge'),()=>{if(C.choose(state,true,Math.random,true))startCountdown();}]:[t('보스 대결','Boss battle'),()=>bossRules(()=>{if(C.choose(state,true)){bossIntro();startCountdown();}})],[t('광장 복귀','Back to plaza'),()=>finishGoal('home')]);
    showSharedResult({title:t('성공','SUCCESS'),score:C.finalScore(state),coins:C.coins(state,'stageClear'),win:true,buttons});
    syncMusic();
   }
@@ -575,7 +577,7 @@
     if(e.type==='bossStun'){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};impactAt(e.x,e.y,'#ffe45c');stoneFistSound();Settings.vibrate([22,45,35]);continue;}
     if(e.type==='bossPunch'){impactAt(e.x,e.y,'#ffc83a');stoneFistSound();continue;}
     if(e.type==='meStunned'){bossFlash();notify(t('황금 대왕의 펀치! 2초 기절','Golden King punch! Stunned for 2s'),1.5);continue;}
-    if(e.type==='bossStart'||e.type==='bossEat'||e.type==='bossJump'||e.type==='bossEnd')continue;
+    if(e.type==='bossStart'||e.type==='bossEat'||e.type==='bossJump'||e.type==='bossTurn'||e.type==='bossEnd')continue;
     if(e.type==='shieldBlock'){fx('golden');continue;}
     if(e.type==='invincibleBlock'){fx('golden');continue;}
     // V2039 C 사용자: 맞은 칸·돌에 막힌 칸에서 바로 번쩍
