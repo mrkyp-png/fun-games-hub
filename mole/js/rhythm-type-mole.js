@@ -335,7 +335,10 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
         let state=sequence(time,reduce);
         if(state.phase==='idle'&&!reduce){
           const beat=danceBeat(time);if(danceStart===null)danceStart=Math.ceil(beat);
-          state=dancePose(beat,danceStart,reduce)||state;
+          /* V2159 C 사용자: 뒤 두더지 2마리가 걸어와 선 다음 바퀴부터 = 3마리 함께 GROUP_WAIT 박자 대기 → 첫 바퀴와 같은 춤 순서를 처음부터 */
+          const groupStart=songClock(time).loops>=1?Math.max(danceStart,Math.ceil(beatAt(beatMap.duration,beatMap))+GROUP_WAIT):danceStart;
+          state=dancePose(beat,groupStart,reduce)||state;
+          if(groupStart>danceStart&&beat<groupStart&&beat>=groupStart-GROUP_WAIT)state={phase:'dance',z:0,scale:.78,heading:0,clip:'DanceSideStep',clipTime:(beat-groupStart+GROUP_WAIT)/2}; /* V2159 C 사용자: 대기 4박자 = 그냥 서 있지 않고 기존 사이드 스텝(가장 단순한 춤)을 셋이 같이 */
         }
         displayedPose=state;
         const worlds=root.MoleGame.MoleAppearances.pose(rig,state.clip,state.clipTime,true,state.phase==='dance'?null:face,time);
@@ -376,6 +379,7 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
     };
   }
   // 첫 바퀴 끝 FRIEND_WALK 초 전부터 걸어 들어와, 다음 바퀴부터 모히칸과 같은 춤
+  const GROUP_WAIT=4; /* V2159 C: 셋이 모인 뒤 춤 시작 전 대기 4박자(1마디) */
   const FRIEND_WALK=4.5,FRIEND_IN=5.5,FRIEND_X=1.85,FRIEND_Z=-1.5,FRIEND_FROM=4.3;
   function songClock(time){const audio=document.getElementById('rhythm-entry-bgm');if(audio&&!audio.paused&&Number.isFinite(audio.currentTime))return {t:audio.currentTime,loops:musicLoops};return {t:time%beatMap.duration,loops:Math.floor(time/beatMap.duration)};}
   function friendState(time,side,main){
