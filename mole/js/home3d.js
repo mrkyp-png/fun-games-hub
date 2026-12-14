@@ -376,6 +376,9 @@
         if (v.x || v.z) view.heading = Math.atan2(v.x, v.z); walking = false;
         { /* V1875 C 사용자: 하늘에서도 건물·기구 통과 금지 — 꼭대기보다 낮으면 옆으로 못 들어감(벽을 따라 미끄러짐) */ const lo = (x, z) => { const so = L.solidAt(x, z); if (so && air.y < so.top) return false; const it = Math.max(L.islandTop(x, z), L.islandAt(x, z) ? L.groundHeight(x, z) : -9); return !(it > 0.05 && air.y < it - 0.05); }; /* V1876 C 사용자: 섬 산기슭도 옆에서 뚫고 못 들어감 */
           if (lo(nx, nz)) { view.x = nx; view.z = nz; } else { if (lo(nx, view.z)) view.x = nx; else if (air.vx) air.vx = 0; if (lo(view.x, nz)) view.z = nz; else if (air.vz) air.vz = 0; } }
+        { const np = rd && rd.npcPos && rd.npcPos(); /* V2152 C 사용자: 날아 내려올 때도 목도리 두더지 통과 금지 — 머리(키 2.7)보다 낮으면 몸 둘레 밖으로 밀어냄 */
+          if (np && air.y < L.groundHeight(np.x, np.z) + 2.7) { const dx = view.x - np.x, dz = view.z - np.z, d = Math.hypot(dx, dz);
+            if (d < np.r) { const k = np.r / (d || 1); view.x = np.x + (d ? dx : 1) * k; view.z = np.z + (d ? dz : 0) * k; if (air.vx) air.vx = 0; if (air.vz) air.vz = 0; } } }
         air.vy -= G * dt; air.y += air.vy * dt;
         { const so = L.solidAt(view.x, view.z); /* 꼭대기에 내려앉으면 지붕에 걸쳐 바깥쪽으로 미끄러져 내려감 */
           if (so && air.vy < 0 && air.y < so.top) { air.y = so.top; air.vy = 0; let gx = view.x - so.x, gz = view.z - so.z, gl = Math.hypot(gx, gz); if (gl < .01) { gx = -so.x; gz = -so.z; gl = Math.hypot(gx, gz) || 1; } view.x += gx / gl * 4 * dt; view.z += gz / gl * 4 * dt; } }

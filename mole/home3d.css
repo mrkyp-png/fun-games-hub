@@ -389,3 +389,21 @@
 /* V2057 C 사용자: 광장 박스(재화 알약·설정·우편·가방) 바탕 투명도 50% → 20% 더(바탕 30%만 보임) — 아이콘·숫자는 그대로 */
 #home3d :is(.h3-pill,.h3-gear,.h3-mail){background:#fffaf04d;box-shadow:0 2px 0 #c9b79a4d}
 #home3d .h3-pill b{color:#fff;text-shadow:0 1px 2px #000b,0 0 1px #000}/* 사용자: 바탕이 투명해 흐려 보이는 숫자 → 흰색 */
+/* V2152 C 사용자: 도감 탭 옆 물음표 + 도감 완성 선물(팡팡 캐논) 설명창 */
+.star-book__tabs .star-book__help, .star-book__help { width:40px; height:40px; min-width:0; min-height:0; padding:0; border:0; background:none; box-shadow:none; align-self:center; }
+.star-book__tabs .star-book__help img, .star-book__help img { display:block; width:100%; height:100%; object-fit:contain; }
+.star-book__help:active { transform:translateY(2px); filter:saturate(.65) brightness(.94); }
+.star-gift__body { text-align:center; }
+.star-gift__sky { position:relative; width:74%; margin:4px auto 10px; padding:6% 6% 12%; border-radius:18px; background:radial-gradient(circle at 50% 35%, #2c2f6e 0%, #15183f 60%, #0b0d26 100%); box-shadow:inset 0 0 0 2px rgba(255,224,138,.55), 0 6px 12px rgba(84,41,11,.3); overflow:hidden; }
+.star-gift__cannon { display:block; width:100%; opacity:.5; }
+.star-gift__art { position:relative; }
+.star-gift__stars { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+.star-gift__stars line { stroke:#9fd8ff; stroke-width:.7; stroke-linecap:round; opacity:.85; vector-effect:non-scaling-stroke; stroke-width:1.6px; filter:drop-shadow(0 0 2px #9fd8ff); }
+.star-gift__star { position:absolute; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:50%; background:#fff; box-shadow:0 0 6px 2px #9fd8ff, 0 0 12px 4px rgba(159,216,255,.45); animation:star-gift-twinkle 1.8s ease-in-out infinite; }
+.star-gift__name { position:absolute; left:0; right:0; bottom:3%; margin:0 !important; font-size:13px !important; color:#ffe08a !important; text-align:center; letter-spacing:.5px; }
+.star-gift__dust { position:absolute; width:2px; height:2px; border-radius:50%; background:#fff; opacity:.55; box-shadow:0 0 3px #fff; }
+.star-gift__shot { position:absolute; left:15%; top:22%; width:7px; height:7px; margin:-3.5px 0 0 -3.5px; border-radius:50%; background:#ffe08a; box-shadow:0 0 8px 3px #ffe08a; opacity:0; animation:star-gift-shot 2.4s ease-out infinite; }
+@keyframes star-gift-shot { 0% { transform:translate(0,0) scale(.4); opacity:0; } 15% { opacity:1; } 100% { transform:translate(-40px,-90px) scale(1.1); opacity:0; } }
+@keyframes star-gift-twinkle { 0%,100% { transform:scale(1); opacity:1; } 50% { transform:scale(.6); opacity:.55; } }
+.star-gift__body p { text-align:center; }
+.star-gift__progress { margin-top:8px !important; font-weight:700; color:#b8650f !important; }

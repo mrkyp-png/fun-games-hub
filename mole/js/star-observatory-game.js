@@ -179,7 +179,18 @@
         hearts = amount;
       }
     } catch (error) { console.warn('Observatory reward', error); }
+    if (first && cards.size >= 88) sendCompleteGift();
     return { first, tickets, hearts };
+  }
+  /* V2152 C 사용자: 별자리 도감 88장을 다 모으면 팡팡 캐논 1개를 우편함으로 한 번만 보냄(황금 두더지 선물과 같은 방식) */
+  function sendCompleteGift() {
+    const flag = 'mole.observatory.complete-gift.v1';
+    try { if (root.localStorage.getItem(flag)) return; } catch (_) {}
+    const ko = (root.FGH?.I18N?.lang || 'ko') === 'ko';
+    const sent = root.MoleGame.Mailbox?.send({ id: 'observatory-complete-cannon', title: ko ? '별자리 도감 완성 선물' : 'Star book complete!',
+      description: ko ? '별자리 88장을 모두 모았어요! 팡팡 캐논 1개를 드려요. 수령하면 보관함에 지급됩니다.' : 'You collected all 88 constellations! Here is a Pang Pang Cannon ×1. Claim to add it to your inventory.',
+      mailType: 'event', rewardType: 'item', rewardAmount: 1, rewardItem: { kind: 'weapon', id: 'cannon' }, expireAt: 0 });
+    if (sent) try { root.localStorage.setItem(flag, '1'); } catch (_) {}
   }
 
   function seasonLabel(index, korean) { return SEASONS[index][korean ? 0 : 1]; }
@@ -396,6 +407,33 @@
         p.appendChild(span);
       });
     }
+    function openGiftInfo(have, trigger) {
+      const dialog = add('dialog', 'star-info star-gift', panel);
+      const head = add('div', 'star-info__header', dialog);
+      add('h3', '', head, t('도감 완성 선물', 'Completion gift'));
+      head.appendChild(closeButton(t('닫기', 'Close'), () => dialog.close()));
+      const body = add('div', 'star-info__body star-gift__body', dialog);
+      /* V2152 C 사용자: 밤하늘 판 위에 팡팡 캐논 50% + '팡팡 캐논자리' 별과 선 */
+      const sky = add('div', 'star-gift__sky', body);
+      const art = add('div', 'star-gift__art', sky);
+      const pic = add('img', 'star-gift__cannon', art); pic.src = 'assets/weapon-stills-v1509/cannon-hero.png'; pic.alt = t('팡팡 캐논', 'Pang Pang Cannon');
+      const stars = [[15, 22], [71, 33], [76, 14], [34, 62], [12, 69], [61, 81], [88, 69]];
+      const links = [[0, 1], [1, 2], [0, 3], [3, 4], [3, 5], [5, 6], [6, 1]];
+      const svg = '<svg class="star-gift__stars" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
+        links.map(([i, j]) => '<line x1="' + stars[i][0] + '" y1="' + stars[i][1] + '" x2="' + stars[j][0] + '" y2="' + stars[j][1] + '"/>').join('') + '</svg>';
+      art.insertAdjacentHTML('beforeend', svg);
+      stars.forEach(([x, y], i) => { const dot = add('span', 'star-gift__star', art); dot.style.left = x + '%'; dot.style.top = y + '%'; dot.style.animationDelay = (i * 0.37) + 's'; });
+      for (const [x, y] of [[8, 8], [22, 5], [40, 10], [58, 6], [88, 12], [93, 40], [5, 45], [48, 52], [80, 90], [12, 92], [95, 70], [30, 88]]) { const dust = add('span', 'star-gift__dust', sky); dust.style.left = x + '%'; dust.style.top = y + '%'; }
+      for (let i = 0; i < 3; i++) { const shot = add('span', 'star-gift__shot', art); shot.style.animationDelay = (i * 0.8) + 's'; }
+      add('p', 'star-gift__name', sky, t('팡팡 캐논자리', 'Pang Pang Cannon'));
+      add('h4', '', body, t('팡팡 캐논 1개', 'Pang Pang Cannon ×1'));
+      add('p', '', body, t('별자리 카드 88장을 모두 모으면 팡팡 캐논 1개를 우편함으로 보내 드려요.', 'Collect all 88 constellation cards and a Pang Pang Cannon will arrive in your mailbox.'));
+      add('p', '', body, t('우편함에서 받으면 보관함에 들어가요. 선물은 한 번만 받을 수 있어요.', 'Claim it from the mailbox to add it to your inventory. You can get this gift only once.'));
+      add('p', 'star-gift__progress', body, t('지금 모은 카드', 'Cards collected') + ' ' + have + '/88');
+      dialog.addEventListener('close', () => { dialog.remove(); if (trigger.isConnected) trigger.focus(); }, { once: true });
+      dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+      dialog.showModal();
+    }
     function map(host, patterns) {
       const legend = add('div', 'star-book__legend', host);
       for (let i = 0; i < 4; i++) {
@@ -518,6 +556,11 @@
       for (const [id, name] of [['cards', t('카드 모음', 'Cards')], ['map', t('별자리 지도', 'Star map')]]) {
         button(tabs, name, () => { tab = id; show(); }).setAttribute('aria-pressed', String(tab === id));
       }
+      /* V2152 C 사용자: 탭 옆 물음표 → 도감 완성 선물(팡팡 캐논) 설명창 */
+      const help = add('button', 'star-book__help', tabs);
+      help.type = 'button'; help.setAttribute('aria-label', t('도감 완성 선물', 'Completion gift'));
+      const helpIcon = add('img', '', help); helpIcon.src = 'assets/score/icon-help-blue.svg'; helpIcon.alt = '';
+      help.addEventListener('click', () => openGiftInfo(patterns.filter(p => cards.has(p.id)).length, help));
       if (tab === 'map') {
         map(panel, patterns);
       } else {
