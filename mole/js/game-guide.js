@@ -1,4 +1,4 @@
-﻿(function(root){'use strict';const MG=root.MoleGame,KEY='mole.gameRules.skip.v1';let current=null;
+﻿(function(root){'use strict';const MG=root.MoleGame,KEY='mole.gameRules.skip.v2';let current=null;
  const ko=()=>root.FGH.I18N.lang==='ko',t=(a,b)=>ko()?a:b;
  const names={smoke:['방귀 두더지','Farting mole'],thief:['도둑 두더지','Thief mole'],drink:['콜라 두더지','Cola mole'],phone:['게임 두더지','Gaming mole']};
  const bonus=()=>t('추가 보너스를 줘요.\n확률에 따라 아이템과 소모품을\n획득할 수 있어요.\n당첨 보상은 메일함으로 지급됩니다.','Golden moles give bonuses.\nWin items and consumables\nbased on drop chances.\nRewards go to your mailbox.');
@@ -41,7 +41,9 @@
   const avoidSamples=[{good:true,label:t('일반 두더지','Normal mole')},{bomb:true,label:t('폭탄 두더지','Bomb mole')}];
   if(light!=='easy'&&mode==='prankster')avoidSamples.push({kind:'animal',tint:3,label:t('색깔 두더지','Colored mole')});
   if(light!=='easy'&&mode==='colored')avoidSamples.push({kind:'mole',behavior:'thief',label:t('장난꾸러기 두더지','Prankster mole')});
-  return panel({required:!!options.required,title:difficulty+t(' 게임 규칙',' game rules'),description:mode==='mixed'?t('이번 라운드는 색깔 두더지도 잡으세요.','Catch colored moles too in this round.'):null,sections:[
+  const percent = MG.Progress.CLEAR_PERCENT + '%';
+  const description = t('클리어 조건 · 60초 완주 + 타격 대상 ' + percent + ' 이상 잡기','To clear: Finish the 60-second round and catch at least ' + percent + ' of targets.');
+  return panel({required:!!options.required,title:difficulty+t(' 게임 규칙',' game rules'),description,sections:[
    {tone:'catch',title:mode==='colored'?t('장난꾸러기 색깔 두더지를 잡으세요','Catch colored prankster moles'):t('장난꾸러기 두더지를 잡으세요','Catch prankster moles'),samples:samplesFor(mode)},
    {tone:'avoid',title:t('때리면 안 되는 두더지예요','Do not hit these moles'),samples:avoidSamples},
    {tone:'gold',title:t('황금두더지는 꼭 잡으세요','Be sure to catch golden moles'),samples:[{golden:true,label:t('황금 두더지','Golden mole')}],sideText:bonus()}

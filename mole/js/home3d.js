@@ -222,19 +222,51 @@
       if (!rd || !opts.rounds) return;
       const R0 = opts.rounds(), ko = root.FGH.I18N.lang === 'ko';
       const holes = L.ARCADE_HOLES.map((h) => Object.assign({}, h, { glow: h.n && R0.get(h.n).cleared ? h.n - 1 : -1 }));
-      const fin = L.ARCADE_HOLES.find((h) => h.n === 0), cur = R0.boss && fin ? Object.assign({}, fin, { boss: true }) : L.ARCADE_HOLES.find((h) => h.n === R0.chapter);
+      const fin = L.ARCADE_HOLES.find((h) => h.n === 0);
+      const target = R0.boss ? fin : L.ARCADE_HOLES.find((h) => h.n === R0.chapter);
       const chapter = R0.chapter, best = R0.boss ? R0.bossBest : R0.get(chapter).best;
       const mode = R0.light === 'order' ? (ko ? '순서대로 잡아라' : 'Catch in Order') : t('mole.rm.mode.' + R0.light);
       const l1 = R0.boss ? mode + ' BOSS STAGE' : ko ? mode + ' ' + chapter + '라운드' : mode + ' Round ' + chapter, l2 = 'BEST ' + Number(best).toLocaleString('en-US');
       const key = holes.map((h) => h.glow).join(',') + '|' + R0.chapter + '|' + l1 + '|' + l2 + '|' + L.ARCADE_BUTTONS.map((b) => +R0.unlocked(b.light)).join('');
       if (!force && key === arcadeKey) return;
       const buttons = L.ARCADE_BUTTONS.map((b) => Object.assign({}, b, { unlocked: R0.unlocked(b.light), active: b.light === R0.light, pressed: 0 })); // V1722 C: 네 번째(order) = '순서대로 잡아라', 항상 열림
-      if (cur && cur.boss) cur.from = arcadeState && arcadeState.mole && !arcadeState.mole.boss ? arcadeState.mole : null; /* V2165 C: 보스 말 위로 폴짝 = 있던 구멍에서 출발 */
-      if (arcadeState && arcadeState.mole && cur && arcadeState.mole.n !== cur.n) popAt = time; // 다른 구멍으로 옮김 = 튀어나오기부터
-      arcadeKey = key + '|' + buttons.map((b) => +b.unlocked).join('');
+      const previous = arcadeState?.mole;
+      let mole = null;
+      if (target) {
+        if (previous?.n === target.n) {
+          mole = previous;
+        } else {
+          mole = { ...target, boss: !!R0.boss, from: R0.boss ? previous : null };
+          if (previous) popAt = time;
+        }
+      }
+      arcadeKey = key;
       const bossRound = R0.boss ? MG.OrderGame.BOSS[R0.light][0] : null;
       const bossColor = bossRound ? MG.OrderGame.CONFIG.bossColor[bossRound] : null;
-      arcadeState = { holes, mole: cur || null, buttons, flash: [], bossColor }; rd.setArcade(arcadeState); rd.setScreen(l1, l2);
+      arcadeState = { holes, mole, moleOn: !!arcadeState?.moleOn, buttons, flash: [], bossColor }; rd.setArcade(arcadeState); rd.setScreen(l1, l2);
+    }
+    function updateArcadeMolePose(mole, age) {
+      if (!mole.boss) {
+        mole.pose = age < 0.4 ? { clip: 'Appear', t: age / 0.4 * 0.8, loop: false } : age < 0.62 ? { clip: 'RimSettle', t: (age - 0.4) / 0.22 * 0.6, loop: false } : { clip: 'RimIdle', t: age - 0.62, loop: true };
+        return;
+      }
+      const hopSeconds = 0.7;
+      const progress = Math.min(1, Math.max(0, age / hopSeconds));
+      const travel = progress * (2 - progress);
+      const settle = progress * progress * (3 - 2 * progress);
+      const from = mole.from || mole;
+      const landingY = mole.y + 0.38;
+      const startY = mole.from ? from.y - 0.1 : landingY;
+      const startSize = mole.from ? 0.31 : 0.2;
+      const landedFor = Math.max(0, age - hopSeconds);
+      mole.stand = {
+        x: from.x + (mole.x - from.x) * travel,
+        y: startY + (landingY - startY) * travel + 0.55 * Math.sin(Math.PI * progress),
+        z: from.z + (mole.z - from.z) * travel,
+        s: startSize + (0.2 - startSize) * settle,
+        yaw: 2 * Math.PI * settle + landedFor * 0.8
+      };
+      mole.pose = progress < 1 ? { clip: 'Jump', t: progress * 0.8, loop: false } : { clip: 'Idle', t: landedFor, loop: true };
     }
     /* 날기·배: air = 공중 {y, vy, flapAt} / onBoat = 갑판 위 {u, w}(배 기준 좌표) / boardAt = 배에 오른 시각 / offer = 보상 창 */
     const deepLast = {}, deepRun = {}; /* 고래·메갈로돈: 마지막으로 다 돈 시각, 도는 중 시작 시각 */
@@ -675,6 +707,10 @@
         const night = MG.Home3DRenderer.plazaNightAt(Date.now()) * (1 - Math.min(1, boardCam * 2));
         cv = plazaExploreCamera(cv, night);
       }
+      if (arcadeState) {
+        arcadeState.moleOn = inside?.phase === 'in';
+        if (arcadeState.moleOn && arcadeState.mole) updateArcadeMolePose(arcadeState.mole, time - popAt);
+      }
       rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO', loading: st.state === 'INTRO' && !!document.getElementById('splash') })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
       if (revealFrame && rd.active()) { revealFrame = false; ui.frameReady(); }
       if (ui && ui.setBoardHand) { /* 게시판 손: 카메라가 다 붙었을 때 가운데 칸 아래 */
@@ -697,16 +733,6 @@
         arcadeState.buttons.forEach((b, k) => { const pt = press && press.k === k ? time - press.at : -1; b.pressed = pt >= 0.14 && pt < 0.45 ? 1 : 0; });
         if (press && !press.done && time - press.at >= 0.26) { press.done = true; if (opts.setMode && opts.setMode(press.light)) { refreshArcade(true); seqAt = time; } }
         if (press && time - press.at > 0.65) press = null;
-        arcadeState.moleOn = !!(inside && inside.phase === 'in'); // 라운드 구멍 두더지 = 게임기 안에 들어왔을 때만
-        if (arcadeState.mole) { // 게임과 같은 순서(clay-round1-local clipFor): Appear 0.4초 → RimSettle 0.22초 → RimIdle
-          const age = time - popAt, mo = arcadeState.mole;
-          if (mo.boss) { /* V2165 C 사용자: 보스 말 위로 폴짝 뛰어오르며 판 크기에 맞게 작아짐 → 보스 말과 같이 빙글 */
-            const HOP = 0.7, k = Math.min(1, Math.max(0, age / HOP)), f = mo.from || mo, top = mo.y + 0.38, e = k * (2 - k);
-            mo.stand = { x: f.x + (mo.x - f.x) * e, y: (f === mo ? top : f.y - 0.1) + (top - (f === mo ? top : f.y - 0.1)) * e + 0.55 * Math.sin(Math.PI * k), z: f.z + (mo.z - f.z) * e, s: 0.31 + (0.2 - 0.31) * e, yaw: k < 1 ? 0 : (age - HOP) * 0.8 };
-            mo.pose = k < 1 ? { clip: 'Jump', t: k * 0.8, loop: false } : { clip: 'Idle', t: age, loop: true };
-          } else
-          arcadeState.mole.pose = age < 0.4 ? { clip: 'Appear', t: age / 0.4 * 0.8, loop: false } : age < 0.62 ? { clip: 'RimSettle', t: (age - 0.4) / 0.22 * 0.6, loop: false } : { clip: 'RimIdle', t: age - 0.62, loop: true };
-        }
       }
       if (riding) near = null;
       if (near === observatory && route?.site === observatory) route = null;

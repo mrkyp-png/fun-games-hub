@@ -502,6 +502,14 @@
   justify-items: center;
   gap: 2px;
 }
+#gameover-overlay .mole-result-hero--perfect {
+  grid-template-rows: minmax(0, 1fr) clamp(52px, 8cqh, 66px);
+}
+#gameover-overlay .mole-perfect-bonus {
+  color: #80520f;
+  font-size: clamp(14px, 4.3cqw, 19px);
+  line-height: 1.15;
+}
 :is(#gameover-overlay,.ns-result-overlay) .mole-result-hero h2 {
   padding: 0;
   background: none;

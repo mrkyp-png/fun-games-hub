@@ -41,12 +41,14 @@
   // 내려가는 "속도" 자체는 pop-elements.js 의 DYING_STEP_SEC.
   const SINK_DELAY = 0.17;
 
-  function create({ regions, spawnPoints, config, rng }) {
+  function create({ regions, spawnPoints, config, rng, countTargets = false }) {
     const completedRegions = new Set();
     const occupiedSpawnPointIds = new Set();
     let nextPopId = 0;
     let relayWait = 0.6; // V1710 C: 릴레이 첫 묶음 대기
     let relayCurrent = 0; // V1713 C: 지금 묶음 번호
+    let targetsSpawned = 0, targetsCaught = 0;
+    let suspendedTargets = [];
     const active = new Map(); // popId -> pop. 두더지 pop: { id, type:'mole', spawnPointId, regionId, x, y,
     //   remaining, hitsRequired(1|2|3), hitsTaken, poseIndex, hitCooldown, dying }
 
@@ -219,7 +221,7 @@
       return pop;
     }
 
-    function tick(dt) {
+    function tick(dt, allowSpawns = true) {
       const spawned = [];
       const expired = [];
 
@@ -232,7 +234,7 @@
         }
       });
       // V1710 C 사용자: 술 두더지 — 머무는 시간 절반쯤 지나도 안 맞았으면 비틀거리며 옆(빈) 구멍으로 옮겨 감(1번)
-      Array.from(active.values()).forEach((pop) => {
+      if (allowSpawns) Array.from(active.values()).forEach((pop) => {
         if (pop.behavior !== 'drink' || !isTarget(pop) || pop.wobbled || pop.dying || pop.sinkIn > 0 || pop.hitsTaken > 0 || !(pop.remaining < pop.life * 0.5) || pop.remaining < 0.6) return;
         pop.wobbled = true;
         if (activeCountOf(pop.type) >= maxOf(pop.type)) return; // 동시 마릿수 한도를 넘지 않게(자리 없으면 그냥 제자리)
@@ -260,6 +262,7 @@
         occupiedSpawnPointIds.delete(pop.spawnPointId);
         active.delete(e.id);
       });
+      if (!allowSpawns) return { spawned, expired };
 
       // 난이도별 방해물 토글: config.obstacles === false 면 두더지만 (하수·고수).
       const spawnTypes = (config.obstacles === false) ? ['mole'] : ['mole', 'animal', 'bomb'];
@@ -295,6 +298,15 @@
         }
       });
 
+      if (countTargets) {
+        for (const pop of spawned) {
+          // 옆 구멍으로 옮긴 술 두더지는 기존 타겟의 연속이다.
+          if (!pop.wobbled && isTarget(pop)) {
+            pop.countedTarget = true;
+            targetsSpawned++;
+          }
+        }
+      }
       return { spawned, expired };
     }
 
@@ -349,6 +361,7 @@
 
       // 최종 타격 — 영역 완성/점수는 지금 확정하되, 실제 "내려가는" 연출은 SINK_DELAY 뒤
       // (망치가 화면에서 두더지에 닿는 순간). tick() 이 sinkIn 을 세다가 dying 으로 넘긴다.
+      if (pop.countedTarget) targetsCaught++;
       if (pop.type === 'mole' && !pop.good) completedRegions.add(pop.regionId);
       // killed = 시간초과가 아니라 실제 타격으로 처리됨. 알리 펀치 무적 중엔 동물도 "처치"로 쳐서
       // pop-elements.js 가 두더지와 같은 펀치 연출(넉백·축소)을 태울 수 있게(game.js 쪽에서 게이팅).
@@ -404,10 +417,20 @@
     // 정지되고, 아래로 내려가야함") — 떠 있는 모든 두더지/동물을 시간초과와 동일한 자연
     // 퇴장 경로(땅속으로 천천히 내려가는 연출, RETREAT_SEC)로 밀어넣는다. 이미 죽어가는
     // 중이거나 침몰 중인 건 그대로 둔다(중복 처리 방지).
-    function forceRetreatAll() {
+    function forceRetreatAll({ preserveTargets = false } = {}) {
       active.forEach((pop) => {
-        if (!pop.dying && pop.sinkIn <= 0) pop.remaining = 0;
+        if (pop.dying || pop.sinkIn > 0) return;
+        if (preserveTargets && pop.countedTarget) suspendedTargets.push({ ...pop });
+        pop.remaining = 0;
       });
+    }
+
+    function restoreSuspendedTargets() {
+      for (const pop of suspendedTargets) {
+        active.set(pop.id, pop);
+        occupiedSpawnPointIds.add(pop.spawnPointId);
+      }
+      suspendedTargets = [];
     }
 
     // 디버그: 그 구멍의 안 맞은 다타 두더지를 연사 대상으로 강제 (연출 확인용).
@@ -459,7 +482,9 @@
       return pop;
     }
 
-    return { tick, resolveHit, resolveRegion, isComplete, completedRegionCount, getActivePops, forceCompleteAll, forceRetreatAll, debugForceBurst, debugForceMole, debugForceAnimal, debugForceBombMole, lockMoleRegions, unlockMoleRegions };
+    return { tick, resolveHit, resolveRegion, isComplete, completedRegionCount, getActivePops,
+      targetCounts: () => ({ spawned: targetsSpawned, caught: targetsCaught }),
+      forceCompleteAll, forceRetreatAll, restoreSuspendedTargets, debugForceBurst, debugForceMole, debugForceAnimal, debugForceBombMole, lockMoleRegions, unlockMoleRegions };
   }
 
   const api = { create };

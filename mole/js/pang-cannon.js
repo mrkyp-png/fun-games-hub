@@ -115,7 +115,7 @@
     overlay.querySelector('.ppc-celebration, .mole-result-rain')?.remove();
     overlay.querySelector('.ppc-dialog').replaceChildren();
   }
-  function paintMoleResult(overlay, { title, score, coins, win, buttons, t, failureMessage, failureStamp }, dispatch) {
+  function paintMoleResult(overlay, { title, score, coins, win, buttons, t, failureMessage, failureStamp, perfectBonus = 0 }, dispatch) {
     clearMoleResult(overlay);
     const dialog = overlay.querySelector('.ppc-dialog');
     const art = win ? SUCCESS_ART[Math.floor(Math.random() * SUCCESS_ART.length)] : 'three-hearts';
@@ -137,7 +137,13 @@
     const caption = document.createElement('div');
     caption.className = 'mole-result-caption';
     caption.append(dialog.querySelector('h2'));
-    if (!win) {
+    if (win && perfectBonus > 0) {
+      hero.classList.add('mole-result-hero--perfect');
+      const bonus = document.createElement('p');
+      bonus.className = 'mole-perfect-bonus';
+      bonus.textContent = t('퍼펙트 보너스 +' + perfectBonus.toLocaleString() + '코인', 'Perfect bonus +' + perfectBonus.toLocaleString() + ' coins');
+      caption.append(bonus);
+    } else if (!win) {
       caption.classList.add('mole-failure-caption');
       const message = document.createElement('p');
       message.textContent = failureMessage;

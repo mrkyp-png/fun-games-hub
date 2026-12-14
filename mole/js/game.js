@@ -1552,7 +1552,7 @@
       document.getElementById('game-screen').classList.remove('gs-rush');
       document.querySelectorAll('#mole-board [class^="hit-fx-"], .fx-top, .hit-fx-smoke--top').forEach(el => el.remove());
     }
-    document.getElementById('game-screen').classList.remove('gs-order');
+    orderHudUnmount();
     document.getElementById('game-screen').classList.remove('gs-intro');
     sessionGen++; // 진행 중이던 카운트다운/자동진행 타이머 무효화
     gameStarting = false;
@@ -1682,6 +1682,7 @@
   function startRound(opts) {
     pauseMoleEntryBgm();
     unmountFeverField();
+    orderHudUnmount();
     const clayRoundOne = true;
     if (MG.ClayRoundOne) MG.ClayRoundOne.setActive(clayRoundOne);
     if (MG.ClayRoundOne) MG.ClayRoundOne.setGridSize(roundGridSize());
@@ -1813,7 +1814,7 @@
       config.maxConcurrentAnimals = 0; config.obstacles = false; config.multiHit = wu.multiHitAt === 0;
       config.maxConcurrentBombs = 0; config.bombChance = 0; config.strongBombChance = 0;
     }
-    const scheduler = MG.SpawnScheduler.create({ regions, spawnPoints, config, rng });
+    const scheduler = MG.SpawnScheduler.create({ regions, spawnPoints, config, rng, countTargets: true });
 
     ensurePopElements();
     sharedPopElements.clear();
@@ -2292,7 +2293,8 @@
       state.config.maxConcurrentBombs = 0;
       state.config.maxConcurrentItems = 0;
     }
-    const tickResult = state.scheduler.tick(dt);
+    const allowSpawns = !state.feverTransitioning && !state.feverResultShown && (state.pausedByFever || state.timeRemaining > 1);
+    const tickResult = state.scheduler.tick(dt, allowSpawns);
     // 타겟(§8·§10 에 따라 두더지 또는 동물일 수 있음)을 처치 못 하고 시간초과로 놓치면
     // 헛방·방해물과 동일하게 콤보 초기화. 단, 피버타임 진입 연출(10초) 동안엔 플레이어가
     // 아직 손 쓸 수 없는 상태라 이 시간초과로 콤보가 깎이면 안 된다(사용자가 콤보100으로
@@ -3148,7 +3150,7 @@
   }
   function startFeverEvent() {
     state.feverEventActive=true;state.pausedByFever=true;state.feverTransitioning=true;
-    if(state.scheduler.forceRetreatAll)state.scheduler.forceRetreatAll();
+    state.scheduler.forceRetreatAll?.({ preserveTargets: true });
     const token=sessionGen;
     feverLater(()=>{
       const board = document.getElementById('mole-board');
@@ -3221,6 +3223,7 @@
       state.feverComboStart = null;
       state.feverResultShown=false;state.feverReturning=false;state.feverTransitioning=false;
       state.pausedByFever=false;state.feverEventActive=false;state.feverEventUntil=0;
+      state.scheduler.restoreSuspendedTargets?.();
       const bgm=document.getElementById('bgm-fever');if(bgm){bgm.pause();bgm.currentTime=0}
       feverBgmOverride=false;bgmWantPlay=true;applyBgm();
     },{spinDeg:360,durationMs:900,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
@@ -3342,6 +3345,8 @@
     finishFromRound(reason);
   }
 
+  const PERFECT_BONUS_COINS = { easy: 100, mid: 500, legend: 1000 };
+
   // 최종 결과 화면 (라운드 완주 or 목숨 소진).
   function finishFromRound(reason) {
     if (!run || !run.combo) return; // Home may have cleared the session before this callback runs.
@@ -3353,13 +3358,15 @@
     const isNewBest = total > best;
     if (isNewBest) saveBestFor(light, total);
 
-    // 클리어 판정 = 누적점수 ≥ 목표(완벽 플레이 90%). 통과 시 다음 챕터 해금.
-    const prog = MG.Progress.record(chapter, light, total);
+    const baseScheduler = state.feverSaved?.scheduler || state.scheduler;
+    const targetCounts = baseScheduler.targetCounts();
+    const prog = MG.Progress.record(chapter, light, total, { completed: reason === 'done', targetCounts });
     // v894: 퀘스트·업적 기록(플레이 수, 점수, 최고 콤보, 처치 수)
     try { if (MG.Quest) MG.Quest.recordGame({ score: total, maxCombo: run.combo.maxCombo, kills: run.combo.kills }); } catch (e) { /* 무시 */ }
 
     // 점수를 획득한 완주에만 기존 20코인 완주 보너스를 지급한다.
-    const coins = Math.floor(total / 5000) + (reason === 'done' && total > 0 ? 20 : 0);
+    const perfectBonus = prog.perfect ? PERFECT_BONUS_COINS[light] : 0;
+    const coins = Math.floor(total / 5000) + (reason === 'done' && total > 0 ? 20 : 0) + perfectBonus;
     if (coins > 0) MG.Economy.addCoins(coins);
 
     // 재방문 인사용 + 기록 보관 (100판 이상도 문제없음, 개당 수십 바이트).
@@ -3367,7 +3374,7 @@
       localStorage.setItem('mole.lastPlayed', String(Date.now()));
       localStorage.setItem('mole.lastScore', String(total)); // 홈 문자칸 "득점" = 마지막 플레이 점수
       const hist = JSON.parse(localStorage.getItem('mole.history') || '[]');
-      hist.push({ t: Date.now(), score: total, passed: prog.passed, reason: reason, ch: chapter, light: light });
+      hist.push({ t: Date.now(), score: total, passed: prog.passed, reason: reason, ch: chapter, light: light, targetCounts });
       if (hist.length > 500) hist.splice(0, hist.length - 500); // 안전 상한
       localStorage.setItem('mole.history', JSON.stringify(hist));
     } catch (e) { /* localStorage 불가 환경 무시 */ }
@@ -3389,11 +3396,11 @@
       setHammerLayerVisible(true);
       setNavLock(true);
       startRound({ fresh: true, direct: true });
-    }));
+    }), perfectBonus);
   }
 
   function hideMoleResult() { MG.PangCannon.clearMoleResult(document.getElementById('gameover-overlay')); }
-  function showMoleResult(win, score, coins, position, action) {
+  function showMoleResult(win, score, coins, position, action, perfectBonus = 0) {
     document.body.querySelectorAll('.hit-fx-smoke--fart').forEach((effect) => effect.remove());
     if (!win) playScreenBgm('defeat');
     const overlay = document.getElementById('gameover-overlay');
@@ -3418,7 +3425,7 @@
     document.getElementById('round-intro-overlay').hidden = true;
     hideFeverResult();
     setHammerLayerVisible(false);
-    MG.PangCannon.paintMoleResult(overlay, { title, score, coins, win, buttons, t,
+    MG.PangCannon.paintMoleResult(overlay, { title, score, coins, win, buttons, t, perfectBonus,
       failureMessage: I18N.t('mole.fail.plaque'), failureStamp: I18N.t('mole.fail.stamp') },
       (action) => { if (!overlay.hidden) action(); });
   }
@@ -3518,6 +3525,11 @@
     }
   }
   // 첫째 줄의 점수 칸은 미션 진행도에 쓰고, 둘째 줄은 제시어에 쓴다.
+  function orderHudUnmount() {
+    document.getElementById('game-screen').classList.remove('gs-order');
+    document.getElementById('order-score')?.remove();
+    document.getElementById('order-clues')?.remove();
+  }
   function orderHudMount() {
     document.getElementById('game-screen').classList.add('gs-order');
     const leading = document.getElementById('hud-leading'), trailing = document.getElementById('hud-trailing');
@@ -3659,22 +3671,27 @@
     const total = bossRun.score, totalCoins = bossRun.coins;
     if (total > bossBest(light)) localStorage.setItem('mole.bossBest.' + light, String(total));
     bossRun = { score: 0, coins: 0 };
+    const lastRound = MG.Progress.MAX_CHAPTER;
+    const next = passed ? MG.Progress.nextRound(lastRound, light) : null;
+    if (passed) {
+      arcadeOrderRound = 0;
+      arcadeBoss = -1;
+      bossLight = '';
+    }
     let action = null;
     // 지면 보스 1단계부터 다시
-    const lights = MG.Progress.LIGHTS, nl = lights[lights.indexOf(light) + 1];
     if (!passed) action = () => { if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; } setHammerLayerVisible(true); setNavLock(true); startOrderRound(bossStages(light)[0]); };
-    else if (nl && MG.Progress.isUnlocked(1, nl)) action = () => {
+    else if (next) action = () => {
       if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
-      bossLight = '';
-      localStorage.setItem('mole.difficulty', nl);
-      setChapter(1);
-      currentDiff = nl;
+      localStorage.setItem('mole.difficulty', next.light);
+      setChapter(next.chapter);
+      currentDiff = next.light;
       applyDiffClass(currentDiff);
       setHammerLayerVisible(true);
       setNavLock(true);
       startRound({ fresh: true, direct: true });
     };
-    showMoleResult(passed, total, totalCoins, { round: MG.Progress.MAX_CHAPTER, light }, action);
+    showMoleResult(passed, total, totalCoins, { round: next ? next.chapter : lastRound, light: next ? next.light : light }, action);
   }
 
   // 동시에 여러 버튼(멀티터치)을 누르면 화면이 핀치줌처럼 커지는 문제(사용자 리포트) — CSS
@@ -3882,7 +3899,8 @@
     window.__debugUnlockAll = () => { localStorage.setItem('mole.unlockAll', '1'); };
     window.__debugProgress = () => ({
       chapter: currentChapter(), light: currentLight(),
-      target: MG.Progress.target(currentChapter()),
+      targetPercent: MG.Progress.CLEAR_PERCENT,
+      targetCounts: (state?.feverSaved?.scheduler || state?.scheduler)?.targetCounts?.() ?? null,
       rec: MG.Progress.get(currentChapter(), currentLight())
     });
     window.__debugStartRound = () => {
