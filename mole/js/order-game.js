@@ -22,7 +22,8 @@
     impactTimeout: 0.5,           // 망치 도착 신호가 안 오면 강제로 맞은 것으로
     maxGenerateTries: 20
   };
-  const MAX_ROUND = 8;
+  const MAX_ROUND = 7; /* V2162 C 사용자: 8단계 삭제, 보스로만 씀 */
+  const BOSS = { easy: [1, 2], mid: [3, 4], legend: [5, 6, 7] }; /* V2162 C 사용자: 모드 8라운드 뒤 보스 = 아마추어 1·2 / 노말 3·4 / 프로 5·6 → 최종 보스 7 */
   const STORE_KEY = 'mole.order.v1';
 
   const pick = (arr, rnd) => arr[Math.min(arr.length - 1, Math.floor(rnd() * arr.length))];
@@ -195,7 +196,7 @@
   function load() { try { const v = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); return { unlocked: Math.max(1, Math.min(MAX_ROUND, v.unlocked | 0 || 1)), best: v.best || {} }; } catch (e) { return { unlocked: 1, best: {} }; } }
   function record(round, score) {
     const s = load(), old = s.best[round] | 0, target = CONFIG.target[round], passed = score >= target;
-    const out = { best: Math.max(old, score), newBest: score > old, target, passed, unlockedNext: false };
+    const out = { best: Math.max(old, score), newBest: score > old, target, passed, unlockedNext: false, firstClear: passed && old < target };
     s.best[round] = out.best;
     if (passed && round < MAX_ROUND && s.unlocked < round + 1) { s.unlocked = round + 1; out.unlockedNext = true; }
     try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch (e) { /* 저장 불가 환경 무시 */ }
@@ -216,7 +217,9 @@
     return parts.join(' ');
   }
 
-  const api = { CONFIG, COLORS, HAIRS, BEHAVIORS, MAX_ROUND, create, matches, makeMission, generate, assign, load, record, clueLabel };
+  function bossCleared(n) { const s = load(); return (s.best[n] | 0) >= CONFIG.target[n]; }
+  function nextBoss(light) { return (BOSS[light] || []).find((n) => !bossCleared(n)) || 0; } // 그 모드에서 아직 못 이긴 첫 보스(없으면 0)
+  const api = { BOSS, bossCleared, nextBoss, CONFIG, COLORS, HAIRS, BEHAVIORS, MAX_ROUND, create, matches, makeMission, generate, assign, load, record, clueLabel };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.OrderGame = api; }
 })(typeof window !== 'undefined' ? window : null);

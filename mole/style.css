@@ -10364,3 +10364,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 /* V1869 C 사용자: 비치볼 층 = 무기(z 4) 뒤 */
 .rp-beach-balls { position:absolute; inset:0; pointer-events:none; z-index:3; overflow:visible; }
 #rhythm-screen.is-type-b .rp-beach-balls { display:none; }
+/* V2162 C 사용자: 보스 시작 알림(순서대로 잡아라 = 모드 8라운드 뒤 보스) */
+#game-screen .boss-banner { position:absolute; left:50%; top:30%; z-index:80; translate:-50% -50%; padding:10px 24px; border:3px solid #d6ad63; border-radius:18px; background:linear-gradient(180deg,#e2463c,#a51f24); color:#fff; font-weight:900; font-size:32px; letter-spacing:1px; white-space:nowrap; text-shadow:0 2px 0 #5a0d10; box-shadow:0 6px 18px rgba(0,0,0,.35); pointer-events:none; visibility:visible!important; animation:boss-banner 2.4s ease-out both; }
+#game-screen .boss-banner.is-final { background:linear-gradient(180deg,#7b3fb8,#3d1468); text-shadow:0 2px 0 #1e0838; }
+@keyframes boss-banner { 0% { scale:.3; opacity:0; } 14% { scale:1.15; opacity:1; } 24% { scale:1; } 80% { scale:1; opacity:1; } 100% { scale:.9; opacity:0; } }

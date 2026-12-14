@@ -53,11 +53,14 @@
 
   // 난이도 해금(라운드 선택 맵 명세 v763): Amateur 항상 / Normal = Amateur 라운드1~8 클리어 /
   // Pro = Normal 라운드1~8 클리어. 해금된 난이도끼리는 자유 이동.
+  // V2162 C 사용자: 다음 모드 = 8라운드 + 그 모드 보스까지 이겨야 열림. 이미 들어가 본 모드(기록 있음)는 그대로 열어 둠
+  function bossDone(light) { var OG = root && root.MoleGame && root.MoleGame.OrderGame; return !OG || !OG.nextBoss(light); }
+  function played(light) { var a = all(); for (var k in a) if (k.slice(-light.length - 1) === '-' + light) return true; return false; }
   function isLightUnlocked(light) {
     if (LIGHTS.indexOf(light) < 0) return false;
     if (unlockAll() || light === 'easy') return true;
-    if (light === 'mid') return chainCleared(MAX_CHAPTER, 'easy');
-    if (light === 'legend') return chainCleared(MAX_CHAPTER, 'easy') && chainCleared(MAX_CHAPTER, 'mid');
+    if (light === 'mid') return chainCleared(MAX_CHAPTER, 'easy') && (bossDone('easy') || played('mid'));
+    if (light === 'legend') return chainCleared(MAX_CHAPTER, 'easy') && chainCleared(MAX_CHAPTER, 'mid') && (bossDone('mid') || played('legend'));
     return false;
   }
 

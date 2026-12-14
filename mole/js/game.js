@@ -597,17 +597,17 @@
   let screenNav = null, moreMenu = null, faceMaker = null;
   let home3d = null;
   let arcadeOrderRound = 0;
+  let bossLight = ''; // V2162 C 사용자: 순서대로 잡아라 = 모드 8라운드 뒤 보스. 지금 보스를 하는 모드(easy·mid·legend)
   function arcadeRounds() {
     if (!arcadeOrderRound) {
       const light = currentLight();
-      return {light,chapter:currentChapter(),get:n=>MG.Progress.get(n,light),unlocked:mode=>mode==='order'||MG.Progress.isLightUnlocked(mode)};
+      return {light,chapter:currentChapter(),get:n=>MG.Progress.get(n,light),unlocked:mode=>MG.Progress.isLightUnlocked(mode)};
     }
     const OG = MG.OrderGame, saved = OG.load();
     arcadeOrderRound = Math.min(arcadeOrderRound,saved.unlocked);
     return {light:'order',chapter:arcadeOrderRound,get:n=>({best:saved.best[n]||0,cleared:(saved.best[n]||0)>=OG.CONFIG.target[n]}),unlocked:mode=>mode==='order'||MG.Progress.isLightUnlocked(mode)};
   }
   function selectArcadeMode(mode) {
-    if (mode === 'order') { arcadeOrderRound = MG.OrderGame.load().unlocked; return true; }
     if (!mode || !MG.Progress.isLightUnlocked(mode)) return false;
     arcadeOrderRound = 0;
     setDifficulty(mode);setChapter(MG.Progress.maxChapterFor(mode));refreshChapterNav();return true;
@@ -3364,13 +3364,14 @@
     } catch (e) { /* localStorage 불가 환경 무시 */ }
 
     const win = reason === 'done' && prog.passed;
-    const next = win ? MG.Progress.nextRound(chapter, light) : null;
+    const boss = win && chapter === MG.Progress.MAX_CHAPTER ? MG.OrderGame.nextBoss(light) : 0; // V2162 C 사용자: 8라운드를 이기면 그 모드 보스부터
+    const next = win && !boss ? MG.Progress.nextRound(chapter, light) : null;
     if (next) {
       localStorage.setItem('mole.difficulty', next.light);
       setChapter(next.chapter);
     }
     const destination = win ? next : { chapter, light };
-    showMoleResult(win, total, coins, { round: chapter, light }, destination && (() => {
+    showMoleResult(win, total, coins, { round: chapter, light }, boss ? () => { bossLight = light; setHammerLayerVisible(true); setNavLock(true); startOrderRound(boss); } : destination && (() => {
       if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
       localStorage.setItem('mole.difficulty', destination.light);
       setChapter(destination.chapter);
@@ -3424,7 +3425,6 @@
   }
   function startOrderRound(round) {
     pauseMoleEntryBgm();
-    arcadeOrderRound = round;
     unmountFeverField();
     MG.ClayRoundOne.setActive(true);
     MG.ClayRoundOne.setGridSize(GRID_SIZE);
@@ -3486,6 +3486,7 @@
     orderHudMount();
     orderHud();
     if (home3d) home3d.revealGame();
+    showBossBanner(round === MG.OrderGame.MAX_ROUND);
     playRoundIntro(() => {
       if (myGen !== sessionGen || !state || !state.order) return;
       state.introActive = false;
@@ -3511,7 +3512,7 @@
   function orderHud() {
     if (!state || !state.order) return;
     const o = state.order, m = o.mission();
-    MG.HUD.update({ round: o.round, lives: o.lives(), timeRemaining: state.timeRemaining, timeTotal: MG.OrderGame.CONFIG.roundSeconds, combo: 0, score: o.stats.score, modeLabel: orderLang() === 'ko' ? '순서대로 잡아라' : 'Catch in Order' });
+    MG.HUD.update({ round: o.round, lives: o.lives(), timeRemaining: state.timeRemaining, timeTotal: MG.OrderGame.CONFIG.roundSeconds, combo: 0, score: o.stats.score, modeLabel: o.round === MG.OrderGame.MAX_ROUND ? (orderLang() === 'ko' ? '최종 보스' : 'Final Boss') : (orderLang() === 'ko' ? '보스전' : 'Boss') });
     applyButtonRowColors(GRID_SIZE); // 버튼 재생성 후에도 일반 게임의 줄 색 유지.
     const sv = document.getElementById('order-score-val'), txt = o.stats.score.toLocaleString();
     if (sv && sv.textContent !== txt) sv.textContent = txt;
@@ -3569,6 +3570,14 @@
     }, frameKey, regionId);
     return r.kind !== 'correct'; // 버튼 색: 정답 아니면 빨강(기존 버튼 효과 그대로)
   }
+  function showBossBanner(final) { // V2162 C 사용자: 보스 시작 알림
+    const gs = document.getElementById('game-screen'); if (!gs) return;
+    const el = document.createElement('div');
+    el.className = 'boss-banner' + (final ? ' is-final' : '');
+    el.textContent = orderLang() === 'ko' ? (final ? '최종 보스 스테이지!' : '보스 스테이지!') : (final ? 'FINAL BOSS STAGE!' : 'BOSS STAGE!');
+    gs.appendChild(el);
+    setTimeout(() => el.remove(), 2400);
+  }
   function orderEnd(reason) {
     if (!state || state.ended || !state.order) return;
     state.ended = true;
@@ -3578,14 +3587,26 @@
     sharedPopElements.clear();
     resetHot();
     setNavLock(false);
-    const round = state.order.round, score = state.order.stats.score;
+    // V2162 C 사용자: 보스 = 지면 같은 단계 다시, 이기면 그 모드 다음 보스 → 다 이기면 다음 모드 1라운드(프로는 최종 보스 7단계까지). 처음 이길 때만 단계×100 코인
+    const round = state.order.round, score = state.order.stats.score, light = bossLight || 'easy';
     const record = MG.OrderGame.record(round, score);
-    const canContinue = !record.passed || round < MG.OrderGame.MAX_ROUND;
-    showMoleResult(record.passed, score, 0, { round, light: 'order' }, canContinue ? () => {
+    const coins = record.firstClear ? round * 100 : 0;
+    if (coins) MG.Economy.addCoins(coins);
+    const L = MG.Progress.LIGHTS, nl = L[L.indexOf(light) + 1], nb = record.passed ? MG.OrderGame.nextBoss(light) : round;
+    let action = null;
+    if (nb) action = () => { setHammerLayerVisible(true); setNavLock(true); startOrderRound(nb); };
+    else if (nl && MG.Progress.isUnlocked(1, nl)) action = () => {
+      if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
+      bossLight = '';
+      localStorage.setItem('mole.difficulty', nl);
+      setChapter(1);
+      currentDiff = nl;
+      applyDiffClass(currentDiff);
       setHammerLayerVisible(true);
       setNavLock(true);
-      startOrderRound(record.passed ? round + 1 : round);
-    } : null);
+      startRound({ fresh: true, direct: true });
+    };
+    showMoleResult(record.passed, score, coins, { round: MG.Progress.MAX_CHAPTER, light }, action);
   }
 
   // 동시에 여러 버튼(멀티터치)을 누르면 화면이 핀치줌처럼 커지는 문제(사용자 리포트) — CSS
@@ -3917,6 +3938,7 @@
       startGame: () => {
         if (navLocked || gameStarting || state) return false;
         if (arcadeOrderRound) { beginOrderGame(arcadeOrderRound); return true; }
+        { const bl = currentLight(), bn = currentChapter() === MG.Progress.MAX_CHAPTER && MG.Progress.get(MG.Progress.MAX_CHAPTER, bl).cleared ? MG.OrderGame.nextBoss(bl) : 0; if (bn) { bossLight = bl; beginOrderGame(bn); return true; } } // V2162 C 사용자: 8라운드를 깼는데 보스를 못 이겼으면 게임기 시작 = 보스부터
         if (MG.Economy.getHearts() <= 0) { beginGame(true); return true; }
         if (MG.GameGuide.shouldShow()) beginGame(true);
         else MG.ShapeTransition.run(1, () => beginGame(true));

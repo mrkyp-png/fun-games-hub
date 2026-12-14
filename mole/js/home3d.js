@@ -226,9 +226,9 @@
       const chapter = R0.chapter, best = R0.get(chapter).best;
       const mode = R0.light === 'order' ? (ko ? '순서대로 잡아라' : 'Catch in Order') : t('mole.rm.mode.' + R0.light);
       const l1 = ko ? mode + ' ' + chapter + '라운드' : mode + ' Round ' + chapter, l2 = 'BEST ' + Number(best).toLocaleString('en-US');
-      const key = holes.map((h) => h.glow).join(',') + '|' + R0.chapter + '|' + l1 + '|' + l2 + '|' + L.ARCADE_BUTTONS.map((b) => +(b.light === 'order' || R0.unlocked(b.light))).join('');
+      const key = holes.map((h) => h.glow).join(',') + '|' + R0.chapter + '|' + l1 + '|' + l2 + '|' + L.ARCADE_BUTTONS.map((b) => +R0.unlocked(b.light)).join('');
       if (!force && key === arcadeKey) return;
-      const buttons = L.ARCADE_BUTTONS.map((b) => Object.assign({}, b, { unlocked: b.light === 'order' || R0.unlocked(b.light), active: b.light === R0.light, pressed: 0 })); // V1722 C: 네 번째(order) = '순서대로 잡아라', 항상 열림
+      const buttons = L.ARCADE_BUTTONS.map((b) => Object.assign({}, b, { unlocked: R0.unlocked(b.light), active: b.light === R0.light, pressed: 0 })); // V1722 C: 네 번째(order) = '순서대로 잡아라', 항상 열림
       if (arcadeState && arcadeState.mole && cur && arcadeState.mole.n !== cur.n) popAt = time; // 다른 구멍으로 옮김 = 튀어나오기부터
       arcadeKey = key + '|' + buttons.map((b) => +b.unlocked).join('');
       arcadeState = { holes, mole: cur || null, buttons, flash: [] }; rd.setArcade(arcadeState); rd.setScreen(l1, l2);
