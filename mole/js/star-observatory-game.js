@@ -113,21 +113,28 @@
   function readDaily() {
     const now = new Date();
     const day = [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-');
-    if (daily.day !== day) daily = { day, solved: 0 };
+    if (daily.day !== day) daily = { day, solved: 0, bonus: 0 };
     try {
       const saved = JSON.parse(root.localStorage.getItem(DAILY_KEY));
       if (saved?.day === day && Number.isInteger(saved.solved)) {
-        daily.solved = Math.max(daily.solved, Math.min(DAILY_LIMIT, saved.solved));
+        daily.bonus = Math.max(daily.bonus || 0, Number.isInteger(saved.bonus) ? saved.bonus : 0); /* V2153 C 사용자: 광고 1번 = 오늘 1문제 더(계속 가능) */
+        daily.solved = Math.max(daily.solved, Math.min(DAILY_LIMIT + daily.bonus, saved.solved));
       }
     } catch (_) {}
     return daily;
   }
 
-  function remainingToday() { return DAILY_LIMIT - readDaily().solved; }
+  function remainingToday() { const d = readDaily(); return DAILY_LIMIT + (d.bonus || 0) - d.solved; }
+
+  function addBonusQuestion() {
+    const progress = readDaily();
+    progress.bonus = (progress.bonus || 0) + 1;
+    try { root.localStorage.setItem(DAILY_KEY, JSON.stringify(progress)); } catch (_) {}
+  }
 
   function recordSolution() {
     const progress = readDaily();
-    if (progress.solved >= DAILY_LIMIT) return false;
+    if (progress.solved >= DAILY_LIMIT + (progress.bonus || 0)) return false;
     progress.solved++;
     try { root.localStorage.setItem(DAILY_KEY, JSON.stringify(progress)); } catch (_) {}
     return true;
@@ -426,9 +433,10 @@
       for (const [x, y] of [[8, 8], [22, 5], [40, 10], [58, 6], [88, 12], [93, 40], [5, 45], [48, 52], [80, 90], [12, 92], [95, 70], [30, 88]]) { const dust = add('span', 'star-gift__dust', sky); dust.style.left = x + '%'; dust.style.top = y + '%'; }
       for (let i = 0; i < 3; i++) { const shot = add('span', 'star-gift__shot', art); shot.style.animationDelay = (i * 0.8) + 's'; }
       add('p', 'star-gift__name', sky, t('팡팡 캐논자리', 'Pang Pang Cannon'));
-      add('h4', '', body, t('팡팡 캐논 1개', 'Pang Pang Cannon ×1'));
-      add('p', '', body, t('별자리 카드 88장을 모두 모으면 팡팡 캐논 1개를 우편함으로 보내 드려요.', 'Collect all 88 constellation cards and a Pang Pang Cannon will arrive in your mailbox.'));
-      add('p', '', body, t('우편함에서 받으면 보관함에 들어가요. 선물은 한 번만 받을 수 있어요.', 'Claim it from the mailbox to add it to your inventory. You can get this gift only once.'));
+      { const line = add('p', '', body, t('별자리 카드 88장을 모두 모으면 ', 'Collect all 88 constellation cards and '));
+        add('strong', 'star-gift__prize', line, t('팡팡 캐논 1개', 'a Pang Pang Cannon'));
+        line.append(t('를 우편함으로 보내 드려요.', ' will arrive in your mailbox.')); }
+      add('p', '', body, t('선물은 한 번만 받을 수 있어요.', 'You can get this gift only once.'));
       add('p', 'star-gift__progress', body, t('지금 모은 카드', 'Cards collected') + ' ' + have + '/88');
       dialog.addEventListener('close', () => { dialog.remove(); if (trigger.isConnected) trigger.focus(); }, { once: true });
       dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
@@ -630,7 +638,7 @@
 
   root.MoleGame = root.MoleGame || {};
   root.MoleGame.ObservatoryGame = {
-    metadata, award, chooseQuestion, remainingToday, recordSolution, seasonLabel, createBook, closeButton,
+    metadata, award, chooseQuestion, remainingToday, addBonusQuestion, recordSolution, seasonLabel, createBook, closeButton,
     seasonFor, seasonColor,
     owns: id => cards.has(id),
     collection: () => cards,

@@ -135,7 +135,7 @@
 .star-observatory__glint--ray::after { transform:translate(-50%,-50%) rotate(90deg); }
 .star-observatory__message { position:absolute; inset:0; align-content:center; margin:0; padding:18px; text-align:center; pointer-events:none; }
 .star-observatory__controls { justify-content:flex-end; flex-wrap:wrap; }
-.star-observatory__journal { margin-inline-end:auto; }
+.star-observatory__journal { margin-inline-end:0; } /* V2153 C: 광고 아이콘이 도감 바로 오른쪽 */
 .star-observatory [hidden] { display:none!important; }
 .star-observatory button,.star-observatory select {
   min-height:40px; border-radius:12px; border:1px solid #9e8863; padding:6px 12px;
@@ -407,3 +407,9 @@
 @keyframes star-gift-twinkle { 0%,100% { transform:scale(1); opacity:1; } 50% { transform:scale(.6); opacity:.55; } }
 .star-gift__body p { text-align:center; }
 .star-gift__progress { margin-top:8px !important; font-weight:700; color:#b8650f !important; }
+.star-gift__prize { color:#d2541a; font-weight:800; font-size:1.08em; }
+/* V2153 C 사용자: 관측 창 도감 오른쪽 광고 아이콘(+1문제) */
+.star-observatory__controls .star-observatory__ad { margin-inline:auto; padding-block:0; } /* 도감처럼 상자, 도감과 자유 관측 사이 가운데 */
+.star-observatory__ad img { display:block; width:34px; height:34px; object-fit:contain; }
+.star-observatory__ad:active { transform:translateY(2px); filter:saturate(.65) brightness(.94); }
+.star-observatory__ad:disabled { opacity:.5; }

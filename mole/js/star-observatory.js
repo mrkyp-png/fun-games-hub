@@ -306,6 +306,11 @@
     const controls = element('div', 'star-observatory__controls', modal);
     const journal = element('button', 'star-observatory__journal', controls, t('도감 (0/88)', 'Journal (0/88)'));
     journal.type = 'button';
+    /* V2153 C 사용자: 도감 오른쪽 광고 아이콘 — 광고를 끝까지 보면 오늘 1문제 더(볼 때마다 계속) */
+    const adMore = element('button', 'star-observatory__ad', controls);
+    adMore.type = 'button';
+    adMore.setAttribute('aria-label', t('광고 보고 1문제 더 풀기', 'Watch an ad for one more question'));
+    { const icon = element('img', '', adMore); icon.src = 'assets/ui-approved-v1476/ad-icon.webp'; icon.alt = ''; }
     const changeMode = element('button', '', controls, t('자유 관측', 'Free view'));
     changeMode.type = 'button';
     const guides = element('button', '', controls, t('별자리 선', 'Guide lines'));
@@ -408,7 +413,7 @@
         question = null;
         solved = hint = false;
         applySky(skyRotation(Date.now()));
-        problem.textContent = t('오늘의 별자리 퀴즈 2문제를 모두 풀었어요.', 'You solved both constellation questions for today.');
+        problem.textContent = t('오늘의 별자리 퀴즈를 모두 풀었어요. 광고를 보면 1문제 더 풀 수 있어요.', 'You solved today’s constellation questions. Watch an ad for one more.');
         caption.textContent = t('하늘을 움직여 별자리를 계속 관측할 수 있어요.', 'Drag the sky to keep stargazing.');
         render();
         return;
@@ -679,6 +684,17 @@
       zoom(event.deltaY > 0 ? 1.12 : .89);
     }, { passive: false });
     journal.addEventListener('click', () => book.open(journal));
+    adMore.addEventListener('click', () => {
+      const ads = root.MoleGame.Ads;
+      if (!ads?.rewarded || adMore.disabled) return;
+      adMore.disabled = true;
+      ads.rewarded().then(ok => {
+        if (!ok) return;
+        game.addBonusQuestion();
+        if (!quizMode) changeMode.click();
+        else if (!question) nextQuestion();
+      }).finally(() => { adMore.disabled = false; });
+    });
     changeMode.addEventListener('click', () => {
       quizMode = !quizMode;
       problem.hidden = !quizMode;
