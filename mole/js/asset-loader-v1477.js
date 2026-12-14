@@ -355,7 +355,7 @@
     (function step() {
       if (i >= list.length) return;
       var batch = list.slice(i, i + 4); i += 4;
-      Promise.all(batch.map(function (u) { var im = new Image(); im.decoding = 'async'; im.src = u; warmRefs.push(im); return decodeImg(im).then(function () { decodedSet.add(absUrl(u)); }); })).then(function () {
+      Promise.all(batch.map(function (u) { var im = new Image(); im.decoding = 'async'; im.src = u; return decodeImg(im); })) /* V2157 C 사용자 최적화: 받아만 두고 풀린 그림을 계속 쥐지 않음(전엔 9개 화면 약 260MB 상주) */.then(function () {
         (root.requestIdleCallback || function (f) { setTimeout(f, 60); })(step, { timeout: 400 });
       });
     })();

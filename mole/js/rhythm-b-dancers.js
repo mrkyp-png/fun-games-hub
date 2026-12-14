@@ -48,7 +48,7 @@
    R = root.StudioRig; AP = MG.MoleAppearances; const TM = MG.RhythmTypeMole;
    if (!R || !AP || !TM) throw Error('3D runtime missing');
    glc = document.createElement('canvas'); gl = glc.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: true }); if (!gl) throw Error('WebGL2 unavailable'); ctx2 = canvas.getContext('2d');
-   const buf = await (await fetch(MUFF ? 'assets/rhythm-b/muffler-dance-v2099.glb' /* V2099 C 사용자: 6번 두더지도 비보이(베이비 프리즈·에어체어·탑록·점프 스핀 + 롱노트 헤드스핀), 같은 뼈대로 Blender 제작 */ /* V2065 C 사용자: 선명도 다른 두더지와 같게 — 텍스처 2048 */ : 'assets/characters-v1692/mole-rhythm-dance-v2.glb')).arrayBuffer();
+   const buf = await (await fetch(MUFF ? 'assets/rhythm-b/muffler-dance-v2157.glb' /* V2099 C 사용자: 6번 두더지도 비보이(베이비 프리즈·에어체어·탑록·점프 스핀 + 롱노트 헤드스핀), 같은 뼈대로 Blender 제작 */ /* V2065 C 사용자: 선명도 다른 두더지와 같게 — 텍스처 2048 */ : 'assets/characters-v1692/mole-rhythm-dance-v2.glb')).arrayBuffer();
    const SUIT = OUTFIT === 'suit', model = MUFF ? R.parseGLB(buf) : SUIT || SAFE ? AP.strawHat(await AP.prepare(R.parseGLB(buf), [HS]), await AP.wornCostume(SUIT ? 'fedora-v1897' : 'straw-hat-v1854').catch(() => null)) : PERM ? AP.permHair(await AP.prepare(R.parseGLB(buf), [HS]), await AP.wornCostume('perm-hair-v1855').catch(() => null)) : await AP.prepare(R.parseGLB(buf), [HS]), worn = MUFF ? null : await AP.wornCostume(COSTUME); /* V1870 C 사용자: 검정 중절모·양복(OUTFIT 'suit') — 노래별 캐릭 선정 때 씀 */
    rig = R.prepare(model); if (!MUFF) TM.addDanceVariations(rig, R);
    const J = rig.skins[0].joints.length + SKIRT_N + 1 /* V1884 C: 뼈 늘리면 휴대폰 그래픽 한도(256) 넘어 3D 안 켜짐(V1882 사고) — 늘리지 말 것 */, NECK_BONE = rig.skins[0].joints.length + SKIRT_N; /* V1846 C: 뼈 + 옷자락 뼈 8개 + 목걸이 뼈(몸통 그대로) */

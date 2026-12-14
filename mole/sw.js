@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v2156-C';
+const CACHE = 'mole-game-v2157-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -337,9 +337,9 @@ const SHELL = [
   './assets/result/fever-confetti.webp',
   './assets/ui-approved-v1509/shop-tab-sword.png',
   './assets/ui-approved-v1509/shop-tab-skill-orb.png',
-  './assets/skill-tab-layers-20261030/hand-2x.png',
+  './assets/skill-tab-layers-20261030/hand-v2157.png',
   './assets/skill-tab-layers-20261030/ring-matte-gold-2x.png',
-  './assets/skill-tab-v1519/ring-repaired-2x.png',
+  './assets/skill-tab-v1519/ring-repaired-v2157.png',
   './assets/skill-tab-v1519/lightning-atlas.png',
   './assets/skill-tab-v1519/lightning-1.png',
   './assets/skill-tab-v1519/lightning-2.png',
@@ -411,7 +411,6 @@ const SHELL = [
   './assets/inventory/ui-v1379/help-round-transparent.webp',
   './assets/inventory/ui-v1379/ability-pill-transparent.webp',
   './assets/inventory/ui-v1379/equip-pill-transparent.webp',
-  './assets/inventory/ui-v1379/cabinet-frame-clean-v1413.webp',
   './assets/inventory/ui-v1379/grade-basic.webp',
   './assets/inventory/bag-heart-30.png',
   './assets/inventory/ui-v1379/icon-eye-original.webp',
@@ -459,7 +458,6 @@ const SHELL = [
   './assets/inventory/skill-v1403/tab-orange.webp',
   './assets/home-btn-matte-v1405.png',
   './assets/score/btn-undo-matte-v1405.png',
-  './assets/inventory/skill-v1403/frame-clean-v1413.webp',
   './assets/inventory/skill-v1403/case.webp',
   './assets/inventory/skill-v1403/slotpanel.webp',
   './assets/inventory/skill-v1403/slotring.webp',
