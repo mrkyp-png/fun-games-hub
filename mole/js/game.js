@@ -3486,15 +3486,21 @@
     orderHudMount();
     orderHud();
     if (home3d) home3d.revealGame();
-    showBossBanner(round === MG.OrderGame.MAX_ROUND);
-    playRoundIntro(() => {
+    const go = () => {
       if (myGen !== sessionGen || !state || !state.order) return;
-      state.introActive = false;
-      setNavLock(false);
-      state.order.deploy();
-      lastTime = performance.now();
-      rafId = requestAnimationFrame(orderLoop);
-    }, {});
+      showBossBanner(round === MG.OrderGame.MAX_ROUND);
+      playRoundIntro(() => {
+        if (myGen !== sessionGen || !state || !state.order) return;
+        state.introActive = false;
+        setNavLock(false);
+        state.order.deploy();
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(orderLoop);
+      }, {});
+    };
+    // V2162 C 사용자: 보스 스테이지 설명 창(첫 게임 규칙 창처럼, 다시 보지 않기 전까지 매번)
+    if (MG.GameGuide && MG.GameGuide.shouldShow(MG.GameGuide.BOSS_KEY)) MG.GameGuide.showBossRules({ final: round === MG.OrderGame.MAX_ROUND, onDone: go });
+    else go();
   }
   // 상태창: 첫째 줄 = HOME·ROUND·TIME·SCORE·HEART, 둘째 줄 전체 = 제시어(기존 SCORE·COMBO 줄 자리). 줄 높이·위치는 그대로
   function orderHudMount() {

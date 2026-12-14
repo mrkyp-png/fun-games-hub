@@ -36,3 +36,5 @@
 .mole-guide-group--avoid {--guide-group-tint:#f04b4b14;--guide-name-face:var(--popup-cancel-face);--guide-name-rim:var(--popup-cancel-rim);--guide-name-highlight:var(--popup-cancel-highlight);--guide-name-outline:#8f2020;--guide-name-ink:#fff;}
 .mole-guide-group--gold {--guide-group-tint:#ffca051a;--guide-name-face:var(--score-yellow-face);--guide-name-rim:var(--score-yellow-rim);--guide-name-highlight:var(--score-yellow-highlight);--guide-name-outline:var(--score-yellow-outline);--guide-name-ink:#65420d;}
 .mole-guide-copy-line {display:block;width:100%;max-width:100%;white-space:nowrap;word-break:keep-all;}
+
+.mole-guide-gallery--rules.mole-guide-gallery--two {grid-template-rows:repeat(2,1fr);} /* V2162 C 사용자: 보스 스테이지 설명 = 두 칸, 빈 셋째 줄 없앰 */
