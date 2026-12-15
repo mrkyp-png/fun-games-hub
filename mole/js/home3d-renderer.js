@@ -25,27 +25,29 @@
   const DISCO_SEAT_RADIUS = 0.14;
   const DISCO_OUTSIDE_RADIUS = 0.50;
   function plazaCameraObstacles(layout) {
-    const bounds = { rhythm: [2.95, 1.55, 4.25], shop: [2.36, 1.68, 4.1], mole: [2.44, 3.3, 5.55] };
+    // Include the full shell, rooftop details and the feet at/below the checker floor.
+    const bounds = { rhythm: [2.95, 1.55, 5.37, -.16], shop: [2.36, 1.72, 4.93, -.16], mole: [2.44, 3.3, 5.55, -.16] };
     return layout.SITES.filter(site => Object.hasOwn(bounds, site.id)).map(site => ({
       x: site.x, z: site.z, bounds: bounds[site.id],
       forward: [Math.sin(site.faceYaw), Math.cos(site.faceYaw)]
     })).concat({
-      x: layout.DISCO.x, z: layout.DISCO.z, bounds: [2.45, 2.45, 3.95], forward: [0, 1]
+      x: layout.DISCO.x, z: layout.DISCO.z, bounds: [2.48, 2.48, 4.2, -.16], forward: [0, 1]
     });
   }
-  function nearestCameraObstacle(eye, obstacles) {
-    let selected = null, nearest = .75;
+  function nearestCameraObstacle(eye, obstacles, nearClearance) {
+    const fadeWidth = .55;
+    let selected = null, nearest = nearClearance + fadeWidth;
     for (const obstacle of obstacles) {
-      const [fx, fz] = obstacle.forward, [wide, depth, height] = obstacle.bounds;
+      const [fx, fz] = obstacle.forward, [wide, depth, top, bottom] = obstacle.bounds;
       const dx = eye[0] - obstacle.x, dz = eye[2] - obstacle.z;
       const gap = Math.max(Math.abs(dx * fz - dz * fx) - wide,
-        Math.abs(dx * fx + dz * fz) - depth, eye[1] - height, -eye[1]);
+        Math.abs(dx * fx + dz * fz) - depth, eye[1] - top, bottom - eye[1]);
       if (gap >= nearest) continue;
       nearest = gap;
       selected = obstacle;
     }
     if (!selected) return null;
-    const t = Math.max(0, (nearest - .2) / .55);
+    const t = Math.max(0, (nearest - nearClearance) / fadeWidth);
     return { obstacle: selected, opacity: t * t * (3 - 2 * t) };
   }
   function camera(view, w, h) {
@@ -607,15 +609,16 @@ vec3 plazaSky(vec3 ray){
 }
 uniform int uObservatoryMaterial;
 uniform vec4 uCameraObstacle;
-uniform vec3 uCameraObstacleBounds;
+uniform vec4 uCameraObstacleBounds;
 uniform vec2 uCameraObstacleForward;
 uniform bool uCameraObstacleShadow;
 bool hideNearCameraSurface(){
- if(uCameraObstacle.w>=1.||uActor||uFloor||uSea||uCloud||vWorld.y<.015)return false;
+ if(uCameraObstacle.w>=1.||uActor||uFloor||uSea||uCloud)return false;
  if(uShadowPass&&!uCameraObstacleShadow)return false;
  vec2 p=vWorld.xz-uCameraObstacle.xz, f=uCameraObstacleForward;
  if(abs(dot(p,vec2(f.y,-f.x)))>uCameraObstacleBounds.x||
-    abs(dot(p,f))>uCameraObstacleBounds.y||vWorld.y>uCameraObstacleBounds.z)return false;
+    abs(dot(p,f))>uCameraObstacleBounds.y||vWorld.y>uCameraObstacleBounds.z||
+    vWorld.y<uCameraObstacleBounds.w)return false;
  if(uShadowPass||uGlow||uGlass||uTunnel||uCameraObstacle.w<=0.)return true;
  // Ordered coverage retains normal depth testing as a surface fades near the lens.
  ivec2 cell=ivec2(mod(floor(gl_FragCoord.xy),4.));
@@ -1103,7 +1106,8 @@ void main(){
         gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
         gl.clearColor(0.45, 0.72, 0.94, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(program); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniform3fv(U.Eye, cam.eye); gl.uniform2f(U.Player, view.x, view.z);
-        const occlusion = view.fadeNearObstacles && nearestCameraObstacle(cam.eye, cameraObstacles);
+        const nearClearance = .15 * Math.hypot(1, Math.tan((cam.fieldOfView || Math.PI / 3) / 2) * Math.hypot(w / h, 1)) + .04;
+        const occlusion = view.fadeNearObstacles && nearestCameraObstacle(cam.eye, cameraObstacles, nearClearance);
         const shadowCutoff = occlusion && occlusion.obstacle === shadowObstacle ? .99 : .90;
         const nextShadowObstacle = occlusion && occlusion.opacity < shadowCutoff ? occlusion.obstacle : null;
         const shadowChanged = nextShadowObstacle !== shadowObstacle;
@@ -1112,7 +1116,7 @@ void main(){
         if (occlusion) {
           const { obstacle, opacity } = occlusion;
           gl.uniform4f(U.CameraObstacle, obstacle.x, 0, obstacle.z, opacity);
-          gl.uniform3f(U.CameraObstacleBounds, ...obstacle.bounds);
+          gl.uniform4f(U.CameraObstacleBounds, ...obstacle.bounds);
           gl.uniform2f(U.CameraObstacleForward, ...obstacle.forward);
         } else gl.uniform4f(U.CameraObstacle, 0, 0, 0, 1);
         const now = performance.now() / 1000, epoch = Date.now();
