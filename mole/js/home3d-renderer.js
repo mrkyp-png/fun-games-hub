@@ -609,12 +609,14 @@ uniform int uObservatoryMaterial;
 uniform vec4 uCameraObstacle;
 uniform vec3 uCameraObstacleBounds;
 uniform vec2 uCameraObstacleForward;
+uniform bool uCameraObstacleShadow;
 bool hideNearCameraSurface(){
- if(uCameraObstacle.w>=1.||uActor||uFloor||uSea||uCloud||uShadowPass||vWorld.y<.015)return false;
+ if(uCameraObstacle.w>=1.||uActor||uFloor||uSea||uCloud||vWorld.y<.015)return false;
+ if(uShadowPass&&!uCameraObstacleShadow)return false;
  vec2 p=vWorld.xz-uCameraObstacle.xz, f=uCameraObstacleForward;
  if(abs(dot(p,vec2(f.y,-f.x)))>uCameraObstacleBounds.x||
     abs(dot(p,f))>uCameraObstacleBounds.y||vWorld.y>uCameraObstacleBounds.z)return false;
- if(uCameraObstacle.w<=0.)return true;
+ if(uShadowPass||uGlow||uGlass||uTunnel||uCameraObstacle.w<=0.)return true;
  // Ordered coverage retains normal depth testing as a surface fades near the lens.
  ivec2 cell=ivec2(mod(floor(gl_FragCoord.xy),4.));
  const mat4 Bayer=mat4(0.,12.,3.,15., 8.,4.,11.,7., 2.,14.,1.,13., 10.,6.,9.,5.);
@@ -670,6 +672,7 @@ void main(){
     const rhythmDistance = Math.hypot(rhythmSite.x, rhythmSite.z);
     const rhythmFrontX = -rhythmSite.x / rhythmDistance, rhythmFrontZ = -rhythmSite.z / rhythmDistance;
     const cameraObstacles = plazaCameraObstacles(root.MoleGame.Home3DLayout);
+    let shadowObstacle = null;
     let rhythmWaveEmitters = [];
     const rhythmRingColors = [[.34, .76, 1], [1, .44, .78]];
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
@@ -768,7 +771,7 @@ void main(){
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
-      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'ShadowVPN', 'ShadowN', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island', 'CameraObstacle', 'CameraObstacleBounds', 'CameraObstacleForward']) U[k] = gl.getUniformLocation(program, 'u' + k);
+      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'ShadowVPN', 'ShadowN', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island', 'CameraObstacle', 'CameraObstacleBounds', 'CameraObstacleForward', 'CameraObstacleShadow']) U[k] = gl.getUniformLocation(program, 'u' + k);
       A = {}; for (const k of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'UV']) A[k] = gl.getAttribLocation(program, 'a' + k);
       U.ObservatoryMaterial = gl.getUniformLocation(program, 'uObservatoryMaterial');
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
@@ -1101,6 +1104,11 @@ void main(){
         gl.clearColor(0.45, 0.72, 0.94, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(program); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniform3fv(U.Eye, cam.eye); gl.uniform2f(U.Player, view.x, view.z);
         const occlusion = view.fadeNearObstacles && nearestCameraObstacle(cam.eye, cameraObstacles);
+        const shadowCutoff = occlusion && occlusion.obstacle === shadowObstacle ? .99 : .90;
+        const nextShadowObstacle = occlusion && occlusion.opacity < shadowCutoff ? occlusion.obstacle : null;
+        const shadowChanged = nextShadowObstacle !== shadowObstacle;
+        shadowObstacle = nextShadowObstacle;
+        gl.uniform1i(U.CameraObstacleShadow, shadowObstacle !== null);
         if (occlusion) {
           const { obstacle, opacity } = occlusion;
           gl.uniform4f(U.CameraObstacle, obstacle.x, 0, obstacle.z, opacity);
@@ -1161,7 +1169,7 @@ void main(){
         } if (pose.fade) { for (const m of actor) m.color = m.color0; gl.disable(gl.BLEND); } };
         const drawClouds = () => { clouds.forEach((m, i) => { const c = cloudPos(i, now); gl.uniform1i(U.Cloud, 1); draw(m, R.transform({ translation: [c[0], c[1], c[2]], scale: [c[3], c[3], c[3]] }), null); gl.uniform1i(U.Cloud, 0); }); };
         // 그림자: 해 쪽에서 섬 전체(반지름 16)를 내려다보는 직교 카메라. 섬·건물은 1초마다, 두더지·구름은 매 프레임
-        if (now - staticAt > 1 || !staticVP) {
+        if (shadowChanged || now - staticAt > 1 || !staticVP) {
           staticAt = now;
           /* V1707 C 사용자: 섬 그림자 — 두더지가 바깥 섬 근처면 그림자 범위를 그 섬으로 옮김(1장 그대로, 폰 부담 같음) */
           const ISL = { east: [48, 0], west: [-48, 0], south: [0, 48], north: [0, -48] }, nearIsl = Object.keys(ISL).find((k) => Math.hypot(view.x - ISL[k][0], view.z - ISL[k][1]) < 24) || null, sc = nearIsl ? [ISL[nearIsl][0], 0, ISL[nearIsl][1]] : [0, 0, 0];
