@@ -500,7 +500,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
 /* Extend only the original rope strips above the unchanged sign. */
 </style>
 <link rel="stylesheet" href="workshop-enhance.css?v=1910-G">
-<link rel="stylesheet" href="home3d.css?v=2154-C">
+<link rel="stylesheet" href="home3d.css?v=2178-G">
 </head>
 <body class="has-splash">
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
@@ -1023,7 +1023,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2177 G</div>
+        <div id="build-tag" aria-hidden="true">V 2178 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1321,16 +1321,16 @@ try {
 <script src="js/hud.js?v=1910-G"></script>
 <script src="js/sky.js"></script>
 <script src="js/fever-field.js?v=1910-G"></script>
-<script src="js/home3d-layout.js?v=2162-C"></script>
+<script src="js/home3d-layout.js?v=2178-G"></script>
 <script src="js/home3d-state.js?v=1939-G"></script>
 <script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
-<script src="js/home3d-renderer.js?v=2172-G"></script>
+<script src="js/home3d-renderer.js?v=2178-G"></script>
 <script src="js/home3d-ui.js?v=1974-G"></script>
 <script src="js/home3d-signs.js?v=2011-G"></script>
 <script src="js/home3d-intro.js?v=1910-G"></script>
 <script src="js/home3d-text.js?v=1910-G"></script>
 <script src="js/home3d-board.js?v=1975-G"></script>
-<script src="js/home3d.js?v=2170-G"></script>
+<script src="js/home3d.js?v=2178-G"></script>
 <script src="js/star-observatory-game.js?v=2153-C"></script>
 <script src="js/star-observatory.js?v=2154-C"></script>
 <script src="js/order-game.js?v=2169-G"></script>
@@ -1526,6 +1526,7 @@ try {
     }
     s.querySelector('.splash-loading-label').addEventListener('click', function () { if (s.dataset.startupRetry) { delete s.dataset.startupRetry; settleStartupArt(); } });
     function go() {
+      if (window.matchMedia('(orientation: landscape)').matches) return;
       if (!armed) { if (s.dataset.startupRetry) settleStartupArt(); return; }
       armed=false;
       window.MoleAssetLoader.startBackground();
@@ -1540,7 +1541,11 @@ try {
         // then reveal home from the center. The history intro is no longer loaded.
         s.classList.add('is-closing');
         revealHomeScatter();
-        setTimeout(function () { s.remove(); document.body.classList.remove('has-splash'); /* V2113 C: 로딩 화면 이름표(옛 :has 대신) 떼기 */ }, 1040);
+        setTimeout(function () {
+          s.remove();
+          document.body.classList.remove('has-splash');
+          window.MoleGame?.syncPlazaOrientation?.();
+        }, 1040);
       }, 150); });
     }
     startButton.addEventListener('pointerdown', go);
@@ -1562,7 +1567,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2177-G';
+            var latest = 'v=2178-G';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1589,7 +1594,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2177-G').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2178-G').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
@@ -1627,17 +1632,42 @@ try {
       // 세로 고정(사용자 지정: 가로로 돌리면 늘어나 보임) — 방향 잠금은 전체화면일 때만 허용돼서 전환 직후에 건다.
       el.requestFullscreen({ navigationUI: 'hide' }).then(function () { lastLock = null; applyLock(); }).catch(function () {});
     }, true);
-    /* V1878 C 사용자: 세로만 — 가로는 광장(돌아다니는 중, 창 안 열림)과 두더지 잡기 게임만. 화면이 바뀌면 0.4초 안에 맞춤 */
+    /* 로딩·광장은 세로 전용. 일반 두더지 잡기는 기존 방향 설정을 사용한다. */
     var lastLock = null, pendingLock = null;
+    var landscape = window.matchMedia('(orientation: landscape)');
+    var splash = document.getElementById('splash');
+    var orientationCover = document.createElement('div');
+    orientationCover.className = 'plaza-rotation-cover';
+    orientationCover.hidden = true;
+    orientationCover.setAttribute('role', 'status');
+    var orientationMessage = document.createElement('p');
+    orientationCover.appendChild(orientationMessage);
+    document.body.appendChild(orientationCover);
+    function plazaOn() {
+      var home = document.getElementById('home3d');
+      return !!(home && !home.hidden && window.MoleGame?.Home3DLive?.renderAllowed?.());
+    }
+    function syncPlazaOrientation() {
+      var loading = document.body.classList.contains('has-splash');
+      var inPlaza = plazaOn();
+      var blocked = landscape.matches && (loading || inPlaza);
+      if (blocked) {
+        var ko = (window.FGH?.I18N?.lang || navigator.language || 'en').toLowerCase().startsWith('ko');
+        orientationMessage.textContent = ko ? '기기를 세로로 돌려 주세요.' : 'Turn your device upright.';
+      }
+      orientationCover.hidden = !blocked;
+      if (splash) splash.inert = blocked && loading;
+      var home = document.getElementById('home3d');
+      if (home) home.inert = blocked && inPlaza;
+    }
     function orderMode() { var g = document.getElementById('game-screen'); return !!(g && g.classList.contains('gs-order')); } /* '순서대로 잡아라' = 세로만(사용자) */
     function wantLock() {
-      var MG = window.MoleGame || {}, clay = MG.ClayRoundOne, h3 = MG.Home3DLive;
+      if (document.body.classList.contains('has-splash') || plazaOn()) return 'portrait';
+      var MG = window.MoleGame || {}, clay = MG.ClayRoundOne;
       if (clay && clay.isActive && clay.isActive()) return orderMode() ? 'portrait' : 'any';
       if (MG.PangCannon && MG.PangCannon.isActive && MG.PangCannon.isActive()) return 'portrait';
       var rs = document.getElementById('rhythm-screen');
       if (rs && !rs.hidden) return 'portrait';
-      var home = document.getElementById('home3d');
-      if (h3 && h3.renderAllowed && h3.renderAllowed() && home && !home.hidden && home.getClientRects().length) return 'any';
       return 'portrait';
     }
     function applyLock() {
@@ -1660,6 +1690,11 @@ try {
       return width + ':' + height + (viewport ? ':' + Math.round(viewport.width) + ':' + Math.round(viewport.height) : '');
     }
     window.MoleGame = window.MoleGame || {};
+    window.MoleGame.syncPlazaOrientation = syncPlazaOrientation;
+    landscape.addEventListener('change', function () { syncPlazaOrientation(); applyLock(); });
+    window.FGH?.I18N?.onChange(syncPlazaOrientation);
+    syncPlazaOrientation();
+    applyLock();
     window.MoleGame.PlazaPortraitEntry = function (enter, onCancel) {
       if (portraitSize()) { applyLock(); return null; }
       var ko = window.FGH?.I18N?.lang !== 'en';

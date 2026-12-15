@@ -24,6 +24,35 @@
   // ---------- 순수 계산(검사 가능) ----------
   const DISCO_SEAT_RADIUS = 0.14;
   const DISCO_OUTSIDE_RADIUS = 0.50;
+  function plazaOrbitClearance(focus, eye, padding) {
+    const layout = root.MoleGame.Home3DLayout;
+    let nearest = 1;
+    for (const site of layout.SITES) {
+      if (!site.cameraBounds) continue;
+      const from = layout.doorCoordinates(site, focus[0], focus[2]);
+      const to = layout.doorCoordinates(site, eye[0], eye[2]);
+      const { halfWidth, front, back, height } = site.cameraBounds;
+      const axes = [
+        [from.side, to.side, -halfWidth - padding, halfWidth + padding],
+        [from.along, to.along, -back - padding, front + padding],
+        [focus[1], eye[1], (site.groundY || 0) - padding, (site.groundY || 0) + height + padding],
+      ];
+      let enter = -Infinity, exit = Infinity;
+      for (const [start, end, low, high] of axes) {
+        const delta = end - start;
+        if (Math.abs(delta) < 1e-6) {
+          if (start < low || start > high) { exit = -Infinity; break; }
+          continue;
+        }
+        const a = (low - start) / delta, b = (high - start) / delta;
+        enter = Math.max(enter, Math.min(a, b));
+        exit = Math.min(exit, Math.max(a, b));
+      }
+      // If the subject is already inside the padded volume, leave room to exit it.
+      if (enter > 0 && enter <= exit) nearest = Math.min(nearest, enter);
+    }
+    return nearest;
+  }
   function camera(view, w, h) {
     if (view.rideCamera) {
       const { eyeY, pitch, lean = 0 } = view.rideCamera;
@@ -37,8 +66,14 @@
     }
     const fieldOfView = view.fieldOfView || Math.PI / 3;
     const dist = (view.dist || 7.5) * (w < h ? 1 : 6.5 / 7.5), focus = [view.cx ?? view.x, view.fy || 1.35, view.cz ?? view.z]; /* cx·cz = 카메라만(두더지 위치와 따로) */ // dist·fy = 게임기 화면용(없으면 기본)
-    const eye = [focus[0] + Math.sin(view.yaw) * Math.cos(view.pitch) * dist, focus[1] + Math.sin(view.pitch) * dist,
+    let eye = [focus[0] + Math.sin(view.yaw) * Math.cos(view.pitch) * dist, focus[1] + Math.sin(view.pitch) * dist,
       focus[2] + Math.cos(view.yaw) * Math.cos(view.pitch) * dist];
+    if (view.avoidBuildings) {
+      // Give the near-plane corners clearance as well as the camera center.
+      const padding = .15 * Math.hypot(1, Math.tan(fieldOfView / 2) * Math.hypot(w / h, 1));
+      const clearance = plazaOrbitClearance(focus, eye, padding);
+      if (clearance < 1) eye = eye.map((position, axis) => focus[axis] + (position - focus[axis]) * clearance);
+    }
     return { eye, focus, fieldOfView, pitch: view.pitch, vp: R.multiply(R.perspective(fieldOfView, w / h, 0.15, Math.max(170, view.far || 0)) /* V1709 C: 다른 섬에서 반대편 섬(약 100)까지 보이게 */, R.lookAt(eye, focus)) };
   }
   function plazaLens(fieldOfView, aspect) {

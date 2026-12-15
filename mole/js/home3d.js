@@ -34,6 +34,7 @@
     st.boot(); // 앱 켤 때마다 첫 장면(INTRO = 구멍에서 뛰어올라 구멍 안에 안착, 점프로만 나옴)
     const IN = MG.Home3DIntro, HOLE_Y = -0.3, RISE_T = 0.8; // 구멍 안 높이, 등장 뛰어오르기 시간
     const view = { x: 0, z: 0, heading: 0, yaw: 0, pitch: 0.62 }; // 구멍 가운데, 정면(화면 쪽) — 뒤로 두더지팡 게임장
+    const landscape = root.matchMedia('(orientation: landscape)');
     let plazaFov = WIDE_FOV;
     let ui = null, rd = null, ready = false, raf = 0, last = 0, time = 0, walking = false, route = null, near = null;
     const projectPlaza = point => MG.Home3DRenderer.project(rd.vp(), point, rd.lens?.());
@@ -315,15 +316,15 @@
       setTimeout(() => { if (drowning === fall && rd) rd.setSmoke([]); }, 700);
       route = null; walking = false; if (ui) ui.input.reset();
     }
-    function show(on) { if (ui) ui.show(on); }
-    function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; route = null; if (ui) ui.setEnabled(false); }
+    function show(on) { if (ui) ui.show(on); MG.syncPlazaOrientation?.(); }
+    function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; route = null; if (ui) ui.setEnabled(false); MG.syncPlazaOrientation?.(); }
     let pendingRestore = null; /* V2079 C 사용자: 게임 들어가면 '광장 다시 열기' 뜸 → 게임 중 끊긴 광장은 돌아올 때 조용히 다시 켬 */
     function wake() {
       if (!ui) return;
       if (pendingRestore && api.renderAllowed() && !document.hidden) { const restore = pendingRestore; pendingRestore = null; restore(); return; }
-      ui.setEnabled(!document.hidden && ready && (st.state === 'INTRO' || st.inputEnabled())); // 구멍 안: 시점 회전·점프만(이동은 move 에서 막음)
+      ui.setEnabled(!document.hidden && !landscape.matches && ready && (st.state === 'INTRO' || st.inputEnabled()));
       last = 0;
-      if (ready && !raf && api.renderAllowed() && !document.hidden) raf = requestAnimationFrame(frame);
+      if (ready && !raf && api.renderAllowed() && !document.hidden && !landscape.matches) raf = requestAnimationFrame(frame);
     }
     function t(key) { return root.FGH.I18N.t(key); }
     function refreshHud() {
@@ -501,7 +502,7 @@
     }
     function frame(stamp) {
       raf = 0;
-      if (!ready || !api.renderAllowed() || document.hidden) return;
+      if (!ready || !api.renderAllowed() || document.hidden || landscape.matches) return;
       const dt = Math.min(0.04, last ? (stamp - last) / 1000 : 0); last = stamp; time += dt;
       if (st.state === 'INTRO') {
         // 첫 로딩 화면(GET NOW → 검은 화면)이 걷히고 가운데부터 열릴 때 등장 시작
@@ -706,6 +707,7 @@
       } else if (st.state === 'EXPLORE' && !lookout && !riding && !arcadeCamera) {
         const night = MG.Home3DRenderer.plazaNightAt(Date.now()) * (1 - Math.min(1, boardCam * 2));
         cv = plazaExploreCamera(cv, night);
+        cv.avoidBuildings = !doorEntry && !inside;
       }
       if (arcadeState) {
         arcadeState.moleOn = inside?.phase === 'in';
@@ -750,7 +752,7 @@
     if (opts.host && typeof document !== 'undefined') {
       ui = MG.Home3DUI.create(opts.host, {
         onLook(d) {
-          if (riding === 'disco' || (lookout && !observatoryRoof)) return;
+          if (st.state === 'INTRO' || riding === 'disco' || (lookout && !observatoryRoof)) return;
           view.yaw += d.dyaw;
           const lowest = st.state === 'EXPLORE' && !riding && !inside && !air
             ? .09 + .34 * MG.Home3DRenderer.plazaNightAt(Date.now()) : .25;
@@ -840,6 +842,7 @@
       const signsNow = () => rd.buildSigns(root.FGH.I18N.lang, L.SITES, t);
       root.FGH.I18N.onChange(() => { jumpLabel(); if (ready) { signsNow(); refreshArcade(true); if (!raf && api.renderAllowed()) wake(); } });
       document.addEventListener('visibilitychange', wake);
+      landscape.addEventListener('change', wake);
       fetch('assets/home3d/islands/islands-walk.json?v=1784').then((r) => r.json()).then((j) => L.setIslands(j.islands)).catch(() => {}); /* V1705 C: 동서남북 섬 걷기 자료 */
       const props = [ /* V1633 C: 디스코 팡팡(배치만) */
         { url: 'assets/home3d/cheomseongdae-v2155.glb', observatoryStone: true, world: root.StudioRig.transform({
@@ -927,6 +930,7 @@
       bootRenderer(ui.canvas);
     }
     root.MoleGame.Home3DLive = api; /* V1878 C: index.html 화면 방향 관리가 광장 상태(돌아다니는 중인지)를 봄 */
+    MG.syncPlazaOrientation?.();
     return api;
   }
   // 받을 것이 있는 곳(빨간 점): 기존 홈 뱃지와 같은 판단 함수(game.js refreshHomeBadges)
