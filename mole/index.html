@@ -363,6 +363,14 @@ d.textContent=head.concat(['그리기 '+n+'회/초  계산 평균 '+(n?(js/n).to
     radial-gradient(ellipse at 23% 16%, #7195d133, transparent 43%),
     linear-gradient(180deg, #080e26 0%, #192b53 30%, #263d68ec 43%, #192d5bb3 59%, #111e4299 78%, #0c1635bf 100%);
 }
+#splash .sp-night::after {
+  content:'';
+  position:absolute;
+  top:41.3%; left:0; width:100%; height:1.3%;
+  background:
+    linear-gradient(90deg, #6c9cc37a, #91bdddcd 34%, #759fc38a 72%, #6c9cc363) top / 100% 1px no-repeat,
+    linear-gradient(180deg, #6091c48c, #5680ac32 45%, transparent);
+}
 #splash .sp-stars {
   inset:0 0 auto;
   height:40%;
@@ -378,7 +386,41 @@ d.textContent=head.concat(['그리기 '+n+'회/초  계산 평균 '+(n?(js/n).to
     radial-gradient(circle at 19% 84%, #c1d9ff 0 1px, transparent 1.7px),
     radial-gradient(circle at 35% 78%, #d0ddff 0 1px, transparent 1.8px),
     radial-gradient(circle at 71% 77%, #fff3dd 0 1px, transparent 1.7px),
-    radial-gradient(circle at 85% 84%, #d1e0ff 0 1px, transparent 1.7px);
+    radial-gradient(circle at 85% 84%, #d1e0ff 0 1px, transparent 1.7px),
+    radial-gradient(circle at 3% 7%, #b3c9efaa 0 .55px, transparent 1.15px),
+    radial-gradient(circle at 11% 4%, #dbe8ff8c 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 16% 31%, #dde9ffc0 0 .65px, transparent 1.3px),
+    radial-gradient(circle at 24% 17%, #ffdcb49c 0 .55px, transparent 1.15px),
+    radial-gradient(circle at 27% 6%, #cfdaffae 0 .65px, transparent 1.35px),
+    radial-gradient(circle at 32% 14%, #a9c6ffad 0 .55px, transparent 1.15px),
+    radial-gradient(circle at 40% 17%, #d7e9ffbb 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 47% 12%, #b9d3ffd0 0 .55px, transparent 1.2px),
+    radial-gradient(circle at 52% 4%, #fff3cea3 0 .6px, transparent 1.3px),
+    radial-gradient(circle at 61% 8%, #c9dbffb5 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 65% 20%, #d0e6ffa6 0 .55px, transparent 1.15px),
+    radial-gradient(circle at 71% 5%, #c9dbffba 0 .55px, transparent 1.15px),
+    radial-gradient(circle at 79% 13%, #c5d9ffab 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 83% 6%, #e4eaffb0 0 .6px, transparent 1.3px),
+    radial-gradient(circle at 90% 26%, #bddeffb0 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 97% 17%, #e2eaffaa 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 7% 30%, #d9e6ffad 0 .65px, transparent 1.25px),
+    radial-gradient(circle at 9% 40%, #e2eaff9e 0 .65px, transparent 1.25px),
+    radial-gradient(circle at 13% 55%, #b1caffb0 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 6% 63%, #d4e6ffb8 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 12% 84%, #d9e4ffc0 0 .55px, transparent 1.2px),
+    radial-gradient(circle at 25% 75%, #f6e6c7a5 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 28% 91%, #bccfffbc 0 .65px, transparent 1.3px),
+    radial-gradient(circle at 39% 91%, #dbe8ffc0 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 44% 81%, #d9e6ffab 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 54% 86%, #cadfffbe 0 .55px, transparent 1.2px),
+    radial-gradient(circle at 62% 92%, #e2ebffa8 0 .65px, transparent 1.25px),
+    radial-gradient(circle at 67% 83%, #bacff9b9 0 .65px, transparent 1.25px),
+    radial-gradient(circle at 77% 88%, #e0eeffae 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 89% 91%, #d4e2ffbf 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 96% 86%, #e1ebffb5 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 93% 59%, #d1e8ffbb 0 .65px, transparent 1.3px),
+    radial-gradient(circle at 88% 48%, #bdd4fcac 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 98% 42%, #dfebffb9 0 .6px, transparent 1.25px);
 }
 #splash .sp-stars::before, #splash .sp-stars::after {
   content:'';
@@ -409,17 +451,11 @@ d.textContent=head.concat(['그리기 '+n+'회/초  계산 평균 '+(n?(js/n).to
 @media (prefers-reduced-motion: reduce) {
   #splash .sp-stars::before, #splash .sp-stars::after { animation:none; opacity:.75; }
 }
-#splash .sp-mole-shadow {
-  left:30%; top:66.5%; width:45%; height:6.5%;
-  background:
-    radial-gradient(ellipse at 44% 50%, #070d20b8, #08102466 38%, transparent 65%),
-    radial-gradient(ellipse at 58% 58%, #0b173d95, transparent 68%);
-}
 /* V2153 C 사용자: 로딩 하늘에 리듬팡 비치처럼 갈매기 3마리 — 화면 장치가 넘기는 CSS 움직임만(끊김 방지) */
 .sp-gull { left:0; width:100%; height:0; will-change:transform; animation:sp-gull-fly 17s linear infinite; }
 .sp-gull > span { position:absolute; left:0; top:0; display:block; width:8%; animation:sp-gull-bob 1.9s ease-in-out infinite alternate; }
 .sp-gull svg { display:block; width:100%; overflow:visible; }
-.sp-gull path { animation:sp-gull-wing .42s ease-in-out infinite alternate; }
+.sp-gull path { stroke:#a8bfd7; opacity:.84; animation:sp-gull-wing .42s ease-in-out infinite alternate; }
 .sp-gull1 { top:13%; animation-duration:16s; animation-delay:-5s; }
 .sp-gull2 { top:24%; animation-duration:21s; animation-delay:-14s; animation-direction:reverse; }
 .sp-gull2 > span { width:6%; }
@@ -436,13 +472,21 @@ d.textContent=head.concat(['그리기 '+n+'회/초  계산 평균 '+(n?(js/n).to
 /* V2107 C 사용자: 로딩 중 끊김 — 바다·두더지·구름 움직임을 코드 대신 화면 장치(CSS transform)가 넘김 → 로딩 일꾼이 바빠도 안 멈춤 */
 #splash .sp-sprite { overflow:hidden; }
 #splash .sp-sea { clip-path:inset(2px 0); } /* V2108 C 사용자: 수평선에 이웃 칸 가장자리 줄이 생겼다 없어짐 → 위아래 끝 2점 잘라냄(밑에 배경 그림의 같은 바다) */
-#splash .sp-mole { clip-path:inset(1px); }
+#splash .sp-mole-frame { position:absolute; inset:0; clip-path:inset(1px); }
+#splash .sp-mole-shadow {
+  /* Anchor the projection at the feet of the 460 px source frame. */
+  transform-origin:50% 98.26%;
+  transform:skewX(43deg) scaleY(-.20);
+  mask-image:linear-gradient(0deg, #000 16%, #000a 63%, #0004);
+  opacity:.48;
+}
 #splash .sp-rows { position:absolute; left:0; top:0; will-change:transform; }
 #splash .sp-rows img { display:block; width:100%; height:100%; will-change:transform; filter:none; } /* 첫 화면 공통 img 그림자가 큰 한 장 그림에 붙어 네모 상자로 보임 → 끔 */
 #splash .sp-sea .sp-rows { width:600%; height:800%; animation:sp-y 4s steps(8) infinite; }
 #splash .sp-sea .sp-rows img { animation:sp-x .5s steps(6) infinite; }
 #splash .sp-mole .sp-rows { width:800%; height:400%; animation:sp-y 2.1332s steps(4) infinite; } /* V2121 C 사용자: 두더지 좌우 흔들림 — 줄 넘김(2.1333초)이 칸 넘김(.5333초×4=2.1332초)과 어긋나 가끔 1초 전 그림이 끼어듦 → 정확히 4배로 */
 #splash .sp-mole .sp-rows img { animation:sp-x .5333s steps(8) infinite; }
+#splash .sp-mole-shadow .sp-rows img { filter:brightness(0); }
 #splash .sp-cloud { will-change:transform; animation:sp-drift 13.6s ease-in-out infinite alternate; }
 #splash .sp-bob { position:absolute; inset:0; will-change:transform; animation:sp-bob 3.9s ease-in-out infinite alternate; }
 #splash .sp-bob canvas { display:block; width:100%; height:100%; will-change:transform; animation:sp-puff 2.6s ease-in-out infinite alternate; }
@@ -460,7 +504,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
 </head>
 <body class="has-splash">
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
-<div id="splash" role="img" aria-label="두더지팡!"><div class="sp-stage" aria-hidden="true"><img class="sp-bg" src="assets/loading-mole-v2105/bg.webp" alt=""><span class="sp-gull sp-gull1"><span><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="sp-gull sp-gull2"><span><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="sp-gull sp-gull3"><span><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><div class="sp-sea sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/sea-sheet.webp" alt="" decoding="async"></div></div><span class="sp-night"></span><span class="sp-stars"></span><span class="sp-mole-shadow"></span><div class="sp-cloud"><div class="sp-bob"><canvas width="780" height="372"></canvas></div></div><div class="sp-mole sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/mole-idle-sheet4.webp" alt="" decoding="async"></div></div></div><script src="js/splash-stage.js?v=2122-C"></script><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
+<div id="splash" role="img" aria-label="두더지팡!"><div class="sp-stage" aria-hidden="true"><img class="sp-bg" src="assets/loading-mole-v2105/bg.webp" alt=""><div class="sp-sea sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/sea-sheet.webp" alt="" decoding="async"></div></div><span class="sp-night"></span><span class="sp-stars"></span><span class="sp-gull sp-gull1"><span><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="sp-gull sp-gull2"><span><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="sp-gull sp-gull3"><span><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><div class="sp-cloud"><div class="sp-bob"><canvas width="780" height="372"></canvas></div></div><div class="sp-mole"><div class="sp-mole-frame sp-mole-shadow sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/mole-idle-sheet4.webp" alt="" decoding="async"></div></div><div class="sp-mole-frame sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/mole-idle-sheet4.webp" alt="" decoding="async"></div></div></div></div><script src="js/splash-stage.js?v=2122-C"></script><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
 <script>
   (function () { // V1470: 시작 화면 필수 이미지 3장을 실제로 decode한 뒤 표시
     var s = document.getElementById('splash'), done = false;
@@ -979,7 +1023,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2173 G</div>
+        <div id="build-tag" aria-hidden="true">V 2174 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1518,7 +1562,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2173-G';
+            var latest = 'v=2174-G';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1545,7 +1589,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2173-G').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2174-G').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
