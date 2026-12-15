@@ -88,7 +88,7 @@
     return { unmatched, used: owner.map((o) => o >= 0) };
   }
 
-  // 16마리 배치: 제시어마다 정답 1마리 + 착한 두더지 + 나머지 무작위, 자리는 섞음
+  // 제시어마다 정답 1마리와 착한 두더지를 배치하고, 무기에 맞는 나머지 구멍을 채운다.
   function makeBoard(clues, count, rnd) {
     const list = clues.map((c) => answerFor(c, rnd));
     for (let i = 0; i < CONFIG.goodCount && list.length < count; i++) list.push(randomGood(rnd));
@@ -118,6 +118,11 @@
         traits, readyAt: time + CONFIG.riseSeconds, hitAt: -1, goneAt: -1 };
     }
     const live = (h) => h.pop && !h.pop.dying && h.pop.hitAt < 0;
+    const canHit = (h) => live(h) && time >= h.pop.readyAt;
+    function correctTargets() {
+      if (phase !== 'play' || lives <= 0) return [];
+      return holes.filter(h => canHit(h) && matches(h.pop.traits, clues[progress])).map(h => h.p);
+    }
     function deployAll() {
       const g = generate(round, holes.length, rnd);
       clues = g.clues; progress = 0;
@@ -153,10 +158,10 @@
         holes.forEach((x) => { if (x.pop && !x.pop.dying) { x.pop.dying = true; x.pop.goneAt = time + CONFIG.sinkSeconds; } x.respawnAt = -1; x.next = null; });
       }
     }
-    // 버튼 입력 1번 = 판정 1번. 반환 kind: ignored(무시) / correct / wrong(진행도 0) / good(하트-1)
-    function press(regionId) {
+    // 버튼 입력 1번 = 판정 1번. 실드로 막은 폭탄 오타격은 제시어 진행을 유지한다.
+    function press(regionId, { shield = false } = {}) {
       const h = holes.find((x) => x.p.regionId === regionId);
-      if (!h || phase !== 'play' || lives <= 0 || !live(h) || time < h.pop.readyAt) return { kind: 'ignored' };
+      if (!h || phase !== 'play' || lives <= 0 || !canHit(h)) return { kind: 'ignored' };
       const pop = h.pop, out = { popId: pop.id, x: pop.x, y: pop.y, regionId };
       pop.hitAt = time; pop.killed = true; pop.hitsTaken = 1; h.keepGood = !!pop.traits.good; // 맞은 표정은 망치 닿는 때에 맞춰 pop-elements 가 처리, 내려가기는 impact() 부터
       if (pop.traits.good) { lives -= 1; stats.goodHits += 1; out.kind = 'good'; out.lives = lives; return out; } // 진행도 유지
@@ -167,6 +172,7 @@
         } else repair();
         return out;
       }
+      if (shield && pop.traits.beh === 'bomb') { out.kind = 'blocked'; repair(); return out; }
       progress = 0; stats.wrong += 1; out.kind = 'wrong'; repair();
       return out;
     }
@@ -184,7 +190,7 @@
       });
     }
     return {
-      round, missionGoal: CONFIG.missionGoal[round], tick, press, impact, deploy: deployAll,
+      round, missionGoal: CONFIG.missionGoal[round], tick, press, impact, deploy: deployAll, correctTargets,
       getActivePops: () => holes.filter((h) => h.pop).map((h) => h.pop),
       mission: () => ({ clues, progress }),
       inputOpen: () => phase === 'play',

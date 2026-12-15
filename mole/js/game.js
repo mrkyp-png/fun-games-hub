@@ -34,6 +34,19 @@
   function isSmallBoardChapter() { return currentChapter() === 1 && currentLight() === 'easy'; }
   function isAmateurBoard() { return currentLight() === 'easy'; } // V1716 C 사용자: 아마추어 = 전 라운드 9칸(3×3)·뿅망치 전용
   function roundGridSize() { return isAmateurBoard() ? 3 : GRID_SIZE; }
+  function equippedRoundWeapon() {
+    const weapon = MG.ItemInventory.equippedWeapon();
+    return weapon === 'cannon' || weapon === 'goldhammer' || weapon === 'alipunch' ? weapon : 'hammer';
+  }
+  function partitionWeaponBoard(gridSize, checkerboard, weapon) {
+    const { regions, spawnPoints } = MG.GridPartition.partition({ gridSize, checkerboard });
+    if (weapon === 'hammer') return { regions, spawnPoints };
+    const reserved = weapon === 'alipunch' ? ALIPUNCH_HOLES : [CANNON_HOLE];
+    return {
+      regions: regions.filter(region => !reserved.includes(region.id)),
+      spawnPoints: spawnPoints.filter(point => !reserved.includes(point.regionId))
+    };
+  }
   // 라운드별 시즌 — 1~2=봄, 3~4=여름, 5~6=가을, 7~8=겨울(사용자 지정). 보드 배경·구멍 이미지가 공유.
   function roundSeason() {
     const ch = currentChapter();
@@ -1115,14 +1128,16 @@
   // 슬롯 탭 = 액티브 스킬 사용. 빈 슬롯 탭은 무동작(§ "빈 슬롯 탭=무동작"). 인트로/카운트다운·
   // 게임 종료 후에는 무시. 사용 성공 시 Inventory -1(§28), 0이 되면 슬롯 자동 비움(§33).
   function useSkillSlot(slotsArr, i, rerender) {
-    if (!state || state.ended || state.introActive) return;
+    if (!state || state.ended || state.introActive || (state.order && state.paused)) return;
     const it = slotsArr[i];
     if (!it) return;
     if (it.id === 'shield' && (!run || run.shield)) return;
+    const orderTarget = state.order && it.id === 'targeting' ? state.order.correctTargets()[0] : null;
+    if (state.order && it.id === 'targeting' && !orderTarget) return;
     if (!MG.Skills.consumeOne(it.id)) return; // 수량 0 — 실패(음수 방지, §81)
     if (MG.Skills.getQuantity(it.id) <= 0) slotsArr[i] = null;
     rerender();
-    runSkillEffect(it.id);
+    runSkillEffect(it.id, orderTarget);
   }
 
   const AI_SKILL_MS = 10000; // 사용자: AI 스킬 10초
@@ -1133,15 +1148,16 @@
     if (now < (state.aiNextAt || 0)) return;
     // 무적 중엔 해당 라운드의 방해물도 타격 가능(6라운드는 두더지). 폭탄은 계속 제외.
     const inv = alipunchInvincible();
-    const live = state.spawnPoints.filter((sp) => (liveTargetAt(sp.regionId) || (inv && liveObstacleAt(sp.regionId))) && !(state.quakePending && state.quakePending.has(sp.regionId)));
+    const live = state.order ? state.order.correctTargets()
+      : state.spawnPoints.filter((sp) => (liveTargetAt(sp.regionId) || (inv && liveObstacleAt(sp.regionId))) && !(state.quakePending && state.quakePending.has(sp.regionId)));
     if (!live.length) return;
     const sp = live[Math.floor(state.rng.next() * live.length)];
     state.aiNextAt = now + AI_HIT_GAP_MS;
     const bad = handleCell(sp.regionId, { source: 'ai' });
     if (sharedLaneControls && sharedLaneControls.flashAi) sharedLaneControls.flashAi(sp.regionId, bad);
   }
-  function runSkillEffect(id) {
-    if (id === 'targeting') { activateTargeting(); return; }
+  function runSkillEffect(id, orderTarget) {
+    if (id === 'targeting') { activateTargeting(orderTarget); return; }
     // V1405 C 사용자: AI = 20초 동안 자동 공격, 남은 시간은 다이얼패드 가운데 카운트다운(킹 판취 무적처럼).
     if (id === 'ai' && state) { state.aiUntil = performance.now() + AI_SKILL_MS; state.aiNextAt = 0; return; }
     if (id === 'shield' && run) { run.shield = 'skill'; updateShieldHud(); }
@@ -1152,14 +1168,14 @@
 
   // 타겟팅 실제 게임 연출(§54~59): 실제 버튼보드의 살아있는 두더지 하나를 골라 타겟 영역
   // 강조 + 조준 아이콘 표시 → 그 두더지를 실제로 처치(하드코딩된 화면 중앙 좌표 아님, §59).
-  function activateTargeting() {
+  function activateTargeting(orderTarget) {
     if (!state || state.ended) return;
     const board = document.getElementById('mole-board');
     // V1405 C 사용자 '타겟팅 쓸 때 콤보 깨지면 안 됨': 역할반전 라운드(두더지=방해물)에서 두더지를 잡아 콤보가 깨졌다 →
     // 이 라운드의 '진짜 타겟'(effectiveHitType 'mole')만 고름. 폭탄 든 두더지·가라앉는 중 제외.
-    const liveTarget = liveTargetAt;
-    const live = state.spawnPoints.filter((sp) => liveTarget(sp.regionId));
-    const pick = live.length ? live[Math.floor(state.rng.next() * live.length)] : null;
+    const live = state.order ? [] : state.spawnPoints.filter((sp) => liveTargetAt(sp.regionId));
+    const pick = state.order ? orderTarget : live.length ? live[Math.floor(state.rng.next() * live.length)] : null;
+    if (state.order && !pick) return;
     const sp = pick || state.spawnPoints[Math.floor(state.rng.next() * state.spawnPoints.length)];
     if (!sp || !board) return;
     // 매 프레임 실제 hot-mole 상태를 덮어쓰는 setCellHot(§ "hot 표시") 대신, 독립된 클래스로
@@ -1171,13 +1187,14 @@
     }
     // V1405 C 사용자 '타겟팅 쓸 때 콤보 깨지면 안 됨': 조준 중(초록 강조 0.9초) 그 구멍을 눌러도 헛방 아님 — 그동안 탭 무시.
     // 타격은 타겟팅이 처리(아래 0.5초 뒤 처치). 강조가 남아 있는데 두더지가 이미 사라져 빈 구멍 헛방으로 콤보 깨지던 것.
-    if (pick) {
+    if (pick && !state.order) {
       const tgState = state;
       if (!tgState.quakePending) tgState.quakePending = new Set();
       tgState.quakePending.add(sp.regionId);
       setTimeout(() => { if (tgState.quakePending) tgState.quakePending.delete(sp.regionId); }, 950);
     }
     MG.HitFx.targetLock(board, sp.x, sp.y, 'assets/skills/targeting-v1403.png');
+    if (state.order) { orderHandleCell(sp.regionId); return; }
     if (!pick) return; // 타격할 두더지 없음 — 시각 연출만
     // V1405 C 사용자 '아주 빠르게 누르면 콤보 깨짐': 0.5초 뒤에 처치 판정하던 사이 고른 두더지가 시간초과로 숨어 콤보가 깨졌다
     // (그 구멍 탭은 무시 중이라 막을 수도 없음) → 고른 순간 바로 처치 판정(숨을 수 없게), 점수·연출만 0.5초 뒤.
@@ -1725,11 +1742,8 @@
     setCallLabel('game'); // 게임 중: 초록 버튼은 "통화"(위장) — 15번 구멍 타격 담당
     // 캐논·특수망치 = 우하단 코너가 무기존(캐논 본체 or 스킬 슬롯 2개) → 구멍 15 빼고 15구멍. 뿅망치 = 16구멍.
     // (spinChannelsIn 이 gs-laneskill 을 보고 통화 버튼도 같이 돌리므로 그 호출 전에 세팅해야 한다.)
-    const wRaw = MG.ItemInventory.equippedWeapon();
     // 챕터1~3(9홀 튜토리얼)은 뿅망치만 사용(사용자 지정) — 보관창 장착값과 무관하게 강제.
-    const weapon = isAmateurBoard() ? 'hammer'
-      : (wRaw === 'cannon' ? 'cannon' : (wRaw === 'goldhammer' ? 'goldhammer'
-        : (wRaw === 'alipunch' ? 'alipunch' : 'hammer')));
+    const weapon = isAmateurBoard() ? 'hammer' : equippedRoundWeapon();
     const laneSkillZone = weapon !== 'hammer'; // 캐논·골드해머·알리펀치 = 통화버튼 스킬존(§8 포함)
     MG.roundWeapon = weapon; // v949: 타격·처치 연출이 장착값 대신 이번 라운드 실제 무기를 보게(hit-fx·pop-elements)
     syncEnhancementVisuals(weapon);
@@ -1756,14 +1770,7 @@
     MG.HitFx.warmup(); // 오디오 컨텍스트 + 타격음 파일 프리로드 (카운트다운 동안)
 
     const rng = { next: MG.RNG.mulberry32(MG.RNG.hashSeed('mole-r' + currentChapter() + '-' + Date.now())) };
-    let { regions, spawnPoints } = MG.GridPartition.partition({ gridSize: roundGridSize(), checkerboard: clayRoundOne });
-    // 캐논·골드해머 = 우하단 구멍 1개(15) 제외 → 15구멍. 알리 펀치 = 좌·우하단 2개(12·15) 제외 →
-    // 14구멍 + 그 자리에 글러브(§1). 뿅망치는 그대로 16구멍.
-    const excludedHoles = weapon === 'alipunch' ? ALIPUNCH_HOLES : (laneSkillZone ? [CANNON_HOLE] : []);
-    if (excludedHoles.length) {
-      regions = regions.filter((r) => excludedHoles.indexOf(r.id) === -1);
-      spawnPoints = spawnPoints.filter((sp) => excludedHoles.indexOf(sp.regionId) === -1);
-    }
+    const { regions, spawnPoints } = partitionWeaponBoard(roundGridSize(), clayRoundOne, weapon);
 
     // 전체 챕터 기획서(2026-09-14) §7 난이도 순서: 빼꼼(다타) 챕터2 → 동물 챕터3 → 폭탄 챕터5 →
     // 모자(4타) 챕터7 → 목표물 전환 챕터8(타겟=동물/방해물=두더지) → 목표물 혼합 챕터10(+방해비율10%↑).
@@ -1833,7 +1840,7 @@
       sharedPopElements = MG.PopElements.create({
         container: document.getElementById('mole-pop-layer'),
         onEmerge: (x, y, type, regionId) => {
-          const field = state?.feverField, count = field?.count ?? roundGridSize() ** 2;
+          const field = state?.feverField, count = field?.count ?? (state?.order ? GRID_SIZE : roundGridSize()) ** 2;
           const bd = document.getElementById(field && regionId >= count ? 'fever-hole-board' : 'mole-board');
           const cell = bd.querySelector('.checkerboard-cell[data-region="' + (regionId % count) + '"]');
           const boardColor = cell ? (cell.dataset.checkerTone === 'dark'
@@ -1855,9 +1862,7 @@
       });
     }
   }
-  function startRoundRest(opts, ctx) {
-    const { myGen, weapon, laneSkillZone, regions, spawnPoints, scheduler, holeLayer, rng, config } = ctx;
-
+  function createRoundWeapons(weapon, spawnPoints) {
     // 장착 무기 = 망치(기본) / 대포 스킨 / 골드해머(지진) / 알리 펀치(글러브 2개). 인터페이스 동일
     // (strike/update/home/clear/isBusy).
     const WeaponMod = (weapon === 'cannon' && MG.LaneCannon) ? MG.LaneCannon
@@ -1952,6 +1957,12 @@
     if (weapon === 'cannon' && laneHammer.prewarm) laneHammer.prewarm(spawnPoints);
     // V1385 C: 골드 분신 = 메인과 같은 망치 설정으로 하나 더 만들어 같은 모션으로 휘두름(goldStrikeClone).
     const goldCloneOpts = (weapon === 'goldhammer' || weapon === 'hammer') ? Object.assign({}, hammerOpts, { idle: undefined, cssClass: (hammerOpts.cssClass ? hammerOpts.cssClass + ' ' : '') + 'lane-hammer--clone' }) : null;
+    return { laneHammer, goldCloneOpts, createFeverWeapon };
+  }
+
+  function startRoundRest(opts, ctx) {
+    const { myGen, weapon, laneSkillZone, regions, spawnPoints, scheduler, holeLayer, rng, config } = ctx;
+    const { laneHammer, goldCloneOpts, createFeverWeapon } = createRoundWeapons(weapon, spawnPoints);
 
     state = {
       costumeStats: { safeRolls: 0, safeProcs: 0, doubleRolls: 0, doubleProcs: 0, doubleHits: 0 },
@@ -2710,17 +2721,20 @@
   // V1385 C 사용자: 골드 분신은 메인 타격 모션 그대로(맨 오른쪽 줄만 야오10 정면 찌르기 그림).
   // 메인과 같은 설정의 망치를 하나 더 만들어 휘두르고, 돌아오는 동안 사라지게 한 뒤 지운다.
   function goldStrikeClone(fxLayer, regionId, x, y, onHit, frameKey) {
+    const gold = state?.weapon === 'goldhammer';
+    const showZap = gold && !state.order;
     // V1386 C 사용자: 뿅망치는 맨 오른쪽 줄도 메인 동작(정면 찌르기는 골드만).
-    if (!state || !state.goldCloneOpts || (quakeCloneKind(regionId) === '90' && state.weapon === 'goldhammer')) {
-      MG.HitFx.quakeClone(fxLayer, quakeClonePose(regionId), x, y, quakeCloneKind(regionId), onHit);
-      if(state?.weapon==='goldhammer')MG.GameHammerModels?.create({el:fxLayer.lastElementChild,layer:fxLayer,img:fxLayer.lastElementChild,id:'goldhammer',clone:true,selfImage:true});
-      if (state && state.weapon === 'goldhammer' && quakeCloneKind(regionId) === '90') goldZap(fxLayer.lastElementChild, 400, GOLD_ZAP90); // V1409 C 사용자: 오른쪽 줄 분신도 번개(2장)
+    const kind = quakeCloneKind(regionId);
+    if (!state || !state.goldCloneOpts || (kind === '90' && gold)) {
+      MG.HitFx.quakeClone(fxLayer, quakeClonePose(regionId), x, y, kind, onHit);
+      if(gold)MG.GameHammerModels?.create({el:fxLayer.lastElementChild,layer:fxLayer,img:fxLayer.lastElementChild,id:'goldhammer',clone:true,selfImage:true});
+      if (showZap && kind === '90') goldZap(fxLayer.lastElementChild, 400, GOLD_ZAP90); // V1409 C 사용자: 오른쪽 줄 분신도 번개(2장)
       return;
     }
     const clone = MG.LaneHammer.create(Object.assign({}, state.goldCloneOpts, { layer: fxLayer }));
     const owner=state,generation=sessionGen;
     const el = fxLayer.lastElementChild;
-    if (state.weapon === 'goldhammer') goldZap(el.querySelector('img'));
+    if (showZap) goldZap(el.querySelector('img'));
     clone.strike(x, y, onHit, frameKey);
     let last = performance.now();
     (function tick(now) {
@@ -3291,7 +3305,7 @@
     });
   }
   function updateInvincibleHud() {
-    applyButtonRowColors(roundGridSize()); // 버튼이 새로 만들어져도 줄 색 유지(이미 칠한 버튼은 건너뜀)
+    applyButtonRowColors(state.order ? GRID_SIZE : roundGridSize()); // 버튼이 새로 만들어져도 줄 색 유지(이미 칠한 버튼은 건너뜀)
     const on = alipunchInvincible();
     const b = document.getElementById('mole-board');
     if (b) b.classList.toggle('mole-board--invincible', on);
@@ -3480,18 +3494,22 @@
     const foldHinge = document.getElementById('fold-hinge');
     if (foldHinge) foldHinge.style.visibility = 'hidden';
     setCallLabel('game');
-    MG.roundWeapon = 'hammer';
-    syncEnhancementVisuals('hammer');
-    document.getElementById('game-screen').classList.remove('gs-laneskill', 'gs-alipunch');
-    skillSession = { weaponId: 'hammer', activeSkills: [], passiveApplied: [] };
-    applySkillSlots('hammer', false);
+    const weapon = equippedRoundWeapon(), laneSkillZone = weapon !== 'hammer';
+    MG.roundWeapon = weapon;
+    syncEnhancementVisuals(weapon);
+    const screen = document.getElementById('game-screen');
+    screen.classList.toggle('gs-laneskill', laneSkillZone);
+    screen.classList.toggle('gs-alipunch', weapon === 'alipunch');
+    skillSession = laneSkillZone ? MG.Skills.snapshotForGameStart(weapon)
+      : { weaponId: weapon, activeSkills: [], passiveApplied: [] };
+    applySkillSlots(weapon, laneSkillZone);
     if (screenNav) screenNav.reset();
     document.getElementById('more-menu').hidden = true;
     applyBgm();
     MG.HitFx.warmup();
 
     const rng = { next: MG.RNG.mulberry32(MG.RNG.hashSeed('mole-order-' + round + '-' + Date.now())) };
-    const { regions, spawnPoints } = MG.GridPartition.partition({ gridSize: GRID_SIZE, checkerboard: true });
+    const { regions, spawnPoints } = partitionWeaponBoard(GRID_SIZE, true, weapon);
     const order = MG.OrderGame.create({ spawnPoints, round, random: rng.next });
     ensurePopElements();
     sharedPopElements.clear();
@@ -3500,13 +3518,10 @@
       frontContainer: document.getElementById('mole-hole-front-layer'),
       spawnPoints, gridSize: GRID_SIZE, season: roundSeason()
     });
-    if (MG.GameCannonModel) MG.GameCannonModel.releaseGPU();
-    if (MG.GameHammerModels) MG.GameHammerModels.releaseGPU();
-    // 동시 입력은 한 번에 하나만 망치가 맡고, 나머지는 연출 없이 판정만(분신 없음)
-    const laneHammer = MG.WeaponPool.create(MG.LaneHammer, { layer: document.getElementById('mole-hammer-layer'), weaponId: 'hammer', idle: 'bounce' }, { onOverflow: (x, y, onImpact) => { if (onImpact) onImpact(); } });
+    const { laneHammer, goldCloneOpts } = createRoundWeapons(weapon, spawnPoints);
     state = {
       order, orderMissionsShown: 0, scheduler: order, config: {}, costumeStats: { safeRolls: 0, safeProcs: 0, doubleRolls: 0, doubleProcs: 0, doubleHits: 0 },
-      regions, spawnPoints, holeLayer, laneHammer, weapon: 'hammer', rng,
+      regions, spawnPoints, holeLayer, laneHammer, weapon, goldCloneOpts, rng,
       timeRemaining: MG.OrderGame.CONFIG.roundSeconds, mission: null, rushOn: false, aliClones: [], hitstopUntil: 0, quakeFxUntil: 0, alipunchInvincibleUntil: 0,
       ended: false, paused: false, introActive: true,
       feverEventActive: false, pausedByFever: false, feverEventUntil: 0, feverTransitioning: false, feverResultShown: false
@@ -3582,6 +3597,11 @@
     state.order.tick(dt);
     state.laneHammer.update(dt);
     if (state.ended) return;
+    state.aliClones.forEach(glove => glove.update(dt));
+    if (state.ended) return;
+    tickAiSkill(now);
+    if (state.ended) return;
+    updateInvincibleHud();
     syncPops();
     orderHud();
     const { order } = state;
@@ -3596,12 +3616,13 @@
     }
     rafId = requestAnimationFrame(orderLoop);
   }
-  // 버튼 1번 = 판정 1번(order-game.js press). 눌린 구멍 테두리만 짧게 강조 — 레이저·파티클·화면 흔들림 없음
+  // 보스의 타격은 제시어 판정만 거친다. 무기 고유 스킬은 일반판의 타격 경로에서만 발동한다.
   function orderHandleCell(regionId) {
     if (!state || state.ended || state.introActive || state.paused) return false;
-    const st = state, o = st.order, r = o.press(regionId);
+    const st = state, o = st.order, r = o.press(regionId, { shield: run.shield === 'skill' });
     if (r.kind === 'ignored') return false;
     const board = document.getElementById('mole-board'), cell = board.querySelector('.checkerboard-cell[data-region="' + regionId + '"]');
+    if (r.kind === 'blocked') { run.shield = false; updateShieldHud(); }
     if (cell) { cell.classList.add('og-flash'); setTimeout(() => cell.classList.remove('og-flash'), 180); }
     const frameKey = sharedPopElements.frameKeyAt ? sharedPopElements.frameKeyAt(regionId) : null;
     st.laneHammer.strike(r.x, r.y, () => {
@@ -3615,7 +3636,7 @@
       orderHud();
       if (o.lives() <= 0) orderEnd();
     }, frameKey, regionId);
-    return r.kind !== 'correct'; // 버튼 색: 정답 아니면 빨강(기존 버튼 효과 그대로)
+    return r.kind !== 'correct' && r.kind !== 'blocked';
   }
   function showOrderNotice(round, text) {
     const board = document.getElementById('mole-board');
@@ -3644,6 +3665,9 @@
     const endedGen = ++sessionGen;
     if (rafId) cancelAnimationFrame(rafId);
     if (state.laneHammer) state.laneHammer.home();
+    MG.GameCannonModel?.releaseGPU();
+    MG.GameHammerModels?.releaseGPU();
+    clearInvincibleFx();
     sharedPopElements.clear();
     resetHot();
     // V2162 C 사용자: 보스 = 지면 같은 단계 다시, 이기면 그 모드 다음 보스 → 다 이기면 다음 모드 1라운드(프로는 최종 보스 7단계까지). 처음 이길 때만 단계×100 코인

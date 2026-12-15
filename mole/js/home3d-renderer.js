@@ -66,15 +66,28 @@
     }
     const fieldOfView = view.fieldOfView || Math.PI / 3;
     const dist = (view.dist || 7.5) * (w < h ? 1 : 6.5 / 7.5), focus = [view.cx ?? view.x, view.fy || 1.35, view.cz ?? view.z]; /* cx·cz = 카메라만(두더지 위치와 따로) */ // dist·fy = 게임기 화면용(없으면 기본)
-    let eye = [focus[0] + Math.sin(view.yaw) * Math.cos(view.pitch) * dist, focus[1] + Math.sin(view.pitch) * dist,
-      focus[2] + Math.cos(view.yaw) * Math.cos(view.pitch) * dist];
+    const orbitX = Math.sin(view.yaw) * dist, orbitZ = Math.cos(view.yaw) * dist;
+    const eyeAtPitch = pitch => {
+      const horizontal = Math.cos(pitch);
+      return [focus[0] + orbitX * horizontal, focus[1] + Math.sin(pitch) * dist, focus[2] + orbitZ * horizontal];
+    };
+    let pitch = view.pitch, eye = eyeAtPitch(pitch);
     if (view.avoidBuildings) {
       // Give the near-plane corners clearance as well as the camera center.
       const padding = .15 * Math.hypot(1, Math.tan(fieldOfView / 2) * Math.hypot(w / h, 1));
-      const clearance = plazaOrbitClearance(focus, eye, padding);
-      if (clearance < 1) eye = eye.map((position, axis) => focus[axis] + (position - focus[axis]) * clearance);
+      if (plazaOrbitClearance(focus, eye, padding) < 1) {
+        // Raise the camera on the same orbit so the character keeps its zoom level.
+        let low = pitch, high = Math.max(pitch, Math.PI / 2 - .01);
+        for (let i = 0; i < 12; i++) {
+          const middle = (low + high) / 2;
+          if (plazaOrbitClearance(focus, eyeAtPitch(middle), padding) < 1) low = middle;
+          else high = middle;
+        }
+        pitch = high;
+        eye = eyeAtPitch(pitch);
+      }
     }
-    return { eye, focus, fieldOfView, pitch: view.pitch, vp: R.multiply(R.perspective(fieldOfView, w / h, 0.15, Math.max(170, view.far || 0)) /* V1709 C: 다른 섬에서 반대편 섬(약 100)까지 보이게 */, R.lookAt(eye, focus)) };
+    return { eye, focus, fieldOfView, pitch, vp: R.multiply(R.perspective(fieldOfView, w / h, 0.15, Math.max(170, view.far || 0)) /* V1709 C: 다른 섬에서 반대편 섬(약 100)까지 보이게 */, R.lookAt(eye, focus)) };
   }
   function plazaLens(fieldOfView, aspect) {
     const blend = Math.max(0, Math.min(1, (fieldOfView - Math.PI / 3) / .55));
