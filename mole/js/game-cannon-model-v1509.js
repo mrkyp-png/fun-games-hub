@@ -68,8 +68,14 @@ function create(el){
  let warmRaf=0;
  function prewarm(points){
   cancelAnimationFrame(warmRaf);const list=(points||[]).slice();
-  function next(){if(disposed||!list.length){warmRaf=0;return;}const view=state.view;if(view){const p=list.shift();solveYaw(view,p.x,p.y);}warmRaf=requestAnimationFrame(next);}
-  state.promise.then(()=>{if(!disposed)warmRaf=requestAnimationFrame(next);});
+  function next(){
+   warmRaf=0;
+   const view=state.view;
+   if(disposed||!view||!list.length)return;
+   const p=list.shift();solveYaw(view,p.x,p.y);
+   if(list.length)warmRaf=requestAnimationFrame(next);
+  }
+  state.promise.then(()=>{if(!disposed&&state.view&&list.length)warmRaf=requestAnimationFrame(next);});
  }
  const api={ready:false,prewarm,aimAt(x,y){const view=state.view,pivot=view?.breech?toLayer(view.breech):{x:.870,y:.801};from={...pose};desired=view?solveYaw(view,x,y):{...REST};return Math.atan2((y-pivot.y)*layerHeight,(x-pivot.x)*layerWidth)*180/Math.PI;},render(aim,kick,animation){
   // V1533 C 사용자: 쏜 뒤에는 반동만 — 몸통 방향·포신 각도 모두 그대로 유지.

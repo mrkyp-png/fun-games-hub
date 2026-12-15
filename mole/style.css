@@ -1605,8 +1605,23 @@ img.gold-model-source { visibility:hidden !important; }
   filter: sepia(1) saturate(3) brightness(0.95) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
 }
 /* 지진 먼지 파동 — 기존 링/흙먼지 재사용, 갈색·조금 크게. */
-.hit-fx-ring--quake { width: 30%; border-width: 4px; animation-duration: 0.5s; }
-.hit-fx-dust--quake { width: 10px; height: 10px; }
+.hit-fx-quake-sand {
+  position: absolute;
+  z-index: 26;
+  width: 32%;
+  height: 7%;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 28% 60%, #ead1a2 0%, #c69b64 20%, transparent 47%),
+    radial-gradient(ellipse at 72% 60%, #f3dcb2 0%, #c39a62 22%, transparent 49%),
+    radial-gradient(ellipse at 50% 74%, #936538b3 0%, transparent 61%);
+  animation: quake-sand-spread 0.32s ease-out both;
+}
+@keyframes quake-sand-spread {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2, .55); }
+  22% { opacity: .95; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2, .75); }
+}
 
 /* 스킬 "타겟팅"(§55~58) — 실제 타겟 구멍 위 조준 링 + 원형 아이콘(화면 중앙 고정 아님). */
 .hit-fx-target { position: absolute; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%);

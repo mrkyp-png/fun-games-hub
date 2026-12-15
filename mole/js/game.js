@@ -2501,7 +2501,7 @@
   const targetRimImpacts = new WeakMap();
 
   function showsTargetRims() {
-    return !state.order && targetRimWeapons[currentLight()]?.includes(state.weapon);
+    return !state.order && !state.feverEventActive && targetRimWeapons[currentLight()]?.includes(state.weapon);
   }
 
   function syncPops() {
@@ -2801,7 +2801,6 @@
           if (quakeState.quakePending) quakeState.quakePending.delete(id);
           extendQuakeHud();
           onHammerImpact(p.x, p.y, res, { noHitstop: true });
-          MG.HitFx.quakeDust(board, p.x, p.y);
           if (res.some((r) => effectiveHitType(quakeState.config, r.type) === 'mole' && r.done)) { killed.push(id); paintPad(); }
           if (!forceQuakeNext && state.rng.next() < QUAKE_CHANCE + (MG.Workshop ? MG.Workshop.weaponChanceBonus('goldhammer') : 0)) quakeRipple(id, depth + 1);
         }, fk);
@@ -3150,6 +3149,7 @@
   }
   function startFeverEvent() {
     state.feverEventActive=true;state.pausedByFever=true;state.feverTransitioning=true;
+    setHammerTargetRims(new Set());
     state.scheduler.forceRetreatAll?.({ preserveTargets: true });
     const token=sessionGen;
     feverLater(()=>{

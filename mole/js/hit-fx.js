@@ -926,14 +926,9 @@
     return d;
   }
 
-  // 골드해머 지진: 발동/피격 구멍의 갈색 먼지 파동 링 + 흙먼지.
+  // 골드해머 지진: 발동한 구멍 바닥에서 모래 먼지가 옆으로 퍼진다.
   function quakeDust(boardEl, xFrac, yFrac) {
-    const r = spawnAt(boardEl, 'hit-fx-ring hit-fx-ring--quake', xFrac, yFrac);
-    r.style.setProperty('--ring', '#7a4b2b');
-    for (let i = 0; i < 5; i++) {
-      const p = spawnAt(boardEl, 'hit-fx-dust hit-fx-dust--quake', xFrac, yFrac + 0.01);
-      p.style.setProperty('--dx', Math.round((Math.random() - 0.5) * 60) + 'px');
-    }
+    spawnAt(boardEl, 'hit-fx-quake-sand', xFrac, yFrac + 0.025);
   }
 
   // 무기 분신 하나(원래 골드해머 지진 전용이었으나, 동시타격 시 뿅망치/골드해머/알리펀치

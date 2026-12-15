@@ -46,11 +46,15 @@ let shakeRectGen=0;addEventListener('resize',()=>{shakeRectGen++});
 function shakeBoard(board,xFrac,yFrac){
  if(!active||!ready||!board?.animate)return false;
  if(board!==document.getElementById('mole-board')&&(!feverField||board!==document.getElementById('fever-hole-board')))return false;
- const sNow=shakeNow();if(sNow-(board._lastShake||0)<150)return true;board._lastShake=sNow; /* V2113 C 사용자: 몰아칠 때 흔들기는 0.15초에 한 번 */
+ const sNow=shakeNow(),wholeBoard=!Number.isFinite(xFrac)||!Number.isFinite(yFrac);
+ const previous=boardShakeRequests.get(board)??boardShakes.get(board);
+ if(previous?.wholeBoard&&sNow-previous.startedAt<200)return true;
+ if(!wholeBoard&&sNow-(board._lastShake||0)<150)return true;
+ board._lastShake=sNow;
  cancelAnimationFrame(board._shakeRaf);
  // V1710 C 사용자: 타격 위치(xFrac·yFrac)가 있으면 그 구멍 칸만 흔듦(칸 그림 + 그 칸 두더지). 없으면(지진 등) 판 전체
  let target=board,region=null;
- if(Number.isFinite(xFrac)&&Number.isFinite(yFrac)){
+ if(!wholeBoard){
   /* V2113 C 사용자: 몰아칠 때 fps 저하 — 때릴 때마다 판·칸 10개 위치를 새로 재던 것(배치 재계산) → 칸 위치를 판 기준 비율로 기억(칸 수·화면 크기 바뀌면 다시) */
   const cells=board.querySelectorAll('.checkerboard-cell');let fc=board._cellFrac;
   if(!fc||fc.n!==cells.length||fc.gen!==shakeRectGen||!fc.list.every(x=>x[0].isConnected)){const r=board.getBoundingClientRect();fc=board._cellFrac={n:cells.length,gen:shakeRectGen,list:[...cells].map(c=>{const b=c.getBoundingClientRect();return [c,(b.left-r.left)/r.width,(b.right-r.left)/r.width,(b.top-r.top)/r.height,(b.bottom-r.top)/r.height]})};}
@@ -58,13 +62,13 @@ function shakeBoard(board,xFrac,yFrac){
   if(cell){target=cell.querySelector('.checkerboard-cell-art')||cell;region=Number(cell.dataset.boardTile??cell.dataset.region)}
  }
  // A hit can arrive after this frame's canvas draw. Queue the restart too.
- boardShakeRequests.set(board,{target,region,startedAt:shakeNow()});return true;
+ boardShakeRequests.set(board,{target,region,wholeBoard,startedAt:sNow});return true;
 }
 function syncBoardShake(){
- for(const [board,{target,region,startedAt}] of boardShakeRequests){
+ for(const [board,{target,region,wholeBoard,startedAt}] of boardShakeRequests){
   boardShakes.get(board)?.animation.cancel();
   board.classList.remove('mole-board--shake');
-  const k=region!=null?3:1; // V1710 C 사용자: 칸 흔들림 3배(판 전체 지진은 그대로)
+  const k=wholeBoard?1.6:region!=null?3:1;
   const animation=target.animate([
    {transform:'translate(0, 0)'},{transform:'translate('+(-4*k)+'px, '+(3*k)+'px)'},
    {transform:'translate('+(3*k)+'px, '+(-2*k)+'px)'},{transform:'translate('+(-2*k)+'px, '+(2*k)+'px)'},
@@ -72,7 +76,7 @@ function syncBoardShake(){
   ],{duration:200,easing:'ease-out',fill:'both'});
   // Never let the compositor advance the tiles beyond the canvas frame.
   animation.pause();animation.currentTime=0;
-  boardShakes.set(board,{target,region,animation,startedAt});
+  boardShakes.set(board,{target,region,wholeBoard,animation,startedAt});
  }
  boardShakeRequests.clear();
  const now=shakeNow();
@@ -84,7 +88,13 @@ function syncBoardShake(){
 }
 let gridSize=3,feverField=false;
 function setGridSize(n){gridSize=n===4?4:3;document.getElementById('game-screen').style.setProperty('--checker-grid',gridSize)}
-function setFeverField(value){feverField=!!value;if(!canvas)return;canvas.classList.toggle('clay-mole-canvas--field',feverField);document.getElementById('game-screen').appendChild(canvas)}
+function setFeverField(value){
+ feverField=!!value;
+ if(!feverField)loading?.setObservedFeverBoard?.(null);
+ if(!canvas)return;
+ canvas.classList.toggle('clay-mole-canvas--field',feverField);
+ document.getElementById('game-screen').appendChild(canvas);
+}
 // Species index is poseIndex %4 in the unchanged spawn scheduler.
 const animalVariants=[['rabbit','yellow','#FFCA52'],['tiger','green','#66C884'],['hippo','pink','#EF96B8'],['lion','charcoal','#50545C']].map(([species,id,hex])=>({species,id,hex,color:[1,3,5].map(i=>Math.pow(parseInt(hex.slice(i,i+2),16)/255,2.2)).concat(1)}));
 function animalIndex(index){const n=Number.isFinite(index)?Math.trunc(index):0;return ((n%4)+4)%4}
@@ -223,7 +233,8 @@ function poseForBase(runtime,m,motion,now=clockTime){
  const resting=original.map((matrix,i)=>/^(UpperArm|Forearm|Hand|Finger[123]|Thumb)\./.test(runtime.model.json.nodes[i].name||'')?moving[i]:matrix);
  return m.dying&&!m.killed?tuckArms(runtime,resting,withdrawProgress(m,now)):resting;
 }
-async function initialize(canvas,gl,signal){
+async function initialize(canvas,job){
+ const {gl,controller:{signal}}=job;
  const board=document.getElementById('mole-board');
  const response=await fetch('assets/characters-v1727/mole-game-smile.glb',{signal}) /* V1727 C: 폭탄 든 두더지 놀란 눈 부품 추가 */;if(!response.ok)throw Error('Mole model load failed');const perm=await AP.wornCostume('perm-hair-v1855').catch(()=>null),model=AP.permHair(await AP.prepare(R.parseGLB(await response.arrayBuffer())),perm) /* V1855 C 사용자: 두더지팡 파마 두더지 = 새 파마머리 */,runtime=R.prepare(model),draws=[];let estimatedGpuBytes=0;
  signal.throwIfAborted();
@@ -269,7 +280,18 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
  const goldenEyes=['Eye.L','Eye.R'].map(name=>model.json.nodes.findIndex(node=>node.name===name));
  gl.uniform3fv(loc.uEye,eye);
  /* V2113 C 사용자: 몰아칠 때 fps 저하 — 매 화면 clientWidth 로 배치 계산을 강제하던 것 → 판 크기는 바뀔 때만(ResizeObserver) 기억 */
+ signal.throwIfAborted();
  const elSize=new WeakMap(),sizeRO=root.ResizeObserver?new ResizeObserver(es=>es.forEach(e=>elSize.set(e.target,[e.target.clientWidth,e.target.clientHeight]))):null;
+ job.sizeObserver=sizeRO;
+ let observedFeverBoard=null;
+ job.setObservedFeverBoard=lowerBoard=>{
+  if(observedFeverBoard===lowerBoard)return;
+  if(observedFeverBoard){
+   sizeRO?.unobserve(observedFeverBoard);
+   elSize.delete(observedFeverBoard);
+  }
+  observedFeverBoard=lowerBoard;
+ };
  const cw=el=>{if(!el)return 0;let s=elSize.get(el);if(!s||!sizeRO){s=[el.clientWidth,el.clientHeight];elSize.set(el,s);sizeRO?.observe(el)}return s[0]},ch=el=>{cw(el);return elSize.get(el)[1]};
  const render=()=>{
   syncBoardShake();
@@ -278,6 +300,7 @@ precision highp float;in vec4 vColor;in float vOverRim;in vec3 vPosition,vNormal
   /* V1726 C 사용자: 맨 아래 줄 두더지의 소품(콜라병 등)이 판 아래로 내려가면 버튼판 뒤로 숨던 것 — 캔버스를 아래로도 같은 만큼 늘려 버튼판 앞에 그림 */
   const headroom=Math.round(size*.16),footroom=headroom,viewportHeight=size+headroom+footroom;
   const lowerBoard=feverField?document.getElementById('fever-hole-board'):null;
+   job.setObservedFeverBoard(lowerBoard);
   const upperShake=boardShakeOffset(board),lowerShake=lowerBoard?boardShakeOffset(lowerBoard):[0,0];
   const upperRegion=boardShakes.get(board)?.region,lowerRegion=boardShakes.get(lowerBoard)?.region;
   const width=size*(horizontal?2:1),height=size*(feverField&&!horizontal?2:1)+headroom+footroom;
@@ -443,7 +466,7 @@ function prepare(){
  loading=job;
  job.promise=Promise.resolve().then(()=>{
   if(!gl)throw Error('WebGL2 unavailable for Mole Pang');
-  return initialize(surface,gl,controller.signal);
+  return initialize(surface,job);
  }).catch(error=>{
   if(loading===job)dispose();
   throw error;
@@ -469,6 +492,7 @@ function setActive(value){
 function dispose(){
  setActive(false);
  loading?.controller.abort();
+ loading?.sizeObserver?.disconnect();
  loading?.gl?.getExtension('WEBGL_lose_context')?.loseContext();
  canvas?.remove();
  loading=canvas=paint=null;

@@ -632,6 +632,7 @@ void main(){
     let rhythmWaveEmitters = [];
     const rhythmRingColors = [[.34, .76, 1], [1, .44, .78]];
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
+    let bossRipple = null;
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
     /* V2062 C 사용자: 목도리 두더지(어른) NPC — 광장 두더지(청소년)보다 1.2배, 3분 걷기·1분 쉬기 반복. 광장 둘레 원을 따라 걸음 */
@@ -983,9 +984,13 @@ void main(){
           return rawMesh(new Float32Array(P), new Float32Array(Nn), new Uint32Array(I), {}, new Float32Array(C));
         });
         /* V1732 C 사용자: 리듬팡 스피커 음파 — 납작한 고리(바깥 반지름 1, 앞 = +Z), 옅기 8단계 */
-        waveRings = Array.from({ length: 8 }, (_, lv) => { const N = 40, P = [], Nn = [], C = [], I = [], al = 0.35 * (1 - lv / 8); /* V1733 C: 더 옅게 */
-          for (let k = 0; k <= N; k++) { const a = 2 * Math.PI * k / N; for (const rr of [0.9, 1]) { P.push(Math.cos(a) * rr, Math.sin(a) * rr, 0); Nn.push(0, 0, 1); C.push(0.8, 1, 0.93, al); } if (k < N) { const b = k * 2; I.push(b, b + 2, b + 1, b + 1, b + 2, b + 3, b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
-          return rawMesh(new Float32Array(P), new Float32Array(Nn), new Uint32Array(I), {}, new Float32Array(C)); });
+        function makeWaveRing(innerRadius, alpha) {
+          const N = 40, P = [], Nn = [], C = [], I = [];
+          for (let k = 0; k <= N; k++) { const a = 2 * Math.PI * k / N; for (const rr of [innerRadius, 1]) { P.push(Math.cos(a) * rr, Math.sin(a) * rr, 0); Nn.push(0, 0, 1); C.push(0.8, 1, 0.93, alpha); } if (k < N) { const b = k * 2; I.push(b, b + 2, b + 1, b + 1, b + 2, b + 3, b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
+          return rawMesh(new Float32Array(P), new Float32Array(Nn), new Uint32Array(I), {}, new Float32Array(C));
+        }
+        waveRings = Array.from({ length: 8 }, (_, lv) => makeWaveRing(.9, .35 * (1 - lv / 8)));
+        bossRipple = makeWaveRing(.79, .86);
         environment = environment.filter((m) => !m.sea); // GLB 의 평평한 바다 판 대신 움직이는 격자
         { const sg = seaGrid(48, 60), vao = gl.createVertexArray(); gl.bindVertexArray(vao);
           const pb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, pb); gl.bufferData(gl.ARRAY_BUFFER, sg.positions, gl.STATIC_DRAW);
@@ -1344,20 +1349,24 @@ void main(){
           const yaw = now * 0.8, sc = 0.62; // 높이만 0.65배(사용자: 보스 말 낮춰 뒤 구멍 보이게)
           gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
           draw(boss, R.transform({ translation: [fin.x, fin.y - 0.12, fin.z], rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)], scale: [sc, sc * 0.65, sc] }), null);
-          const ripplePhase = (now % 3.4) / 1.35;
-          if (arcade.bossColor && arcade.moleOn && ripplePhase < 1 && waveRings[0]) {
-            const radius = .13 + .22 * ripplePhase;
-            const opacity = .85 * Math.sin(Math.PI * ripplePhase);
+          const rippleAge = now % 2.8;
+          if (arcade.bossColor && arcade.moleOn && rippleAge < 1.72 && bossRipple) {
             const [red, green, blue] = arcade.bossColor;
             gl.uniform1i(U.Glow, 1);
             gl.uniform1i(U.ExtraNote, 1);
-            gl.uniform3f(U.ExtraNoteColor, .5 + red / 510, .5 + green / 510, .5 + blue / 510);
-            gl.uniform1f(U.RhythmWaveOpacityLoss, 1 - opacity);
-            draw(waveRings[0], R.transform({
-              translation: [fin.x, fin.y - .12 + 1.11 * sc * .65, fin.z],
-              rotation: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2],
-              scale: [radius, radius, 1]
-            }), null);
+            gl.uniform3f(U.ExtraNoteColor, .32 + .68 * red / 255, .32 + .68 * green / 255, .32 + .68 * blue / 255);
+            for (const delay of [0, .32]) {
+              const phase = (rippleAge - delay) / 1.4;
+              if (phase < 0 || phase >= 1) continue;
+              const radius = .13 + .39 * phase;
+              const opacity = Math.min(1, phase * 8) * (1 - phase);
+              gl.uniform1f(U.RhythmWaveOpacityLoss, 1 - opacity);
+              draw(bossRipple, R.transform({
+                translation: [fin.x, fin.y - .12 + 1.11 * sc * .65 + .02, fin.z],
+                rotation: [-Math.SQRT1_2, 0, 0, Math.SQRT1_2],
+                scale: [radius, radius, 1]
+              }), null);
+            }
             gl.uniform1f(U.RhythmWaveOpacityLoss, 0);
             gl.uniform1i(U.ExtraNote, 0);
             gl.uniform1i(U.Glow, 0);
