@@ -523,11 +523,12 @@
   function results(){
    try{settleResult();}catch(e){error(e,results);return;}
    state.state='results';renderedState='results';syncMusic();
-   const id=state.arenaId,win=state.finalResult!=='gameOver';
+   const id=state.arenaId,win=state.boss?state.boss.won===true:state.finalResult!=='gameOver';
    const title=state.finalResult==='perfectClear'?t('완벽 클리어','PERFECT CLEAR'):win?t('성공','SUCCESS'):t('실패','FAIL');
    const next=win&&settled.records.arenas[id+1]?.unlocked;
-   const buttons=[[next?t('다음 라운드','Next round'):t('다시하기','Retry'),()=>start(next?id+1:id,next?state.combo:0,!!next)],[t('광장 복귀','Back to plaza'),close]];
-   if(state.boss){const won=state.boss.won===true,bonus=won?bossBonus(id):0;showSharedResult({title:won?t('보스 승리','BOSS WIN'):t('보스 패배','BOSS LOST'),score:C.finalScore(state),coins:settled.coins+bonus,win:won,buttons});}
+   const retryLabel=state.boss&&!win?t('라운드 다시 시작','Restart round'):t('다시하기','Retry');
+   const buttons=[[next?t('다음 라운드','Next round'):retryLabel,()=>start(next?id+1:id,next?state.combo:0,!!next)],[t('광장 복귀','Back to plaza'),close]];
+   if(state.boss){const bonus=win?bossBonus(id):0;showSharedResult({title:win?t('보스 승리','BOSS WIN'):t('보스 패배','BOSS LOST'),score:C.finalScore(state),coins:settled.coins+bonus,win,buttons});}
    else if(state.perfectChallenge)showRecordResult(buttons);
    else showSharedResult({title,score:C.finalScore(state),coins:settled.coins,win,buttons});
    if(settled.unlocked>=0)fx('unlock');

@@ -3396,11 +3396,11 @@
       setHammerLayerVisible(true);
       setNavLock(true);
       startRound({ fresh: true, direct: true });
-    }), perfectBonus);
+    }), { perfectBonus, targetCounts: reason === 'done' ? targetCounts : null });
   }
 
   function hideMoleResult() { MG.PangCannon.clearMoleResult(document.getElementById('gameover-overlay')); }
-  function showMoleResult(win, score, coins, position, action, perfectBonus = 0) {
+  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null } = {}) {
     document.body.querySelectorAll('.hit-fx-smoke--fart').forEach((effect) => effect.remove());
     if (!win) playScreenBgm('defeat');
     const overlay = document.getElementById('gameover-overlay');
@@ -3425,8 +3425,12 @@
     document.getElementById('round-intro-overlay').hidden = true;
     hideFeverResult();
     setHammerLayerVisible(false);
-    MG.PangCannon.paintMoleResult(overlay, { title, score, coins, win, buttons, t, perfectBonus,
-      failureMessage: I18N.t('mole.fail.plaque'), failureStamp: I18N.t('mole.fail.stamp') },
+    const goal = MG.Progress.CLEAR_PERCENT + '%';
+    const failureMessage = !win && targetCounts
+      ? t('타격 대상 성공률이 ' + goal + '에 미달했어요.', 'Catch rate below the ' + goal + ' goal.')
+      : I18N.t('mole.fail.plaque');
+    MG.PangCannon.paintMoleResult(overlay, { title, score, coins, win, buttons, t, perfectBonus, targetCounts,
+      failureMessage, failureStamp: I18N.t('mole.fail.stamp') },
       (action) => { if (!overlay.hidden) action(); });
   }
   // ---------- 순서대로 잡아라 (V1722 C) ----------

@@ -296,11 +296,12 @@
  const lengthOf=(body,pending)=>body.length+pending;
  function startBoss(s,random){
   const a=ARENAS[s.arenaId],head=s.body[0];
+  const groundTailBonus=finalScore(s)-s.score;
   s.foods.length=0;s.body=[copy(head)];s.facing=[s.facing[0]||s.direction];s.pendingGrowth=0;/* V2167 C 사용자: 보스전은 나·보스 모두 한 마리부터 */
   const free=emptyCells(s),dist=p=>Math.abs(p.x-head.x)+Math.abs(p.y-head.y);
   const far=free.filter(p=>p.x>0&&p.y>0&&p.x<a.width-1&&p.y<a.height-1).sort((p,q)=>dist(q)-dist(p))[0]||free[0];
   const dx=head.x-far.x,dy=head.y-far.y,dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
-  s.boss={id:s.arenaId,ms:0,limit:BOSS_MS,won:null,stunMe:0,punchCd:0,fistMs:0,clash:false,
+  s.boss={id:s.arenaId,ms:0,limit:BOSS_MS,won:null,groundTailBonus,stunMe:0,punchCd:0,fistMs:0,clash:false,
    rival:{body:[copy(far)],facing:[dir],direction:dir,pending:0,stun:0,immune:0,acc:0,bumped:false}};
   const near=p=>dist(p)<=1||Math.abs(p.x-far.x)+Math.abs(p.y-far.y)<=1;
   const cells=emptyCells(s).filter(p=>!near(p)),count=Math.floor(a.total*BOSS_FOOD);
@@ -432,7 +433,7 @@
  function clearDecision(s,yes){if(s.state!=='clearConfirm')return false;if(yes)return finish(s,'stageClear');s.state='paused';return true;}
  function rewardCoins(score,result,loot){return (loot?loot.coin:Math.floor(score/10))*({gameOver:1,stageClear:2,perfectClear:5,forfeit:0}[result]);}
  function coins(s,result=s.finalResult){return result?rewardCoins(s.score,result,s.arenaId===0?s.loot:null):0;}
- function finalScore(s){return s.score+Math.max(0,s.body.length-1)*10;}
+ function finalScore(s){return s.score+(s.boss?.groundTailBonus??0)+Math.max(0,s.body.length-1)*10;}
  const api={BOSSES,ARENAS,DIR,opposite,createState,placeTargets,punch,targetForShot,launchFist,autoDirection,reserve,startSafe,emptyCells,go,tick,canJump,STUCK_LIMIT,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;root.MoleGame=root.MoleGame||{};root.MoleGame.NeonSnakeCore=api;
 })(typeof window!=='undefined'?window:globalThis);
