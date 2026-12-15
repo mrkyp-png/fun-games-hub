@@ -1606,21 +1606,19 @@ img.gold-model-source { visibility:hidden !important; }
 }
 /* 지진 먼지 파동 — 기존 링/흙먼지 재사용, 갈색·조금 크게. */
 .hit-fx-quake-sand {
-  position: absolute;
-  z-index: 26;
-  width: 32%;
-  height: 7%;
+  aspect-ratio: 5 / 1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 28% 60%, #ead1a2 0%, #c69b64 20%, transparent 47%),
-    radial-gradient(ellipse at 72% 60%, #f3dcb2 0%, #c39a62 22%, transparent 49%),
-    radial-gradient(ellipse at 50% 74%, #936538b3 0%, transparent 61%);
-  animation: quake-sand-spread 0.32s ease-out both;
+    radial-gradient(ellipse at 24% 62%, #f5dfb6 0%, #d8ac73 20%, transparent 43%),
+    radial-gradient(ellipse at 76% 62%, #fae8c6 0%, #d4a269 20%, transparent 43%),
+    radial-gradient(ellipse at 51% 79%, #9a673ad9 0%, transparent 59%);
+  animation: quake-sand-spread 0.42s ease-out both;
 }
 @keyframes quake-sand-spread {
   0% { opacity: 0; transform: translate(-50%, -50%) scale(.2, .55); }
-  22% { opacity: .95; }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2, .75); }
+  18% { opacity: 1; transform: translate(-50%, -50%) scale(.68, .78); }
+  47% { opacity: .8; }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.28, .82); }
 }
 
 /* 스킬 "타겟팅"(§55~58) — 실제 타겟 구멍 위 조준 링 + 원형 아이콘(화면 중앙 고정 아님). */

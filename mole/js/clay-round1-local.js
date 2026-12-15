@@ -68,7 +68,7 @@ function syncBoardShake(){
  for(const [board,{target,region,wholeBoard,startedAt}] of boardShakeRequests){
   boardShakes.get(board)?.animation.cancel();
   board.classList.remove('mole-board--shake');
-  const k=wholeBoard?1.6:region!=null?3:1;
+  const k=wholeBoard?2.35:region!=null?3:1;
   const animation=target.animate([
    {transform:'translate(0, 0)'},{transform:'translate('+(-4*k)+'px, '+(3*k)+'px)'},
    {transform:'translate('+(3*k)+'px, '+(-2*k)+'px)'},{transform:'translate('+(-2*k)+'px, '+(2*k)+'px)'},
