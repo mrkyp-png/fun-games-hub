@@ -29,6 +29,7 @@
     const bounds = { rhythm: [2.95, 1.55, 5.37, -.16], shop: [2.36, 1.72, 4.93, -.16], mole: [2.44, 3.3, 5.55, -.16] };
     return layout.SITES.filter(site => Object.hasOwn(bounds, site.id)).map(site => ({
       x: site.x, z: site.z, bounds: bounds[site.id],
+      nearSurfaceOnly: site.id === 'mole',
       forward: [Math.sin(site.faceYaw), Math.cos(site.faceYaw)]
     })).concat({
       x: layout.DISCO.x, z: layout.DISCO.z, bounds: [2.48, 2.48, 4.2, -.16], forward: [0, 1]
@@ -619,12 +620,19 @@ bool hideNearCameraSurface(){
  if(abs(dot(p,vec2(f.y,-f.x)))>uCameraObstacleBounds.x||
     abs(dot(p,f))>uCameraObstacleBounds.y||vWorld.y>uCameraObstacleBounds.z||
     vWorld.y<uCameraObstacleBounds.w)return false;
- if(uShadowPass||uGlow||uGlass||uTunnel||uCameraObstacle.w<=0.)return true;
+ float opacity=uCameraObstacle.w;
+ if(uCameraObstacle.y>.5){
+  // The arcade cabinet stays visible beyond the faces immediately in front of the lens.
+  opacity=mix(opacity,1.,smoothstep(.5,1.4,length(vWorld-uEye)));
+  if(opacity>=1.)return false;
+  if(uGlow||uGlass||uTunnel)return opacity<.5;
+ }else if(uShadowPass||uGlow||uGlass||uTunnel)return true;
+ if(opacity<=0.)return true;
  // Ordered coverage retains normal depth testing as a surface fades near the lens.
  ivec2 cell=ivec2(mod(floor(gl_FragCoord.xy),4.));
  const mat4 Bayer=mat4(0.,12.,3.,15., 8.,4.,11.,7., 2.,14.,1.,13., 10.,6.,9.,5.);
  float threshold=(Bayer[cell.x][cell.y]+.5)/16.;
- return uCameraObstacle.w<=threshold;
+ return opacity<=threshold;
 }
 uniform vec3 uObservatoryOrigins[4], uObservatoryDirections[4];
 float observatoryLight(vec3 normal) {
@@ -1109,13 +1117,14 @@ void main(){
         const nearClearance = .15 * Math.hypot(1, Math.tan((cam.fieldOfView || Math.PI / 3) / 2) * Math.hypot(w / h, 1)) + .04;
         const occlusion = view.fadeNearObstacles && nearestCameraObstacle(cam.eye, cameraObstacles, nearClearance);
         const shadowCutoff = occlusion && occlusion.obstacle === shadowObstacle ? .99 : .90;
-        const nextShadowObstacle = occlusion && occlusion.opacity < shadowCutoff ? occlusion.obstacle : null;
+        const nextShadowObstacle = occlusion && !occlusion.obstacle.nearSurfaceOnly && occlusion.opacity < shadowCutoff
+          ? occlusion.obstacle : null;
         const shadowChanged = nextShadowObstacle !== shadowObstacle;
         shadowObstacle = nextShadowObstacle;
         gl.uniform1i(U.CameraObstacleShadow, shadowObstacle !== null);
         if (occlusion) {
           const { obstacle, opacity } = occlusion;
-          gl.uniform4f(U.CameraObstacle, obstacle.x, 0, obstacle.z, opacity);
+          gl.uniform4f(U.CameraObstacle, obstacle.x, obstacle.nearSurfaceOnly ? 1 : 0, obstacle.z, opacity);
           gl.uniform4f(U.CameraObstacleBounds, ...obstacle.bounds);
           gl.uniform2f(U.CameraObstacleForward, ...obstacle.forward);
         } else gl.uniform4f(U.CameraObstacle, 0, 0, 0, 1);
