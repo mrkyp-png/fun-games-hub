@@ -442,8 +442,32 @@
       setTimeout(() => b.classList.remove('lane-button--burst', 'lane-button--flash'), 800); // 링 애니(0.8s) 끝나면 뗀다
     }
 
-    // 골드해머 지진: 발동칸+주변 8칸(areaIds) 전체에 갈색빛 회색 사각 음영, 그 중 두더지가
-    // 처치된 칸(killedIds)은 흰색. 버튼바 전체가 잠깐 흔들린다. 잠시 뒤 전부 사라짐.
+    let quakeOrigin = null;
+    function clearQuakeOrigin() {
+      if (!quakeOrigin) return;
+      clearTimeout(quakeOrigin.timer);
+      quakeOrigin.shake?.cancel();
+      quakeOrigin.glow.remove();
+      quakeOrigin = null;
+    }
+
+    function flashQuakeOrigin(id) {
+      const button = buttons[id];
+      if (!button) return;
+      clearQuakeOrigin();
+      const glow = document.createElement('span');
+      glow.className = 'lane-quake-origin';
+      glow.setAttribute('aria-hidden', 'true');
+      button.appendChild(glow);
+      // Move only this key. The button bar also contains the lower fever board.
+      const shake = root.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : button.animate?.([
+        { translate: '0 0' }, { translate: '-6px 0' }, { translate: '5px 0' },
+        { translate: '-3px 0' }, { translate: '2px 0' }, { translate: '0 0' },
+      ], { duration: 340, easing: 'ease-out' });
+      quakeOrigin = { glow, shake, timer: setTimeout(clearQuakeOrigin, 420) };
+    }
+
+    // 지진 범위의 버튼을 잠깐 표시하고 처치된 칸에는 기존 타격 색을 사용한다.
     function flashQuakeArea(areaIds, killedIds) {
       const kill = new Set(killedIds || []);
       (areaIds || []).forEach((id) => {
@@ -458,15 +482,6 @@
         clearTimeout(sh._removeT);
         sh._removeT = setTimeout(() => sh.remove(), 640);
       });
-      if (buttonBar) {
-        buttonBar.classList.remove('lane-bar--quake-shake');
-        void buttonBar.offsetWidth;
-        buttonBar.classList.add('lane-bar--quake-shake');
-      }
-      clearTimeout(flashQuakeArea._t);
-      flashQuakeArea._t = setTimeout(() => {
-        if (buttonBar) buttonBar.classList.remove('lane-bar--quake-shake');
-      }, 640);
     }
 
     function clear() {
@@ -474,7 +489,7 @@
       aiButtons.forEach((entry) => { if (entry.animations) entry.animations.forEach((animation) => animation.cancel()); });
       window.removeEventListener('keydown', onKey);
       root.removeEventListener('resize', fitHomeBalances);
-      clearTimeout(flashQuakeArea._t);
+      clearQuakeOrigin();
       buttons.forEach((b) => { clearTimeout(b._tintT); const shade = b.querySelector('.lane-quake-shade'); if (shade) clearTimeout(shade._removeT); b.remove(); });
       buttons.length = 0;
     }
@@ -589,7 +604,7 @@
       if (t) t.textContent = String(Math.max(0, Math.ceil(secondsLeft)));
     }
 
-    return { setCellHot, setBombIndicator, setHudStat, flashBurst, flashQuakeArea, flashAi, setActiveNav, setGameTextless, clear, spinChannelsIn, spinBoardBlank, setFeverScoreboard };
+    return { setCellHot, setBombIndicator, setHudStat, flashBurst, flashQuakeOrigin, clearQuakeOrigin, flashQuakeArea, flashAi, setActiveNav, setGameTextless, clear, spinChannelsIn, spinBoardBlank, setFeverScoreboard };
   }
 
   const api = { create, makeSimpleKey };

@@ -2444,12 +2444,18 @@
     const g = roundGridSize(), id = regionId % (g * g), row = Math.floor(id / g), col = id % g;
     /* V1716 C 사용자: 연기 투명도 30% — 두더지는 그리고, 그 위(두더지 그림보다 위 층)에 반투명 연기를 칸 크기로 덮음 */
     const br = board.getBoundingClientRect(), cw = br.width / g, ch = br.height / g;
+    // Smoke is attached to body, so copy the board's radius before drawing it.
+    const cellRadius = getComputedStyle(board).getPropertyValue('--cell-radius').trim();
     for (const [dr, dc] of [[0, 0], [0, -1], [0, 1], [-1, 0], [1, 0]]) {
       const r2 = row + dr, c2 = col + dc; if (r2 < 0 || c2 < 0 || r2 >= g || c2 >= g) continue;
       const rid = r2 * g + c2 + (regionId - id); // V1717 C 사용자: 무기 자리(캐논·묠니르·킹판취 칸)는 구멍이 없으니 연기도 안 덮음
       if (state.spawnPoints && !state.spawnPoints.some((sp) => sp.regionId === rid)) continue;
       const d = document.createElement('div'); d.className = 'hit-fx-smoke hit-fx-smoke--top hit-fx-smoke--fart'; // V1727 C 사용자: 담배 → 방귀(노란 초록 연기)
-      d.style.left = (br.left + (c2 + 0.5) * cw) + 'px'; d.style.top = (br.top + (r2 + 0.5) * ch) + 'px'; d.style.width = cw + 'px';
+      d.style.left = (br.left + (c2 + 0.5) * cw) + 'px';
+      d.style.top = (br.top + (r2 + 0.5) * ch) + 'px';
+      d.style.width = cw + 'px';
+      d.style.height = ch + 'px';
+      if (cellRadius) d.style.setProperty('--cell-radius', cellRadius);
       document.body.appendChild(d); setTimeout(() => d.remove(), SMOKE_MS + 150);
     }
   }
@@ -2530,6 +2536,7 @@
   function resetHot() {
     setHammerTargetRims(new Set());
     if (!sharedLaneControls) return;
+    sharedLaneControls.clearQuakeOrigin();
     for (let id = 0; id < GRID_SIZE * GRID_SIZE; id++) {
       sharedLaneControls.setCellHot(id, false);
       sharedLaneControls.setBombIndicator(id, null);
@@ -2645,7 +2652,6 @@
     if (state.weapon === 'goldhammer' && primary && effectiveHitType(state.config, primary.type) === 'mole' && typeof primary.done === 'boolean') {
       if (forceQuakeNext || state.rng.next() < QUAKE_CHANCE + (MG.Workshop ? MG.Workshop.weaponChanceBonus('goldhammer') : 0)) {
         forceQuakeNext = false;
-        if (sharedLaneControls) sharedLaneControls.flashBurst(regionId); // 캐논과 동일한 골드 링(사용자 지정)
         document.querySelectorAll('#mole-hammer-layer .lane-hammer--gold > img').forEach((im) => goldZap(im)); // V1409 C 사용자: 지진 발동 = 무기에 파란 번개
         const owner = state;
         setTimeout(() => { if (state === owner && !owner.ended) quakeRipple(regionId, 0); }, 40);
@@ -2758,9 +2764,8 @@
       }
     };
     extendQuakeHud();
-    const board = document.getElementById('mole-board');
+    if (depth === 0) sharedLaneControls?.flashQuakeOrigin(originId);
     const fxLayer = document.getElementById('mole-hammer-layer'); // overflow:visible — 분신이 보드 밖에서 날아듦
-    const sp0 = state.spawnPoints.find((s) => s.regionId === originId);
     const area = [originId].concat(quakeNeighbors(originId))
       .filter((id) => state.spawnPoints.some((s) => s.regionId === id));
 
@@ -2770,9 +2775,6 @@
     const lockedScheduler = state.scheduler;
     lockedScheduler.lockMoleRegions(area);
     setTimeout(() => { lockedScheduler.unlockMoleRegions(area); }, 640);
-
-    MG.HitFx.shake(board);
-    if (sp0) MG.HitFx.quakeDust(board, sp0.x, sp0.y);
 
     const killed = [];
     const paintPad = () => {

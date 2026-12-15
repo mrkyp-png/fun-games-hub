@@ -1143,13 +1143,21 @@ body { background: var(--lm-page); }
   72%  { opacity: 1; }
   100% { opacity: 0; }
 }
-/* 지진 발동 = 다이얼패드 전체가 잠깐 흔들림 (보드 흔들림과 동시). */
-.lane-bar--quake-shake { animation: lane-bar-quake 0.32s ease-out; }
-@keyframes lane-bar-quake {
-  0%, 100% { transform: translate(0, 0); }
-  20% { transform: translate(-2px, 1px); }
-  45% { transform: translate(2px, -1px); }
-  70% { transform: translate(-1px, -1px); }
+.lane-quake-origin {
+  position: absolute;
+  inset: 5%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #f7ffac, #bfff26 59%, #79b900);
+  box-shadow: 0 0 8px #c9ff56, inset 0 1px 3px #ffffd8;
+  pointer-events: none;
+  z-index: 5;
+  animation: lane-quake-origin-flash .42s ease-out both;
+}
+@keyframes lane-quake-origin-flash {
+  0%   { opacity: .85; }
+  18%  { opacity: 1; }
+  52%  { opacity: .85; }
+  100% { opacity: 0; }
 }
 
 .lane-num { font-size: clamp(1rem, 6vw, 1.9rem); font-weight: 400; line-height: 1; }
@@ -1605,22 +1613,6 @@ img.gold-model-source { visibility:hidden !important; }
   filter: sepia(1) saturate(3) brightness(0.95) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.4));
 }
 /* 지진 먼지 파동 — 기존 링/흙먼지 재사용, 갈색·조금 크게. */
-.hit-fx-quake-sand {
-  aspect-ratio: 5 / 1;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse at 24% 62%, #f5dfb6 0%, #d8ac73 20%, transparent 43%),
-    radial-gradient(ellipse at 76% 62%, #fae8c6 0%, #d4a269 20%, transparent 43%),
-    radial-gradient(ellipse at 51% 79%, #9a673ad9 0%, transparent 59%);
-  animation: quake-sand-spread 0.42s ease-out both;
-}
-@keyframes quake-sand-spread {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(.2, .55); }
-  18% { opacity: 1; transform: translate(-50%, -50%) scale(.68, .78); }
-  47% { opacity: .8; }
-  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.28, .82); }
-}
-
 /* 스킬 "타겟팅"(§55~58) — 실제 타겟 구멍 위 조준 링 + 원형 아이콘(화면 중앙 고정 아님). */
 .hit-fx-target { position: absolute; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%);
   pointer-events: none; z-index: 40; animation: hit-fx-target-pop 1.1s ease-out forwards; }

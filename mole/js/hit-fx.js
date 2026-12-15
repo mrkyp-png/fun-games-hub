@@ -524,7 +524,7 @@
 
   /* V2113 C 사용자: 피버·AI·타겟팅 몰아칠 때 fps 10 이하 — 효과 조각 동시 개수 제한 + 몰아칠 때(0.15초 안 연속 타격) 가볍게.
      중요 연출(과녁·스킬 글자·황금·파워업)은 제한 없음. 넘치면 화면에 안 붙는 빈 조각을 돌려줌(부르는 쪽 style 설정 그대로 안전) */
-  const FX_CAP = 24, FX_KEEP = /hit-fx-(target|burstword|golden|powerup|quake-sand)/;
+  const FX_CAP = 24, FX_KEEP = /hit-fx-(target|burstword|golden|powerup)/;
   let fxLive = 0, burstUntil = 0, lastHitAt = 0;
   function fxAllowed(cls) { return FX_KEEP.test(cls) || fxLive < FX_CAP; }
   function fxTrack(d, life) {
@@ -926,12 +926,6 @@
     return d;
   }
 
-  // 골드해머 지진: 발동한 구멍 바닥에서 모래 먼지가 옆으로 퍼진다.
-  function quakeDust(boardEl, xFrac, yFrac) {
-    const dust = spawnTop(boardEl, 'hit-fx-quake-sand', xFrac, yFrac + 0.025);
-    dust.style.width = (boardRect(boardEl).width * 0.4) + 'px';
-  }
-
   // 무기 분신 하나(원래 골드해머 지진 전용이었으나, 동시타격 시 뿅망치/골드해머/알리펀치
   // 분신에도 재사용 — 사용자 지정: "동시타격시엔 황금묠니르처럼 분신 개념"). 목표 구멍 근처
   // (가장 가까운 가장자리 방향 위쪽)에서 날아와 내리치고 반투명하게 소멸.
@@ -1079,7 +1073,7 @@
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
 
-  const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeDust, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
+  const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio, playCountdownVoice }; }
 })(typeof window !== 'undefined' ? window : null);
 

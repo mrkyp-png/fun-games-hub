@@ -46,15 +46,11 @@ let shakeRectGen=0;addEventListener('resize',()=>{shakeRectGen++});
 function shakeBoard(board,xFrac,yFrac){
  if(!active||!ready||!board?.animate)return false;
  if(board!==document.getElementById('mole-board')&&(!feverField||board!==document.getElementById('fever-hole-board')))return false;
- const sNow=shakeNow(),wholeBoard=!Number.isFinite(xFrac)||!Number.isFinite(yFrac);
- const previous=boardShakeRequests.get(board)??boardShakes.get(board);
- if(previous?.wholeBoard&&sNow-previous.startedAt<200)return true;
- if(!wholeBoard&&sNow-(board._lastShake||0)<150)return true;
- board._lastShake=sNow;
+ const sNow=shakeNow();if(sNow-(board._lastShake||0)<150)return true;board._lastShake=sNow; /* V2113 C 사용자: 몰아칠 때 흔들기는 0.15초에 한 번 */
  cancelAnimationFrame(board._shakeRaf);
  // V1710 C 사용자: 타격 위치(xFrac·yFrac)가 있으면 그 구멍 칸만 흔듦(칸 그림 + 그 칸 두더지). 없으면(지진 등) 판 전체
  let target=board,region=null;
- if(!wholeBoard){
+ if(Number.isFinite(xFrac)&&Number.isFinite(yFrac)){
   /* V2113 C 사용자: 몰아칠 때 fps 저하 — 때릴 때마다 판·칸 10개 위치를 새로 재던 것(배치 재계산) → 칸 위치를 판 기준 비율로 기억(칸 수·화면 크기 바뀌면 다시) */
   const cells=board.querySelectorAll('.checkerboard-cell');let fc=board._cellFrac;
   if(!fc||fc.n!==cells.length||fc.gen!==shakeRectGen||!fc.list.every(x=>x[0].isConnected)){const r=board.getBoundingClientRect();fc=board._cellFrac={n:cells.length,gen:shakeRectGen,list:[...cells].map(c=>{const b=c.getBoundingClientRect();return [c,(b.left-r.left)/r.width,(b.right-r.left)/r.width,(b.top-r.top)/r.height,(b.bottom-r.top)/r.height]})};}
@@ -62,13 +58,13 @@ function shakeBoard(board,xFrac,yFrac){
   if(cell){target=cell.querySelector('.checkerboard-cell-art')||cell;region=Number(cell.dataset.boardTile??cell.dataset.region)}
  }
  // A hit can arrive after this frame's canvas draw. Queue the restart too.
- boardShakeRequests.set(board,{target,region,wholeBoard,startedAt:sNow});return true;
+ boardShakeRequests.set(board,{target,region,startedAt:shakeNow()});return true;
 }
 function syncBoardShake(){
- for(const [board,{target,region,wholeBoard,startedAt}] of boardShakeRequests){
+ for(const [board,{target,region,startedAt}] of boardShakeRequests){
   boardShakes.get(board)?.animation.cancel();
   board.classList.remove('mole-board--shake');
-  const k=wholeBoard?2.35:region!=null?3:1;
+  const k=region!=null?3:1; // V1710 C 사용자: 칸 흔들림 3배
   const animation=target.animate([
    {transform:'translate(0, 0)'},{transform:'translate('+(-4*k)+'px, '+(3*k)+'px)'},
    {transform:'translate('+(3*k)+'px, '+(-2*k)+'px)'},{transform:'translate('+(-2*k)+'px, '+(2*k)+'px)'},
@@ -76,7 +72,7 @@ function syncBoardShake(){
   ],{duration:200,easing:'ease-out',fill:'both'});
   // Never let the compositor advance the tiles beyond the canvas frame.
   animation.pause();animation.currentTime=0;
-  boardShakes.set(board,{target,region,wholeBoard,animation,startedAt});
+  boardShakes.set(board,{target,region,animation,startedAt});
  }
  boardShakeRequests.clear();
  const now=shakeNow();
