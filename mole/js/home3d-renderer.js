@@ -24,34 +24,29 @@
   // ---------- 순수 계산(검사 가능) ----------
   const DISCO_SEAT_RADIUS = 0.14;
   const DISCO_OUTSIDE_RADIUS = 0.50;
-  function plazaOrbitClearance(focus, eye, padding) {
-    const layout = root.MoleGame.Home3DLayout;
-    let nearest = 1;
-    for (const site of layout.SITES) {
-      if (!site.cameraBounds) continue;
-      const from = layout.doorCoordinates(site, focus[0], focus[2]);
-      const to = layout.doorCoordinates(site, eye[0], eye[2]);
-      const { halfWidth, front, back, height } = site.cameraBounds;
-      const axes = [
-        [from.side, to.side, -halfWidth - padding, halfWidth + padding],
-        [from.along, to.along, -back - padding, front + padding],
-        [focus[1], eye[1], (site.groundY || 0) - padding, (site.groundY || 0) + height + padding],
-      ];
-      let enter = -Infinity, exit = Infinity;
-      for (const [start, end, low, high] of axes) {
-        const delta = end - start;
-        if (Math.abs(delta) < 1e-6) {
-          if (start < low || start > high) { exit = -Infinity; break; }
-          continue;
-        }
-        const a = (low - start) / delta, b = (high - start) / delta;
-        enter = Math.max(enter, Math.min(a, b));
-        exit = Math.min(exit, Math.max(a, b));
-      }
-      // If the subject is already inside the padded volume, leave room to exit it.
-      if (enter > 0 && enter <= exit) nearest = Math.min(nearest, enter);
+  function plazaCameraObstacles(layout) {
+    const bounds = { rhythm: [2.95, 1.55, 4.25], shop: [2.36, 1.68, 4.1], mole: [2.44, 3.3, 5.55] };
+    return layout.SITES.filter(site => Object.hasOwn(bounds, site.id)).map(site => ({
+      x: site.x, z: site.z, bounds: bounds[site.id],
+      forward: [Math.sin(site.faceYaw), Math.cos(site.faceYaw)]
+    })).concat({
+      x: layout.DISCO.x, z: layout.DISCO.z, bounds: [2.45, 2.45, 3.95], forward: [0, 1]
+    });
+  }
+  function nearestCameraObstacle(eye, obstacles) {
+    let selected = null, nearest = .75;
+    for (const obstacle of obstacles) {
+      const [fx, fz] = obstacle.forward, [wide, depth, height] = obstacle.bounds;
+      const dx = eye[0] - obstacle.x, dz = eye[2] - obstacle.z;
+      const gap = Math.max(Math.abs(dx * fz - dz * fx) - wide,
+        Math.abs(dx * fx + dz * fz) - depth, eye[1] - height, -eye[1]);
+      if (gap >= nearest) continue;
+      nearest = gap;
+      selected = obstacle;
     }
-    return nearest;
+    if (!selected) return null;
+    const t = Math.max(0, (nearest - .2) / .55);
+    return { obstacle: selected, opacity: t * t * (3 - 2 * t) };
   }
   function camera(view, w, h) {
     if (view.rideCamera) {
@@ -66,28 +61,9 @@
     }
     const fieldOfView = view.fieldOfView || Math.PI / 3;
     const dist = (view.dist || 7.5) * (w < h ? 1 : 6.5 / 7.5), focus = [view.cx ?? view.x, view.fy || 1.35, view.cz ?? view.z]; /* cx·cz = 카메라만(두더지 위치와 따로) */ // dist·fy = 게임기 화면용(없으면 기본)
-    const orbitX = Math.sin(view.yaw) * dist, orbitZ = Math.cos(view.yaw) * dist;
-    const eyeAtPitch = pitch => {
-      const horizontal = Math.cos(pitch);
-      return [focus[0] + orbitX * horizontal, focus[1] + Math.sin(pitch) * dist, focus[2] + orbitZ * horizontal];
-    };
-    let pitch = view.pitch, eye = eyeAtPitch(pitch);
-    if (view.avoidBuildings) {
-      // Give the near-plane corners clearance as well as the camera center.
-      const padding = .15 * Math.hypot(1, Math.tan(fieldOfView / 2) * Math.hypot(w / h, 1));
-      if (plazaOrbitClearance(focus, eye, padding) < 1) {
-        // Raise the camera on the same orbit so the character keeps its zoom level.
-        let low = pitch, high = Math.max(pitch, Math.PI / 2 - .01);
-        for (let i = 0; i < 12; i++) {
-          const middle = (low + high) / 2;
-          if (plazaOrbitClearance(focus, eyeAtPitch(middle), padding) < 1) low = middle;
-          else high = middle;
-        }
-        pitch = high;
-        eye = eyeAtPitch(pitch);
-      }
-    }
-    return { eye, focus, fieldOfView, pitch, vp: R.multiply(R.perspective(fieldOfView, w / h, 0.15, Math.max(170, view.far || 0)) /* V1709 C: 다른 섬에서 반대편 섬(약 100)까지 보이게 */, R.lookAt(eye, focus)) };
+    const eye = [focus[0] + Math.sin(view.yaw) * Math.cos(view.pitch) * dist, focus[1] + Math.sin(view.pitch) * dist,
+      focus[2] + Math.cos(view.yaw) * Math.cos(view.pitch) * dist];
+    return { eye, focus, fieldOfView, pitch: view.pitch, vp: R.multiply(R.perspective(fieldOfView, w / h, 0.15, Math.max(170, view.far || 0)), R.lookAt(eye, focus)) };
   }
   function plazaLens(fieldOfView, aspect) {
     const blend = Math.max(0, Math.min(1, (fieldOfView - Math.PI / 3) / .55));
@@ -630,6 +606,21 @@ vec3 plazaSky(vec3 ray){
  return mix(plazaFarSea(ray),sky,smoothstep(-.001,.001,ray.y));
 }
 uniform int uObservatoryMaterial;
+uniform vec4 uCameraObstacle;
+uniform vec3 uCameraObstacleBounds;
+uniform vec2 uCameraObstacleForward;
+bool hideNearCameraSurface(){
+ if(uCameraObstacle.w>=1.||uActor||uFloor||uSea||uCloud||uShadowPass||vWorld.y<.015)return false;
+ vec2 p=vWorld.xz-uCameraObstacle.xz, f=uCameraObstacleForward;
+ if(abs(dot(p,vec2(f.y,-f.x)))>uCameraObstacleBounds.x||
+    abs(dot(p,f))>uCameraObstacleBounds.y||vWorld.y>uCameraObstacleBounds.z)return false;
+ if(uCameraObstacle.w<=0.)return true;
+ // Ordered coverage retains normal depth testing as a surface fades near the lens.
+ ivec2 cell=ivec2(mod(floor(gl_FragCoord.xy),4.));
+ const mat4 Bayer=mat4(0.,12.,3.,15., 8.,4.,11.,7., 2.,14.,1.,13., 10.,6.,9.,5.);
+ float threshold=(Bayer[cell.x][cell.y]+.5)/16.;
+ return uCameraObstacle.w<=threshold;
+}
 uniform vec3 uObservatoryOrigins[4], uObservatoryDirections[4];
 float observatoryLight(vec3 normal) {
  float light=0.;
@@ -645,6 +636,7 @@ float observatoryLight(vec3 normal) {
 }
 void main(){
  if(uSkyPass){frag=vec4(plazaSky(normalize(vWorld)),1.);return;}
+ if(hideNearCameraSurface())discard;
  plazaColor();
  if(uShadowPass||uGlow||uEnergy)return;
  float night=plazaNight();
@@ -677,6 +669,7 @@ void main(){
     const rhythmSite = root.MoleGame.Home3DLayout.SITES.find(s => s.id === 'rhythm');
     const rhythmDistance = Math.hypot(rhythmSite.x, rhythmSite.z);
     const rhythmFrontX = -rhythmSite.x / rhythmDistance, rhythmFrontZ = -rhythmSite.z / rhythmDistance;
+    const cameraObstacles = plazaCameraObstacles(root.MoleGame.Home3DLayout);
     let rhythmWaveEmitters = [];
     const rhythmRingColors = [[.34, .76, 1], [1, .44, .78]];
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
@@ -775,7 +768,7 @@ void main(){
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
-      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'ShadowVPN', 'ShadowN', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island']) U[k] = gl.getUniformLocation(program, 'u' + k);
+      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'ShadowVPN', 'ShadowN', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island', 'CameraObstacle', 'CameraObstacleBounds', 'CameraObstacleForward']) U[k] = gl.getUniformLocation(program, 'u' + k);
       A = {}; for (const k of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'UV']) A[k] = gl.getAttribLocation(program, 'a' + k);
       U.ObservatoryMaterial = gl.getUniformLocation(program, 'uObservatoryMaterial');
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
@@ -1107,6 +1100,13 @@ void main(){
         gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
         gl.clearColor(0.45, 0.72, 0.94, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         gl.useProgram(program); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniform3fv(U.Eye, cam.eye); gl.uniform2f(U.Player, view.x, view.z);
+        const occlusion = view.fadeNearObstacles && nearestCameraObstacle(cam.eye, cameraObstacles);
+        if (occlusion) {
+          const { obstacle, opacity } = occlusion;
+          gl.uniform4f(U.CameraObstacle, obstacle.x, 0, obstacle.z, opacity);
+          gl.uniform3f(U.CameraObstacleBounds, ...obstacle.bounds);
+          gl.uniform2f(U.CameraObstacleForward, ...obstacle.forward);
+        } else gl.uniform4f(U.CameraObstacle, 0, 0, 0, 1);
         const now = performance.now() / 1000, epoch = Date.now();
         const { sun, shadowSun } = plazaLightAt(epoch);
         gl.uniform1f(U.Time, now % 10000);

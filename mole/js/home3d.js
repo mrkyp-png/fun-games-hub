@@ -707,7 +707,7 @@
       } else if (st.state === 'EXPLORE' && !lookout && !riding && !arcadeCamera) {
         const night = MG.Home3DRenderer.plazaNightAt(Date.now()) * (1 - Math.min(1, boardCam * 2));
         cv = plazaExploreCamera(cv, night);
-        cv.avoidBuildings = !doorEntry && !inside;
+        cv.fadeNearObstacles = !doorEntry && !inside;
       }
       if (arcadeState) {
         arcadeState.moleOn = inside?.phase === 'in';
