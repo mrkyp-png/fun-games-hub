@@ -89,7 +89,12 @@
       descendingObservatory = true;
       ui.setExit(null);
       try {
-        await root.FGH.wipePlazaView(leaveObservatory);
+        await root.FGH.wipePlazaView(() => {
+          leaveObservatory();
+          if (ready && rd?.active() && !document.hidden && !landscape.matches) {
+            return new Promise(resolve => { onReturnFrame = resolve; });
+          }
+        });
       } finally { descendingObservatory = false; }
     }
     function moveAtWindow() {
@@ -188,7 +193,7 @@
       api.warp = (x, z, yaw) => { if (st.state === 'EXPLORE' && !riding) { view.x = x; view.z = z; if (yaw !== undefined) view.yaw = yaw; } };
     }
 
-    // 두더지팡 게임기: 구멍 = 라운드(깬 구멍 = 라운드 색 빛, 지금 라운드 = 두더지), 화면 = 'OO N라운드' / 'BEST 점수'
+    // 두더지팡 게임기: 일반 라운드는 최고점, 보스는 도전·클리어 상태를 표시한다.
     let arcadeKey = '', arcadeState = null, press = null, seqAt = -9, wasNearArcade = false, popAt = -9, arcCam = 0, inside = null, wasFront = false; // inside = 게임기 안 {phase:'suck'|'in', at, from}(V1621 C 사용자: 동전 구멍으로 빨려 들어가 라운드 구멍 두더지로 나옴)
     const COIN = { x: 0.30 * L.ARCADE_K, y: 0.704 * L.ARCADE_K, z: -(9 - 1.03 * L.ARCADE_K) }, SUCK_T = 0.8; // 동전 구멍 = 하늘색 테두리 앞면 오른쪽(review/build-arcade-mole.py coin, 높이 1.06 → 아래 몸통 줄임 0.692)
     function resumeArcade() {
@@ -239,9 +244,10 @@
       const holes = L.ARCADE_HOLES.map((h) => Object.assign({}, h, { glow: h.n && R0.get(h.n).cleared ? h.n - 1 : -1 }));
       const fin = L.ARCADE_HOLES.find((h) => h.n === 0);
       const target = R0.boss ? fin : L.ARCADE_HOLES.find((h) => h.n === R0.chapter);
-      const chapter = R0.chapter, best = R0.boss ? R0.bossBest : R0.get(chapter).best;
+      const chapter = R0.chapter;
       const mode = R0.light === 'order' ? (ko ? '순서대로 잡아라' : 'Catch in Order') : t('mole.rm.mode.' + R0.light);
-      const l1 = R0.boss ? mode + ' BOSS STAGE' : ko ? mode + ' ' + chapter + '라운드' : mode + ' Round ' + chapter, l2 = 'BEST ' + Number(best).toLocaleString('en-US');
+      const l1 = R0.boss ? mode + ' BOSS STAGE' : ko ? mode + ' ' + chapter + '라운드' : mode + ' Round ' + chapter;
+      const l2 = R0.boss ? (R0.bossCleared ? 'CLEAR' : 'CHALLENGE') : 'BEST ' + Number(R0.get(chapter).best).toLocaleString('en-US');
       const key = holes.map((h) => h.glow).join(',') + '|' + R0.chapter + '|' + l1 + '|' + l2 + '|' + L.ARCADE_BUTTONS.map((b) => +R0.unlocked(b.light)).join('');
       if (!force && key === arcadeKey) return;
       const buttons = L.ARCADE_BUTTONS.map((b) => Object.assign({}, b, { unlocked: R0.unlocked(b.light), active: b.light === R0.light, pressed: 0 })); // V1722 C: 네 번째(order) = '순서대로 잡아라', 항상 열림

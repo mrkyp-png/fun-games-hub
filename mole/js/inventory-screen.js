@@ -23,9 +23,9 @@
               ['주변 두더지 지진 연타 15% (2·3타 두더지 소탕 포함)', '15% quake — chain-hits nearby moles (clears 2·3-hit moles too)'],
               ['-', '-']] },
     { id: 'alipunch', name: '돌주먹', nameEn: 'Stone Fist', thumb: 'assets/weapons/kingpunch-ingame-idle-v2118.webp', rarity: 'legend', skillSlots: 2,
-      desc: ['전설적인 복서의 강력한 글러브!\n고유 효과 발동 시 5초 동안 무적이 되어\n동물도 안전하게 타격할 수 있습니다.', 'A legendary boxer’s powerful gloves!\nThe special effect grants 5 seconds of\ninvincibility, allowing safe animal hits.'],
+      desc: ['고유 효과가 발동하면 5초 동안 무적이 되어\n일반 두더지와 동물도 안전하게 칠 수 있습니다.\n폭탄을 든 두더지나 동물은 피하세요.', 'The special effect grants 5 seconds of invincibility.\nNormal moles and animals are safe to hit during that time.\nAvoid anything carrying a bomb.'],
       stats: [['Hole 16 → 14', 'Holes 16 → 14'],
-              ['무적 5초 확률 20% (모든 동물 타격 가능), 2·3타 두더지 소탕 포함', '20% chance — 5s invincibility (any animal is safe to hit), clears 2·3-hit moles'],
+              ['타격 대상 처치 시 5초 무적 확률 20%. 2·3타 두더지도 한 번에 처치', '20% chance of 5s invincibility after defeating a target. Clears 2- and 3-hit moles in one strike.'],
               ['홀드 타임 +0.1초(무적 중 +0.3초 추가)', 'HOLD TIME +0.1s (+0.3s more while invincible)']] }
   ];
 

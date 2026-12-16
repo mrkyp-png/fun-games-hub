@@ -625,7 +625,8 @@
   function arcadeRounds() {
     if (!arcadeOrderRound) {
       const light = currentLight();
-      return {light,chapter:currentChapter(),get:n=>MG.Progress.get(n,light),unlocked:mode=>MG.Progress.isLightUnlocked(mode),boss:bossSelected(light),bossBest:bossBest(light)};
+      const boss = bossSelected(light);
+      return {light,chapter:currentChapter(),get:n=>MG.Progress.get(n,light),unlocked:mode=>MG.Progress.isLightUnlocked(mode),boss,bossCleared:boss && !MG.OrderGame.nextBoss(light)};
     }
     const OG = MG.OrderGame, saved = OG.load();
     arcadeOrderRound = Math.min(arcadeOrderRound,saved.unlocked);
@@ -2039,7 +2040,7 @@
     };
     if (MG.GameGuide.shouldShow()) {
       MG.HitFx.roundEntryCue?.('notice');
-      MG.GameGuide.showRules({light:currentLight(),mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),required:true,onDone:beginMission});
+      MG.GameGuide.showRules({light:currentLight(),mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),weapon:state.weapon,required:true,onDone:beginMission});
     } else beginMission();
     if (home3d) home3d.revealGame();
   }
@@ -2507,6 +2508,7 @@
     if (!state || !run || !run.combo) return; // V1379 G: home/ended session has no combo state.
     MG.HUD.update({
       round: currentChapter(),
+      light: currentDiff,
       lives: run.lives,
       timeRemaining: state.feverEventActive && state.feverEventUntil > 0 ? Math.max(0,(state.feverEventUntil-performance.now())/1000) : state.timeRemaining,
       timeTotal: state.feverEventActive ? 20 : roundSeconds(),
@@ -2851,7 +2853,7 @@
     }, BURST_SHOT_GAP);
   }
 
-  // 알리 펀치 [공격력]: 무적 중이면 동물/폭탄도 안전하게 처리(§7 "어떤 대상이든 공격 가능").
+  // 돌주먹 무적은 방해물 타격 페널티를 막는다. 폭탄을 든 대상은 별도 판정을 거친다.
   function alipunchInvincible() {
     return state.weapon === 'alipunch' && performance.now() < state.alipunchInvincibleUntil;
   }
@@ -3421,16 +3423,18 @@
       setHammerLayerVisible(true);
       setNavLock(true);
       startRound({ fresh: true, direct: true });
-    }), { perfectBonus, targetCounts: reason === 'done' ? targetCounts : null });
+    }), { perfectBonus, targetCounts: reason === 'done' ? targetCounts : null, bossChallenge: !!boss });
   }
 
   function hideMoleResult() { MG.PangCannon.clearMoleResult(document.getElementById('gameover-overlay')); }
-  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null } = {}) {
+  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null, bossResult = null, bossChallenge = false } = {}) {
     document.body.querySelectorAll('.hit-fx-smoke--fart').forEach((effect) => effect.remove());
     if (!win) playScreenBgm('defeat');
     const overlay = document.getElementById('gameover-overlay');
     const t = (ko, en) => I18N.lang === 'ko' ? ko : en;
-    const title = I18N.t(win ? 'mole.result.success' : 'mole.result.fail');
+    const title = bossResult
+      ? (win ? t('보스 클리어', 'Boss cleared') : t('보스 도전 실패', 'Boss attempt failed'))
+      : I18N.t(win ? 'mole.result.success' : 'mole.result.fail');
     const back = () => {
       const enter = () => {
         if (position.light === 'order') arcadeOrderRound = position.round;
@@ -3445,17 +3449,20 @@
       window.FGH.revealWithWipe(overlay, enter, hideMoleResult);
     };
     const buttons = [];
-    if (action) buttons.push([win ? t('다음 라운드', 'Next round') : t('다시하기', 'Retry'), action]);
+    if (action) {
+      const label = bossChallenge ? t('보스 도전', 'Challenge boss') : win ? t('다음 라운드', 'Next round') : t('다시하기', 'Retry');
+      buttons.push([label, action]);
+    }
     buttons.push([t('광장 복귀', 'Back to plaza'), back]);
     document.getElementById('round-intro-overlay').hidden = true;
     hideFeverResult();
     setHammerLayerVisible(false);
     const goal = MG.Progress.CLEAR_PERCENT + '%';
-    const failureMessage = !win && targetCounts
-      ? t('타격 대상 성공률이 ' + goal + '에 미달했어요.', 'Catch rate below the ' + goal + ' goal.')
-      : I18N.t('mole.fail.plaque');
+    let failureMessage = I18N.t('mole.fail.plaque');
+    if (!win && bossResult) failureMessage = t(bossResult.stage + '에서 미션 목표를 달성하지 못했어요.', 'Mission goal missed in ' + bossResult.stage + '.');
+    else if (!win && targetCounts) failureMessage = t('타격 대상 성공률이 ' + goal + '에 미달했어요.', 'Catch rate below the ' + goal + ' goal.');
     MG.PangCannon.paintMoleResult(overlay, { title, score, coins, win, buttons, t, perfectBonus, targetCounts,
-      failureMessage, failureStamp: I18N.t('mole.fail.stamp') },
+      bossResult, failureMessage, failureStamp: I18N.t('mole.fail.stamp') },
       (action) => { if (!overlay.hidden) action(); });
   }
   // ---------- 순서대로 잡아라 (V1722 C) ----------
@@ -3463,9 +3470,10 @@
   // 무기·스킬·피버·콤보 없음, 하트는 이 게임 전용 3개(공유 하트 안 씀).
   function orderLang() { return I18N.lang === 'ko' ? 'ko' : 'en'; }
   function bossColorCss(round) { return 'rgb(' + MG.OrderGame.CONFIG.bossColor[round].join(' ') + ')'; }
+  function bossStageNumber(round, light) { return bossStages(light).indexOf(round) + 1 || round; }
   function bossStageLabel(round) {
     if (round === MG.OrderGame.MAX_ROUND) return orderLang() === 'ko' ? '최종 보스' : 'FINAL BOSS';
-    const stage = Math.max(1, bossStages(bossLight || 'easy').indexOf(round) + 1);
+    const stage = bossStageNumber(round, bossLight || 'easy');
     return orderLang() === 'ko' ? '보스 ' + stage + '단계' : 'BOSS STAGE ' + stage;
   }
   function beginOrderGame(round) {
@@ -3474,7 +3482,7 @@
     if ((mm && !mm.hidden) || (screenNav && screenNav.current())) return;
     enterMoleGame(() => startOrderRound(round));
   }
-  function startOrderRound(round, { continuing = false } = {}) {
+  function startOrderRound(round, { continuing = false, retrying = false } = {}) {
     pauseMoleEntryBgm();
     unmountFeverField();
     MG.ClayRoundOne.setActive(true);
@@ -3546,12 +3554,19 @@
       lastTime = performance.now();
       rafId = requestAnimationFrame(orderLoop);
     };
-    showBossBanner(round);
     if (continuing) {
+      showBossBanner(round);
       playScreenBgm('game');
       beginPlay();
     } else {
-      playRoundIntro(beginPlay, {});
+      const intro = () => {
+        if (myGen !== sessionGen || state?.order !== order) return;
+        showBossBanner(round);
+        playRoundIntro(beginPlay, {});
+      };
+      if (!retrying && MG.GameGuide.shouldShow(MG.GameGuide.BOSS_KEY)) {
+        MG.GameGuide.showBossRules({ round, stage: bossStageLabel(round), required: true, onDone: intro });
+      } else intro();
     }
   }
   // 첫째 줄의 점수 칸은 미션 진행도에 쓰고, 둘째 줄은 제시어에 쓴다.
@@ -3576,7 +3591,9 @@
   function orderHud() {
     if (!state || !state.order) return;
     const o = state.order, m = o.mission();
-    MG.HUD.update({ round: o.round, lives: o.lives(), timeRemaining: state.timeRemaining, timeTotal: MG.OrderGame.CONFIG.roundSeconds, combo: 0, score: o.stats.score, modeLabel: o.round === MG.OrderGame.MAX_ROUND ? (orderLang() === 'ko' ? '최종 보스' : 'Final Boss') : (orderLang() === 'ko' ? '보스전' : 'Boss') });
+    const light = bossLight || 'easy';
+    const finalBoss = o.round === MG.OrderGame.MAX_ROUND;
+    MG.HUD.update({ round: bossStageNumber(o.round, light), light, finalBoss, lives: o.lives(), timeRemaining: state.timeRemaining, timeTotal: MG.OrderGame.CONFIG.roundSeconds, combo: 0, score: o.stats.score, modeLabel: finalBoss ? (orderLang() === 'ko' ? '최종 보스' : 'Final Boss') : (orderLang() === 'ko' ? '보스전' : 'Boss') });
     applyButtonRowColors(GRID_SIZE); // 버튼 재생성 후에도 일반 게임의 줄 색 유지.
     const sv = document.getElementById('order-score-val'), txt = o.stats.missions + ' / ' + o.missionGoal;
     if (sv && sv.textContent !== txt) sv.textContent = txt;
@@ -3663,8 +3680,8 @@
     el.style.setProperty('--boss-color', bossColorCss(round));
     el.textContent = bossStageLabel(round) + '!';
     goal.textContent = orderLang() === 'ko'
-      ? '제시어 ' + clues[round] + '개 · ' + missionGoal[round] + '세트 완료'
-      : clues[round] + ' clues · Complete ' + missionGoal[round] + ' sets';
+      ? '제시어 ' + clues[round] + '개 · 미션 ' + missionGoal[round] + '회'
+      : clues[round] + ' clues · ' + missionGoal[round] + ' missions';
     el.appendChild(goal);
     gs.appendChild(el);
     setTimeout(() => el.remove(), 2400);
@@ -3684,12 +3701,13 @@
     // V2162 C 사용자: 보스 = 지면 같은 단계 다시, 이기면 그 모드 다음 보스 → 다 이기면 다음 모드 1라운드(프로는 최종 보스 7단계까지). 처음 이길 때만 단계×100 코인
     const round = state.order.round, light = bossLight || 'easy';
     const { score, missions } = state.order.stats;
+    const bossResult = { stage: bossStageLabel(round), completed: missions, goal: state.order.missionGoal };
     const record = MG.OrderGame.record(round, score, missions);
     const coins = record.firstClear ? round * 100 : 0;
     if (coins) MG.Economy.addCoins(coins);
     bossRun.score += score; bossRun.coins += coins;
     if (!record.passed) {
-      showOrderResult(false, light);
+      showOrderResult(false, light, bossResult);
       return;
     }
     const stages = bossStages(light);
@@ -3703,11 +3721,11 @@
         setHammerLayerVisible(true);
         startOrderRound(next, { continuing: true });
       } else {
-        showOrderResult(true, light);
+        showOrderResult(true, light, bossResult);
       }
     }, 720);
   }
-  function showOrderResult(passed, light) {
+  function showOrderResult(passed, light, bossResult) {
     setNavLock(false);
     const total = bossRun.score, totalCoins = bossRun.coins;
     if (total > bossBest(light)) localStorage.setItem('mole.bossBest.' + light, String(total));
@@ -3721,7 +3739,7 @@
     }
     let action = null;
     // 지면 보스 1단계부터 다시
-    if (!passed) action = () => { if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; } setHammerLayerVisible(true); setNavLock(true); startOrderRound(bossStages(light)[0]); };
+    if (!passed) action = () => { if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; } setHammerLayerVisible(true); setNavLock(true); startOrderRound(bossStages(light)[0], { retrying: true }); };
     else if (next) action = () => {
       if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
       localStorage.setItem('mole.difficulty', next.light);
@@ -3732,7 +3750,7 @@
       setNavLock(true);
       startRound({ fresh: true, direct: true });
     };
-    showMoleResult(passed, total, totalCoins, { round: lastRound, light, boss: true }, action);
+    showMoleResult(passed, total, totalCoins, { round: lastRound, light, boss: true }, action, { bossResult });
   }
 
   // 동시에 여러 버튼(멀티터치)을 누르면 화면이 핀치줌처럼 커지는 문제(사용자 리포트) — CSS
@@ -4106,7 +4124,10 @@
     const rulesButton = document.getElementById('open-game-rules');
     const rulesButtonText = () => { if(rulesButton)rulesButton.textContent=I18N.lang==='ko'?'움직이는 두더지 규칙 다시 보기':'Watch the animated mole rules'; };
     rulesButtonText(); I18N.onChange(rulesButtonText);
-    if(rulesButton)rulesButton.addEventListener('click',()=>MG.GameGuide.showRules({light:currentLight(),mode:MG.GameGuide.modeFor(currentLight(),currentChapter())}));
+    if(rulesButton)rulesButton.addEventListener('click',()=>{
+      if (state?.order) MG.GameGuide.showBossRules({ round: state.order.round, stage: bossStageLabel(state.order.round) });
+      else MG.GameGuide.showRules({light:currentLight(),mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),weapon:state?.weapon || (isAmateurBoard() ? 'hammer' : equippedRoundWeapon())});
+    });
     screenNav = MG.ScreenNav.create({
       screens: ['face-maker', 'shop-screen', 'mailbox-screen', 'daily-screen', 'workshop-screen', 'score-screen', 'settings-screen', 'inventory-screen', 'help-screen', 'privacy-screen', 'quest-screen', 'friends-screen', 'light-popup', 'contact-screen']
     });

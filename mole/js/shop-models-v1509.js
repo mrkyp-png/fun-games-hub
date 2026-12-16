@@ -45,7 +45,23 @@ function releaseShopSurface(surface,view){
  }
 }
 function reserveInit(){let unlock;const previous=initQueue;initQueue=new Promise(resolve=>{unlock=resolve;});return previous.then(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(unlock))));}
-function load(id){if(!assets.has(id)){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),wornCostumes.has(id)?15000:9000);const url=costumes.has(id)||wornCostumes.has(id)?'assets/costume-preview/'+id+'.glb':'assets/shop-models-v1509/'+paths[id];assets.set(id,fetch(url,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Model '+r.status);return r.arrayBuffer();}).then(parseGLB).catch(e=>{assets.delete(id);throw e;}).finally(()=>clearTimeout(timer)));}return assets.get(id);}
+function load(id){
+ if(!assets.has(id)){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),wornCostumes.has(id)?15000:9000);
+  const url=costumes.has(id)||wornCostumes.has(id)?'assets/costume-preview/'+id+'.glb':'assets/shop-models-v1509/'+paths[id];
+  assets.set(id,fetch(url,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Model '+r.status);return r.arrayBuffer();}).then(buffer=>{
+   const model=parseGLB(buffer);
+   if(id==='double-hit'||id==='double-hit-worn'){
+    for(const material of model.json.materials){
+     if(material.name==='Dojo | unbleached canvas')material.pbrMetallicRoughness.baseColorFactor=[.019,.049,.208,1];
+     else if(material.name==='Dojo | folded canvas edge')material.pbrMetallicRoughness.baseColorFactor=[.013,.034,.147,1];
+    }
+   }
+   return model;
+  }).catch(e=>{assets.delete(id);throw e;}).finally(()=>clearTimeout(timer)));
+ }
+ return assets.get(id);
+}
 function translation(x,y,z){const m=identity();m[12]=x;m[13]=y;m[14]=z;return m;}
 function rotate(axis,angle){const [x,y,z]=unit(axis),c=Math.cos(angle),s=Math.sin(angle),t=1-c;return new Float32Array([t*x*x+c,t*x*y+s*z,t*x*z-s*y,0,t*x*y-s*z,t*y*y+c,t*y*z+s*x,0,t*x*z+s*y,t*y*z-s*x,t*z*z+c,0,0,0,0,1]);}
 function scaleMatrix(x,y,z){const m=identity();m[0]=x;m[5]=y;m[10]=z;return m;}

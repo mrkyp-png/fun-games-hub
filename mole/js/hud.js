@@ -2,6 +2,7 @@
   'use strict';
 
   var rails = null, fitFrame = 0;
+  var roundPrefixes = { easy: 'A', mid: 'N', legend: 'P' };
   function scheduleFit() {
     if (!rails || fitFrame) return;
     fitFrame = root.requestAnimationFrame(function () {
@@ -183,7 +184,10 @@
     var comboValue = Math.max(0, Math.trunc(Number(state.combo) || 0));
     setText(combo, String(comboValue));
     syncComboColors(comboValue);
-    setText(document.getElementById('hud-round-val'), String(Math.max(1, Math.trunc(Number(state.round) || 1))).padStart(2, '0'));
+    var round = String(Math.max(1, Math.trunc(Number(state.round) || 1))).padStart(2, '0');
+    var prefix = roundPrefixes[state.light];
+    var roundLabel = prefix ? prefix + ' ' + round : round;
+    setText(document.getElementById('hud-round-val'), state.finalBoss ? 'FINAL' : roundLabel);
   }
 
   var api = { update: update, setPopupMode: setPopupMode, resetComboColors: resetComboColors };

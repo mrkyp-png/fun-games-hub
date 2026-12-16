@@ -24,7 +24,10 @@
 
   function teams() { return TEAMS.slice(); }
   function teamById(id) { return TEAMS.filter(function (t) { return t.id === id; })[0] || null; }
-  function previewArt(team, view) { return 'assets/costume-preview/' + team.preview + '-' + view + '.png'; }
+  function previewArt(team, view) {
+    var preview = team.preview === 'double-hit' ? 'double-hit-blue' : team.preview;
+    return 'assets/costume-preview/' + preview + '-' + view + '.png';
+  }
 
   // Shop acquisition and workshop materials share ItemInventory; demo saves migrate once.
   function ownedIds() {

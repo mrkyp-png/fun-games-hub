@@ -67,12 +67,10 @@
   label.append('+1');
   return label;
  }
- function paintResult(dialog,{title,score,coins,win,source,buttons,t,extraStat},dispatch){
+ function paintResult(dialog,{title,score,coins,win,source,buttons,t,extraStat,rows=[[t('최종 점수','Score'),score],[t('획득 코인','Coins'),'+'+coins]]},dispatch){
   const stats=document.createElement('div');
   stats.className=win?'ppc-result ppc-clear-stats':'ppc-result ppc-defeat-stats';
-  const rows=[[t('최종 점수','Score'),score],[t('획득 코인','Coins'),'+'+coins]];
-  if(extraStat)rows.unshift(extraStat);
-  for(const [label,value] of rows){
+  for(const [label,value] of extraStat ? [extraStat,...rows] : rows){
    const row=document.createElement('p'),name=document.createElement('span'),amount=document.createElement('b');
    name.textContent=label;
    amount.textContent=value;
@@ -117,20 +115,24 @@
     overlay.querySelector('.ppc-celebration, .mole-result-rain')?.remove();
     overlay.querySelector('.ppc-dialog').replaceChildren();
   }
-  function paintMoleResult(overlay, { title, score, coins, win, buttons, t, failureMessage, failureStamp, perfectBonus = 0, targetCounts }, dispatch) {
+  function paintMoleResult(overlay, { title, score, coins, win, buttons, t, failureMessage, failureStamp, perfectBonus = 0, targetCounts, bossResult }, dispatch) {
     clearMoleResult(overlay);
     const dialog = overlay.querySelector('.ppc-dialog');
     const art = win ? SUCCESS_ART[Math.floor(Math.random() * SUCCESS_ART.length)] : 'three-hearts';
     const source = moleResultArtPath(art);
     overlay.setAttribute('aria-label', title);
     let extraStat;
-    if (targetCounts) {
+    let rows;
+    if (bossResult) {
+      rows = [[t('미션', 'Missions'), bossResult.completed + '/' + bossResult.goal]];
+      if (coins > 0) rows.push([t('첫 클리어 보상', 'First-clear reward'), t('+' + coins.toLocaleString() + ' 코인', '+' + coins.toLocaleString() + ' coins')]);
+    } else if (targetCounts) {
       const { caught, spawned } = targetCounts;
       // 소수 첫째 자리까지 버림해 기준 미달이 90%로 표시되지 않게 한다.
       const rate = spawned ? (Math.floor(caught * 1000 / spawned) / 10).toLocaleString() + '%' : '—';
       extraStat = [t('타격 대상 성공률', 'Catch rate'), rate + ' (' + caught.toLocaleString() + '/' + spawned.toLocaleString() + ')'];
     }
-    paintResult(dialog, { title, score: score.toLocaleString(), coins: coins.toLocaleString(), win, source, buttons, t, extraStat }, dispatch);
+    paintResult(dialog, { title, score: score.toLocaleString(), coins: coins.toLocaleString(), win, source, buttons, t, extraStat, rows }, dispatch);
     const hero = document.createElement('div');
     hero.className = 'mole-result-hero';
     const image = dialog.querySelector('.ppc-clear-hero');

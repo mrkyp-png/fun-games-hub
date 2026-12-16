@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v2190-G';
+const CACHE = 'mole-game-v2191-G';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -454,6 +454,8 @@ const SHELL = [
   './assets/costume-preview/double-hit.glb',
   './assets/costume-preview/double-hit-outfit.png',
   './assets/costume-preview/double-hit-worn.png',
+  './assets/costume-preview/double-hit-blue-outfit.png',
+  './assets/costume-preview/double-hit-blue-worn.png',
   './assets/inventory/ui-v1379/approved-mallet-redend-v1405.webp',
   './assets/inventory/skill-v1403/tab-cream.webp',
   './assets/inventory/skill-v1403/tab-orange.webp',
