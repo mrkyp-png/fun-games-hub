@@ -245,7 +245,7 @@ function outlineFaceJoints(runtime,model){
   return face;
  });
 }
-function createOutlinePass(gl,shader){
+function createOutlinePass(gl,shader,opaque=false){
  // Write the silhouette alongside the normal color without drawing the moles twice.
  // The mask's second channel identifies the source hole.
  const vertex=shader(gl.VERTEX_SHADER,`#version 300 es
@@ -261,7 +261,7 @@ function createOutlinePass(gl,shader){
  uniform vec2 uHoles[32];
  uniform vec2 uSize,uRimSize;
  uniform float uRadius;
- uniform bool uUseRim;
+ uniform bool uUseRim,uOpaque;
  out vec4 color;
  float edgeSample(vec2 samplePx,vec2 targetPx){
   ivec2 coord=ivec2(floor(samplePx));
@@ -286,13 +286,16 @@ function createOutlinePass(gl,shader){
   vec2 pixel=gl_FragCoord.xy;
   vec4 scene=texelFetch(uScene,ivec2(pixel),0);
   float edge=0.;
-  if(scene.a<.995&&all(greaterThanEqual(pixel,uBounds.xy))&&all(lessThanEqual(pixel,uBounds.zw))){
+  float coverage=uOpaque?texelFetch(uMask,ivec2(pixel),0).g:scene.a;
+  if(coverage<.995&&all(greaterThanEqual(pixel,uBounds.xy))&&all(lessThanEqual(pixel,uBounds.zw))){
    vec2 x=vec2(uRadius,0.),y=vec2(0.,uRadius),d=vec2(uRadius*.70710678),e=vec2(d.x,-d.y);
    edge=max(max(edgeSample(pixel+x,pixel),edgeSample(pixel-x,pixel)),max(edgeSample(pixel+y,pixel),edgeSample(pixel-y,pixel)));
    edge=max(edge,max(max(edgeSample(pixel+d,pixel),edgeSample(pixel-d,pixel)),max(edgeSample(pixel+e,pixel),edgeSample(pixel-e,pixel))));
   }
-  float alpha=edge*(1.-scene.a)*.94;
-  color=scene+vec4(vec3(.085,.053,.037)*alpha,alpha);
+  float alpha=edge*(1.-coverage)*.94;
+  vec3 ink=vec3(.085,.053,.037);
+  color=uOpaque?vec4(mix(scene.rgb,ink,alpha),scene.a+alpha*(1.-scene.a)):
+   scene+vec4(ink*alpha,alpha);
  }`);
  const program=gl.createProgram();
  gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
@@ -300,7 +303,7 @@ function createOutlinePass(gl,shader){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
   const message=gl.getProgramInfoLog(program);gl.deleteProgram(program);throw Error(message);
  }
- const u=Object.fromEntries(['Scene','Mask','Rim','Bounds','Holes','Size','RimSize','Radius','UseRim'].map(name=>[name,gl.getUniformLocation(program,'u'+name+(name==='Holes'?'[0]':''))]));
+ const u=Object.fromEntries(['Scene','Mask','Rim','Bounds','Holes','Size','RimSize','Radius','UseRim','Opaque'].map(name=>[name,gl.getUniformLocation(program,'u'+name+(name==='Holes'?'[0]':''))]));
  const framebuffer=gl.createFramebuffer(),scene=gl.createTexture(),mask=gl.createTexture(),depth=gl.createRenderbuffer();
  let width=0,height=0,failed=false;
  function dispose(){gl.deleteFramebuffer(framebuffer);gl.deleteTexture(scene);gl.deleteTexture(mask);gl.deleteRenderbuffer(depth);gl.deleteProgram(program);}
@@ -332,11 +335,11 @@ function createOutlinePass(gl,shader){
   gl.useProgram(program);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,scene);gl.uniform1i(u.Scene,0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mask);gl.uniform1i(u.Mask,1);
-  gl.uniform1i(u.UseRim,!!holes);gl.uniform1i(u.Rim,holes?2:0);
+  gl.uniform1i(u.UseRim,!!holes);gl.uniform1i(u.Opaque,opaque);gl.uniform1i(u.Rim,holes?2:0);
   if(holes)gl.uniform2fv(u.Holes,holes);
   gl.uniform4fv(u.Bounds,bounds);
   gl.uniform2f(u.Size,width,height);gl.uniform2f(u.RimSize,rimWidth,rimHeight);gl.uniform1f(u.Radius,radius);
-  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindVertexArray(null);gl.drawArrays(gl.TRIANGLES,0,3);
   gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,null);
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);
  }

@@ -234,8 +234,8 @@ void main(){mat4 s=mat4(1.);if(uSkin)s=aWeights.x*uBones[int(aJoints.x)]+aWeight
 vec3 P=aPosition;if(uShrink){vec3 d=P-vec3(0.,2.25,-.10);float r=length(d);vec3 q=d/vec3(.86,.53,.76);float rs=r/max(length(q),1e-4),keep=mix(.3,1.,uLift);if(aPosition.y<2.55)keep=min(keep,.27);/* V1864 C 사용자: 가운데서 길이가 뚝 줄던 것 — 모자 뜨면 모히칸 전체가 같이 솟음 */P=vec3(0.,2.25,-.10)+d/max(r,1e-4)*(rs+max(0.,r-rs)*keep);}/* V1863 C 사용자: 광장과 같게 — 모자 쓰면 모히칸 짧게 숨김, 모자 뜨면 이마·정수리만 원래 길이 */if(uCloth.w>0.){bool hem=uCloth.w>2.5;float top=hem?uHem.x:1.75,bot=hem?uHem.y:.35,w=pow(clamp((top-P.y)/(top-bot),0.,1.),1.3);if(!hem)w*=smoothstep(.35,-.05,P.z);vec2 rad=normalize(P.xz-(hem?uHem.zw:vec2(0.,-.05))+vec2(1e-4));float wave=sin(uClothT*3.+P.y*4.+P.x*2.);vec3 L=vec3(uCloth.x,0.,hem?0.:-.04-abs(uCloth.x)*.5)*(1.+.3*wave);if(hem){float inw=dot(L.xz,rad);if(inw<0.)L.xz-=rad*inw;}/* V1864 C 사용자: 좌우로 흔들 때 반대쪽 밑단이 몸에 파묻힘 → 몸 안쪽으로 미는 부분 뺌 */P+=(L+vec3(0.,uCloth.y,0.)+vec3(rad.x,0.,rad.y)*uCloth.z)*w;}/* V1860 C 사용자: 조끼 밑단도(짧은 조끼 = 아래 0.4만) *//* V1860 C 사용자: 타임키퍼 망토 출렁임 — 몸 움직임보다 늦게 따라옴 */vec4 p=uModel*s*vec4(P,1.);vWorld=p.xyz;vNormal=normalize(uNormal*mat3(s)*aNormal);vColor=aColor;vUV=aUV;vRestY=aPosition.y;gl_Position=uVP*p;}`;
     const fragment=`#version 300 es
 precision highp float;in vec3 vNormal,vWorld;in vec4 vColor;in vec2 vUV;in float vRestY;uniform vec4 uColor;uniform float uHatShade,uLift;uniform bool uShrink;uniform bool uShadow,uBeamReady;
-uniform sampler2D uBeamTexture;uniform vec4 uBeamRects[4],uBeamAxes[4],uBeamCells[4],uCanvasFit;uniform vec3 uEmitters[4],uBeamColors[4];uniform int uBeamCount;out vec4 frag;
-void main(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용자: 뒤통수는 짧게 보이되(대머리 X) 모자 챙 아래로 내려가는 맨 아래 부분(높이 2.42 아래)만 뺌 — 모자 쓴 높이에서 밖으로 나오는 점 5개 이하 *//* V1873 C 사용자: 모자가 높이 떴다 내려올 때 뒤통수로 삐져나옴 → 머리 아래쪽(뒤통수) 모히칸은 모자가 거의 다 떴을 때만 *//* V1867 C 사용자: 그래도 뒤에 조금 나옴 → 모자가 충분히 뜨기 전엔 모히칸을 아예 안 그림 *//* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 */if(uShadow){float r=length(vUV*2.-1.);frag=vec4(0.,0.,.03,(1.-smoothstep(.1,1.,r))*.34);return;}
+uniform sampler2D uBeamTexture;uniform vec4 uBeamRects[4],uBeamAxes[4],uBeamCells[4],uCanvasFit;uniform vec3 uEmitters[4],uBeamColors[4];uniform int uBeamCount;uniform bool uInk;layout(location=0) out vec4 frag;layout(location=1) out vec4 inkMask;
+void paintMole(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용자: 뒤통수는 짧게 보이되(대머리 X) 모자 챙 아래로 내려가는 맨 아래 부분(높이 2.42 아래)만 뺌 — 모자 쓴 높이에서 밖으로 나오는 점 5개 이하 *//* V1873 C 사용자: 모자가 높이 떴다 내려올 때 뒤통수로 삐져나옴 → 머리 아래쪽(뒤통수) 모히칸은 모자가 거의 다 떴을 때만 *//* V1867 C 사용자: 그래도 뒤에 조금 나옴 → 모자가 충분히 뜨기 전엔 모히칸을 아예 안 그림 *//* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 */if(uShadow){float r=length(vUV*2.-1.);frag=vec4(0.,0.,.03,(1.-smoothstep(.1,1.,r))*.34);return;}
 vec3 n=normalize(vNormal);float key=max(0.,dot(n,normalize(vec3(-.4,.85,.65))));float rim=max(0.,dot(n,normalize(vec3(.75,.35,-.65))));
 vec3 color=uColor.rgb*vColor.rgb*(.07+key*.11)+vec3(.035,.055,.10)*rim;float glow=pow(1.-max(0.,dot(n,normalize(vec3(0.,3.,8.)-vWorld))),2.4);color+=vec3(.25,.8,1.)*glow*.95;/* V2095 C 사용자: 리듬팡 첫 화면 두더지 어둡게 + 테두리 빛(네온 하늘색), 조명 받는 곳은 그대로 밝아짐 */color*=1.-.45*uHatShade*smoothstep(2.30-.28*uHatShade,2.30,vRestY);/* V1864 C 사용자: 모자가 뜰수록 그림자 작아지고 옅어짐 *//* V1860 C 사용자: 밀짚모자 챙 아래 얼굴 그림자(비치와 같은 값) */
 if(uBeamReady){
@@ -252,13 +252,16 @@ if(uBeamReady){
     color+=uColor.rgb*vColor.rgb*light.rgb*hit*(.24+diffuse*1.25)+light.rgb*hit*(.22+.10*pow(max(0.,dot(n,halfVector)),20.));
   }
 }
-frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
+frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}
+void main(){paintMole();inkMask=vec4(float(uInk&&!uShadow),0.,0.,frag.a);}`;
     function shader(type,source){const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
     const program=gl.createProgram(),vs=shader(gl.VERTEX_SHADER,vertex),fs=shader(gl.FRAGMENT_SHADER,fragment);
     gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    const outline=root.MoleGame.MoleOutline, bounds=new Float32Array(4);
+    let ink;try{ink=outline?.createPass(gl,shader);}catch(e){console.warn('Rhythm entrance outline unavailable',e);}
     const U={},A={},buffers=[],vaos=[];
-    for(const name of ['Model','VP','Bones','Normal','Skin','Color','HatShade','Cloth','ClothT','Hem','Shrink','Lift','Shadow','BeamReady','BeamTexture','BeamRects','BeamAxes','BeamCells','Emitters','BeamColors','BeamCount','CanvasFit'])U[name]=gl.getUniformLocation(program,'u'+(['Bones','BeamRects','BeamAxes','BeamCells','Emitters','BeamColors'].includes(name)?name+'[0]':name));
+    for(const name of ['Ink','Model','VP','Bones','Normal','Skin','Color','HatShade','Cloth','ClothT','Hem','Shrink','Lift','Shadow','BeamReady','BeamTexture','BeamRects','BeamAxes','BeamCells','Emitters','BeamColors','BeamCount','CanvasFit'])U[name]=gl.getUniformLocation(program,'u'+(['Bones','BeamRects','BeamAxes','BeamCells','Emitters','BeamColors'].includes(name)?name+'[0]':name));
     for(const name of ['Position','Normal','Color','Joints','Weights','UV'])A[name]=gl.getAttribLocation(program,'a'+name);
     function attribute(name,data,width){
       if(A[name]<0)return;
@@ -280,7 +283,7 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
         if(indices&&dropJoint>=0){const P=R.accessor(source,primitive.attributes.POSITION),J=R.accessor(source,primitive.attributes.JOINTS_0),Wt=R.accessor(source,primitive.attributes.WEIGHTS_0),gone=v=>{let b=0;for(let q=1;q<4;q++)if(Wt[v*4+q]>Wt[v*4+b])b=q;return J[v*4+b]===dropJoint&&P[v*3+1]>1.95;},keep=[];for(let t=0;t<indices.length;t+=3)if(!gone(indices[t])&&!gone(indices[t+1])&&!gone(indices[t+2]))keep.push(indices[t],indices[t+1],indices[t+2]);indices=keep;}
         if(indices){const buffer=gl.createBuffer();buffers.push(buffer);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(indices),gl.STATIC_DRAW);}
         const material=source.json.materials?.[primitive.material];
-        list.push({vao,node:index,indexed:!!indices,count:indices?indices.length:source.json.accessors[primitive.attributes.POSITION].count,
+        list.push({vao,node:index,skipInk:outline?.skipMesh(material?.name||'',source.json.nodes[index]?.name||''),indexed:!!indices,count:indices?indices.length:source.json.accessors[primitive.attributes.POSITION].count,
           color:style&&material?AP.materialColor(material,style):material?.pbrMetallicRoughness?.baseColorFactor||[1,1,1,1]});
     }
     const hasHat=model.json.nodes.some(n=>n.name==='Straw_Hat');model.json.nodes.forEach((node,index)=>{
@@ -313,6 +316,7 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
         if(!width||!height)return;
         const dpr=Math.min(root.devicePixelRatio||1,1.25),w=Math.round(width*dpr),h=Math.round(height*dpr);
         if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+        const inkTarget=ink?.prepare(w,h);gl.bindFramebuffer(gl.FRAMEBUFFER,inkTarget||null);
         gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(program);
         const fit=placement(w,h),projection=R.identity(),pixels=DESIGN.pixelsPerUnit*fit.scale;
         const lighting=root.MG&&root.MG.rhythmTypeLighting,lightFrame=lighting&&lighting.lightFrame&&lighting.lightFrame();
@@ -358,6 +362,7 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
         // V1860 C: 몸(Body) 이동·오르내림의 반대쪽으로 옷자락이 늦게 따라감(용수철). [좌우, 위아래, 바깥 퍼짐]
         function clothSpring(st,inst,rigX,ws,scale){const bn=rigX.model.json.nodes.findIndex(n=>n.name==='Body'),bp=R.multiply(inst,ws[bn]),dtc=Math.min(.1,Math.max(1e-3,time-(st.t??time-.016)));const vx=st.x===undefined?0:(bp[12]-st.x)/dtc,vy=st.y===undefined?0:(bp[13]-st.y)/dtc;st.t=time;st.x=bp[12];st.y=bp[13];const k=Math.min(1,dtc*6);st.lx=(st.lx||0)+(Math.max(-.25,Math.min(.25,-vx*.12))-(st.lx||0))*k;st.ly=(st.ly||0)+(Math.max(-.12,Math.min(.12,-vy*.08))-(st.ly||0))*k;const gx=-bp[1]/Math.max(1e-4,Math.hypot(bp[0],bp[1],bp[2]))*.55;/* V2100 C 사용자: 손 짚는 동작(몸이 옆으로 누움) 때 망토·조끼 밑단이 땅 쪽으로 처짐 — 세상 아래 방향을 몸 기준 옆 방향으로 */return [st.lx/scale+gx,st.ly/scale,Math.max(0,st.ly)*.8/scale];}
         function drawParts(list,inst,rigX,ws,vws=ws){for(const part of list){
+          gl.uniform1i(U.Ink,!!inkTarget&&!part.skipInk);
           const pw=part.vest?vws:ws;gl.bindVertexArray(part.vao);const matrix=part.hat?R.multiply(R.transform({translation:[0,hatOff,0]}),R.multiply(inst,pw[part.node])):R.multiply(inst,pw[part.node]),bones=R.palette(rigX,pw,part.node);
           gl.uniformMatrix4fv(U.Model,false,matrix);gl.uniformMatrix3fv(U.Normal,false,R.normals(matrix));gl.uniform4fv(U.Color,part.color);gl.uniform1f(U.HatShade,part.hatShade?hatShadeK:0);gl.uniform1i(U.Shrink,!!part.shrink);gl.uniform1f(U.Lift,part.shrink?hatLiftN:0);{const mode=part.cape?2:part.hem?3:0;if(part.hem)gl.uniform4fv(U.Hem,part.hem);gl.uniform4f(U.Cloth,mode?clothLag[0]:0,mode?clothLag[1]:0,mode?clothLag[2]:0,mode);}gl.uniform1f(U.ClothT,clothT);
           gl.uniform1i(U.Skin,!!bones);if(bones)gl.uniformMatrix4fv(U.Bones,false,bones);
@@ -374,8 +379,9 @@ frag=vec4(pow(clamp(color,0.,1.),vec3(1./2.2)),1.);}`;
           if(f.style==='spiky')AP.browShape(rig2,ws,'angry'); /* V1844 C 사용자: 왼쪽 타임키퍼 = 화난 눈썹 */
           clothLag=clothSpring(capeState[f.style]=capeState[f.style]||{},inst,rig2,ws,fs.scale);
           drawParts(friendParts[f.style],inst,rig2,ws,vestWorlds(rig2,ws,fs.clip));clothLag=[0,0,0];});
+        if(inkTarget){bounds[2]=w;bounds[3]=h;ink.present(null,bounds,1,1,1.55*dpr);}
       },
-      dispose(){for(const b of buffers)gl.deleteBuffer(b);for(const v of vaos)gl.deleteVertexArray(v);gl.deleteTexture(beamTexture);gl.deleteProgram(program);}
+      dispose(){ink?.dispose();for(const b of buffers)gl.deleteBuffer(b);for(const v of vaos)gl.deleteVertexArray(v);gl.deleteTexture(beamTexture);gl.deleteProgram(program);}
     };
   }
   // 첫 바퀴 끝 FRIEND_WALK 초 전부터 걸어 들어와, 다음 바퀴부터 모히칸과 같은 춤

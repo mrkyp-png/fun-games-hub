@@ -3,7 +3,7 @@
  // V1763 C: up to 12 boat slots; round 1 uses 5, round 2 uses 10, then 12 at once with shorter holds (appearances double each round).
  // V1768 C: 24 normal slots + 1 boss slot (index BOSS). The boss only appears after bossAt is set (sink target reached); then all normal boats turn and leave.
  // V1769 C: slots 24..53 are reserved for tactical formations (up to 30 boats), slot 54 = boss.
- const camera=M.camera(C.scene.aspect),TAC0=24,TACN=30,BOSS=54,MID=55/* V1782 C: 4라운드부터 중간보스 잠수함 */,XB=[56,57,58]/* V1785 C: 보스 여러 척 */,COUNT=59,BASE=10,MOLE_SCALE=.15,NEAR=125,want=r=>BASE*Math.pow(2,Math.max(0,(r||1)-1)),active=r=>Math.min(TAC0,want(r)),holdScale=r=>Math.min(1,TAC0/want(r));
+ const camera=M.camera(C.scene.aspect),TAC0=24,TACN=30,BOSS=54,MID=55/* V1782 C: 4라운드부터 중간보스 잠수함 */,XB=[56,57,58]/* V1785 C: 보스 여러 척 */,COUNT=59,BASE=10,MOLE_SCALE=.12,NEAR=125,want=r=>BASE*Math.pow(2,Math.max(0,(r||1)-1)),active=r=>Math.min(TAC0,want(r)),holdScale=r=>Math.min(1,TAC0/want(r));
  function atDepth(u,v,z){const ray=M.ray(camera,u,v),d=ray.to.map((x,i)=>x-ray.from[i]),t=(z-ray.from[2])/d[2];return ray.from.map((x,i)=>x+d[i]*t);}
  function wave(x,z,t){return .06*Math.sin(.55*x+1.1*t)+.04*Math.sin(.8*z-.9*t+1.3)+.02*Math.sin(.37*(x+z)+1.7*t);}
  // V1759 C: each boat sails in from the horizon, holds, turns its bow and sails out, hides briefly, then returns in a nearby lane.

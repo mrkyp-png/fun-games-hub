@@ -193,7 +193,7 @@
   catch(error){void fistsReady.then(loaded=>loaded?.bitmap.close());throw error;}
   if(!canvas.isConnected){fists?.bitmap.close();throw Error('Game closed during model load');}
   function shader(type,src){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
-  let program=null;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
+  let program=null,outline;try{program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,`#version 300 es
 precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 normal;layout(location=2)in vec3 color;layout(location=3)in vec4 instance;layout(location=4)in float height;layout(location=5)in vec3 hairTint;layout(location=6)in vec3 clothingTint;layout(location=7)in float colorRole;layout(location=8)in vec2 uv;layout(location=9)in float armWeight;layout(location=10)in float hatWeight;uniform mat4 hatMove;
 uniform vec2 span,camera,objectScale,leftShoulder,rightShoulder;uniform vec3 leftReach,rightReach;uniform float fieldRatio,widthRatio,fistSide;uniform bool stone;uniform mat4 wrist;uniform vec4 leftAttack,rightAttack;uniform bool hull;uniform float hullWidth;out vec3 N,C,stoneLocal;out vec2 local,stoneUV,worldXZ;out float projRow;flat out float vertMove;uniform bool headingClip;uniform vec2 mapEdge;flat out vec2 cellCenter;
 void main(){float a=instance.z,c=cos(a),s=sin(a);vec3 point=stone?(wrist*vec4(p,1.)).xyz:p;vec3 n=stone?mat3(wrist)*normal:normal;if(hatWeight>.5){point=(hatMove*vec4(point,1.)).xyz;n=mat3(hatMove)*n;}
@@ -203,8 +203,8 @@ point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach.xy)+vec2(0.,attack.
 if(hull){float L=length(point.xz);if(L>1e-4)point.xz+=point.xz/L*hullWidth;}vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;stoneLocal=p;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
 local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);worldXZ=v.xz;vertMove=headingClip&&cos(a)>.7&&instance.y>-mapEdge.y+.05?1.:0.;/* V2060 C 사용자: 아래에서 맨 윗칸으로 올라오는 두더지는 (모든 칸) 도착하면 머리 앞, 맨 윗칸에서 아래로 내려가기 시작하면(아래를 보고 윗칸을 벗어나면) 위 테두리 뒤 */float row=v.z-v.y*${viewHeight};projRow=row;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04+(hull?.03:0.),1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV,worldXZ;in float projRow;flat in float vertMove;flat in vec2 cellCenter;uniform bool clipWorld,screenTop;uniform vec4 worldClip;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;uniform vec3 bossTint,hullColor;uniform float bossMix;out vec4 frag;
-void main(){
+precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV,worldXZ;in float projRow;flat in float vertMove;flat in vec2 cellCenter;uniform bool clipWorld,screenTop;uniform vec4 worldClip;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;uniform vec3 bossTint,hullColor;uniform float bossMix;uniform bool inkMole;layout(location=0) out vec4 frag;layout(location=1) out vec4 inkMask;
+void paintScene(){
  /* V2057 C 사용자: 따라오는 두더지는 판 바깥(바닥 기준 칸 위치)에 있는 부분만 지움 → 판 칸에 선 두더지는 머리가 위로 다 보이고, 밖에서 들어오는 두더지는 테두리 뒤에서 나옴 */
  /* 사용자: 맨 윗줄(과 그 위)은 두더지가 모서리·테두리 앞으로(안 지움), 그 아래 좌우는 테두리 뒤로 — worldClip.z = 맨 윗줄 아래 선 */
  /* V2058 C 사용자: 맨 윗줄 돌이 왼쪽 테두리보다 뒤로 가야 함 → 좌우 테두리는 맨 윗줄도 뒤(판 밖 x 는 항상 지움), 위쪽만 머리 앞(위로는 안 지움), 아래는 판 밖 지움 */
@@ -248,7 +248,10 @@ void main(){
  }
  frag=vec4(pow(max(color,vec3(0.)),vec3(1./2.2)),1.);
  if(ghost>0.)frag=vec4(mix(frag.rgb,ghostTint,.88),ghost);
-}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
+}
+void main(){paintScene();bool actor=inkMole&&!hull&&ghost<=0.;inkMask=vec4(float(actor&&!stone),float(actor),0.,hull||ghost>0.?0.:frag.a);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
+  try{outline=MG.MoleOutline?.createPass(gl,shader,true);}catch(e){console.warn('Snake outline unavailable',e);}
+  const inkMole=gl.getUniformLocation(program,'inkMole'),inkBounds=new Float32Array(4),emptyInk=new Float32Array(4);
   const sharedBuffers=new WeakMap();function buffer(array,usage=gl.STATIC_DRAW){if(sharedBuffers.has(array)){const b=sharedBuffers.get(array);gl.bindBuffer(gl.ARRAY_BUFFER,b);return b;}const b=gl.createBuffer();sharedBuffers.set(array,b);buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,array,usage);return b;}
   const instances=new Float32Array(Math.max(...MG.NeonSnakeCore.ARENAS.map(a=>a.total))*stride),ib=buffer(instances,gl.DYNAMIC_DRAW);
   function mesh(d){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);[d.positions,d.normals,d.colors].forEach((a,i)=>{if(a){buffer(a);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0);}});
@@ -318,8 +321,8 @@ float c=cos(spin),s=sin(spin);p=pc+mat2(c,s,-s,c)*(p-pc)+shift;
 vec3 v=lay?vec3(center.x+p.x*objectScale.x,.06,center.y-p.y*objectScale.y):vec3(center.x+p.x*objectScale.x,max(0.,p.y)/${viewHeight}*objectScale.y,center.y+front*objectScale.y);worldXZ=v.xz;
 float row=v.z-v.y*${viewHeight};projRow=row;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04,1.);}`));
    gl.attachShader(rockProgram,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec2 uv,worldXZ;in float projRow;uniform sampler2D map;uniform vec3 crystal;uniform float glow,alpha,lava;uniform bool clipWorld,screenTop,objVertical;uniform vec4 worldClip;out vec4 frag;
-void main(){if(clipWorld&&(worldXZ.x<worldClip.x||worldXZ.x>worldClip.y||(screenTop||objVertical?projRow:worldXZ.y)<worldClip.z))discard;vec4 t=texture(map,uv);if(t.a<.05)discard;
+precision highp float;in vec2 uv,worldXZ;in float projRow;uniform sampler2D map;uniform vec3 crystal;uniform float glow,alpha,lava;uniform bool clipWorld,screenTop,objVertical;uniform vec4 worldClip;layout(location=0) out vec4 frag;layout(location=1) out vec4 inkMask;
+void main(){if(clipWorld&&(worldXZ.x<worldClip.x||worldXZ.x>worldClip.y||(screenTop||objVertical?projRow:worldXZ.y)<worldClip.z))discard;vec4 t=texture(map,uv);if(t.a<.05)discard;inkMask=vec4(0.,1.,0.,t.a*alpha);
 if(lava>0.){float m=smoothstep(.3,.55,t.r-t.b)*step(.5,t.r);frag=vec4(min(t.rgb*mix(1.,lava,m)+vec3(1.,.8,.4)*max(0.,lava-1.)*m,vec3(1.)),t.a*alpha);return;}
 float k=smoothstep(.25,.45,min(t.g,t.b)-t.r)*step(.55,t.b);float v=max(t.g,t.b);
 vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.));frag=vec4(mix(t.rgb,min(cr,vec3(1.)),k),t.a*alpha);}`));
@@ -432,6 +435,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
   function render(s,time,fx={}){if(disposed)return;const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,2);
    const canvasWidth=Math.max(1,Math.round(r.width*dpr)),canvasHeight=Math.max(1,Math.round(r.height*dpr));
    if(canvas.width!==canvasWidth||canvas.height!==canvasHeight){canvas.width=canvasWidth;canvas.height=canvasHeight;}
+   const inkTarget=outline?.prepare(canvasWidth,canvasHeight);gl.bindFramebuffer(gl.FRAMEBUFFER,inkTarget||null);
    const camera=fx.camera??cameraFor(arena,s.body[0],fx.previousBody?.[0],fx.progress);
    const field=canvas.parentElement?.getBoundingClientRect();
    const fieldHeight=Math.max(1,Math.round((field?.height??r.height)*dpr));
@@ -443,6 +447,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     gl.enable(gl.SCISSOR_TEST);gl.scissor(Math.round((canvasWidth-fieldWidth)/2),0,fieldWidth,fieldHeight);
    }
    gl.clearColor(29/255,32/255,60/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.useProgram(program);gl.uniform3f(hullColorU,.45,.92,1.);gl.uniform1f(bossMixU,0);
+   if(inkTarget)gl.clearBufferfv(gl.COLOR,1,emptyInk);gl.uniform1i(inkMole,0);
    gl.uniform2f(span,view.width,view.height);gl.uniform2f(cameraUniform,camera.x,camera.y);
    gl.uniform1f(fieldRatio,Math.min(1,fieldHeight/canvasHeight));gl.uniform1f(widthRatio,Math.min(1,fieldWidth/canvasWidth));drawCalls=0;triangles=0;
    const centerX=(arena.width-1)/2,centerZ=(arena.height-1)/2,tiles=[];
@@ -536,6 +541,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    screenTopNow=row>.01?1:0;
    gl.uniform1i(clipWorldU,1);gl.uniform4fv(worldClipU,worldClipNow);gl.uniform1i(screenTopU,screenTopNow);/* V2057 C 사용자: 위쪽 = 머리 앞, 좌우 = 테두리 앞 */
    gl.uniform1i(headingClipU,1);/* 따라오는 두더지만: 위아래를 보고(움직이고) 있으면 위 테두리 뒤 */
+   gl.uniform1i(inkMole,!!inkTarget);
    for(const [pose,[clipped,free]] of groups){draw(pose,clipped);draw(pose,free);}
    if(rivalItems.length){
     const boss=MG.NeonSnakeCore.BOSSES[s.boss.id],hex=[1,3,5].map(k=>parseInt(boss.color.slice(k,k+2),16)/255),stunned=s.boss.rival.stun>0;
@@ -626,16 +632,18 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    }
    // V2058 C 사용자: 별사탕도 두더지와 같은 테두리 규칙(맨 윗줄 = 앞, 그 아래 좌우 = 테두리 뒤)
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);gl.uniform1i(clipWorldU,1);
-   onBoard.forEach((items,i)=>draw(candies[i],items));
+   gl.uniform1i(inkMole,0);onBoard.forEach((items,i)=>draw(candies[i],items));
    gl.uniform1i(clipWorldU,0);fieldClip();
    drawBolts(frontHead?.instance,!!fx.aiBolts,time,view,camera,os,Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth));
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);/* 돌·화염돌은 셰이더에서 판 경계로 자름 */
    drawWeapons(s,time,progress,view,camera,os,Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
    drawRocks(s,time,view,camera,os,Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
-   if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);  }
-  function dispose(){if(disposed)return;disposed=true;vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
+   if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
+   if(inkTarget){inkBounds[2]=canvasWidth;inkBounds[3]=canvasHeight;outline.present(null,inkBounds,1,1,1.45*dpr);gl.disable(gl.BLEND);}
+  }
+  function dispose(){if(disposed)return;disposed=true;outline?.dispose();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,hitRock:(x,y,time)=>rockShakes.set(x+','+y,time),breakRock:(x,y,time)=>{rockShakes.delete(x+','+y);rockDebris.push({x,y,start:time});},dropFollower:(s,index)=>{looksByRun.get(s)?.splice(index,1);styleByRun.get(s)?.splice(index,1);},stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
-  }catch(e){fists?.bitmap.close();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(program)gl.deleteProgram(program);throw e;}
+  }catch(e){outline?.dispose();fists?.bitmap.close();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(program)gl.deleteProgram(program);throw e;}
  }
  MG.NeonSnakeRenderer={create,projectCell,viewport,cameraFor,followCamera,rewardIcons};
 })(window);
