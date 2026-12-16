@@ -2,10 +2,10 @@
  const ko=()=>root.FGH.I18N.lang==='ko',t=(a,b)=>ko()?a:b;
  const names={smoke:['방귀 두더지','Farting mole'],thief:['도둑 두더지','Thief mole'],drink:['콜라 두더지','Cola mole'],phone:['게임 두더지','Gaming mole']};
  const weaponNotes={
-  hammer:['뿅망치 · 기본 타격 무기예요.','Mallet · A basic striking weapon.'],
-  cannon:['팡팡 캐논 · 2·3타 대상의 첫 타격에서 연사가 발동하면 남은 타격을 자동으로 쏴요.','Pang Pang Cannon · A burst can trigger on the first hit and fire the remaining shots automatically.'],
-  goldhammer:['골드 묠니르 · 타격할 때 지진이 발동하면 주변 타격 대상도 함께 공격해요.','Gold Mjolnir · A hit can trigger a quake that strikes nearby targets.'],
-  alipunch:['돌주먹 · 타격 대상을 처치하면 무적이 발동할 수 있어요. 무적 5초 동안 일반 두더지와 동물도 안전하게 칠 수 있어요. 폭탄을 든 두더지나 동물은 피하세요.','Stone Fist · Defeating a target can grant 5 seconds of invincibility. Normal moles and animals are safe to hit during that time. Avoid anything carrying a bomb.']
+  hammer:{name:['뿅망치','Mallet'],body:['기본 타격 무기예요.','A basic striking weapon.']},
+  cannon:{name:['팡팡 캐논','Pang Pang Cannon'],body:['2·3타 대상의 첫 타격에서 연사가 발동하면 남은 타격을 자동으로 쏴요.','A burst can trigger on the first hit and fire the remaining shots automatically.']},
+  goldhammer:{name:['골드 묠니르','Gold Mjolnir'],body:['타격할 때 지진이 발동하면 주변 타격 대상도 함께 공격해요.','A hit can trigger a quake that strikes nearby targets.']},
+  alipunch:{name:['돌주먹','Stone Fist'],body:['타격 대상을 처치하면 무적이 발동할 수 있어요. 무적 5초 동안 일반 두더지도 안전하게 칠 수 있어요. 폭탄을 든 두더지는 피하세요.','Defeating a target can grant 5 seconds of invincibility. Normal moles are safe to hit during that time. Avoid moles carrying bombs.']}
  };
  const bonus=()=>t('추가 보너스를 줘요.\n확률에 따라 아이템과 소모품을\n획득할 수 있어요.\n당첨 보상은 메일함으로 지급됩니다.','Golden moles give bonuses.\nWin items and consumables\nbased on drop chances.\nRewards go to your mailbox.');
  function modeFor(light,round){return light!=='easy'&&round===6?'colored':light!=='easy'&&round===8?'mixed':'prankster';}
@@ -26,19 +26,25 @@
    block.append(label,target);card.appendChild(block);
    overlay.setAttribute('aria-describedby','mole-guide-clear');block.id='mole-guide-clear';
   }
-  if(options.description){const p=document.createElement('p');p.className='mole-guide-description';p.textContent=options.description;card.appendChild(p);}
-  const gallery=document.createElement('div');gallery.className='mole-guide-gallery'+(options.mission?'':' mole-guide-gallery--rules')+(options.sections.length===2?' mole-guide-gallery--two':'');card.appendChild(gallery);const samples=[];
+  const details=document.createElement('div');details.className='mole-guide-details';card.appendChild(details);
+  if(options.description){const p=document.createElement('p');p.className='mole-guide-description';p.textContent=options.description;details.appendChild(p);}
+  const gallery=document.createElement('div');gallery.className='mole-guide-gallery'+(options.mission?'':' mole-guide-gallery--rules')+(options.sections.length===2?' mole-guide-gallery--two':'');details.appendChild(gallery);const samples=[];
   options.sections.forEach(section=>{const group=document.createElement('section');group.className='mole-guide-group'+(section.tone?' mole-guide-group--'+section.tone:'');const h=document.createElement('h3');h.textContent=section.title;group.appendChild(h);const row=document.createElement('div');row.className=section.sideText?'mole-guide-golden-row':'mole-guide-figures';row.style.setProperty('--guide-columns',options.mission?Math.min(4,section.samples.length):Math.max(4,section.samples.length));group.appendChild(row);
    section.samples.forEach(sample=>{const figure=document.createElement('figure');figure.className='mole-guide-figure';const slot=document.createElement('div');slot.className='mole-guide-actor-slot';figure.appendChild(slot);const label=document.createElement('figcaption');label.className='mole-guide-label ws-action-frame inv-action-frame'+(sample.good||sample.bomb?' is-avoid':'');const parts=ko()?sample.label.replace(/\s*두더지$/,''):'Mole';
     if(ko()&&/두더지$/.test(sample.label)){const a=document.createElement('span'),b=document.createElement('span');a.className=b.className='guide-name-line';a.textContent=parts;b.textContent='두더지';label.append(a,b);}else{const words=sample.label.trim().split(/\s+/);const a=document.createElement('span'),b=document.createElement('span');a.className=b.className='guide-name-line';a.textContent=words.slice(0,-1).join(' ');b.textContent=words[words.length-1];label.append(a,b);}figure.appendChild(label);row.appendChild(figure);samples.push(Object.assign({},sample,{slot}));});
    if(section.sideText){const p=document.createElement('p');p.className='mole-guide-golden-copy';section.sideText.split('\n').forEach(text=>{const line=document.createElement('span');line.className='mole-guide-copy-line';line.textContent=text;p.appendChild(line);});row.appendChild(p);}gallery.appendChild(group);
   });
-  const status=document.createElement('p');status.className='mole-guide-status';status.setAttribute('role','status');status.textContent=t('두더지 동작 준비 중…','Preparing mole animations…');card.appendChild(status);
-  if(options.progress){const p=document.createElement('p');p.className='mole-guide-progress';p.textContent=options.progress;card.appendChild(p);}
-  if(options.notes){const notes=document.createElement('ul');notes.className='mole-guide-notes';options.notes.forEach(text=>{const li=document.createElement('li');li.textContent=text;notes.appendChild(li);});card.appendChild(notes);}
+  const status=document.createElement('p');status.className='mole-guide-status';status.setAttribute('role','status');status.textContent=t('두더지 동작 준비 중…','Preparing mole animations…');details.appendChild(status);
+  if(options.progress){const p=document.createElement('p');p.className='mole-guide-progress';p.textContent=options.progress;details.appendChild(p);}
+  if(options.weaponNote){
+   const box=document.createElement('p');box.className='mole-guide-weapon';
+   const label=document.createElement('strong');label.textContent=t(...options.weaponNote.name)+' :';
+   box.append(label,document.createTextNode(' '+t(...options.weaponNote.body)));details.appendChild(box);
+  }
+  if(options.notes){const notes=document.createElement('ul');notes.className='mole-guide-notes';options.notes.forEach(text=>{const li=document.createElement('li');li.textContent=text;notes.appendChild(li);});details.appendChild(notes);}
   let checkbox;if(!options.mission){const row=document.createElement('label');row.className='mole-guide-skip';checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=!shouldShow(options.skipKey);row.append(checkbox,document.createTextNode(t('다시 보지 않기','Do not show again')));card.appendChild(row);}
   const button=document.createElement('button');button.type='button';button.className='mole-guide-confirm ws-action-frame';button.textContent=options.mission?t('시작','Start'):t('이해했어요','Got it');button.disabled=samples.length>0;card.appendChild(button);overlay.appendChild(card);document.body.appendChild(overlay);
-  function fit(){if(root.getComputedStyle)card.querySelectorAll('h2,h3,.mole-guide-copy-line').forEach(heading=>{heading.style.fontSize='';if(heading.clientWidth&&heading.scrollWidth>heading.clientWidth){const size=parseFloat(root.getComputedStyle(heading).fontSize);heading.style.fontSize=(Math.floor(size*heading.clientWidth/heading.scrollWidth*10)/10)+'px';}});const h=(root.visualViewport&&root.visualViewport.height||root.innerHeight||844)-24,w=(root.visualViewport&&root.visualViewport.width||root.innerWidth||390)-24;const height=card.offsetHeight,width=card.offsetWidth;if(height&&width)card.style.transform='scale('+Math.min(1,h/height,w/width)+')';}
+  function fit(){if(root.getComputedStyle)card.querySelectorAll('h2,h3,.mole-guide-copy-line').forEach(heading=>{heading.style.fontSize='';if(heading.clientWidth&&heading.scrollWidth>heading.clientWidth){const size=parseFloat(root.getComputedStyle(heading).fontSize);heading.style.fontSize=(Math.floor(size*heading.clientWidth/heading.scrollWidth*10)/10)+'px';}});}
   fit();const observer=root.ResizeObserver?new root.ResizeObserver(fit):null;if(observer)observer.observe(card);if(root.addEventListener)root.addEventListener('resize',fit);if(root.visualViewport)root.visualViewport.addEventListener('resize',fit);
   let dispose=null,timer=0,closed=false;const entry={close(confirmed){if(closed)return;closed=true;clearTimeout(timer);if(observer)observer.disconnect();if(root.removeEventListener)root.removeEventListener('resize',fit);if(root.visualViewport)root.visualViewport.removeEventListener('resize',fit);if(dispose)dispose();overlay.remove();if(current===entry)current=null;if(previous&&previous.isConnected)previous.focus({preventScroll:true});if(confirmed){if(checkbox)try{localStorage.setItem(options.skipKey||KEY,checkbox.checked?'1':'0');}catch(e){}if(options.onDone)options.onDone();}}};current=entry;
   button.addEventListener('click',()=>entry.close(true));overlay.addEventListener('keydown',e=>{if(e.key==='Escape'&&!options.required){e.preventDefault();entry.close(false);}if(e.key==='Tab'){const list=[...card.querySelectorAll('button:not(:disabled),input')];if(!list.length){e.preventDefault();return;}const a=list[0],b=list[list.length-1];if(e.shiftKey&&(document.activeElement===a||document.activeElement===overlay)){e.preventDefault();b.focus();}else if(!e.shiftKey&&document.activeElement===b){e.preventDefault();a.focus();}}});
@@ -59,7 +65,7 @@
   }
   if(light!=='easy')notes.push(t('6라운드는 색깔 두더지만, 8라운드는 장난꾸러기와 색깔 두더지 모두 잡으세요.','Round 6: colored moles only. Round 8: both prankster and colored moles.'));
   if(light==='legend')notes.push(t('무적이 아닐 때 일반 두더지를 때리면 하트가 2개 줄어요.','Hitting a normal mole without invincibility costs 2 hearts.'));
-  if(options.weapon && Object.hasOwn(weaponNotes,options.weapon))notes.push(t(...weaponNotes[options.weapon]));
+  const weaponNote=Object.hasOwn(weaponNotes,options.weapon)?weaponNotes[options.weapon]:null;
   const avoidSamples=[{good:true,label:t('일반 두더지','Normal mole')},{bomb:true,label:t('폭탄 두더지','Bomb mole')}];
   if(light!=='easy'&&mode==='prankster')avoidSamples.push({kind:'animal',tint:3,label:t('색깔 두더지','Colored mole')});
   if(light!=='easy'&&mode==='colored')avoidSamples.push({kind:'mole',behavior:'thief',label:t('장난꾸러기 두더지','Prankster mole')});
@@ -69,7 +75,7 @@
    {tone:'catch',title:mode==='colored'?t('장난꾸러기 색깔 두더지를 잡으세요','Catch colored prankster moles'):t('장난꾸러기 두더지를 잡으세요','Catch prankster moles'),samples:catchSamples},
    {tone:'avoid',title:t('때리면 안 되는 두더지예요','Do not hit these moles'),samples:avoidSamples},
    {tone:'gold',title:t('황금두더지는 꼭 잡으세요','Be sure to catch golden moles'),samples:[{golden:true,label:t('황금 두더지','Golden mole')}],sideText:bonus()}
-  ],notes,onDone:options.onDone});
+  ],notes,weaponNote,onDone:options.onDone});
  }
  function showMission(options){const ms=options.mission;return panel({mission:true,required:true,title:t('이번 라운드 추가 미션','Round bonus mission'),description:options.label,sections:[{title:t('미션 대상','Mission targets'),samples:samplesFor(options.mode||'prankster',ms.kind)}],progress:Math.min(ms.count,ms.n)+' / '+ms.n+'  ·  '+t('보상 ','Reward ')+options.reward+t(' 코인',' coins'),notes:[t('기본 규칙은 그대로! 다른 정답 두더지도 계속 잡으세요.','Keep following the rules and catch other valid targets too.'),t('미션을 달성하면 추가 보상을 받습니다.','Complete this goal for an extra reward.')],onDone:options.onDone});}
  /* V2162 C 사용자: 보스 스테이지(순서대로 잡아라) 설명 = 첫 게임 규칙 창과 같은 틀, 다시 보지 않기는 따로 저장 */

@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const R = root.StudioRig;
+  const EMPTY_PLAYER_MASK = new Float32Array(4);
 
   function stepClothLag(state, body, now) {
     const position = [body[12], body[13], body[14]];
@@ -95,6 +96,23 @@
     const x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w;
     const y = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w;
     return lens ? [lensDisplay(x, lens[0]), lensDisplay(y, lens[1])] : [x, y];
+  }
+  function playerOutlineBounds(vp, view, pose, size) {
+    const scale = pose.s ?? 1;
+    const radius = 2.15 * scale, y = pose.y || 0;
+    let left = 1, bottom = 1, right = 0, top = 0;
+    for (const x of [view.x - radius, view.x + radius]) {
+      for (const z of [view.z - radius, view.z + radius]) {
+        for (const height of [y - .35 * scale, y + 3.6 * scale]) {
+          const point = project(vp, [x, height, z]);
+          if (!point) return [0, 0, 1, 1];
+          const u = point[0] * .5 + .5, v = point[1] * .5 + .5;
+          left = Math.min(left, u); bottom = Math.min(bottom, v);
+          right = Math.max(right, u); top = Math.max(top, v);
+        }
+      }
+    }
+    return [left - 3 / size.cw, bottom - 3 / size.ch, right + 3 / size.cw, top + 3 / size.ch];
   }
   function observatoryProjection(vp, site, fieldOfView) {
     const wide = Math.max(0, Math.min(1, (fieldOfView - Math.PI / 3) / .55));
@@ -363,9 +381,11 @@ precision highp float;
 in vec3 aPosition;in vec3 aNormal;in vec4 aColor;in vec4 aJoints;in vec4 aWeights;in vec2 aUV;
 uniform mat4 uVP,uModel,uBones[48];uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate,uCloth,uHem;uniform bool uShrink;uniform float uLift,uHatShade;
 uniform bool uSkyPass;uniform mat3 uSkyRay;uniform float uOutline;
-out vec3 vWorld,vNormal;out vec4 vColor;out vec2 vUV;out float vRestY;
+uniform highp int uPlayerMaskPart;uniform highp uvec2 uFaceJoints;
+out vec3 vWorld,vNormal;out vec4 vColor;out vec2 vUV;out float vRestY,vFaceDetail;
 float seaH(vec2 p,float t){return .06*sin(.55*p.x+1.1*t)+.04*sin(.8*p.y-.9*t+1.3)+.02*sin(.37*(p.x+p.y)+1.7*t);}
 void main(){
+vFaceDetail=0.;
 if(uSkyPass){
  vec2 corner=gl_VertexID==0?vec2(-1.,-1.):gl_VertexID==1?vec2(3.,-1.):vec2(-1.,3.);
  vWorld=uSkyRay*vec3(corner,1.);
@@ -373,6 +393,12 @@ if(uSkyPass){
  return;
 }
 vRestY=aPosition.y;mat4 skin=mat4(1.);if(uSkin)skin=uBones[int(aJoints.x)]*aWeights.x+uBones[int(aJoints.y)]*aWeights.y+uBones[int(aJoints.z)]*aWeights.z+uBones[int(aJoints.w)]*aWeights.w;vec3 P0=aPosition;
+if(uPlayerMaskPart==1&&uSkin){
+ for(int i=0;i<4;i++){
+  uint joint=uint(aJoints[i]);
+  vFaceDetail+=float((uFaceJoints[int(joint>>5u)]>>(joint&31u))&1u)*aWeights[i];
+ }
+}
 if(uHatShade>.65){
  // Clear the narrow rear overlap under the band while the hat is seated.
  float rear=1.-smoothstep(-.86,-.74,P0.z);
@@ -423,7 +449,8 @@ vec4 portalColor(vec2 uv,float t){
   vec3 mint=vec3(.53,.96,.85),ivory=vec3(.94,1.,.97);
   return vec4(mix(mint,ivory,max(flow,entry)*.78),strength);
 }
-in vec3 vWorld,vNormal;in vec4 vColor;in vec2 vUV;in float vRestY;uniform float uHatShade,uLift;uniform bool uShrink;uniform vec4 uColor;uniform bool uIsland,uFloor,uSign,uSea,uShadowPass,uSkyPass,uCloud,uActor,uGlow,uTexBase;uniform float uTime;uniform vec3 uSun;uniform mat4 uShadowVP,uShadowVPM,uShadowVPN;uniform highp sampler2DShadow uShadowS,uShadowM,uShadowN;uniform vec4 uClouds[5];uniform sampler2D uTex;uniform vec3 uEye;uniform vec2 uPlayer;uniform float uFogK;out vec4 frag;
+in vec3 vWorld,vNormal;in vec4 vColor;in vec2 vUV;in float vRestY,vFaceDetail;uniform float uHatShade,uLift;uniform bool uShrink;uniform vec4 uColor;uniform bool uIsland,uFloor,uSign,uSea,uShadowPass,uSkyPass,uCloud,uActor,uGlow,uTexBase;uniform float uTime;uniform vec3 uSun;uniform mat4 uShadowVP,uShadowVPM,uShadowVPN;uniform highp sampler2DShadow uShadowS,uShadowM,uShadowN;uniform vec4 uClouds[5];uniform sampler2D uTex;uniform vec3 uEye;uniform vec2 uPlayer;uniform float uFogK;layout(location=0) out vec4 frag;
+uniform highp int uPlayerMaskPart;layout(location=1) out vec4 playerMask;
 float vis(highp sampler2DShadow m,vec3 q,float px){float v=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(m,vec3(q.xy+vec2(i,j)*px,q.z-.004));return v/9.;}
 vec3 lproj(mat4 M,vec3 p){vec4 sp=M*vec4(p,1.);return sp.xyz/sp.w*.5+.5;}
 bool inside(vec3 q){return q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.;}
@@ -638,7 +665,7 @@ float observatoryLight(vec3 normal) {
  }
  return min(light,1.);
 }
-void main(){
+void paintScene(){
  if(uSkyPass){frag=vec4(plazaSky(normalize(vWorld)),1.);return;}
  if(isNearbySurface()!=uNearbySurfacePass)discard;
  if(uNearbySurfacePass&&!gl_FrontFacing)discard;
@@ -668,6 +695,12 @@ void main(){
   float fog=smoothstep(29.,48.,length((vWorld-uEye).xz)/uFogK);
   frag.rgb=mix(frag.rgb,plazaFarSea(ray),fog);
  }
+}
+void main(){
+ paintScene();
+ bool protectedPixel=uPlayerMaskPart!=0||uNpcRim>0.;
+ bool castsOutline=uPlayerMaskPart==1&&vFaceDetail<.5;
+ playerMask=vec4(float(castsOutline),float(protectedPixel),0.,clamp(frag.a,0.,1.));
 }
 `;
 
@@ -783,6 +816,8 @@ void main(){
       U.EastTerrace = gl.getUniformLocation(program, 'uEastTerrace');
       U.NpcRim = gl.getUniformLocation(program, 'uNpcRim');
       U.Outline = gl.getUniformLocation(program, 'uOutline');
+      U.PlayerMaskPart = gl.getUniformLocation(program, 'uPlayerMaskPart');
+      U.FaceJoints = gl.getUniformLocation(program, 'uFaceJoints');
       gl.useProgram(program); gl.uniform1i(U.ShadowS, 1); gl.uniform1i(U.ShadowM, 2); gl.uniform1i(U.ShadowN, 3); /* V2148 C 사용자: 그림자 그림 연결 번호를 처음부터 정해 둠 — 켜진 직후 하늘 그리기에서 평면·그림자 그림이 같은 0번에 꽂혀 브라우저가 건너뛰던 오류(GL_INVALID_OPERATION) 없앰 */
       U.TerraceCenter = gl.getUniformLocation(program, 'uTerraceCenter');
       gl.uniform2f(U.TerraceCenter, observatorySite.x, observatorySite.z);
@@ -807,7 +842,8 @@ void main(){
       if (!lensTarget) return;
       gl.deleteFramebuffer(lensTarget.framebuffer);
       gl.deleteTexture(lensTarget.color);
-      gl.deleteRenderbuffer(lensTarget.depth);
+      gl.deleteTexture(lensTarget.mask);
+      gl.deleteTexture(lensTarget.depth);
       gl.deleteProgram(lensTarget.program);
       lensTarget = null;
     }
@@ -817,7 +853,7 @@ void main(){
       try {
         if (!lensTarget) {
           const program = gl.createProgram();
-          lensTarget = { program, framebuffer: gl.createFramebuffer(), color: gl.createTexture(), depth: gl.createRenderbuffer() };
+          lensTarget = { program, framebuffer: gl.createFramebuffer(), color: gl.createTexture(), mask: gl.createTexture(), depth: gl.createTexture() };
           const vertex = shader(gl.VERTEX_SHADER, `#version 300 es
             out vec2 screenPosition;
             void main() {
@@ -828,12 +864,42 @@ void main(){
             precision highp float;
             in vec2 screenPosition;
             uniform sampler2D uScene;
+            uniform sampler2D uMask;
+            uniform highp sampler2D uDepth;
             uniform vec2 uStrength;
+            uniform vec4 uOutlineBounds;
+            uniform vec2 uOutlineStep,uDepthPlane;
+            uniform bool uOutlinePlayer;
             out vec4 color;
+            float viewDepth(vec2 uv) {
+              return uDepthPlane.x / (1.0 - texture(uDepth, uv).r * (1.0 - uDepthPlane.y));
+            }
+            float outlineSample(vec2 uv, float depth) {
+              if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return 0.;
+              float silhouette = texture(uMask, uv).r;
+              if (silhouette <= 0.) return 0.;
+              return silhouette * (1. - smoothstep(.035, .10, viewDepth(uv) - depth));
+            }
             void main() {
               vec2 square = screenPosition * screenPosition;
               vec2 source = screenPosition - uStrength * screenPosition * square * (1.0 - square);
-              color = vec4(texture(uScene, source * 0.5 + 0.5).rgb, 1.0);
+              vec2 uv = source * 0.5 + 0.5;
+              vec3 scene = texture(uScene, uv).rgb;
+              if (uOutlinePlayer && all(greaterThanEqual(uv, uOutlineBounds.xy)) && all(lessThanEqual(uv, uOutlineBounds.zw))) {
+                // The visible player coverage protects facial details even though they never seed an outline.
+                float coverage = texture(uMask, uv).g;
+                if (coverage < .995) {
+                  float depth = viewDepth(uv), edge = 0.;
+                  vec2 x = vec2(uOutlineStep.x, 0.), y = vec2(0., uOutlineStep.y);
+                  vec2 d = uOutlineStep * .70710678;
+                  edge = max(max(outlineSample(uv+x, depth), outlineSample(uv-x, depth)),
+                    max(outlineSample(uv+y, depth), outlineSample(uv-y, depth)));
+                  edge = max(edge, max(max(outlineSample(uv+d, depth), outlineSample(uv-d, depth)),
+                    max(outlineSample(uv+vec2(d.x,-d.y), depth), outlineSample(uv+vec2(-d.x,d.y), depth))));
+                  scene = mix(scene, vec3(.085,.053,.037), edge * (1. - coverage) * .94);
+                }
+              }
+              color = vec4(scene, 1.0);
             }`);
           gl.attachShader(program, vertex);
           gl.attachShader(program, fragment);
@@ -843,21 +909,32 @@ void main(){
           if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
           lensTarget.scene = gl.getUniformLocation(program, 'uScene');
           lensTarget.strength = gl.getUniformLocation(program, 'uStrength');
+          lensTarget.playerMask = gl.getUniformLocation(program, 'uMask');
+          lensTarget.sceneDepth = gl.getUniformLocation(program, 'uDepth');
+          lensTarget.outlinePlayer = gl.getUniformLocation(program, 'uOutlinePlayer');
+          lensTarget.outlineBounds = gl.getUniformLocation(program, 'uOutlineBounds');
+          lensTarget.outlineStep = gl.getUniformLocation(program, 'uOutlineStep');
+          lensTarget.depthPlane = gl.getUniformLocation(program, 'uDepthPlane');
         }
-        const { framebuffer, color, depth } = lensTarget;
-        if (!framebuffer || !color || !depth) throw Error('Lens buffer allocation failed');
+        const { framebuffer, color, mask, depth } = lensTarget;
+        if (!framebuffer || !color || !mask || !depth) throw Error('Lens buffer allocation failed');
         gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, color);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-        gl.bindRenderbuffer(gl.RENDERBUFFER, depth);
-        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, width, height);
+        const allocate = (texture, internal, format, type, filter) => {
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.texImage2D(gl.TEXTURE_2D, 0, internal, width, height, 0, format, type, null);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        };
+        allocate(color, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, gl.LINEAR);
+        allocate(mask, gl.RG8, gl.RG, gl.UNSIGNED_BYTE, gl.LINEAR);
+        allocate(depth, gl.DEPTH_COMPONENT24, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, gl.NEAREST);
         gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, mask, 0);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, depth, 0);
+        gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
         if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw Error('Incomplete lens framebuffer');
         Object.assign(lensTarget, { width, height });
         return lensTarget;
@@ -868,11 +945,10 @@ void main(){
         return null;
       } finally {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        gl.bindRenderbuffer(gl.RENDERBUFFER, null);
         gl.bindTexture(gl.TEXTURE_2D, null);
       }
     }
-    function presentLens(target) {
+    function presentLens(target, outlineBounds, far) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.disable(gl.DEPTH_TEST);
       gl.useProgram(target.program);
@@ -880,9 +956,21 @@ void main(){
       gl.bindTexture(gl.TEXTURE_2D, target.color);
       gl.uniform1i(target.scene, 0);
       gl.uniform2fv(target.strength, lens);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, target.mask);
+      gl.uniform1i(target.playerMask, 1);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, target.depth);
+      gl.uniform1i(target.sceneDepth, 2);
+      gl.uniform1i(target.outlinePlayer, !!outlineBounds);
+      if (outlineBounds) {
+        gl.uniform4fv(target.outlineBounds, outlineBounds);
+        gl.uniform2f(target.outlineStep, 1.65 / size.cw, 1.65 / size.ch);
+        gl.uniform2f(target.depthPlane, .15, .15 / far);
+      }
       gl.bindVertexArray(null);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.bindTexture(gl.TEXTURE_2D, null);
+      for (const unit of [2, 1, 0]) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, null); }
       gl.enable(gl.DEPTH_TEST);
     }
     function shadowPass(map, lvp, draws, sceneFramebuffer) {
@@ -1082,6 +1170,14 @@ void main(){
         lightLens = mk(new Geo().cyl(0, .096, 0, .11, .012, [.64, .57, .44, 1], 20));
         rides = root.MoleGame.Home3DLayout.RIDES.map((rd) => { const pr = rideParts(rd.id), yaw = Math.atan2(-rd.x, -rd.z); return { id: rd.id, base: mk(pr.base), mov: mk(pr.mov), pivot: pr.pivot, world: R.transform({ translation: [rd.x, 0, rd.z], rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] }) }; });
         rig = R.prepare(mole); actor = [];
+        const faceJoints = new Uint32Array(2);
+        mole.json.skins[0].joints.forEach((node, index) => {
+          if (/^(Brow|Eye|HappyEye|PainEye|Whisker\d*|Nose|Jaw|Tongue|MouthCorner)(?:\.|$)/.test(mole.json.nodes[node].name)) {
+            faceJoints[index >> 5] |= 1 << (index & 31);
+          }
+        });
+        gl.useProgram(program);
+        gl.uniform2uiv(U.FaceJoints, faceJoints);
         const smile = rig.animations.find((clip) => clip.name === 'Smile');
         smileFace = smile?.tracks.filter((track) => {
           const name = rig.model.json.nodes[track.node].name;
@@ -1091,7 +1187,12 @@ void main(){
         mole.json.nodes.forEach((n, node) => { // 일반 홈 = Mole_Clay_Skin 만(Carrier/CarryBomb 렌더 금지)
           if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk') || n.mesh === undefined) return;
           const shrink = hasHat && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk';
-          for (const p of mole.json.meshes[n.mesh].primitives) { const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink }); actor.push(m); glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {}); } /* V1655 C: 신규 두더지 = 그림(텍스처) 색 */
+          for (const p of mole.json.meshes[n.mesh].primitives) {
+            const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink });
+            m.faceDetail = /^(Eyebrow|Eye espresso|Clay squeezed eyes|Nose red|Tongue pink|Smile interior|Cheek rose)$/.test(m.matName);
+            actor.push(m);
+            glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {});
+          }
         });
         if (!actor.length) throw Error('Mole skin missing');
         for (const { joint, primitive } of root.MoleGame.MoleAppearances.costumeParts(mole, playerCostume)) {
@@ -1119,7 +1220,9 @@ void main(){
         const cam = camera(view, w, h); vp = cam.vp;
         const observatoryAxis = observatoryProjection(vp, observatorySite, cam.fieldOfView || Math.PI / 3);
         const correction = plazaLens(cam.fieldOfView || Math.PI / 3, w / h);
-        const target = correction.some(strength => strength > .001) ? prepareLensTarget(w, h) : null;
+        const outlined = size.cw > 0 && size.ch > 0 && !pose.loading && pose.s !== 0 && !view.rideCamera;
+        const target = outlined || correction.some(strength => strength > .001) ? prepareLensTarget(w, h) : null;
+        const outlineBounds = target && outlined ? playerOutlineBounds(vp, view, pose, size) : null;
         lens = target ? correction : null;
         const sceneFramebuffer = target?.framebuffer || null;
         gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
@@ -1158,6 +1261,7 @@ void main(){
         }
         gl.enable(gl.DEPTH_TEST);
         gl.uniform1i(U.SkyPass, 0);
+        if (target) gl.clearBufferfv(gl.COLOR, 1, EMPTY_PLAYER_MASK);
         doorOpen=shopDoorStep(doorOpen,shopDoorTarget(view,pose.y),doorAt===null ? 0 : Math.min(.1,now-doorAt));doorAt=now;
         gl.uniform1f(U.FogK, Math.max(1, (view.far || 80) / 80)); /* 높이 날면 안개 거리도 멀리(V1635 C) */
         const worlds = root.MoleGame.MoleAppearances.pose(rig, pose.clip, pose.t, pose.loop, smileFace, now);
@@ -1170,8 +1274,12 @@ void main(){
           const body = rig.model.json.nodes.findIndex(n => n.name === 'Body');
           if (body >= 0) playerClothLag = stepClothLag(clothState ||= {}, R.multiply(inst, worlds[body]), now);
         }
-        const drawMole = (visibleSurfaceOnly = false) => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 && !pose.intro ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = R.multiply(R.transform({ translation: [0, hatOff, 0] }), pose.intro ? R.multiply(inst, HAT_SEAT) : inst); /* V1868 C 사용자: 첫 시작 화면(구멍에서 올라옴)에서만 모자를 더 깊이, 이후엔 원래대로(눈썹·뒤 챙 뚫림 없음) */ hatShadeK = 1 - Math.min(1, hatOff / (sc * 1.8 * .5)); hatLiftN = root.MoleGame.MoleAppearances.hairSpring(hairState, Math.min(1, hatOff / (sc * 1.8 * .35)), now); /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ const drawParts = () => {
-          for (const m of actor) draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true, playerClothLag);
+        const drawMole = (visibleSurfaceOnly = false, writeOutline = false) => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 && !pose.intro ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = R.multiply(R.transform({ translation: [0, hatOff, 0] }), pose.intro ? R.multiply(inst, HAT_SEAT) : inst); /* V1868 C 사용자: 첫 시작 화면(구멍에서 올라옴)에서만 모자를 더 깊이, 이후엔 원래대로(눈썹·뒤 챙 뚫림 없음) */ hatShadeK = 1 - Math.min(1, hatOff / (sc * 1.8 * .5)); hatLiftN = root.MoleGame.MoleAppearances.hairSpring(hairState, Math.min(1, hatOff / (sc * 1.8 * .35)), now); /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ const drawParts = () => {
+          for (const m of actor) {
+            if (writeOutline) gl.uniform1i(U.PlayerMaskPart, m.faceDetail ? 2 : 1);
+            draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true, playerClothLag);
+          }
+          if (writeOutline) gl.uniform1i(U.PlayerMaskPart, 0);
         };
         if (visibleSurfaceOnly && pose.fade) {
           gl.colorMask(false, false, false, false);
@@ -1358,7 +1466,7 @@ void main(){
             { const keepLift = hatLiftN, keepShade = hatShadeK; hatLiftN = 0; hatShadeK = 1; /* V1864 C 사용자: 게임기 안착 두더지 = 모자 쓴 채(모히칸 안 나옴) */ for (const m of actor) draw(m, R.multiply(i2, w2[m.node]), R.palette(rig, w2, m.node), true); hatLiftN = keepLift; hatShadeK = keepShade; }
           }
         }
-        if (!view.rideCamera && !view.observatoryRoof) drawMole();
+        if (!view.rideCamera && !view.observatoryRoof) drawMole(false, !!outlineBounds);
         if (!loadingView) drawClouds(); /* V2104 C 사용자: 첫 로딩 화면 동안 구름 없음(밤에 위에서 보면 검은 덩어리, 영상에도 없음) */
         if (volcanoSmoke && !view.observatoryWindow) {
           const forward = cam.focus.map((value, axis) => value - cam.eye[axis]);
@@ -1380,7 +1488,7 @@ void main(){
           gl.disable(gl.BLEND);
         }
         drawNpc(); /* V2077 C 사용자: 목도리 두더지 지날 때 구름이 앞에 옴 — 분홍 테두리는 깊이를 안 남겨서 뒤에 그린 구름·연기가 덮음 → 먼 하늘(구름·연기) 다음에 그림 */
-        if (view.observatoryRoof) drawMole(true);
+        if (view.observatoryRoof) drawMole(true, !!outlineBounds);
         if (translucentTower.length) {
           // Blend the visible stone surface once, even where the front and back overlap.
           gl.uniform1i(U.ObservatoryMaterial, 1);
@@ -1476,7 +1584,7 @@ void main(){
           gl.depthFunc(gl.LESS);
           gl.uniform1i(U.NearbySurfacePass, 0);
         }
-        if (target) presentLens(target);
+        if (target) presentLens(target, outlineBounds, Math.max(170, view.far || 0));
       },
       // 두더지팡 게임기 상태: holes=[{x,y,z,r,glow(라운드 색 번호, -1=빛 없음)}], mole={x,y,z}|null, buttons=[{x,y,z,r,unlocked,active,pressed}], flash=[구멍 번호…]
       setArcade(a) { arcade = a; },
