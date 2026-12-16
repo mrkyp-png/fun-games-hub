@@ -1033,11 +1033,16 @@
       const icon = document.createElement('span');
       icon.className = 'lane-item-icon';
       it.appendChild(icon);
+      let rippleFrame = 0;
       it.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
         if (it.classList.contains('lane-item--empty')) return; // 빈 원은 누름 효과·진동 없음(사용자 지정 v740)
         it.classList.add('is-press');
-        it.classList.remove('is-rip'); void it.offsetWidth; it.classList.add('is-rip'); // 물결 재발동
+        it.classList.remove('is-rip');
+        cancelAnimationFrame(rippleFrame);
+        rippleFrame = requestAnimationFrame(() => {
+          rippleFrame = requestAnimationFrame(() => it.classList.add('is-rip'));
+        });
         try { if (window.FGH.Settings.vibrate) window.FGH.Settings.vibrate(16); } catch (err) { /* 무시 */ }
       });
       const rel = () => it.classList.remove('is-press');
@@ -1151,8 +1156,13 @@
     if (now < (state.aiNextAt || 0)) return;
     // 무적 중엔 해당 라운드의 방해물도 타격 가능(6라운드는 두더지). 폭탄은 계속 제외.
     const inv = alipunchInvincible();
-    const live = state.order ? state.order.correctTargets()
-      : state.spawnPoints.filter((sp) => (liveTargetAt(sp.regionId) || (inv && liveObstacleAt(sp.regionId))) && !(state.quakePending && state.quakePending.has(sp.regionId)));
+    let live;
+    if (state.order) live = state.order.correctTargets();
+    else {
+      const pops = state.scheduler.getActivePops();
+      live = state.spawnPoints.filter((sp) => !state.quakePending?.has(sp.regionId) &&
+        (liveTargetAt(sp.regionId, pops) || (inv && liveObstacleAt(sp.regionId, pops))));
+    }
     if (!live.length) return;
     const sp = live[Math.floor(state.rng.next() * live.length)];
     state.aiNextAt = now + AI_HIT_GAP_MS;
@@ -2765,11 +2775,11 @@
   }
 
   // 이 라운드의 '진짜 타겟'(역할반전이면 동물)이 살아 있는 구멍 — 타겟팅·AI 스킬 공용. 폭탄 든 두더지·가라앉는 중 제외.
-  function liveTargetAt(id) {
-    return state.scheduler.getActivePops().find((q) => q.regionId === id && !q.good && effectiveHitType(state.config, q.type) === 'mole' && !q.bombKind && !q.dying && !q.killed && !(q.sinkIn > 0));
+  function liveTargetAt(id, pops = state.scheduler.getActivePops()) {
+    return pops.find((q) => q.regionId === id && !q.good && effectiveHitType(state.config, q.type) === 'mole' && !q.bombKind && !q.dying && !q.killed && !(q.sinkIn > 0));
   }
-  function liveObstacleAt(id) {
-    return state.scheduler.getActivePops().find((q) => q.regionId === id && (q.good || effectiveHitType(state.config, q.type) === 'animal') && !q.bombKind && !q.dying && !q.killed && !(q.sinkIn > 0));
+  function liveObstacleAt(id, pops = state.scheduler.getActivePops()) {
+    return pops.find((q) => q.regionId === id && (q.good || effectiveHitType(state.config, q.type) === 'animal') && !q.bombKind && !q.dying && !q.killed && !(q.sinkIn > 0));
   }
 
   function quakeRipple(originId, depth) {

@@ -28,10 +28,10 @@
     // Include the full shell, rooftop details and the feet at/below the checker floor.
     const bounds = { rhythm: [2.95, 1.55, 5.37, -.16], shop: [2.36, 1.72, 4.93, -.16], mole: [2.44, 3.3, 5.55, -.16] };
     return layout.SITES.filter(site => Object.hasOwn(bounds, site.id)).map(site => ({
-      x: site.x, z: site.z, bounds: bounds[site.id],
+      id: site.id, x: site.x, z: site.z, bounds: bounds[site.id],
       forward: [Math.sin(site.faceYaw), Math.cos(site.faceYaw)]
     })).concat({
-      x: layout.DISCO.x, z: layout.DISCO.z, bounds: [2.48, 2.48, 4.2, -.16], forward: [0, 1]
+      id: 'disco', x: layout.DISCO.x, z: layout.DISCO.z, bounds: [2.48, 2.48, 4.2, -.16], forward: [0, 1]
     });
   }
   function nearestCameraObstacle(eye, obstacles, nearClearance) {
@@ -48,8 +48,7 @@
     }
     if (!selected) return null;
     const t = Math.max(0, (nearest - nearClearance) / fadeWidth);
-    const exterior = Math.max(0, Math.min(1, nearest / nearClearance));
-    return { obstacle: selected, opacity: t * t * (3 - 2 * t), exterior };
+    return { obstacle: selected, opacity: .46 + .54 * t * t * (3 - 2 * t) };
   }
   function camera(view, w, h) {
     if (view.rideCamera) {
@@ -609,39 +608,17 @@ vec3 plazaSky(vec3 ray){
  return mix(plazaFarSea(ray),sky,smoothstep(-.001,.001,ray.y));
 }
 uniform int uObservatoryMaterial;
-uniform vec4 uCameraObstacle;
+uniform vec3 uCameraObstacle;
 uniform vec4 uCameraObstacleBounds;
 uniform vec2 uCameraObstacleForward;
 uniform bool uCameraObstacleShadow;
-bool hideNearCameraSurface(){
+uniform bool uNearbySurfacePass;
+bool isNearbySurface(){
  if(uCameraObstacle.z>=1.||uActor||uFloor||uSea||uCloud)return false;
  if(uShadowPass&&!uCameraObstacleShadow)return false;
  vec2 p=vWorld.xz-uCameraObstacle.xy, f=uCameraObstacleForward;
  vec2 local=vec2(dot(p,vec2(f.y,-f.x)),dot(p,f))/uCameraObstacleBounds.xy;
- if(abs(local.x)>1.||abs(local.y)>1.||vWorld.y>uCameraObstacleBounds.z||
-    vWorld.y<uCameraObstacleBounds.w)return false;
- float opacity=uCameraObstacle.z;
- if(uShadowPass||uGlow||uGlass||uTunnel)return true;
- // Keep peripheral surfaces on approach and outward-facing shell behind the player.
- // Interior faces and surfaces right against the camera still use the usual cutaway.
- if(gl_FrontFacing){
-  vec2 screen=gl_FragCoord.xy/uSkyViewport;
-  float edge=smoothstep(.32,.74,length((screen-vec2(.5,.47))*vec2(2.,1.65)));
-  float beyondLens=smoothstep(.32,.95,length(vWorld-uEye));
-  float outward=dot(p/max(length(p),.001),normalize(vNormal).xz);
-  vec2 towardPlayer=uPlayer-uEye.xz;
-  float pastPlayer=dot(vWorld.xz-uPlayer,towardPlayer/max(length(towardPlayer),.001));
-  float outerShell=smoothstep(.72,.95,max(abs(local.x),abs(local.y)))*
-    smoothstep(.35,.75,outward)*smoothstep(.12,.6,pastPlayer);
-  float keep=max(.84*edge*uCameraObstacle.w,.62*outerShell)*beyondLens;
-  opacity+=(1.-opacity)*keep;
- }
- if(opacity<=0.)return true;
- // Ordered coverage retains normal depth testing as a surface fades near the lens.
- ivec2 cell=ivec2(mod(floor(gl_FragCoord.xy),4.));
- const mat4 Bayer=mat4(0.,12.,3.,15., 8.,4.,11.,7., 2.,14.,1.,13., 10.,6.,9.,5.);
- float threshold=(Bayer[cell.x][cell.y]+.5)/16.;
- return opacity<=threshold;
+ return abs(local.x)<=1.&&abs(local.y)<=1.&&vWorld.y<=uCameraObstacleBounds.z&&vWorld.y>=uCameraObstacleBounds.w;
 }
 uniform vec3 uObservatoryOrigins[4], uObservatoryDirections[4];
 float observatoryLight(vec3 normal) {
@@ -658,8 +635,10 @@ float observatoryLight(vec3 normal) {
 }
 void main(){
  if(uSkyPass){frag=vec4(plazaSky(normalize(vWorld)),1.);return;}
- if(hideNearCameraSurface())discard;
+ if(isNearbySurface()!=uNearbySurfacePass)discard;
+ if(uNearbySurfacePass&&!gl_FrontFacing)discard;
  plazaColor();
+ if(uNearbySurfacePass)frag.a*=uCameraObstacle.z;
  if(uShadowPass||uGlow||uEnergy)return;
  float night=plazaNight();
  if(uSign){frag.rgb=mix(frag.rgb,min(vec3(1.),frag.rgb*1.19+vec3(.035)),night);return;}
@@ -796,6 +775,7 @@ void main(){
       U.ObservatoryMaterial = gl.getUniformLocation(program, 'uObservatoryMaterial');
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
       U.SkyViewport = gl.getUniformLocation(program, 'uSkyViewport');
+      U.NearbySurfacePass = gl.getUniformLocation(program, 'uNearbySurfacePass');
       U.EastTerrace = gl.getUniformLocation(program, 'uEastTerrace');
       U.NpcRim = gl.getUniformLocation(program, 'uNpcRim');
       U.Outline = gl.getUniformLocation(program, 'uOutline');
@@ -1150,11 +1130,11 @@ void main(){
         shadowObstacle = nextShadowObstacle;
         gl.uniform1i(U.CameraObstacleShadow, shadowObstacle !== null);
         if (occlusion) {
-          const { obstacle, opacity, exterior } = occlusion;
-          gl.uniform4f(U.CameraObstacle, obstacle.x, obstacle.z, opacity, exterior);
+          const { obstacle, opacity } = occlusion;
+          gl.uniform3f(U.CameraObstacle, obstacle.x, obstacle.z, opacity);
           gl.uniform4f(U.CameraObstacleBounds, ...obstacle.bounds);
           gl.uniform2f(U.CameraObstacleForward, ...obstacle.forward);
-        } else gl.uniform4f(U.CameraObstacle, 0, 0, 1, 0);
+        } else gl.uniform3f(U.CameraObstacle, 0, 0, 1);
         const now = performance.now() / 1000, epoch = Date.now();
         const { sun, shadowSun } = plazaLightAt(epoch);
         gl.uniform1f(U.Time, now % 10000);
@@ -1233,23 +1213,26 @@ void main(){
         gl.activeTexture(gl.TEXTURE0);
         const rhythmPulse = Math.max(0, Math.sin(now * Math.PI * 1.2));
         const rhythmSpeakerScale = 1 + .05 * rhythmPulse * rhythmPulse;
-        for (const m of environment) {
-          if(m.energy) continue;
-          gl.uniform1i(U.EastTerrace, m.island === 'east');
-          gl.uniform1i(U.Island, m.island ? 1 : 0); /* V1704 C: 먼 섬은 안개를 멀리·약하게 */
-          let world = m.shopDoor ? shopDoorMatrix(m.world,doorOpen) : m.world;
-          if (m.gateGlow) {gl.uniform1i(U.Glow, 1);gl.uniform1i(U.Notes,!m.rhythmBars);
-            const site=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),d=Math.hypot(site.x,site.z);gl.uniform4f(U.NoteGate,site.x,site.z,site.z/d,-site.x/d);}
-          if (m.speaker) world = R.multiply(world, R.transform({
-            scale: [rhythmSpeakerScale, rhythmSpeakerScale, rhythmSpeakerScale]
-          }));
-          if(m.rhythmBars){gl.uniform1i(U.RhythmBars,1);gl.uniform1f(U.BarBase,m.world[13]);}
-          draw(m, world, null);
-          if(m.rhythmBars)gl.uniform1i(U.RhythmBars,0);
-          if (m.gateGlow) {gl.uniform1i(U.Glow, 0);gl.uniform1i(U.Notes,0);}
-        }
-        gl.uniform1i(U.Island, 0);
-        gl.uniform1i(U.EastTerrace, 0);
+        const drawEnvironment = (nearby = false) => {
+          for (const m of environment) {
+            if(m.energy || (nearby && (m.island || m.floor))) continue;
+            gl.uniform1i(U.EastTerrace, m.island === 'east');
+            gl.uniform1i(U.Island, m.island ? 1 : 0); /* V1704 C: 먼 섬은 안개를 멀리·약하게 */
+            let world = m.shopDoor ? shopDoorMatrix(m.world,doorOpen) : m.world;
+            if (m.gateGlow) {gl.uniform1i(U.Glow, 1);gl.uniform1i(U.Notes,!m.rhythmBars);
+              const site=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),d=Math.hypot(site.x,site.z);gl.uniform4f(U.NoteGate,site.x,site.z,site.z/d,-site.x/d);}
+            if (m.speaker) world = R.multiply(world, R.transform({
+              scale: [rhythmSpeakerScale, rhythmSpeakerScale, rhythmSpeakerScale]
+            }));
+            if(m.rhythmBars){gl.uniform1i(U.RhythmBars,1);gl.uniform1f(U.BarBase,m.world[13]);}
+            draw(m, world, null);
+            if(m.rhythmBars)gl.uniform1i(U.RhythmBars,0);
+            if (m.gateGlow) {gl.uniform1i(U.Glow, 0);gl.uniform1i(U.Notes,0);}
+          }
+          gl.uniform1i(U.Island, 0);
+          gl.uniform1i(U.EastTerrace, 0);
+        };
+        drawEnvironment();
 
         if(extraNotes){
           const front=[rhythmFrontX,rhythmFrontZ],right=[-front[1],front[0]],palette=[[.45,1.,.82],[1.,.56,.77],[1.,.91,.45]];
@@ -1272,9 +1255,9 @@ void main(){
         const skyward = view.observatoryRoof ? Math.max(0, Math.min(1, (.3 - cam.pitch) / .65)) : 0;
         const towerOpacity = 1 - .8 * skyward * skyward * (3 - 2 * skyward);
         const translucentTower = [];
-        { /* V1666 C 사용자: 디스코 팡팡 불빛 — 돌 때 위 금색 공, 튈 때 아래 노란 전구가 색색으로 빛남 */
+        const drawProps = (nearby = false) => { /* V1666 C 사용자: 디스코 팡팡 불빛 — 돌 때 위 금색 공, 튈 때 아래 노란 전구가 색색으로 빛남 */
           const D = root.MoleGame.Home3DLayout.DISCO, gs = Math.min(1, D.glowSpin || 0), gb = Math.min(1, D.glowBounce || 0), RB = [[1, .35, .5], [1, .7, .2], [1, .95, .3], [.4, 1, .5], [.35, .8, 1], [.75, .5, 1]];
-          for (const pm of props) { if (!(pm.texBase || pm.plain)) continue; const W = pm.dyn === 'discoTop' ? R.multiply(discoTopMatrix(), pm.local) : pm.dyn === 'cannonLook' ? R.multiply(cannonLookMatrix(pm.look), pm.local) : pm.world;
+          for (const pm of props) { if (!(pm.texBase || pm.plain) || (nearby && pm.dyn !== 'discoTop' && pm.dyn !== 'discoBase')) continue; const W = pm.dyn === 'discoTop' ? R.multiply(discoTopMatrix(), pm.local) : pm.dyn === 'cannonLook' ? R.multiply(cannonLookMatrix(pm.look), pm.local) : pm.world;
             if (pm.observatoryStone && skyward > 0) { translucentTower.push(pm); continue; }
             const upright = observatoryAxis && (pm.observatoryStone || pm.observatoryFixture);
             if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 1);
@@ -1286,7 +1269,8 @@ void main(){
             if (upright) gl.uniform4f(U.ObservatoryAxis, 0, 0, 0, 0);
             if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 0);
           }
-        }
+        };
+        drawProps();
         for (const light of lightPlacements) {
           draw(lightBase, light.base, null);
           draw(lightHead, light.head, null);
@@ -1339,6 +1323,21 @@ void main(){
             gl.uniform1f(U.RhythmWaveOpacityLoss, 0);
           }
         }
+        const drawArcadeHardware = () => {
+          if (!arcade) return;
+          for(const h of arcade.holes)if(h.n>=1&&h.n<=8)draw(roundNumbers[h.n-1],R.transform({translation:[h.x,h.y-.28,h.z],scale:[h.r,h.r,h.r]}),null);
+          (arcade.buttons || []).forEach((b, k) => {
+            const mb = modeBtn[k]; if (!mb) return; const m = mb.cap;
+            const keep = m.color, dim = arcadeButtonBrightness(b, now);
+            m.color = [dim, dim, dim, 1];
+            const sel = b.active && b.unlocked, keepB = mb.base.color; /* V1790 C 사용자: 고른 버튼 = 바깥 노란 고리 대신 버튼을 감싼 흰 받침이 노랗게 빛남(깜빡임) */
+            if (sel) { const pk = .5 + .5 * Math.sin(now * Math.PI * 1.4); mb.base.color = [1.12 + .12 * pk, .9 + .1 * pk, .2 + .08 * pk, 1]; }
+            draw(mb.base, R.transform({ translation: [b.x, b.y, b.z], scale: [b.r, b.r, b.r] }), null); // 받침은 그대로
+            if (sel) mb.base.color = keepB;
+            draw(m, R.transform({ translation: [b.x, b.y - 0.22 * b.r * (b.pressed || 0), b.z], scale: [b.r, b.r, b.r] }), null); // 색 버튼만 쑥 들어감
+            m.color = keep;
+          });
+        };
         if (arcade) {
           gl.uniform1i(U.Glow, 1);
           for (const h of arcade.holes) if (h.glow >= 0 && glowDisc[h.glow]) draw(glowDisc[h.glow], R.transform({ translation: [h.x, h.y - 0.30, h.z], scale: [h.r * 0.97, 1, h.r * 0.97] }), null);
@@ -1352,18 +1351,7 @@ void main(){
           gl.depthMask(true); gl.disable(gl.BLEND);
           for (const fl of arcade.flash || []) { const h = arcade.holes.find((x) => x.n === fl), gi = fl === 0 ? 8 : fl - 1; if (h && glowDisc[gi]) draw(glowDisc[gi], R.transform({ translation: [h.x, h.y - 0.30, h.z], scale: [h.r * 0.97, 1, h.r * 0.97] }), null); }
           gl.uniform1i(U.Glow, 0);
-          for(const h of arcade.holes)if(h.n>=1&&h.n<=8)draw(roundNumbers[h.n-1],R.transform({translation:[h.x,h.y-.28,h.z],scale:[h.r,h.r,h.r]}),null);
-          (arcade.buttons || []).forEach((b, k) => {
-            const mb = modeBtn[k]; if (!mb) return; const m = mb.cap;
-            const keep = m.color, dim = arcadeButtonBrightness(b, now);
-            m.color = [dim, dim, dim, 1];
-            const sel = b.active && b.unlocked, keepB = mb.base.color; /* V1790 C 사용자: 고른 버튼 = 바깥 노란 고리 대신 버튼을 감싼 흰 받침이 노랗게 빛남(깜빡임) */
-            if (sel) { const pk = .5 + .5 * Math.sin(now * Math.PI * 1.4); mb.base.color = [1.12 + .12 * pk, .9 + .1 * pk, .2 + .08 * pk, 1]; }
-            draw(mb.base, R.transform({ translation: [b.x, b.y, b.z], scale: [b.r, b.r, b.r] }), null); // 받침은 그대로
-            if (sel) mb.base.color = keepB;
-            draw(m, R.transform({ translation: [b.x, b.y - 0.22 * b.r * (b.pressed || 0), b.z], scale: [b.r, b.r, b.r] }), null); // 색 버튼만 쑥 들어감
-            m.color = keep;
-          });
+          drawArcadeHardware();
           const mh = arcade.moleOn ? arcade.mole : null;
           if (mh) { // 지금 라운드 구멍: 두더지가 고개를 내밂(정면 = 섬 가운데 쪽 +z), 살짝 들썩
             const mp = mh.pose || { clip: 'RimIdle', t: now, loop: true }, w2 = root.MoleGame.MoleAppearances.pose(rig, mp.clip, mp.t, mp.loop, smileFace, now), sc = 0.31; // 게임과 같은 구멍 동작. 손 간격 2.16 × 0.31 ≈ 구멍 지름
@@ -1468,6 +1456,27 @@ void main(){
             gl.uniform1i(U.Glow, 0);
           }
           gl.depthMask(true); gl.disable(gl.BLEND);
+        }
+        if (occlusion) {
+          const drawNearby = () => {
+            drawEnvironment(true);
+            if (occlusion.obstacle.id === 'disco') drawProps(true);
+            if (occlusion.obstacle.id === 'mole') drawArcadeHardware();
+          };
+          // Blend the closest exterior surface once across the whole facility.
+          gl.uniform1i(U.NearbySurfacePass, 1);
+          gl.colorMask(false, false, false, false);
+          drawNearby();
+          gl.colorMask(true, true, true, true);
+          gl.depthFunc(gl.EQUAL);
+          gl.depthMask(false);
+          gl.enable(gl.BLEND);
+          gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+          drawNearby();
+          gl.disable(gl.BLEND);
+          gl.depthMask(true);
+          gl.depthFunc(gl.LESS);
+          gl.uniform1i(U.NearbySurfacePass, 0);
         }
         if (target) presentLens(target);
       },

@@ -227,6 +227,11 @@
   function create({ buttonBar, gridSize, onCell, onTap, onHomeAction, isHome, simple }) {
     const buttons = [];
     const aiButtons = [], aiActive = new Set();
+    const aiSpring = [
+      { transform: 'translateY(0)', offset: 0 }, { transform: 'translateY(10px)', offset: .2 },
+      { transform: 'translateY(10px)', offset: .3 }, { transform: 'translateY(-2.5px)', offset: .6 },
+      { transform: 'translateY(1px)', offset: .8 }, { transform: 'translateY(0)', offset: 1 }
+    ];
     let aiRaf = 0;
     const keyMap = {};
     const faces = simple ? simpleFaces(gridSize) : FACES;
@@ -327,15 +332,10 @@
       if (!entry) return;
       try {
         if (!entry.animations) {
-          const spring = [
-            { transform: 'translateY(0)', offset: 0 }, { transform: 'translateY(10px)', offset: .2 },
-            { transform: 'translateY(10px)', offset: .3 }, { transform: 'translateY(-2.5px)', offset: .6 },
-            { transform: 'translateY(1px)', offset: .8 }, { transform: 'translateY(0)', offset: 1 }
-          ];
-          const shadow = (depth) => 'var(--cap-bevel), inset 0 1px 0 var(--cap-rim), 0 ' + depth + 'px 0 var(--cap-side), 0 ' + (depth + 1) + 'px 0 var(--cap-edge)';
+          // Animate motion only so automatic taps do not repaint the key shadow every frame.
           entry.animations = [
-            entry.face.animate(spring.map((frame, i) => ({ ...frame, boxShadow: shadow([13,3,3,15,12,13][i]) })), { duration: 220, easing: 'linear', pseudoElement: '::before' }),
-            entry.bit.animate(spring, { duration: 220, easing: 'linear' })
+            entry.face.animate(aiSpring, { duration: 220, easing: 'linear', pseudoElement: '::before' }),
+            entry.bit.animate(aiSpring, { duration: 220, easing: 'linear' })
           ];
         }
         entry.animations.forEach((animation) => { animation.currentTime = 0; animation.play(); });
