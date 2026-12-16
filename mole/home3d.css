@@ -197,6 +197,24 @@
   background:var(--card-art) center / 100% 100%;
   pointer-events:none;
 }
+.star-book__uncollected[data-season="0"] { --season-rim:#fca6c2; --season-aurora:#a8d57b; }
+.star-book__uncollected[data-season="1"] { --season-rim:#42c9ad; --season-aurora:#71d4ff; }
+.star-book__uncollected[data-season="2"] { --season-rim:#d78653; --season-aurora:#ffc163; }
+.star-book__season-tint {
+  position:absolute; inset:0; display:none;
+}
+.star-book__uncollected:is([data-season="0"],[data-season="1"],[data-season="2"]) .star-book__season-tint {
+  display:block;
+  background:
+    linear-gradient(140deg,var(--season-rim) 35%,var(--season-aurora) 82%),
+    var(--card-art) center / 100% 100%;
+  background-blend-mode:color;
+  /* Match the frame and aurora in the shared picture without tinting its center. */
+  mask-image:
+    linear-gradient(#000 9%,transparent 19%,transparent 84%,#000 94%),
+    linear-gradient(90deg,#000 10%,transparent 19%,transparent 81%,#000 90%),
+    radial-gradient(ellipse 57% 12% at 50% 73%,#000 55%,transparent 100%);
+}
 .star-book__uncollected::before,.star-book__uncollected::after {
   content:''; position:absolute; inset:0; opacity:0;
   animation:star-book-uncollected-twinkle 5s ease-in-out infinite paused;

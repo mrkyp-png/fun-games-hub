@@ -591,7 +591,9 @@
           if (unlocked) card(pattern, slot, true);
           else {
             const art = add('span', 'star-book__uncollected', slot);
+            art.dataset.season = pattern.season;
             art.setAttribute('aria-hidden', 'true');
+            add('span', 'star-book__season-tint', art);
             add('span', 'star-book__compass', art);
             add('span', 'star-book__question-glow', art);
             art.classList.toggle('is-visible', !visibleStars);
