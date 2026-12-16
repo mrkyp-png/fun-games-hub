@@ -174,7 +174,9 @@
     const elevation = Math.sin(orbit) * .92;
     const x = Math.cos(.72 + orbit), z = Math.sin(.72 + orbit);
     const direction = angle => [x * Math.cos(angle), Math.sin(angle), z * Math.cos(angle)];
-    return { sun: direction(elevation), shadowSun: direction(Math.max(.105,elevation)) };
+    const sun = direction(elevation);
+    const moonElevation = .105 + .415 * plazaNightForSun(sun[1]);
+    return { sun, shadowSun: direction(Math.max(moonElevation, elevation)) };
   }
   function plazaNightForSun(height) {
     const dark = Math.max(0, Math.min(1, (-height - .065) / .23));
@@ -498,7 +500,12 @@ float shimmer=pow(max(0.,1.-abs(fract(vUV.x-uTime*.45)*2.-1.)),14.);c=mix(c,clam
 if(uCandySign&&vUV.y>uCandyBand.x&&vUV.y<uCandyBand.y){float mx=max(c.r,max(c.g,c.b)),sat=mx-min(c.r,min(c.g,c.b));float mask=smoothstep(.22,.38,sat)*smoothstep(.5,.65,mx);/* V1731 C 사용자: 상점·두더지팡 = 리듬팡처럼 무지개 반짝, 게시판 제목 = 하얀 빛줄기가 지나감. 갈색 외곽선·흰 안선(채도 낮음)은 그대로 */
 if(uGlintOnly){float gx=fract(uTime*.3)*1.8-.4,gl=smoothstep(.1,0.,abs(vUV.x+(vUV.y-uCandyBand.x)*.5-gx));c=mix(c,vec3(1.),mask*gl*.8);}else{
 vec3 rainbow=.65+.35*cos(vec3(0.,2.1,4.2)+uTime*2.6+vUV.x*7.);float pulse=.85+.15*sin(uTime*4.+vUV.x*12.);float shimmer=pow(max(0.,1.-abs(fract(vUV.x-uTime*.45)*2.-1.)),14.);c=mix(c,clamp(rainbow*pulse+shimmer*.22,0.,1.),mask*.9);}}
-float k=max(0.,(dot(n,uSun)+.4)/1.4);frag=vec4(c*(.86+.14*k),1.);return;}if(uFloor){float tile=mod(floor(vWorld.x/1.5)+floor(vWorld.z/1.5),2.);base=mix(vec3(.99,.83,.56),vec3(.17,.23,.36),tile);}float key=max(0.,(dot(n,uSun)+.4)/1.4);float fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=base*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));vec3 h=normalize(normalize(uEye-vWorld)+uSun);lit+=vec3(.04)*pow(max(0.,dot(n,h)),14.);vec3 pw=vWorld+n*(uIsland?.2:.14);/* V1811 C 사용자: 시작 구멍 안쪽 물결(자기 그림자 줄무늬) 제거 .06→.14 */vec3 q=lproj(uShadowVP,pw);if(inside(q))shadow=vis(uShadowS,q,1./1024.);if(!uActor){vec3 qm=lproj(uShadowVPM,pw);if(inside(qm))shadow=min(shadow,vis(uShadowM,qm,1./512.));vec3 qn=lproj(uShadowVPN,pw);if(inside(qn))shadow=min(shadow,vis(uShadowN,qn,1./512.));}lit*=mix(1.,mix(.62,1.,shadow)*cloudVis(vWorld),smoothstep(0.,.13,uSun.y));vec3 displayColor=pow(clamp(lit,0.,1.),vec3(1./2.2));
+float k=max(0.,(dot(n,uSun)+.4)/1.4);frag=vec4(c*(.86+.14*k),1.);return;}if(uFloor){float tile=mod(floor(vWorld.x/1.5)+floor(vWorld.z/1.5),2.);base=mix(vec3(.99,.83,.56),vec3(.17,.23,.36),tile);}float key=max(0.,(dot(n,uSun)+.4)/1.4);float fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=base*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));vec3 h=normalize(normalize(uEye-vWorld)+uSun);lit+=vec3(.04)*pow(max(0.,dot(n,h)),14.);vec3 pw=vWorld+n*(uIsland?.2:.14);/* V1811 C 사용자: 시작 구멍 안쪽 물결(자기 그림자 줄무늬) 제거 .06→.14 */vec3 q=lproj(uShadowVP,pw);if(inside(q))shadow=vis(uShadowS,q,1./1024.);if(!uActor){vec3 qm=lproj(uShadowVPM,pw);if(inside(qm))shadow=min(shadow,vis(uShadowM,qm,1./512.));vec3 qn=lproj(uShadowVPN,pw);if(inside(qn))shadow=min(shadow,vis(uShadowN,qn,1./512.));}
+float daylight=smoothstep(0.,.13,uSun.y);
+float moonlight=1.-smoothstep(-.18,.035,uSun.y);
+lit*=mix(1.,mix(.62,1.,shadow)*cloudVis(vWorld),daylight);
+lit*=mix(1.,mix(.48,1.,shadow),.7*moonlight);
+vec3 displayColor=pow(clamp(lit,0.,1.),vec3(1./2.2));
 if(!uActor&&!uFloor&&!uTexBase){
   // Score palette: clearer accent colors and warm cream in the highlights.
   float luminance=dot(displayColor,vec3(.2126,.7152,.0722));
@@ -1200,7 +1207,7 @@ void main(){
         const moleVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([mc[0] + shadowSun[0] * 30, mc[1] + shadowSun[1] * 30, mc[2] + shadowSun[2] * 30], mc));
         { const D = root.MoleGame.Home3DLayout.DISCO, nearD = Math.hypot(mc[0] - D.x, mc[2] - D.z) < 5;
           shadowPass(shadowM, moleVP, () => { drawMole(); if (nearD) for (const pm of props) if (pm.dyn === 'discoTop' && (pm.texBase || pm.plain)) draw(pm, R.multiply(discoTopMatrix(), pm.local), null); }, sceneFramebuffer); } /* 디스코 상판 그림자 = 매 프레임(돌고 튐) */
-        /* V2062 C 사용자: 목도리 두더지 그림자 = 주인공과 같은 방식(해 방향 따라 바뀌고 밤엔 사라짐) — 목도리 두더지 둘레만 비추는 그림자 칸 */
+        /* 목도리 두더지 그림자는 주인공과 같은 조명 아래 별도 깊이 지도를 사용한다. */
         npcEye = cam.eye; updateNpc();
         const nc = npc && npc.worlds ? [npc.x, npc.y + 1.35, npc.z] : [0, -50, 0];
         const npcVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([nc[0] + shadowSun[0] * 30, nc[1] + shadowSun[1] * 30, nc[2] + shadowSun[2] * 30], nc));

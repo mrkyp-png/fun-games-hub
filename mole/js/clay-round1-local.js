@@ -476,6 +476,7 @@ function frame(){
  frameId=requestAnimationFrame(frame);
 }
 function applyOrientation(){try{const orientation=root.screen?.orientation;if(orientation?.lock)orientation.lock(active&&!document.getElementById('game-screen')?.classList.contains('gs-order')?'any':'portrait').catch(()=>{});/* V1878 C 사용자: 순서대로 잡아라 = 세로만 */}catch(e){/* Keep responsive layout when orientation locking is unavailable. */}}
+function pauseRendering(){cancelAnimationFrame(frameId);frameId=0}
 function setActive(value){
  active=!!value;
  MG.HUD?.setPopupMode?.(active);
@@ -483,7 +484,7 @@ function setActive(value){
  document.getElementById('game-screen').classList.toggle('clay-round-one',active);
  if(canvas)canvas.hidden=!active;
  if(active&&!frameId)frameId=requestAnimationFrame(frame);
- if(!active){cancelAnimationFrame(frameId);frameId=0;stopBoardShake();entries.clear();lastClock=0}
+ if(!active){pauseRendering();stopBoardShake();entries.clear();lastClock=0}
 }
 function dispose(){
  setActive(false);
@@ -518,5 +519,5 @@ function flash(m){if(active&&canRender(m))m._clayFlashUntil=clockTime+.09}
 function goldenFace(regionId){
  for(const m of entries.values())if(m.regionId===regionId&&m.golden&&!m.dying)return m.goldenFace;
 }
-MG.ClayRoundOne={prepare,dispose,setActive,setGridSize,setFeverField,getGridSize:()=>gridSize,renderPop,clock,clear,flash,goldenFace,animalVariant,canRender,clipFor,poseFor,sinkDepth,retreatTranslation,boardShakeOffset,shakeBoard,withdrawProgress,isActive:()=>active};
+MG.ClayRoundOne={prepare,dispose,setActive,pauseRendering,setGridSize,setFeverField,getGridSize:()=>gridSize,renderPop,clock,clear,flash,goldenFace,animalVariant,canRender,clipFor,poseFor,sinkDepth,retreatTranslation,boardShakeOffset,shakeBoard,withdrawProgress,isActive:()=>active};
 })(window);

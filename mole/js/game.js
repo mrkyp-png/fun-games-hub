@@ -2320,6 +2320,8 @@
     }
     const allowSpawns = !state.feverTransitioning && !state.feverResultShown && (state.pausedByFever || state.timeRemaining > 1);
     const tickResult = state.scheduler.tick(dt, allowSpawns);
+    const impacted = targetRimImpacts.get(state.scheduler);
+    if (impacted) tickResult.expired.forEach(pop => impacted.delete(pop.id));
     // 타겟(§8·§10 에 따라 두더지 또는 동물일 수 있음)을 처치 못 하고 시간초과로 놓치면
     // 헛방·방해물과 동일하게 콤보 초기화. 단, 피버타임 진입 연출(10초) 동안엔 플레이어가
     // 아직 손 쓸 수 없는 상태라 이 시간초과로 콤보가 깎이면 안 된다(사용자가 콤보100으로
@@ -2341,35 +2343,10 @@
     if (state.aliClones.length) state.aliClones.forEach((g) => g.update(rawDt)); // 알리펀치 분신 글러브
     // 방금 그 타격(예: 폭탄으로 하트 0)이 laneHammer 의 impact 콜백을 통해 동기적으로
     // finish()/roundComplete() 를 이미 불렀을 수 있다 — 그러면 이 프레임의 나머지(재렌더·
-    // hot 재계산·다음 rAF 예약)를 마저 돌리면 방금 finish() 가 지운 상태(resetHot·팝 clear)를
+    // 다음 rAF 예약)를 마저 돌리면 방금 finish() 가 지운 상태(resetHot·팝 clear)를
     // 도로 덮어써버린다(사용자 보고 — 폭탄 실패 후 다이얼패드에 원형 하이라이트가 남는 버그).
     if (state.ended) return;
     syncPops();
-
-    // 구멍별 버튼 hot: 그 구멍에 타겟(방해물 아님)이 떠 있으면 빛낸다 (스펙 §2.3).
-    // 알리 펀치 무적 중엔 방해물도 안전한 타격 대상이 되므로 타겟과 동일하게 hot 표시.
-    const invincibleNow = alipunchInvincible();
-    const moleRegions = new Set();
-    const safeAnimalRegions = new Set(); // 무적 중 안전해진 동물 — hot 색을 노랑으로(사용자 지정)
-    const bombRegions = new Map(); // 폭탄 든 두더지가 뜬 구멍 → 'normal'|'strong' (다이얼패드 표시용, 사용자 지정)
-    state.scheduler.getActivePops().forEach((p) => {
-      // 저글 보너스 유도용으로 죽은 뒤에도 잠깐 hot 을 켜뒀었는데, 2·3타 두더지가 살아서
-      // 켜진 것과 구분이 안 돼 헷갈린다는 지적(사용자 지정) — 죽으면(dying) 바로 꺼짐.
-      // 저글 보너스 자체(점수)는 spawn-scheduler.js resolveOne() 쪽 판정이라 안 건드림, 화면
-      // 힌트만 없어짐(터치 물결 애니메이션이 끝나면 바로 사라짐).
-      // p.dying 은 최종 타격 후 SINK_DELAY(0.17s, 망치 스윙 도달 싱크용)가 지나야 켜져서, 그동안
-      // hot 표시가 안 꺼져 "성공했는데 늦게 없어진다"는 지적(사용자 지정) — sinkIn>0(최종 타격은
-      // 이미 등록됨, 침몰 대기 중)도 같이 걸러 타격 성공 즉시(다음 프레임) 꺼지게 한다.
-      if (p.dying || p.sinkIn > 0) return;
-      const et = p.good ? 'animal' : effectiveHitType(state.config, p.type); /* V1710 C 사용자: 일반 두더지(때리면 안 됨)는 버튼판 불 안 켬 */
-      if (et === 'mole') moleRegions.add(p.regionId);
-      else if ((invincibleNow || p.safeAlways) && et === 'animal') { moleRegions.add(p.regionId); safeAnimalRegions.add(p.regionId); }
-      if (p.bombKind) bombRegions.set(p.regionId, p.bombKind);
-    });
-    for (let id = 0; id < GRID_SIZE * GRID_SIZE; id++) {
-      sharedLaneControls.setCellHot(id, false, false); // V1716 C 사용자: 버튼 알림(아마추어 불빛·노말 주황 숫자) 모두 삭제
-      sharedLaneControls.setBombIndicator(id, null); // V1717 C 사용자: 버튼판 폭탄 표시도 삭제(모든 모드)
-    }
 
     updateHUD();
     rafId = requestAnimationFrame(loop);
@@ -2559,9 +2536,10 @@
 
   // 모든 구멍 버튼의 hot 하이라이트를 끈다 (라운드 시작/시작 화면 복귀 시).
   function resetHot() {
+    MG.HitFx.clearRoundEffects?.();
     setHammerTargetRims(new Set());
     if (!sharedLaneControls) return;
-    sharedLaneControls.clearQuakeLights();
+    sharedLaneControls.clearRoundFeedback?.();
     for (let id = 0; id < GRID_SIZE * GRID_SIZE; id++) {
       sharedLaneControls.setCellHot(id, false);
       sharedLaneControls.setBombIndicator(id, null);
@@ -3364,6 +3342,7 @@
     if(MG.GameHammerModels)MG.GameHammerModels.releaseGPU();
     if(MG.WeaponModels)MG.WeaponModels.setActiveScreen('result-screen');
     sharedPopElements.clear();
+    MG.ClayRoundOne?.pauseRendering?.();
     resetHot();
     clearInvincibleFx(); // 실패 화면도 무적 잔류 연출 정리(사용자 지정)
     finishFromRound(reason);
@@ -3679,6 +3658,7 @@
     MG.GameHammerModels?.releaseGPU();
     clearInvincibleFx();
     sharedPopElements.clear();
+    MG.ClayRoundOne?.pauseRendering?.();
     resetHot();
     // V2162 C 사용자: 보스 = 지면 같은 단계 다시, 이기면 그 모드 다음 보스 → 다 이기면 다음 모드 1라운드(프로는 최종 보스 7단계까지). 처음 이길 때만 단계×100 코인
     const round = state.order.round, light = bossLight || 'easy';

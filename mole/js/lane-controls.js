@@ -227,6 +227,7 @@
   function create({ buttonBar, gridSize, onCell, onTap, onHomeAction, isHome, simple }) {
     const buttons = [];
     const aiButtons = [], aiActive = new Set();
+    let unsubscribeLanguage;
     const aiSpring = [
       { transform: 'translateY(0)', offset: 0 }, { transform: 'translateY(10px)', offset: .2 },
       { transform: 'translateY(10px)', offset: .3 }, { transform: 'translateY(-2.5px)', offset: .6 },
@@ -495,13 +496,25 @@
       });
     }
 
-    function clear() {
+    function clearRoundFeedback() {
       cancelAnimationFrame(aiRaf); aiRaf = 0; aiActive.clear();
-      aiButtons.forEach((entry) => { if (entry.animations) entry.animations.forEach((animation) => animation.cancel()); });
+      aiButtons.forEach((entry) => {
+        entry.animations?.forEach(animation => animation.cancel());
+        entry.bit.hidden = true;
+        entry.button.classList.remove('is-ai-bit', 'is-tint-hit', 'is-tint-miss');
+        clearTimeout(entry.button._tintT);
+        const shade = entry.button.querySelector('.lane-quake-shade');
+        if (shade) { clearTimeout(shade._removeT); shade.remove(); }
+      });
+      clearQuakeLights();
+    }
+
+    function clear() {
+      clearRoundFeedback();
+      unsubscribeLanguage?.();
       window.removeEventListener('keydown', onKey);
       root.removeEventListener('resize', fitHomeBalances);
-      clearQuakeLights();
-      buttons.forEach((b) => { clearTimeout(b._tintT); const shade = b.querySelector('.lane-quake-shade'); if (shade) clearTimeout(shade._removeT); b.remove(); });
+      buttons.forEach(b => b.remove());
       buttons.length = 0;
     }
 
@@ -559,7 +572,7 @@
     // 버튼 생성 시점 한 번뿐이라 en 으로 바꿔도 이미 그려진 ㄱㅋ/ㄴ 같은 한글 라벨이 안 지워짐.
     var I = root.FGH && root.FGH.I18N;
     if (I && I.onChange && !simple) { // simple(숫자만) 모드는 언어별 서브텍스트가 없어 다시 그릴 게 없음
-      I.onChange(function () {
+      unsubscribeLanguage = I.onChange(function () {
         faces.forEach(function (f, id) {
           if (!f.num || !buttons[id]) return;
           // V1405 C 버그: 언어 다시 그리기가 ✱ 버튼(킹 판취 왼쪽 스킬 칸)을 통째로 다시 써서 스킬 칸이 사라졌다 — 스킬 칸 노드는 살려서 다시 붙임
@@ -615,7 +628,7 @@
       if (t) t.textContent = String(Math.max(0, Math.ceil(secondsLeft)));
     }
 
-    return { setCellHot, setBombIndicator, setHudStat, flashBurst, clearQuakeLights, flashQuakeArea, flashQuakeHit: id => tintCell(id, false), flashAi, setActiveNav, setGameTextless, clear, spinChannelsIn, spinBoardBlank, setFeverScoreboard };
+    return { setCellHot, setBombIndicator, setHudStat, flashBurst, clearRoundFeedback, flashQuakeArea, flashQuakeHit: id => tintCell(id, false), flashAi, setActiveNav, setGameTextless, clear, spinChannelsIn, spinBoardBlank, setFeverScoreboard };
   }
 
   const api = { create, makeSimpleKey };

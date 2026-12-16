@@ -525,13 +525,23 @@
   /* V2113 C 사용자: 피버·AI·타겟팅 몰아칠 때 fps 10 이하 — 효과 조각 동시 개수 제한 + 몰아칠 때(0.15초 안 연속 타격) 가볍게.
      중요 연출(과녁·스킬 글자·황금·파워업)은 제한 없음. 넘치면 화면에 안 붙는 빈 조각을 돌려줌(부르는 쪽 style 설정 그대로 안전) */
   const FX_CAP = 24, FX_KEEP = /hit-fx-(target|burstword|golden|powerup)/;
-  let fxLive = 0, burstUntil = 0, lastHitAt = 0;
-  function fxAllowed(cls) { return FX_KEEP.test(cls) || fxLive < FX_CAP; }
+  const activeEffects = new Set();
+  let burstUntil = 0, lastHitAt = 0;
+  function fxAllowed(cls) { return FX_KEEP.test(cls) || activeEffects.size < FX_CAP; }
   function fxTrack(d, life) {
-    fxLive++; let gone = false;
-    const done = () => { if (gone) return; gone = true; fxLive--; d.remove(); };
-    d.addEventListener('animationend', () => { if (!life) done(); }, { once: true });
-    setTimeout(done, life || 1200); // 애니메이션 미동작 환경 대비 안전 제거
+    const done = () => {
+      if (!activeEffects.delete(done)) return;
+      clearTimeout(timer);
+      if (!life) d.removeEventListener('animationend', done);
+      d.remove();
+    };
+    activeEffects.add(done);
+    if (!life) d.addEventListener('animationend', done, { once: true });
+    const timer = setTimeout(done, life || 1200);
+  }
+  function clearRoundEffects() {
+    activeEffects.forEach(done => done());
+    burstUntil = lastHitAt = 0;
   }
   function bursting() { return performance.now() < burstUntil; }
   function noteHit() {
@@ -906,7 +916,7 @@
   function spawnTop(boardEl, cls, xFrac, yFrac, html, life) {
     const d = document.createElement('div');
     d.className = cls + ' fx-top';
-    if (!fxAllowed(cls) || (cls === 'hit-fx-fun' && bursting() && fxLive > 6)) return d; /* 몰아칠 때 글자 효과 줄임 */
+    if (!fxAllowed(cls) || (cls === 'hit-fx-fun' && bursting() && activeEffects.size > 6)) return d; /* 몰아칠 때 글자 효과 줄임 */
     const r = boardRect(boardEl);
     d.style.left = (r.left + xFrac * r.width) + 'px';
     d.style.top = (r.top + yFrac * r.height) + 'px';
@@ -1074,6 +1084,6 @@
   }
 
   const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
-  if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio, playCountdownVoice }; }
+  if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio, playCountdownVoice, clearRoundEffects }; }
 })(typeof window !== 'undefined' ? window : null);
 
