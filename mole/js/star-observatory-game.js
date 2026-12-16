@@ -584,11 +584,19 @@
         for (const pattern of patterns) {
           if (filter >= 0 && pattern.season !== filter) continue;
           const unlocked = cards.has(pattern.id);
-          const slot = button(grid, unlocked ? '' : '?', () => detail(pattern));
+          const slot = button(grid, '', () => detail(pattern));
           slot.className = 'star-book__slot';
           slot.disabled = !unlocked;
           slot.setAttribute('aria-label', unlocked ? pattern.name : t('미획득 카드', 'Uncollected card'));
           if (unlocked) card(pattern, slot, true);
+          else {
+            const art = add('span', 'star-book__uncollected', slot);
+            art.setAttribute('aria-hidden', 'true');
+            add('span', 'star-book__compass', art);
+            add('span', 'star-book__question-glow', art);
+            art.classList.toggle('is-visible', !visibleStars);
+            visibleStars?.observe(art);
+          }
         }
         requestAnimationFrame(fitCardCopy);
       }

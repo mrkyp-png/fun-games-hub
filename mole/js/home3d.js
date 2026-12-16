@@ -129,7 +129,7 @@
         const enter = () => {
           cancelPortraitEntry = null;
           if (ready && (action === 'shop' || action === 'inventory' || action === 'neonSnake')) {
-            const captured = ui.capture(target => rd.snapshot(target));
+            const captured = ui.capture(target => rd.snapshot(target, { fullResolution: action === 'neonSnake' }));
             if (action === 'neonSnake') neonSnapshot = captured;
             revealFrame = true;
           }

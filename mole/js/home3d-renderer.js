@@ -48,7 +48,8 @@
     }
     if (!selected) return null;
     const t = Math.max(0, (nearest - nearClearance) / fadeWidth);
-    return { obstacle: selected, opacity: t * t * (3 - 2 * t) };
+    const exterior = Math.max(0, Math.min(1, nearest / nearClearance));
+    return { obstacle: selected, opacity: t * t * (3 - 2 * t), exterior };
   }
   function camera(view, w, h) {
     if (view.rideCamera) {
@@ -608,7 +609,7 @@ vec3 plazaSky(vec3 ray){
  return mix(plazaFarSea(ray),sky,smoothstep(-.001,.001,ray.y));
 }
 uniform int uObservatoryMaterial;
-uniform vec3 uCameraObstacle;
+uniform vec4 uCameraObstacle;
 uniform vec4 uCameraObstacleBounds;
 uniform vec2 uCameraObstacleForward;
 uniform bool uCameraObstacleShadow;
@@ -616,11 +617,25 @@ bool hideNearCameraSurface(){
  if(uCameraObstacle.z>=1.||uActor||uFloor||uSea||uCloud)return false;
  if(uShadowPass&&!uCameraObstacleShadow)return false;
  vec2 p=vWorld.xz-uCameraObstacle.xy, f=uCameraObstacleForward;
- if(abs(dot(p,vec2(f.y,-f.x)))>uCameraObstacleBounds.x||
-    abs(dot(p,f))>uCameraObstacleBounds.y||vWorld.y>uCameraObstacleBounds.z||
+ vec2 local=vec2(dot(p,vec2(f.y,-f.x)),dot(p,f))/uCameraObstacleBounds.xy;
+ if(abs(local.x)>1.||abs(local.y)>1.||vWorld.y>uCameraObstacleBounds.z||
     vWorld.y<uCameraObstacleBounds.w)return false;
  float opacity=uCameraObstacle.z;
  if(uShadowPass||uGlow||uGlass||uTunnel)return true;
+ // Keep peripheral surfaces on approach and outward-facing shell behind the player.
+ // Interior faces and surfaces right against the camera still use the usual cutaway.
+ if(gl_FrontFacing){
+  vec2 screen=gl_FragCoord.xy/uSkyViewport;
+  float edge=smoothstep(.32,.74,length((screen-vec2(.5,.47))*vec2(2.,1.65)));
+  float beyondLens=smoothstep(.32,.95,length(vWorld-uEye));
+  float outward=dot(p/max(length(p),.001),normalize(vNormal).xz);
+  vec2 towardPlayer=uPlayer-uEye.xz;
+  float pastPlayer=dot(vWorld.xz-uPlayer,towardPlayer/max(length(towardPlayer),.001));
+  float outerShell=smoothstep(.72,.95,max(abs(local.x),abs(local.y)))*
+    smoothstep(.35,.75,outward)*smoothstep(.12,.6,pastPlayer);
+  float keep=max(.55*edge*uCameraObstacle.w,.36*outerShell)*beyondLens;
+  opacity+=(1.-opacity)*keep;
+ }
  if(opacity<=0.)return true;
  // Ordered coverage retains normal depth testing as a surface fades near the lens.
  ivec2 cell=ivec2(mod(floor(gl_FragCoord.xy),4.));
@@ -1135,11 +1150,11 @@ void main(){
         shadowObstacle = nextShadowObstacle;
         gl.uniform1i(U.CameraObstacleShadow, shadowObstacle !== null);
         if (occlusion) {
-          const { obstacle, opacity } = occlusion;
-          gl.uniform3f(U.CameraObstacle, obstacle.x, obstacle.z, opacity);
+          const { obstacle, opacity, exterior } = occlusion;
+          gl.uniform4f(U.CameraObstacle, obstacle.x, obstacle.z, opacity, exterior);
           gl.uniform4f(U.CameraObstacleBounds, ...obstacle.bounds);
           gl.uniform2f(U.CameraObstacleForward, ...obstacle.forward);
-        } else gl.uniform3f(U.CameraObstacle, 0, 0, 1);
+        } else gl.uniform4f(U.CameraObstacle, 0, 0, 1, 0);
         const now = performance.now() / 1000, epoch = Date.now();
         const { sun, shadowSun } = plazaLightAt(epoch);
         gl.uniform1f(U.Time, now % 10000);
@@ -1513,7 +1528,7 @@ void main(){
       vp: () => vp,
       lens: () => lens,
       size: () => size, // {cw,ch} = CSS 픽셀 크기(터치·버튼 위치 계산용)
-      snapshot(target) {
+      snapshot(target, { fullResolution = false } = {}) {
         const context = target.getContext('2d');
         if (!context || !active() || !lastView) return false;
         const bounds = canvas.getBoundingClientRect();
@@ -1521,7 +1536,7 @@ void main(){
         if (size?.cw !== bounds.width || size?.ch !== bounds.height) resetSize();
         this.render(lastView, lastPose);
         if (!active()) return false;
-        const scale = Math.min(1, 480 / Math.max(canvas.width, canvas.height));
+        const scale = fullResolution ? 1 : Math.min(1, 480 / Math.max(canvas.width, canvas.height));
         target.width = Math.max(1, Math.round(canvas.width * scale));
         target.height = Math.max(1, Math.round(canvas.height * scale));
         context.drawImage(canvas, 0, 0, target.width, target.height);
