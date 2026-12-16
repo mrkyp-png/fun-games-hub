@@ -20,7 +20,21 @@
   const fit=R.multiply(R.transform({translation:[width/2-scale*viewBounds.center[0],height/2-scale*viewBounds.center[1],0]}),R.multiply(R.transform({scale:[scale,scale,scale]}),view));
   return R.multiply(affine,fit);
  }
- function load(id){if(!assets.has(id))assets.set(id,MG.WeaponModels.loadModel(id).catch(e=>{assets.delete(id);throw e}));return assets.get(id);}
+ const GOLD_CLONE='goldhammer-clone';
+ function loadClone(){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);
+  return fetch('assets/weapons-3d-v1691/goldhammer-clone.glb',{signal:controller.signal}).then(response=>{
+   if(!response.ok)throw Error('Clone model '+response.status);
+   return response.arrayBuffer();
+  }).then(buffer=>R.parseGLB(buffer)).finally(()=>clearTimeout(timer));
+ }
+ function load(id){
+  if(!assets.has(id)){
+   const pending=id===GOLD_CLONE?loadClone():MG.WeaponModels.loadModel(id);
+   assets.set(id,pending.catch(error=>{assets.delete(id);throw error;}));
+  }
+  return assets.get(id);
+ }
  function lightningColor(level){const hex=(MG.Workshop?.GLOW||['','#ffe24a','#4aa8ff','#b35cff','#ff9a2e','#ff3b3b'])[level];return hex?[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255):[0,0,0];}
  let lightningBlob;
  function loadLightning(){if(!lightningBlob){const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),9000);lightningBlob=fetch('assets/weapon-vfx-v1692/lightning-imagegen.png',{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Lightning '+r.status);return r.blob();}).finally(()=>clearTimeout(timer)).catch(e=>{lightningBlob=null;throw e});}return lightningBlob;}
@@ -58,7 +72,7 @@ void main(){vec4 texel=uTextured?texture(uTexture,vUV):vec4(1.);float alpha=uCol
     const indices=R.accessor(model,p.indices),ib=gl.createBuffer();state.buffers.add(ib);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(indices),gl.STATIC_DRAW);
     parts.push({vao,count:indices.length,world:item.world,texture:tex,color:pbr.baseColorFactor||[1,1,1,1],roughness:pbr.roughnessFactor??.5,emission:(mat.emissiveFactor||[0,0,0]).map(v=>v*(mat.extensions?.KHR_materials_emissive_strength?.emissiveStrength??1)),double:mat.doubleSided});
    }
-   if(!state.dead&&epoch===state.epoch){state.models.set(id,{parts,bounds:box,viewBounds,views:{h:viewBounds},boundsFor:(k,v)=>(state.models.get(id).views[k]||(state.models.get(id).views[k]=R.bounds(model,list.map(d=>({...d,world:R.multiply(v,d.world)})))))});state.key='';schedule();}
+   if(!state.dead&&epoch===state.epoch){state.models.set(id,{parts,bounds:box,viewBounds,views:{h:viewBounds},boundsFor:(k,v)=>(state.models.get(id).views[k]||(state.models.get(id).views[k]=R.bounds(model,list.map(d=>({...d,world:R.multiply(v,d.world)})))))});state.key='';schedule();if(id==='goldhammer')ensure(GOLD_CLONE);}
   }
   function ensure(id){if(state.models.has(id)||state.pending.has(id)||state.failedModels.has(id)||state.dead||state.lost)return;const promise=upload(id).catch(error=>{state.failedModels.add(id);console.warn('3D hammer: sprite fallback',error);}).finally(()=>{if(state.pending.get(id)===promise)state.pending.delete(id)});state.pending.set(id,promise);}
   function draw(now){
@@ -70,13 +84,15 @@ void main(){vec4 texel=uTextured?texture(uTexture,vUV):vec4(1.);float alpha=uCol
    const rect=screen.getBoundingClientRect(),w=screen.clientWidth,h=screen.clientHeight;if(!w||!h||!rect.width){canvas.hidden=true;state.key='';return false;}
    const level=MG.Workshop?.weaponLevel?.('goldhammer')||0,groups=new Map(),keys=[w,h,Math.min(root.devicePixelRatio||1,2),level],parents=new Map();for(const entry of state.entries.values())if(!entry.clone&&entry.el.isConnected)parents.set(entry.layer,entry);
    for(const entry of state.entries.values()){
-    if(!entry.el.isConnected){state.entries.delete(entry.key);continue;}if(!entry.packet)continue;const model=state.models.get(entry.id);if(!model)continue;
+    if(!entry.el.isConnected){state.entries.delete(entry.key);continue;}if(!entry.packet)continue;const modelId=entry.modelId,model=state.models.get(modelId);if(!model)continue;
     const style=getComputedStyle(entry.el),layerStyle=getComputedStyle(entry.layer);if((style.visibility==='hidden'&&!entry.selfImage)||layerStyle.visibility==='hidden'||layerStyle.display==='none')continue;
     const parent=entry.clone?parents.get(entry.layer):null,parentStyle=parent?getComputedStyle(parent.el):null;
     const opacity=(parentStyle?(+parentStyle.opacity||0)*.7*Math.min(1,(+style.opacity||0)/.7):(+style.opacity||0))*(layerStyle.opacity===''?1:(+layerStyle.opacity||0));if(opacity<.002)continue;
     const width=entry.el.offsetWidth,height=entry.el.offsetHeight;if(!width||!height)continue;
     let reference;if(parent){const v=(parentStyle.transform||'').match(/matrix(3d)?\(([^)]+)\)/),n=v?v[2].split(',').map(Number):[1,0,0,1];reference={width:parent.el.offsetWidth,height:parent.el.offsetHeight,scaleX:Math.hypot(n[0],n[1]),scaleY:Math.hypot(n[v?.[1]?4:2],n[v?.[1]?5:3])};}
-    const [vk,view]=viewOf(entry),er=entry.el.getBoundingClientRect(),matrix=frameMatrix(model.boundsFor(vk,view),width,height,er,style.transform,rect,w,h,reference,view),modelId=entry.id;
+    const [vk,view]=viewOf(entry),er=entry.el.getBoundingClientRect();
+    const framingModel=state.models.get(entry.id)||model;
+    const matrix=frameMatrix(framingModel.boundsFor(vk,view),width,height,er,style.transform,rect,w,h,reference,view);
     const mirror=/* V2126 C 사용자: 대기 주먹도 안쪽 면 안 비치게(겉면 판정 3D) */matrix[0]*(matrix[5]*matrix[10]-matrix[6]*matrix[9])-matrix[4]*(matrix[1]*matrix[10]-matrix[2]*matrix[9])+matrix[8]*(matrix[1]*matrix[6]-matrix[2]*matrix[5])<0?1:0; /* V2124 C 사용자: 돌주먹 앞뒤가 뒤집혀 보임 — 겉면 판정을 3D 전체 행렬로 */
     const alpha=opacity /* V1865 C 사용자: 돌주먹은 분신 개념 없음 — 동시 타격 추가 주먹도 반투명 없이 같은 돌 색 */,flash=entry.id==='goldhammer'&&level>0&&(parent||entry).img?.dataset.zapOrig?1:0,key=modelId+':'+(entry.clone?'clone':'main')+':'+vk+':'+mirror;if(!groups.has(key))groups.set(key,{id:modelId,clone:entry.clone,view,mirror,items:[]});groups.get(key).items.push([...matrix,alpha,flash]);keys.push(key,...matrix,alpha,flash,flash?Math.floor(now/80):0);entry.el.classList.add(entry.selfImage?'gold-model-source':'has-hammer-model');
    }
@@ -92,13 +108,16 @@ void main(){vec4 texel=uTextured?texture(uTexture,vUV):vec4(1.);float alpha=uCol
   function schedule(){if(state.dead||state.raf)return;state.raf=requestAnimationFrame(function frame(now){state.raf=0;if(draw(now))schedule();});}
   state.schedule=schedule;state.ensure=ensure;
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();state.lost=true;state.epoch++;cancelAnimationFrame(state.raf);state.raf=0;canvas.hidden=true;state.models.clear();for(const entry of state.entries.values())entry.el.classList.remove('has-hammer-model','gold-model-source');});
-  canvas.addEventListener('webglcontextrestored',()=>{if(state.dead)return;try{initialize();state.pending.clear();state.failedModels.clear();for(const entry of state.entries.values())ensure(entry.id);}catch(error){console.warn(error);}});
+  canvas.addEventListener('webglcontextrestored',()=>{if(state.dead)return;try{initialize();state.pending.clear();state.failedModels.clear();for(const entry of state.entries.values())ensure(entry.modelId);}catch(error){console.warn(error);}});
   try{initialize();}catch(error){state.failed=true;canvas.hidden=true;console.warn('3D hammer unavailable; retaining sprite',error);}
   return state;
  }
  function create({el,layer,id,img,clone=false,selfImage=false}){
   const screen=el.closest('#game-screen');if((id!=='goldhammer'&&id!=='alipunch')||!screen||!MG.WeaponModels?.loadModel)return null;
-  if(!shared||shared.dead||shared.screen!==screen){releaseGPU();shared=createScene(screen);}const state=shared,entry={key:++nextId,el,layer,id,img,clone,selfImage,packet:selfImage?{phase:'legacy-clone'}:null};state.entries.set(entry.key,entry);if(state.models.has(id))el.classList.add(selfImage?'gold-model-source':'has-hammer-model');if(!state.failed)state.ensure(id);
+  if(!shared||shared.dead||shared.screen!==screen){releaseGPU();shared=createScene(screen);}
+  const state=shared,modelId=clone&&id==='goldhammer'?GOLD_CLONE:id;
+  const entry={key:++nextId,el,layer,id,modelId,img,clone,selfImage,packet:selfImage?{phase:'legacy-clone'}:null};
+  state.entries.set(entry.key,entry);if(state.models.has(modelId))el.classList.add(selfImage?'gold-model-source':'has-hammer-model');if(!state.failed)state.ensure(modelId);
   return {
    update(packet){
     if(state.dead)return;

@@ -2793,13 +2793,7 @@
     lockedScheduler.lockMoleRegions(area);
     setTimeout(() => { lockedScheduler.unlockMoleRegions(area); }, 640);
 
-    const killed = [];
-    const paintPad = () => {
-      if (sharedLaneControls && sharedLaneControls.flashQuakeArea) {
-        sharedLaneControls.flashQuakeArea(area, killed.slice());
-      }
-    };
-    sharedLaneControls?.flashQuakeArea(area, killed, depth === 0 ? originId : null);
+    sharedLaneControls?.flashQuakeArea(area, null, depth === 0 ? originId : null);
 
     const targets = quakeNeighbors(originId).filter((id) =>
       state.spawnPoints.some((s) => s.regionId === id) && liveTargetAt(id)); // V1430 C: 그 라운드 대상만(6라운드=동물), 폭탄 든 것 제외
@@ -2820,7 +2814,7 @@
           if (quakeState.quakePending) quakeState.quakePending.delete(id);
           extendQuakeHud();
           onHammerImpact(p.x, p.y, res, { noHitstop: true });
-          if (res.some((r) => effectiveHitType(quakeState.config, r.type) === 'mole' && r.done)) { killed.push(id); paintPad(); }
+          if (res.some((r) => effectiveHitType(quakeState.config, r.type) === 'mole' && r.done)) sharedLaneControls?.flashQuakeHit(id);
           if (!forceQuakeNext && state.rng.next() < QUAKE_CHANCE + (MG.Workshop ? MG.Workshop.weaponChanceBonus('goldhammer') : 0)) quakeRipple(id, depth + 1);
         }, fk);
       }, k * QUAKE_CLONE_GAP);

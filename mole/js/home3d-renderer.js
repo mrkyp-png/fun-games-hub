@@ -633,7 +633,7 @@ bool hideNearCameraSurface(){
   float pastPlayer=dot(vWorld.xz-uPlayer,towardPlayer/max(length(towardPlayer),.001));
   float outerShell=smoothstep(.72,.95,max(abs(local.x),abs(local.y)))*
     smoothstep(.35,.75,outward)*smoothstep(.12,.6,pastPlayer);
-  float keep=max(.55*edge*uCameraObstacle.w,.36*outerShell)*beyondLens;
+  float keep=max(.84*edge*uCameraObstacle.w,.62*outerShell)*beyondLens;
   opacity+=(1.-opacity)*keep;
  }
  if(opacity<=0.)return true;

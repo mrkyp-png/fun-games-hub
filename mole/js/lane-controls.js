@@ -482,13 +482,15 @@
         const b = buttons[id];
         if (!b) return;
         if (shakeId !== undefined) flashQuakeLight(id, id === shakeId);
-        let sh = b.querySelector('.lane-quake-shade');
-        if (!sh) { sh = document.createElement('span'); sh.className = 'lane-quake-shade'; b.appendChild(sh); }
-        sh.classList.toggle('is-kill', kill.has(id) || sh.classList.contains('is-kill') || b.classList.contains('is-tint-hit'));
+        const previous = b.querySelector('.lane-quake-shade');
+        clearTimeout(previous?._removeT);
+        previous?.remove();
+        const sh = document.createElement('span');
+        sh.className = 'lane-quake-shade is-on';
+        sh.classList.toggle('is-kill', kill.has(id) || !!previous?.classList.contains('is-kill') || b.classList.contains('is-tint-hit'));
+        b.appendChild(sh);
         // v975(사용자 지정): 처치 칸 = 흰 덮개 대신 다른 무기처럼 분홍 버튼(맞힘 0.3초)
         if (kill.has(id)) tintCell(id, false);
-        sh.classList.remove('is-on'); void sh.offsetWidth; sh.classList.add('is-on');
-        clearTimeout(sh._removeT);
         sh._removeT = setTimeout(() => sh.remove(), 640);
       });
     }
@@ -613,7 +615,7 @@
       if (t) t.textContent = String(Math.max(0, Math.ceil(secondsLeft)));
     }
 
-    return { setCellHot, setBombIndicator, setHudStat, flashBurst, clearQuakeLights, flashQuakeArea, flashAi, setActiveNav, setGameTextless, clear, spinChannelsIn, spinBoardBlank, setFeverScoreboard };
+    return { setCellHot, setBombIndicator, setHudStat, flashBurst, clearQuakeLights, flashQuakeArea, flashQuakeHit: id => tintCell(id, false), flashAi, setActiveNav, setGameTextless, clear, spinChannelsIn, spinBoardBlank, setFeverScoreboard };
   }
 
   const api = { create, makeSimpleKey };
