@@ -29,7 +29,6 @@
     const bounds = { rhythm: [2.95, 1.55, 5.37, -.16], shop: [2.36, 1.72, 4.93, -.16], mole: [2.44, 3.3, 5.55, -.16] };
     return layout.SITES.filter(site => Object.hasOwn(bounds, site.id)).map(site => ({
       x: site.x, z: site.z, bounds: bounds[site.id],
-      nearSurfaceOnly: site.id === 'mole',
       forward: [Math.sin(site.faceYaw), Math.cos(site.faceYaw)]
     })).concat({
       x: layout.DISCO.x, z: layout.DISCO.z, bounds: [2.48, 2.48, 4.2, -.16], forward: [0, 1]
@@ -609,24 +608,19 @@ vec3 plazaSky(vec3 ray){
  return mix(plazaFarSea(ray),sky,smoothstep(-.001,.001,ray.y));
 }
 uniform int uObservatoryMaterial;
-uniform vec4 uCameraObstacle;
+uniform vec3 uCameraObstacle;
 uniform vec4 uCameraObstacleBounds;
 uniform vec2 uCameraObstacleForward;
 uniform bool uCameraObstacleShadow;
 bool hideNearCameraSurface(){
- if(uCameraObstacle.w>=1.||uActor||uFloor||uSea||uCloud)return false;
+ if(uCameraObstacle.z>=1.||uActor||uFloor||uSea||uCloud)return false;
  if(uShadowPass&&!uCameraObstacleShadow)return false;
- vec2 p=vWorld.xz-uCameraObstacle.xz, f=uCameraObstacleForward;
+ vec2 p=vWorld.xz-uCameraObstacle.xy, f=uCameraObstacleForward;
  if(abs(dot(p,vec2(f.y,-f.x)))>uCameraObstacleBounds.x||
     abs(dot(p,f))>uCameraObstacleBounds.y||vWorld.y>uCameraObstacleBounds.z||
     vWorld.y<uCameraObstacleBounds.w)return false;
- float opacity=uCameraObstacle.w;
- if(uCameraObstacle.y>.5){
-  // The arcade cabinet stays visible beyond the faces immediately in front of the lens.
-  opacity=mix(opacity,1.,smoothstep(.5,1.4,length(vWorld-uEye)));
-  if(opacity>=1.)return false;
-  if(uGlow||uGlass||uTunnel)return opacity<.5;
- }else if(uShadowPass||uGlow||uGlass||uTunnel)return true;
+ float opacity=uCameraObstacle.z;
+ if(uShadowPass||uGlow||uGlass||uTunnel)return true;
  if(opacity<=0.)return true;
  // Ordered coverage retains normal depth testing as a surface fades near the lens.
  ivec2 cell=ivec2(mod(floor(gl_FragCoord.xy),4.));
@@ -975,8 +969,9 @@ void main(){
     }
     return {
       npcPos: () => (npc && npc.x !== undefined ? { x: npc.x, z: npc.z, r: NPC_BLOCK } : null), /* V2062 C: 주인공이 목도리 두더지를 통과하지 못하게(home3d.js 이동에서 사용) */
-      async boot(plazaUrl, moleUrl, boatUrl, propList, playerCostumeUrl) {
+      async boot(plazaUrl, moleUrl, boatUrl, propList, playerCostumeUrl, waitForNeonIsland = false) {
         setup();
+        const neonAssets = [];
         let [plaza, mole, boatModel, playerCostume] = await Promise.all([
           load(plazaUrl), load(moleUrl), boatUrl ? load(boatUrl).catch(() => null) : null,
           playerCostumeUrl ? load(playerCostumeUrl).catch(() => null) : null,
@@ -988,7 +983,17 @@ void main(){
         mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
         const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat');
         /* 고정 소품(Tripo, 그림 질감): [{url, world}] — 디스코 팡팡 상판·받침 */
-        for (const pr of propList || []) load(pr.url).then((mdl) => { if (!active()) return; const ins = R.instances(mdl); for (const i of ins) { const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, look: pr.look, sign: pr.signNode===i.name?pr.action:null, observatoryStone: pr.observatoryStone, observatoryFixture: pr.observatoryFixture, texBase: null }); glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; }); props.push(m); } }).catch(() => {}); /* plain = 그림 없는 모델(재질 색) */
+        for (const pr of propList || []) {
+          const loaded = load(pr.url).then((mdl) => {
+            if (!active()) return;
+            return Promise.all(R.instances(mdl).map((i) => {
+              const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, look: pr.look, sign: pr.signNode === i.name ? pr.action : null, observatoryStone: pr.observatoryStone, observatoryFixture: pr.observatoryFixture, texBase: null });
+              props.push(m);
+              return glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; });
+            }));
+          }).catch(() => {});
+          if (waitForNeonIsland && pr.action === 'neonSnake') neonAssets.push(loaded);
+        }
         root.MoleGame.StarObservatory?.createPlazaStars(gl).then((layer) => {
           if (active()) plazaStars = layer;
           else layer?.dispose();
@@ -1054,7 +1059,13 @@ void main(){
           const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sg.indices, gl.STATIC_DRAW);
           seaMesh = { vao, count: sg.indices.length, indexed: true, color: [1, 1, 1, 1], floor: false, sign: null, sea: true }; }
         // V1704 C: 동서남북 섬(배경). 홈 준비를 막지 않게 뒤에서 불러와 붙임. 실패해도 홈은 그대로.
-        for (const k of ['east', 'west', 'south', 'north']) load('assets/home3d/islands/island_' + k + '.glb?v=1784').then((mdl) => { if (!active()) return; for (const i of R.instances(mdl)) environment.push(Object.assign(mesh(mdl, i.primitive), { world: i.world, tex: null, texPrim: null, island: k })); }).catch(() => {});
+        for (const k of ['east', 'west', 'south', 'north']) {
+          const loaded = load('assets/home3d/islands/island_' + k + '.glb?v=1784').then((mdl) => {
+            if (!active()) return;
+            for (const i of R.instances(mdl)) environment.push(Object.assign(mesh(mdl, i.primitive), { world: i.world, tex: null, texPrim: null, island: k }));
+          }).catch(() => {});
+          if (waitForNeonIsland && k === 'south') neonAssets.push(loaded);
+        }
           /* V1706 C 사용자: 화산 연기 움직임 — 연기 한 덩이를 6번 그림(분화구에서 올라가며 커졌다 사라짐) */
         load('assets/home3d/islands/smoke_puff.glb').then((model) => {
           if (!active()) return;
@@ -1093,6 +1104,7 @@ void main(){
           if (ids.every((i) => i >= 0)) vestLift = { ids, base: (rest[ids[1]][13] + rest[ids[2]][13]) / 2 - rest[ids[0]][13] }; }
         /* V2062 C: 목도리 두더지 NPC — 홈 준비를 막지 않게 뒤에서 불러옴(실패해도 홈은 그대로) */
         load(NPC_GLB).then((mdl) => { if (!active()) return; const parts = []; mdl.json.nodes.forEach((n, node) => { if (n.mesh === undefined || n.skin === undefined) return; for (const p of mdl.json.meshes[n.mesh].primitives) { const m = Object.assign(mesh(mdl, p), { node }); parts.push(m); glbTexture(mdl, p).then((t) => { m.texBase = t; }).catch(() => {}); } }); npc = { rig: R.prepare(mdl), parts, r: npcRadius() }; }).catch((e) => console.warn('NPC', e));
+        if (waitForNeonIsland) await Promise.all(neonAssets);
       },
       // 한 프레임 그리기. view={x,z,heading,yaw,pitch}, pose={clip, t, loop, y}(y=두더지 높이)
       render(view, pose) {
@@ -1117,17 +1129,17 @@ void main(){
         const nearClearance = .15 * Math.hypot(1, Math.tan((cam.fieldOfView || Math.PI / 3) / 2) * Math.hypot(w / h, 1)) + .04;
         const occlusion = view.fadeNearObstacles && nearestCameraObstacle(cam.eye, cameraObstacles, nearClearance);
         const shadowCutoff = occlusion && occlusion.obstacle === shadowObstacle ? .99 : .90;
-        const nextShadowObstacle = occlusion && !occlusion.obstacle.nearSurfaceOnly && occlusion.opacity < shadowCutoff
+        const nextShadowObstacle = occlusion && occlusion.opacity < shadowCutoff
           ? occlusion.obstacle : null;
         const shadowChanged = nextShadowObstacle !== shadowObstacle;
         shadowObstacle = nextShadowObstacle;
         gl.uniform1i(U.CameraObstacleShadow, shadowObstacle !== null);
         if (occlusion) {
           const { obstacle, opacity } = occlusion;
-          gl.uniform4f(U.CameraObstacle, obstacle.x, obstacle.nearSurfaceOnly ? 1 : 0, obstacle.z, opacity);
+          gl.uniform3f(U.CameraObstacle, obstacle.x, obstacle.z, opacity);
           gl.uniform4f(U.CameraObstacleBounds, ...obstacle.bounds);
           gl.uniform2f(U.CameraObstacleForward, ...obstacle.forward);
-        } else gl.uniform4f(U.CameraObstacle, 0, 0, 0, 1);
+        } else gl.uniform3f(U.CameraObstacle, 0, 0, 1);
         const now = performance.now() / 1000, epoch = Date.now();
         const { sun, shadowSun } = plazaLightAt(epoch);
         gl.uniform1f(U.Time, now % 10000);

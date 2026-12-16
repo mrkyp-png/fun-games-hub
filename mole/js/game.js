@@ -611,10 +611,13 @@
   let home3d = null;
   let arcadeOrderRound = 0;
   // V2165 C 사용자: 보스 = 모드마다 한 판, 안에서 1·2단계(프로 1·2·3단계=최종). 지면 1단계부터. 게임기 가운데 보스 말 = 보스 선택
-  let arcadeBoss = 0, bossRun = { score: 0, coins: 0 }; // arcadeBoss: 1=보스 고름, -1=라운드 고름, 0=자동(8라운드 깨고 보스 남았으면 보스)
+  let arcadeBoss = 0, bossRun = { score: 0, coins: 0 }; // arcadeBoss: 1=보스 고름, -1=라운드 고름, 0=자동
   const bossStages = (light) => MG.OrderGame.BOSS[light] || [];
   function bossReady(light) { return MG.Progress.get(MG.Progress.MAX_CHAPTER, light).cleared; }
-  function bossSelected(light) { return bossReady(light) && (arcadeBoss === 1 || (arcadeBoss === 0 && !!MG.OrderGame.nextBoss(light))); }
+  function bossSelected(light) {
+    return bossReady(light) && (arcadeBoss === 1 || (arcadeBoss === 0 &&
+      (currentChapter() === MG.Progress.MAX_CHAPTER || !!MG.OrderGame.nextBoss(light))));
+  }
   function bossBest(light) { return +localStorage.getItem('mole.bossBest.' + light) || 0; }
   function selectArcadeBoss() { const l = currentLight(); if (arcadeOrderRound || !bossReady(l)) return false; arcadeBoss = 1; return true; }
   function startBossRun(light) { bossLight = light; bossRun = { score: 0, coins: 0 }; arcadeBoss = 0; beginOrderGame(bossStages(light)[0]); }
@@ -2263,15 +2266,16 @@
   // ---------- 메인 루프 ----------
   function loop(now) {
     if (!state || state.ended || !run || !run.combo) return;
-    if (state.paused) { lastTime = now; rafId = requestAnimationFrame(loop); return; } // 일시정지: 시간·스폰 정지, 루프만 유지
-    const rawDt = Math.min(0.1, (now - lastTime) / 1000);
-    lastTime = now;
-    // 히트스톱: 성공타 직후 잠깐 게임 시간을 멈춘다 (루프는 계속 돈다).
+    if (state.paused || document.hidden) { lastTime = now; rafId = requestAnimationFrame(loop); return; }
+    const elapsed = Math.max(0, (now - lastTime) / 1000);
+    lastTime = Math.max(lastTime, now);
+    // Limit simulation steps and freeze the hit animation without slowing the round clock.
+    const rawDt = Math.min(0.1, elapsed);
     const dt = (now < state.hitstopUntil) ? 0 : rawDt;
 
     if (!state.pausedByFever) {
-      state.timeRemaining -= dt;
-      if (state.timeRemaining <= 0) {
+      state.timeRemaining -= elapsed;
+      if (state.timeRemaining <= 1e-6) {
         state.timeRemaining = 0;
         updateHUD();
         roundComplete();
@@ -2547,7 +2551,7 @@
   function resetHot() {
     setHammerTargetRims(new Set());
     if (!sharedLaneControls) return;
-    sharedLaneControls.clearQuakeOrigin();
+    sharedLaneControls.clearQuakeLights();
     for (let id = 0; id < GRID_SIZE * GRID_SIZE; id++) {
       sharedLaneControls.setCellHot(id, false);
       sharedLaneControls.setBombIndicator(id, null);
@@ -2778,7 +2782,6 @@
       }
     };
     extendQuakeHud();
-    if (depth === 0) sharedLaneControls?.flashQuakeOrigin(originId);
     const fxLayer = document.getElementById('mole-hammer-layer'); // overflow:visible — 분신이 보드 밖에서 날아듦
     const area = [originId].concat(quakeNeighbors(originId))
       .filter((id) => state.spawnPoints.some((s) => s.regionId === id));
@@ -2796,7 +2799,7 @@
         sharedLaneControls.flashQuakeArea(area, killed.slice());
       }
     };
-    paintPad();
+    sharedLaneControls?.flashQuakeArea(area, killed, depth === 0 ? originId : null);
 
     const targets = quakeNeighbors(originId).filter((id) =>
       state.spawnPoints.some((s) => s.regionId === id) && liveTargetAt(id)); // V1430 C: 그 라운드 대상만(6라운드=동물), 폭탄 든 것 제외
@@ -3009,7 +3012,7 @@
       run.combo.onObstacleHit(); // 헛방 = 콤보 처음으로 회귀 (막 두드리기 방지)
       MG.HitFx.whiff(board, hitXFrac, hitYFrac); // 빈 구멍 헛스윙
     }
-    if (moleHits > 0 && !(opts && opts.noHitstop)) { // 지진 자동타격·연쇄엔 hitstop 안 검 (시간 안 끊기게)
+    if (moleHits > 0 && !(opts && opts.noHitstop)) { // 지진 자동타격·연쇄엔 hitstop 안 검
       state.hitstopUntil = performance.now() +
         Math.min(HITSTOP_MAX_MS, HITSTOP_BASE_MS + run.combo.combo * 10);
     }
@@ -3239,6 +3242,7 @@
       state.feverComboStart = null;
       state.feverResultShown=false;state.feverReturning=false;state.feverTransitioning=false;
       state.pausedByFever=false;state.feverEventActive=false;state.feverEventUntil=0;
+      lastTime = performance.now();
       state.scheduler.restoreSuspendedTargets?.();
       const bgm=document.getElementById('bgm-fever');if(bgm){bgm.pause();bgm.currentTime=0}
       feverBgmOverride=false;bgmWantPlay=true;applyBgm();
@@ -3428,6 +3432,7 @@
         if (position.light === 'order') arcadeOrderRound = position.round;
         else {
           arcadeOrderRound = 0;
+          if (position.boss) arcadeBoss = 1;
           localStorage.setItem('mole.difficulty', position.light);
           setChapter(position.round);
         }
@@ -3589,11 +3594,12 @@
   }
   function orderLoop(now) {
     if (!state || state.ended || !state.order) return;
-    if (state.paused) { lastTime = now; rafId = requestAnimationFrame(orderLoop); return; }
-    const dt = Math.min(0.1, (now - lastTime) / 1000);
-    lastTime = now;
-    state.timeRemaining -= dt; // 재배치 중에도 계속 흐름
-    if (state.timeRemaining <= 0) { state.timeRemaining = 0; orderHud(); orderEnd(); return; }
+    if (state.paused || document.hidden) { lastTime = now; rafId = requestAnimationFrame(orderLoop); return; }
+    const elapsed = Math.max(0, (now - lastTime) / 1000);
+    lastTime = Math.max(lastTime, now);
+    const dt = Math.min(0.1, elapsed);
+    state.timeRemaining -= elapsed; // 재배치 중에도 계속 흐름
+    if (state.timeRemaining <= 1e-6) { state.timeRemaining = 0; orderHud(); orderEnd(); return; }
     state.order.tick(dt);
     state.laneHammer.update(dt);
     if (state.ended) return;
@@ -3721,7 +3727,7 @@
       setNavLock(true);
       startRound({ fresh: true, direct: true });
     };
-    showMoleResult(passed, total, totalCoins, { round: next ? next.chapter : lastRound, light: next ? next.light : light }, action);
+    showMoleResult(passed, total, totalCoins, { round: lastRound, light, boss: true }, action);
   }
 
   // 동시에 여러 버튼(멀티터치)을 누르면 화면이 핀치줌처럼 커지는 문제(사용자 리포트) — CSS
@@ -3863,6 +3869,7 @@
     // 500ms 디바운스 — PWA 실행 순간 잠깐 hidden 이 깜빡여서 로딩 때 "띡" 하고 끊기던 문제(사용자 보고).
     let bgmHideTimer = null;
     document.addEventListener('visibilitychange', () => {
+      if (state && !state.ended) lastTime = performance.now();
       clearTimeout(bgmHideTimer);
       // V1395 C 사용자: 피버타임 중 폰 꺼도 소리 계속 — 피버 브금(bgm-fever)은 applyBgm 밖이라 따로 멈췄다가 돌아오면 이어서.
       const feverBgm = document.getElementById('bgm-fever');

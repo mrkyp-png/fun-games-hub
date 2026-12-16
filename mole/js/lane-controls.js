@@ -442,37 +442,46 @@
       setTimeout(() => b.classList.remove('lane-button--burst', 'lane-button--flash'), 800); // 링 애니(0.8s) 끝나면 뗀다
     }
 
-    let quakeOrigin = null;
-    function clearQuakeOrigin() {
-      if (!quakeOrigin) return;
-      clearTimeout(quakeOrigin.timer);
-      quakeOrigin.shake?.cancel();
-      quakeOrigin.glow.remove();
-      quakeOrigin = null;
+    const quakeLights = new Map();
+    function clearQuakeLight(id) {
+      const light = quakeLights.get(id);
+      if (!light) return;
+      clearTimeout(light.timer);
+      light.shake?.cancel();
+      light.glow.remove();
+      quakeLights.delete(id);
     }
 
-    function flashQuakeOrigin(id) {
+    function clearQuakeLights() { quakeLights.forEach((_, id) => clearQuakeLight(id)); }
+
+    function flashQuakeLight(id, shakeOrigin) {
       const button = buttons[id];
       if (!button) return;
-      clearQuakeOrigin();
+      const previous = quakeLights.get(id);
+      if (previous) {
+        clearTimeout(previous.timer);
+        previous.glow.remove();
+        if (shakeOrigin) previous.shake?.cancel();
+      }
       const glow = document.createElement('span');
       glow.className = 'lane-quake-origin';
       glow.setAttribute('aria-hidden', 'true');
       button.appendChild(glow);
       // Move only this key. The button bar also contains the lower fever board.
-      const shake = root.matchMedia('(prefers-reduced-motion: reduce)').matches ? null : button.animate?.([
+      const shake = shakeOrigin && !root.matchMedia('(prefers-reduced-motion: reduce)').matches ? button.animate?.([
         { translate: '0 0' }, { translate: '-6px 0' }, { translate: '5px 0' },
         { translate: '-3px 0' }, { translate: '2px 0' }, { translate: '0 0' },
-      ], { duration: 340, easing: 'ease-out' });
-      quakeOrigin = { glow, shake, timer: setTimeout(clearQuakeOrigin, 420) };
+      ], { duration: 340, easing: 'ease-out' }) : previous?.shake;
+      quakeLights.set(id, { glow, shake, timer: setTimeout(() => clearQuakeLight(id), 420) });
     }
 
     // 지진 범위의 버튼을 잠깐 표시하고 처치된 칸에는 기존 타격 색을 사용한다.
-    function flashQuakeArea(areaIds, killedIds) {
+    function flashQuakeArea(areaIds, killedIds, shakeId) {
       const kill = new Set(killedIds || []);
       (areaIds || []).forEach((id) => {
         const b = buttons[id];
         if (!b) return;
+        if (shakeId !== undefined) flashQuakeLight(id, id === shakeId);
         let sh = b.querySelector('.lane-quake-shade');
         if (!sh) { sh = document.createElement('span'); sh.className = 'lane-quake-shade'; b.appendChild(sh); }
         sh.classList.toggle('is-kill', kill.has(id) || sh.classList.contains('is-kill') || b.classList.contains('is-tint-hit'));
@@ -489,7 +498,7 @@
       aiButtons.forEach((entry) => { if (entry.animations) entry.animations.forEach((animation) => animation.cancel()); });
       window.removeEventListener('keydown', onKey);
       root.removeEventListener('resize', fitHomeBalances);
-      clearQuakeOrigin();
+      clearQuakeLights();
       buttons.forEach((b) => { clearTimeout(b._tintT); const shade = b.querySelector('.lane-quake-shade'); if (shade) clearTimeout(shade._removeT); b.remove(); });
       buttons.length = 0;
     }
@@ -604,7 +613,7 @@
       if (t) t.textContent = String(Math.max(0, Math.ceil(secondsLeft)));
     }
 
-    return { setCellHot, setBombIndicator, setHudStat, flashBurst, flashQuakeOrigin, clearQuakeOrigin, flashQuakeArea, flashAi, setActiveNav, setGameTextless, clear, spinChannelsIn, spinBoardBlank, setFeverScoreboard };
+    return { setCellHot, setBombIndicator, setHudStat, flashBurst, clearQuakeLights, flashQuakeArea, flashAi, setActiveNav, setGameTextless, clear, spinChannelsIn, spinBoardBlank, setFeverScoreboard };
   }
 
   const api = { create, makeSimpleKey };

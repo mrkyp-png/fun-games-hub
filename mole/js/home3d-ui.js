@@ -219,7 +219,9 @@
           canvas.after(still);
         }
         still.hidden = true;
-        if (!copy(still)) { still.remove(); still = null; }
+        if (copy(still)) return true;
+        still.remove(); still = null;
+        return false;
       },
       recovering() { canvas.style.visibility = 'hidden'; if (still) still.hidden = false; },
       frameReady() {

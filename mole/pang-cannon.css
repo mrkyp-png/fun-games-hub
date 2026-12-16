@@ -312,12 +312,14 @@
   font-family: Jua, system-ui, sans-serif;
 }
 .mole-fever-overlay .ppc-dialog {
+  --fever-dialog-border-width: 7px;
   position: relative;
   width: min(94%, 440px);
   gap: 8px;
   padding: 12px 12px 15px;
   color: #102f65;
   background: linear-gradient(165deg, #e5fbff, #b9e9fa);
+  border-width: var(--fever-dialog-border-width);
 }
 .mole-fever-overlay .ppc-dialog h2 { line-height: 1.15; }
 .mole-fever-art {
@@ -383,34 +385,30 @@
   opacity: 0;
   pointer-events: none;
 }
+@property --mole-fever-rim-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: -26deg;
+}
 .mole-fever-light {
   position: absolute;
-  inset: 1px;
+  inset: 0;
   z-index: 1;
   padding: 5px;
-  border-radius: inherit;
-  overflow: hidden;
+  border-radius: max(0px, calc(var(--popup-gold-radius, 24px) - var(--fever-dialog-border-width)));
   pointer-events: none;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
-}
-.mole-fever-light::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 180%;
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: conic-gradient(from -26deg, transparent 0deg, #ffc32a 22deg, #fffdf0 40deg, #ffe183 53deg, transparent 82deg);
   opacity: 0;
 }
 #fever-result-overlay.is-animating .mole-fever-art::before {
   animation: mole-fever-ray-turn 4.8s linear infinite;
 }
-#fever-result-overlay.is-animating .mole-fever-light::before {
+#fever-result-overlay.is-animating .mole-fever-light {
+  background: conic-gradient(from var(--mole-fever-rim-angle, -26deg), transparent 0deg, #ffc32a 22deg, #fffdf0 40deg, #ffe183 53deg, transparent 82deg);
+  opacity: 1;
   animation: mole-fever-rim-turn 3s linear infinite;
 }
 #fever-result-overlay.is-animating [data-art="stars"] .mole-fever-icon {
@@ -436,8 +434,7 @@
   100% { opacity: .22; transform: rotate(1turn); }
 }
 @keyframes mole-fever-rim-turn {
-  from { opacity: 1; transform: rotate(0); }
-  to { opacity: 1; transform: rotate(1turn); }
+  to { --mole-fever-rim-angle: 334deg; }
 }
 @keyframes mole-fever-star-hop {
   0%, 100% { transform: translateY(0); }
@@ -457,8 +454,8 @@
   45% { transform: scale(1.15); }
 }
 @supports not ((mask-composite: exclude) or (-webkit-mask-composite: xor)) {
-  .mole-fever-light::before { display: none; }
   #fever-result-overlay.is-animating .mole-fever-light {
+    background: none;
     box-shadow: inset 0 0 0 4px #fff0a0;
     animation: mole-fever-rim-fade 3s ease-in-out infinite;
   }
@@ -469,13 +466,14 @@
 }
 @media (prefers-reduced-motion: reduce) {
   #fever-result-overlay.is-animating .mole-fever-light {
+    background: none;
     box-shadow: inset 0 0 0 4px #fff0a0;
     animation: none;
     opacity: .8;
   }
   #fever-result-overlay.is-animating .mole-fever-art::before { opacity: .24; }
   #fever-result-overlay.is-animating :is(.mole-fever-icon, #fever-result-score),
-  #fever-result-overlay.is-animating :is(.mole-fever-light, .mole-fever-art)::before { animation: none; }
+  #fever-result-overlay.is-animating .mole-fever-art::before { animation: none; }
 }
 .mole-fever-overlay .ppc-action {
   width: min(100%, 200px);

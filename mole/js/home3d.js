@@ -117,6 +117,7 @@
     }
 
     let cancelPortraitEntry = null;
+    let neonSnapshot = false, neonGpuReleased = false;
     const api = {
       state: () => st.state,
       introDone() { const ok = st.introDone(); if (ok) wake(); return ok; },      open(action, returnView) {
@@ -127,8 +128,9 @@
         stop();
         const enter = () => {
           cancelPortraitEntry = null;
-          if (ready && (action === 'shop' || action === 'inventory')) {
-            ui.capture(target => rd.snapshot(target));
+          if (ready && (action === 'shop' || action === 'inventory' || action === 'neonSnake')) {
+            const captured = ui.capture(target => rd.snapshot(target));
+            if (action === 'neonSnake') neonSnapshot = captured;
             revealFrame = true;
           }
           if (ui) ui.setFeature(true, root.FGH.I18N.lang === 'ko' ? '닫기' : 'Close', action);
@@ -145,6 +147,7 @@
       homeShown({ returnToArcade = false } = {}) {
         cancelPortraitEntry?.();
         cancelPortraitEntry = null;
+        neonSnapshot = false;
         opts.host.classList.remove('game-entry-pending');
         const fromGame = st.state === 'GAMEPLAY';
         const ok = st.homeShown();
@@ -161,7 +164,14 @@
       renderAllowed: () => st.state === 'INTRO' || st.state === 'EXPLORE',
       /* V2147 C 사용자: 네온 스네이크 긴 판에서 '화면 연결이 끊겼어요' — 게임 중에도 광장 3D(그래픽 메모리 약 135MB)가 남아 휴대폰 한도 넘김.
          게임에 들어가면 광장 3D 를 내려놓음 → 기존 끊김 처리(watchCanvas)가 돌아올 때 조용히 다시 켬(V2079 C pendingRestore) */
-      releaseGpu() { if (rd && !api.renderAllowed()) rd.retire(true); },
+      releaseGpu() {
+        if (!rd?.active() || st.feature !== 'neonSnake' || !neonSnapshot) return;
+        if (!ui.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')) return;
+        neonGpuReleased = true;
+        ui.recovering();
+        revealFrame = true;
+        rd.retire(true);
+      },
       inputEnabled: () => st.inputEnabled(),
       refreshHud,
       saveView: (v) => st.saveView(v),
@@ -863,16 +873,16 @@
         { url: 'assets/home3d/board.glb?v=1690-G', world: boardWorld() },
         { url: 'assets/home3d/board-score.glb?v=1776-C', world: board2World() }];
       let restoreTimer = 0, freshCanvas = false, booted = false, restoreTries = 0;
-      function replaceRenderer() {
+      function replaceRenderer(waitForNeonIsland = false) {
         clearTimeout(restoreTimer);
         freshCanvas = true;
         rd?.retire(true);
         const canvas = ui.replaceCanvas();
         watchCanvas(canvas);
-        bootRenderer(canvas);
+        bootRenderer(canvas, waitForNeonIsland);
       }
       function offerRetry() {
-        ui.setRetry(ko() ? '광장 다시 열기' : 'Reopen plaza', replaceRenderer);
+        ui.setRetry(ko() ? '광장 다시 열기' : 'Reopen plaza', () => replaceRenderer());
       }
       function watchCanvas(canvas) {
         canvas.addEventListener('webglcontextlost', event => {
@@ -887,6 +897,12 @@
           ui.recovering();
           revealFrame = true;
           clearTimeout(restoreTimer);
+          if (neonGpuReleased || (st.feature === 'neonSnake' && neonSnapshot)) {
+            neonGpuReleased = false;
+            pendingRestore = () => replaceRenderer(true);
+            wake();
+            return;
+          }
           restoreTimer = setTimeout(() => {
             if (!api.renderAllowed() || document.hidden) { pendingRestore = replaceRenderer; return; } /* 게임·다른 화면 중이면 돌아올 때 다시 켬 */
             if (freshCanvas && restoreTries >= 2) offerRetry();
@@ -899,11 +915,11 @@
           bootRenderer(canvas);
         });
       }
-      async function bootRenderer(canvas) {
+      async function bootRenderer(canvas, waitForNeonIsland = false) {
         const renderer = rd = MG.Home3DRenderer.create(canvas);
         ui.setRetry(null);
         try {
-          await renderer.boot(PLAZA_GLB, MOLE_GLB, 'assets/home3d/boat.glb', props, PLAZA_COSTUME_GLB);
+          await renderer.boot(PLAZA_GLB, MOLE_GLB, 'assets/home3d/boat.glb', props, PLAZA_COSTUME_GLB, waitForNeonIsland);
           if (rd !== renderer || !renderer.active()) return;
           signsNow();
           refreshArcade(true);
