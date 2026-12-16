@@ -232,9 +232,22 @@ function poseForBase(runtime,m,motion,now=clockTime){
  const resting=original.map((matrix,i)=>/^(UpperArm|Forearm|Hand|Finger[123]|Thumb)\./.test(runtime.model.json.nodes[i].name||'')?moving[i]:matrix);
  return m.dying&&!m.killed?tuckArms(runtime,resting,withdrawProgress(m,now)):resting;
 }
+function skipOutline(materialName,nodeName){
+ return OUTLINE_DETAIL_MATERIAL.test(materialName)||materialName.startsWith('Carry bomb ')||
+  PROP_RE.test(nodeName)||MASK_RE.test(nodeName)||nodeName.startsWith('Surprise ');
+}
+function outlineFaceJoints(runtime,model){
+ return runtime.skins.map(skeleton=>{
+  const face=new Uint32Array(2);
+  skeleton.joints.forEach((node,index)=>{
+   if(index<64&&OUTLINE_DETAIL_BONE.test(model.json.nodes[node].name||''))face[index>>5]|=1<<(index&31);
+  });
+  return face;
+ });
+}
 function createOutlinePass(gl,shader){
  // Write the silhouette alongside the normal color without drawing the moles twice.
- // The mask's second channel identifies the hole and its clipping rule.
+ // The mask's second channel identifies the source hole.
  const vertex=shader(gl.VERTEX_SHADER,`#version 300 es
  void main(){
   vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
@@ -244,31 +257,30 @@ function createOutlinePass(gl,shader){
  precision highp float;
  precision highp int;
  uniform sampler2D uScene,uMask,uRim;
- uniform vec4 uBounds,uHoles[32];
+ uniform vec4 uBounds;
+ uniform vec2 uHoles[32];
  uniform vec2 uSize,uRimSize;
  uniform float uRadius;
+ uniform bool uUseRim;
  out vec4 color;
  float edgeSample(vec2 samplePx,vec2 targetPx){
   ivec2 coord=ivec2(floor(samplePx));
   if(any(lessThan(coord,ivec2(0)))||any(greaterThanEqual(coord,ivec2(uSize))))return 0.;
   vec2 mask=texelFetch(uMask,coord,0).rg;
   if(mask.r<.55)return 0.;
-  int tag=int(round(mask.g*255./mask.r))-1;
-  if(tag<0||tag>=96)return 0.;
-  int clipType=tag/32;
-  if(clipType==0)return mask.r;
-  vec4 hole=uHoles[tag%32];
-  vec2 delta=targetPx-hole.xy;
-  float visible=1.;
-  if(clipType==2){
-   vec2 hd=delta/hole.zw;
-   visible=1.-smoothstep(.96,1.01,dot(hd,hd));
-  }
+  if(!uUseRim)return mask.r;
+  int hole=int(floor(mask.g*31.875/mask.r));
+  if(hole<0||hole>=32)return 0.;
+  vec2 delta=targetPx-uHoles[hole];
   vec2 rimUV=vec2(.5,278./494.)+delta/vec2(uRimSize.x,-uRimSize.y);
-  if(all(greaterThanEqual(rimUV,vec2(0.)))&&all(lessThanEqual(rimUV,vec2(1.)))){
-   visible*=1.-texture(uRim,rimUV).a;
+  // Cell artwork varies slightly. Extend protection toward the opening so
+  // the shared floor mask covers the first bright pixels of every front lip.
+  rimUV.y+=6./494.;
+  if(rimUV.x>=0.&&rimUV.x<=1.&&rimUV.y>=0.){
+   float protectedLip=texture(uRim,rimUV).a;
+   return mask.r*(1.-smoothstep(.03,.65,protectedLip));
   }
-  return mask.r*visible;
+  return mask.r;
  }
  void main(){
   vec2 pixel=gl_FragCoord.xy;
@@ -288,7 +300,7 @@ function createOutlinePass(gl,shader){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
   const message=gl.getProgramInfoLog(program);gl.deleteProgram(program);throw Error(message);
  }
- const u=Object.fromEntries(['Scene','Mask','Rim','Bounds','Holes','Size','RimSize','Radius'].map(name=>[name,gl.getUniformLocation(program,'u'+name+(name==='Holes'?'[0]':''))]));
+ const u=Object.fromEntries(['Scene','Mask','Rim','Bounds','Holes','Size','RimSize','Radius','UseRim'].map(name=>[name,gl.getUniformLocation(program,'u'+name+(name==='Holes'?'[0]':''))]));
  const framebuffer=gl.createFramebuffer(),scene=gl.createTexture(),mask=gl.createTexture(),depth=gl.createRenderbuffer();
  let width=0,height=0,failed=false;
  function dispose(){gl.deleteFramebuffer(framebuffer);gl.deleteTexture(scene);gl.deleteTexture(mask);gl.deleteRenderbuffer(depth);gl.deleteProgram(program);}
@@ -320,7 +332,9 @@ function createOutlinePass(gl,shader){
   gl.useProgram(program);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,scene);gl.uniform1i(u.Scene,0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mask);gl.uniform1i(u.Mask,1);
-  gl.uniform1i(u.Rim,2);gl.uniform4fv(u.Holes,holes);gl.uniform4fv(u.Bounds,bounds);
+  gl.uniform1i(u.UseRim,!!holes);gl.uniform1i(u.Rim,holes?2:0);
+  if(holes)gl.uniform2fv(u.Holes,holes);
+  gl.uniform4fv(u.Bounds,bounds);
   gl.uniform2f(u.Size,width,height);gl.uniform2f(u.RimSize,rimWidth,rimHeight);gl.uniform1f(u.Radius,radius);
   gl.drawArrays(gl.TRIANGLES,0,3);
   gl.bindTexture(gl.TEXTURE_2D,null);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,null);
@@ -340,7 +354,14 @@ async function initialize(canvas,job){
 precision highp float;in vec3 aPosition;in vec4 aColor;in vec3 aNormal;in vec2 aUV;in vec4 aJoints;in vec4 aWeights;uniform vec2 uOffset,uViewportY;uniform float uOutline;uniform mat4 uModel,uVP,uJoints[${joints}];uniform vec4 uRimJoint[${Math.ceil(joints/4)}];uniform bool uSkinned;uniform highp int uMaskPart;uniform highp uvec2 uFaceJoints;out vec4 vColor;out float vOverRim,vDetail;out vec3 vPosition,vNormal;out vec2 vUV;float rimFlag(float j){int i=int(j);return uRimJoint[i/4][i%4];}void main(){mat4 s=mat4(1.0);if(uSkinned)s=aWeights.x*uJoints[int(aJoints.x)]+aWeights.y*uJoints[int(aJoints.y)]+aWeights.z*uJoints[int(aJoints.z)]+aWeights.w*uJoints[int(aJoints.w)];vOverRim=uSkinned?aWeights.x*rimFlag(aJoints.x)+aWeights.y*rimFlag(aJoints.y)+aWeights.z*rimFlag(aJoints.z)+aWeights.w*rimFlag(aJoints.w):0.0;vDetail=0.;if(uSkinned&&uMaskPart>0){for(int i=0;i<4;i++){uint j=uint(aJoints[i]);vDetail+=float((uFaceJoints[int(j>>5u)]>>(j&31u))&1u)*aWeights[i];}}vec4 p=uModel*s*vec4(aPosition,1.0);p.xyz+=normalize(mat3(uModel)*mat3(s)*aNormal)*uOutline;vPosition=p.xyz;vNormal=mat3(uModel)*mat3(s)*aNormal;vUV=aUV;vColor=aColor;gl_Position=uVP*p;gl_Position.xy+=uOffset*gl_Position.w;gl_Position.y=gl_Position.y*uViewportY.x+uViewportY.y*gl_Position.w;}`;
  const fs=`#version 300 es
 precision highp float;in vec4 vColor;in float vOverRim,vDetail;in vec3 vPosition,vNormal;in vec2 vUV;uniform vec4 uHole;uniform vec4 uColor;uniform sampler2D uBase,uNormal,uRim;uniform float uRimWidth,uRimHeight;uniform bool uHasBase,uHasNormal,uJump,uCarrying,uOutlinePass,uForegroundProp,uEntering,uWithdrawing;uniform float uNormalScale,uFlash,uRoughness;uniform vec3 uEye;layout(location=0) out vec4 color;layout(location=1) out vec4 moleMask;uniform highp int uMaskPart;uniform int uOutlineSlot;int clipType;void paintMole(){vec2 hd=(gl_FragCoord.xy-uHole.xy)/uHole.zw;bool overRim=(!uEntering&&!uWithdrawing&&vOverRim>.5&&vPosition.y>(uCarrying?.55:1.10))||(uJump&&vPosition.y>1.0);float visibility=1.0;float hd2=dot(hd,hd);bool rimClips=!uForegroundProp&&!overRim;bool ellipseClips=rimClips&&(uEntering||vPosition.y<1.0||gl_FragCoord.y<uHole.y);clipType=ellipseClips?2:rimClips?1:0;if(ellipseClips){float aa=max(fwidth(hd2),.001);visibility*=1.0-smoothstep(1.0-aa,1.0+aa,hd2);}vec2 rimUV=vec2(.5,278.0/494.0)+(gl_FragCoord.xy-uHole.xy)/vec2(uRimWidth,-uRimHeight);if(!uForegroundProp&&!overRim&&all(greaterThanEqual(rimUV,vec2(0.0)))&&all(lessThanEqual(rimUV,vec2(1.0))))visibility*=1.0-texture(uRim,rimUV).a;if(visibility<.001)discard;if(uOutlinePass){color=vec4(0.0,1.0,.2353,visibility);return;}vec4 tex=uHasBase?texture(uBase,vUV):vec4(1.0);if(tex.a*uColor.a<.05)discard;vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;if(uHasNormal){vec3 q1=dFdx(vPosition),q2=dFdy(vPosition);vec2 st1=dFdx(vUV),st2=dFdy(vUV);vec3 t=normalize(q1*st2.t-q2*st1.t);vec3 b=-normalize(cross(n,t));vec3 map=texture(uNormal,vUV).xyz*2.0-1.0;map.xy*=uNormalScale;n=normalize(mat3(t,b,n)*map);}vec3 base=uColor.rgb*vColor.rgb*(uHasBase?pow(tex.rgb,vec3(2.2)):vec3(1.0));base=mix(base,vec3(1.0),uFlash);vec3 l=normalize(vec3(-.4,.85,1.0)),v=normalize(uEye-vPosition),h=normalize(l+v);float d=max(dot(n,l),0.0),spec=pow(max(dot(n,h),0.0),mix(8.0,100.0,1.0-uRoughness))*.18;color=vec4(pow(max(base*(.4+.6*d)+vec3(spec),vec3(0.0)),vec3(1.0/2.2)),tex.a*uColor.a*visibility);}
-void main(){paintMole();bool seed=uMaskPart>0&&vDetail<.5;float tag=seed?float(uOutlineSlot+clipType*32+1)/255.:0.;moleMask=vec4(float(seed),tag,0.,color.a);}`;
+void main(){
+ paintMole();
+ // An ellipse-clipped pixel belongs to the hole opening, not the mole silhouette.
+ bool seed=uMaskPart>0&&vDetail<.5&&clipType<2;
+ // A wide gap between codes keeps fractional coverage from changing the hole.
+ float tag=seed?float(uOutlineSlot*8+4)/255.:0.;
+ moleMask=vec4(float(seed),tag,0.,color.a);
+}`;
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  let outlinePass=null;
@@ -361,8 +382,7 @@ void main(){paintMole();bool seed=uMaskPart>0&&vDetail<.5;float tag=seed?float(u
   const colorSize=p.attributes.COLOR_0===undefined?4:({VEC3:3,VEC4:4}[g.accessors[p.attributes.COLOR_0].type]);
   if(!colorSize||vertexColors.length!==n*colorSize)throw Error('Invalid vertex color layout');
    const nodeName=g.nodes[node].name||'',materialName=material.name||'';
-   const skipMoleOutline=OUTLINE_DETAIL_MATERIAL.test(materialName)||materialName.startsWith('Carry bomb ')||
-    PROP_RE.test(nodeName)||MASK_RE.test(nodeName)||nodeName.startsWith('Surprise ');
+   const skipMoleOutline=skipOutline(materialName,nodeName);
   const colorVariants=material.name==='Head smooth tone'?Object.fromEntries(AP.styles.map(id=>[id,buffer(AP.vertexColors(model,p,id))])):null;
   // 색깔 두더지 머리: 원래 머리 정점색을 몸색 비율로 바꿈(AP.vertexColors 와 같은 방식)
   const animalHead=material.name==='Head smooth tone'&&p.attributes.COLOR_0!==undefined?animalVariants.concat([{color:GOLD},{color:MULTI_RED}],ORDER_TINTS.map(color=>({color}))).map(v=>{const old=g.materials.find(x=>x.name==='Clay warm caramel').pbrMetallicRoughness.baseColorFactor,r=new Float32Array(vertexColors);for(let i=0;i<r.length;i+=colorSize)for(let k=0;k<3;k++)r[i+k]=Math.min(1,Math.max(0,vertexColors[i+k]/old[k]*v.color[k]));return buffer(r)}):null;
@@ -374,16 +394,9 @@ void main(){paintMole();bool seed=uMaskPart>0&&vDetail<.5;float tag=seed?float(u
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1i(loc.uBase,0);gl.uniform1i(loc.uNormal,1);
  const rimResponse=await fetch(base+'floor-mask.webp',{signal});if(!rimResponse.ok)throw Error('Hole rim load failed');const rimBitmap=await createImageBitmap(await rimResponse.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),rimTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+2);gl.bindTexture(gl.TEXTURE_2D,rimTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,rimBitmap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);rimBitmap.close();gl.uniform1i(loc.uRim,2);
  const flagsFor=(runtime,model)=>runtime.skins.map(skeleton=>{const flags=new Float32Array(Math.ceil(skeleton.joints.length/4)*4);skeleton.joints.forEach((j,i)=>{flags[i]=/^(UpperArm|Forearm|Hand|Finger[123]|Thumb)\.|^BombCarry$/.test(model.json.nodes[j].name||'')?1:0});return flags});
-  const faceJointsFor=(runtime,model)=>runtime.skins.map(skeleton=>{
-   const face=new Uint32Array(2);
-   skeleton.joints.forEach((node,index)=>{
-    if(index<64&&OUTLINE_DETAIL_BONE.test(model.json.nodes[node].name||''))face[index>>5]|=1<<(index&31);
-   });
-   return face;
-  });
-  const baseActor={model,runtime,draws,rimFlags:flagsFor(runtime,model),faceJoints:faceJointsFor(runtime,model)};
+  const baseActor={model,runtime,draws,rimFlags:flagsFor(runtime,model),faceJoints:outlineFaceJoints(runtime,model)};
  // 나쁜 두더지(술·담배·휴대폰·도둑): 기본 두더지 준비 후 뒤에서 불러옴. 못 불러오면 일반 두더지로 나옴.
- Promise.all(BEHAVIORS.map(async id=>{const r=await fetch(id==='drink'?'assets/characters-v1725/behavior-drink.glb':id==='smoke'?'assets/characters-v1729/behavior-smoke.glb' /* V1727 C 사용자: 담배 → 방귀 두더지 */:'assets/characters-v1694/behavior-'+id+'.glb',{signal}) /* V1724 C 사용자: 술 두더지 → 쥬스 두더지(주황 병·동그란 눈·연분홍 볼, 동작 그대로) */;if(!r.ok)throw Error('Behavior model '+id+' '+r.status);const raw=R.parseGLB(await r.arrayBuffer());raw.json.animations=raw.json.animations||[];const bm=AP.permHair(await AP.prepare(raw),perm),brt=R.prepare(bm),clip=brt.animations.find(c=>c.name==='Behavior');signal.throwIfAborted();const behaviorDraws=await makeDraws(bm,[]);signal.throwIfAborted();behaviorActors.set(id,{model:bm,runtime:brt,draws:behaviorDraws,rimFlags:flagsFor(brt,bm),faceJoints:faceJointsFor(brt,bm),clip:clip?'Behavior':null})})).catch(e=>{if(!signal.aborted)console.error('Behavior moles',e)});
+ Promise.all(BEHAVIORS.map(async id=>{const r=await fetch(id==='drink'?'assets/characters-v1725/behavior-drink.glb':id==='smoke'?'assets/characters-v1729/behavior-smoke.glb' /* V1727 C 사용자: 담배 → 방귀 두더지 */:'assets/characters-v1694/behavior-'+id+'.glb',{signal}) /* V1724 C 사용자: 술 두더지 → 쥬스 두더지(주황 병·동그란 눈·연분홍 볼, 동작 그대로) */;if(!r.ok)throw Error('Behavior model '+id+' '+r.status);const raw=R.parseGLB(await r.arrayBuffer());raw.json.animations=raw.json.animations||[];const bm=AP.permHair(await AP.prepare(raw),perm),brt=R.prepare(bm),clip=brt.animations.find(c=>c.name==='Behavior');signal.throwIfAborted();const behaviorDraws=await makeDraws(bm,[]);signal.throwIfAborted();behaviorActors.set(id,{model:bm,runtime:brt,draws:behaviorDraws,rimFlags:flagsFor(brt,bm),faceJoints:outlineFaceJoints(brt,bm),clip:clip?'Behavior':null})})).catch(e=>{if(!signal.aborted)console.error('Behavior moles',e)});
  function bind(b,id,size){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(id);gl.vertexAttribPointer(id,size,gl.FLOAT,false,0,0)}
  const angle=Math.PI/6,eye=[0,1+10*Math.sin(angle),10*Math.cos(angle)];
  const goldenEyes=['Eye.L','Eye.R'].map(name=>model.json.nodes.findIndex(node=>node.name===name));
@@ -402,7 +415,7 @@ void main(){paintMole();bool seed=uMaskPart>0&&vDetail<.5;float tag=seed?float(u
   observedFeverBoard=lowerBoard;
  };
  const cw=el=>{if(!el)return 0;let s=elSize.get(el);if(!s||!sizeRO){s=[el.clientWidth,el.clientHeight];elSize.set(el,s);sizeRO?.observe(el)}return s[0]},ch=el=>{cw(el);return elSize.get(el)[1]};
-  const outlineHoles=new Float32Array(OUTLINE_HOLE_COUNT*4),outlineBounds=new Float32Array(4);
+  const outlineHoles=new Float32Array(OUTLINE_HOLE_COUNT*2),outlineBounds=new Float32Array(4);
   const render=()=>{
   syncBoardShake();
   const dpr=Math.min(devicePixelRatio||1,1.5),size=Math.max(1,Math.round(cw(board)*dpr));
@@ -417,7 +430,8 @@ void main(){paintMole();bool seed=uMaskPart>0&&vDetail<.5;float tag=seed?float(u
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
    const outlineTarget=active&&entries.size&&outlinePass?.prepare(width,height);
    gl.bindFramebuffer(gl.FRAMEBUFFER,outlineTarget||null);gl.useProgram(program);
-   if(!outlineTarget)gl.uniform1i(loc.uMaskPart,0);
+   if(outlineTarget)gl.disable(gl.DITHER);
+   else gl.uniform1i(loc.uMaskPart,0);
   gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   const span=10.2*gridSize/3;
   const projection=new Float32Array([2/span,0,0,0,0,2/span,0,0,0,0,-2/50,0,0,0,-1,1]);
@@ -451,8 +465,8 @@ void main(){paintMole();bool seed=uMaskPart>0&&vDetail<.5;float tag=seed?float(u
     const holeRadiusX=135/418*rimWidth,holeRadiusY=58/418*rimWidth*boardAspect;
     const slot=outlineTarget&&Number.isInteger(m.regionId)&&m.regionId>=0&&m.regionId<OUTLINE_HOLE_COUNT?m.regionId:-1;
     if(slot>=0){
-     const i=slot*4;
-     outlineHoles[i]=holeX;outlineHoles[i+1]=holeY;outlineHoles[i+2]=holeRadiusX;outlineHoles[i+3]=holeRadiusY;
+     const i=slot*2;
+     outlineHoles[i]=holeX;outlineHoles[i+1]=holeY;
      const scale=size/span;
      outlineBounds[0]=Math.min(outlineBounds[0],holeX-3*scale);
      outlineBounds[1]=Math.min(outlineBounds[1],holeY-2*scale);
@@ -581,7 +595,10 @@ void main(){paintMole();bool seed=uMaskPart>0&&vDetail<.5;float tag=seed?float(u
    });
   });
   foregroundBombs.forEach(draw=>draw());
-   if(outlineTarget)outlinePass.present(outlineHoles,outlineBounds,rimWidth,rimHeight,1.65*dpr);
+   if(outlineTarget){
+    gl.enable(gl.DITHER);
+    outlinePass.present(outlineHoles,outlineBounds,rimWidth,rimHeight,1.65*dpr);
+   }
  };
  await Promise.all(['floor-mask.webp',...Array.from({length:9},(_,i)=>'cell-'+i+'.webp')].map(file=>{const img=new Image();img.src=base+file;return img.decode()}));
  signal.throwIfAborted();
@@ -661,5 +678,6 @@ function flash(m){if(active&&canRender(m))m._clayFlashUntil=clockTime+.09}
 function goldenFace(regionId){
  for(const m of entries.values())if(m.regionId===regionId&&m.golden&&!m.dying)return m.goldenFace;
 }
+MG.MoleOutline={createPass:createOutlinePass,skipMesh:skipOutline,faceJoints:outlineFaceJoints};
 MG.ClayRoundOne={prepare,dispose,setActive,pauseRendering,setGridSize,setFeverField,getGridSize:()=>gridSize,renderPop,clock,clear,flash,goldenFace,animalVariant,canRender,clipFor,poseFor,sinkDepth,retreatTranslation,boardShakeOffset,shakeBoard,withdrawProgress,isActive:()=>active};
 })(window);

@@ -101,16 +101,39 @@
       uniform mat3 uSkyRotation;
       uniform mat4 uProjection;
       uniform float uPixelRatio;
+      uniform vec2 uViewport;
       uniform bool uLine;
       out float vHeight, vSeed, vBrightness;
       flat out float vLineHeight;
+      out float vLineEdge;
       out vec2 vMark;
       out vec3 vTint;
       void main() {
         vec3 direction = uSkyRotation * aPosition;
         gl_Position = uProjection * vec4(direction, 1.0);
         vHeight = direction.y;
-        vLineHeight = uLine ? min(direction.y, (uSkyRotation * aOtherEnd).y) : direction.y;
+        vLineHeight = direction.y;
+        vLineEdge = 0.0;
+        if (uLine) {
+          vec3 otherDirection = uSkyRotation * aOtherEnd;
+          vLineHeight = min(direction.y, otherDirection.y);
+          vec4 start = gl_Position, end = uProjection * vec4(otherDirection, 1.0);
+          float nearStart = start.z + start.w, nearEnd = end.z + end.w;
+          if (vLineHeight <= .006 || max(nearStart, nearEnd) <= 0.0) {
+            gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+            return;
+          }
+          if (nearStart < 0.0) start = mix(start, end, nearStart / (nearStart - nearEnd));
+          if (nearEnd < 0.0) end = mix(end, start, nearEnd / (nearEnd - nearStart));
+          vec2 tangent = (end.xy / end.w - start.xy / start.w) * uViewport;
+          vec2 normal = vec2(-tangent.y, tangent.x) / max(.001, length(tangent));
+          int corner = gl_VertexID;
+          bool endCorner = corner == 2 || corner == 3 || corner == 5;
+          float side = corner == 1 || corner == 4 || corner == 5 ? 1.0 : -1.0;
+          gl_Position = endCorner ? end : start;
+          gl_Position.xy += normal * side * (2.2 * uPixelRatio) / uViewport * gl_Position.w;
+          vLineEdge = side;
+        }
         vSeed = fract(dot(aPosition, vec3(83.7, 211.8, 59.3)));
         vBrightness = clamp((5.8 - aMagnitude) / 4.5, 0.0, 1.0);
         vMark = aMark;
@@ -123,6 +146,7 @@
       precision highp float;
       in float vHeight, vSeed, vBrightness;
       flat in float vLineHeight;
+      in float vLineEdge;
       in vec2 vMark;
       in vec3 vTint;
       uniform float uNight, uSeconds;
@@ -136,7 +160,8 @@
         float frameFade = smoothstep(.5, max(10., uViewport.y * .013), min(edge.x, edge.y));
         if(uLine){
           float bothStarsVisible = smoothstep(.006, .05, vLineHeight);
-          color = vec4(vTint, .58 * uNight * bothStarsVisible * frameFade * frameFade);
+          float coverage = 1.0 - smoothstep(.25, 1.0, abs(vLineEdge));
+          color = vec4(vTint, .64 * uNight * bothStarsVisible * frameFade * frameFade * coverage);
           return;
         }
         float visible = mix(horizon, smoothstep(0., .022, vHeight), vMark.y) * frameFade;
@@ -164,17 +189,19 @@
           const location = gl.getAttribLocation(program, name);
           gl.enableVertexAttribArray(location);
           gl.vertexAttribPointer(location, count, gl.FLOAT, false, stride, offset);
+          if (geometry === lineVao) gl.vertexAttribDivisor(location, 1);
         }
       }
       gl.bindVertexArray(null);
       gl.bindBuffer(gl.ARRAY_BUFFER, null);
       const uniforms = Object.fromEntries(['SkyRotation', 'Projection', 'PixelRatio', 'Night', 'Seconds', 'Line', 'Viewport']
         .map((name) => [name, gl.getUniformLocation(program, 'u' + name)]));
-      let revision = -1, lines = 0;
+      let collectionSource, revision = -1, lines = 0;
       function updateCollection() {
         const game = root.MoleGame.ObservatoryGame;
         const nextRevision = game?.revision() ?? 0;
-        if (nextRevision === revision) return;
+        if (game === collectionSource && nextRevision === revision) return;
+        collectionSource = game;
         revision = nextRevision;
         const known = game?.collection() || new Set();
         const blue = new Map(), segments = [];
@@ -186,7 +213,7 @@
             for (const key of keys) blue.set(key, tint);
             for (let i = 1; i < keys.length; i++) {
               const a = positions.get(keys[i - 1]), b = positions.get(keys[i]);
-              segments.push(...a, 1, ...tint, ...b.slice(0, 3), ...b, 1, ...tint, ...a.slice(0, 3));
+              segments.push(...a, 1, ...tint, ...b.slice(0, 3));
             }
           }
         }
@@ -211,7 +238,7 @@
           if (lines) {
             gl.uniform1i(uniforms.Line, 1);
             gl.bindVertexArray(lineVao);
-            gl.drawArrays(gl.LINES, 0, lines);
+            gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, lines);
           }
           gl.uniform1i(uniforms.Line, 0);
           gl.bindVertexArray(vao);

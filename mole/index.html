@@ -500,7 +500,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
 /* Extend only the original rope strips above the unchanged sign. */
 </style>
 <link rel="stylesheet" href="workshop-enhance.css?v=1910-G">
-<link rel="stylesheet" href="home3d.css?v=2190-G">
+<link rel="stylesheet" href="home3d.css?v=2194-G">
 </head>
 <body class="has-splash">
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
@@ -1023,7 +1023,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2193 G</div>
+        <div id="build-tag" aria-hidden="true">V 2194 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1064,7 +1064,12 @@ window.FGH = window.FGH || {};
 // instead of rebuilding it in a clone and briefly repainting its decorations.
 var plazaWipeOut = ['polygon(-100% 100%,100% -100%,100% 100%)', 'polygon(101% 100%,301% -100%,301% 100%)'];
 var plazaWipeIn = ['polygon(-100% 100%,100% -100%,-200% -100%,-200% 100%)', 'polygon(101% 100%,301% -100%,-200% -100%,-200% 100%)'];
-var plazaWipeEasing = 'cubic-bezier(.4,0,.2,1)';
+var plazaWipeTiming = {duration:360, easing:'cubic-bezier(.4,0,.2,1)', fill:'both'};
+window.FGH.startPlazaWipeClock = function () {
+  var clock = new Animation(new KeyframeEffect(null, [], plazaWipeTiming), document.timeline);
+  clock.play();
+  return clock;
+};
 window.FGH.wipeOriginal = function (el, done, incoming) {
   if (el._homeWipe) return;
   el._homeWipe = true;
@@ -1088,7 +1093,7 @@ window.FGH.wipeOriginal = function (el, done, incoming) {
   }
   if (!el.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
   motion = el.animate((incoming ? plazaWipeIn : plazaWipeOut).map(function (clipPath) { return { clipPath: clipPath }; }),
-    {duration:360, easing:plazaWipeEasing, fill:'both'});
+    plazaWipeTiming);
   motion.finished.then(finish, finish);
 };
 window.FGH.revealWithWipe = function (el, reveal, done, incoming) {
@@ -1115,27 +1120,6 @@ window.FGH.revealWithWipe = function (el, reveal, done, incoming) {
   if (ready && typeof ready.then === 'function') ready.then(start, finish);
   else start();
 };
-window.FGH.wipePlazaView = async function (changeView) {
-  if (!document.body.animate || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    return changeView();
-  }
-  // Keep both edges of the same diagonal band moving in one direction.
-  var band = function (offset) {
-    return 'polygon(' + (offset - 100) + '% 100%,' + (offset + 100) + '% -100%,' +
-      (offset + 302) + '% -100%,' + (offset + 102) + '% 100%)';
-  };
-  var cover = document.createElement('div');
-  cover.className = 'plaza-view-wipe';
-  cover.style.clipPath = band(-203);
-  cover.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(cover);
-  try {
-    var middle = band(-1);
-    await cover.animate([{clipPath:band(-203)}, {clipPath:middle}], {duration:180, fill:'both'}).finished;
-    await changeView();
-    await cover.animate([{clipPath:middle}, {clipPath:band(201)}], {duration:180, fill:'both'}).finished;
-  } finally { cover.remove(); }
-};
 </script>
 <script src="js/workshop-enhance.js?v=1910-G"></script>
 <script src="js/workshop.js?v=2190-G"></script>
@@ -1155,7 +1139,7 @@ window.FGH.wipePlazaView = async function (changeView) {
 <script src="js/rhythm-type-lighting-v1569.js?v=1910-G"></script>
 <script src="js/score-screen.js?v=2190-G"></script>
 <script src="js/settings-screen.js?v=1527-C"></script>
-<script src="js/inventory-screen.js?v=2192-G"></script>
+<script src="js/inventory-screen.js?v=2194-G"></script>
 <script src="js/mailbox-daily.js?v=1910-G"></script>
 <script src="js/mailbox.js?v=2118-C"></script>
 <script src="js/contact.js?v=1910-G"></script>
@@ -1286,7 +1270,7 @@ try {
 <script src="js/rhythm-dance-beats.js?v=1910-G"></script>
 <script src="js/rhythm-type-mole.js?v=2159-C"></script>
 <script src="js/rhythm-b-dancers.js?v=2157-C"></script>
-<script src="js/clay-round1-local.js?v=2193-G"></script>
+<script src="js/clay-round1-local.js?v=2194-G"></script>
 <script src="js/pop-elements.js?v=1979-G"></script>
 <script src="js/hole-layer.js?v=1936-G"></script>
 <script src="js/hit-fx.js?v=2189-G"></script>
@@ -1304,19 +1288,19 @@ try {
 <script src="js/home3d-layout.js?v=2180-G"></script>
 <script src="js/home3d-state.js?v=1939-G"></script>
 <script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
-<script src="js/home3d-renderer.js?v=2193-G"></script>
+<script src="js/home3d-renderer.js?v=2194-G"></script>
 <script src="js/home3d-ui.js?v=2190-G"></script>
 <script src="js/home3d-signs.js?v=2011-G"></script>
 <script src="js/home3d-intro.js?v=1910-G"></script>
 <script src="js/home3d-text.js?v=1910-G"></script>
 <script src="js/home3d-board.js?v=1975-G"></script>
-<script src="js/home3d.js?v=2191-G"></script>
+<script src="js/home3d.js?v=2194-G"></script>
 <script src="js/star-observatory-game.js?v=2190-G"></script>
-<script src="js/star-observatory.js?v=2190-G"></script>
+<script src="js/star-observatory.js?v=2194-G"></script>
 <script src="js/order-game.js?v=2179-G"></script>
 <script src="js/golden-rewards.js?v=1910-G"></script>
-<script src="js/guide-actors.js?v=1910-G"></script>
-<script src="js/game-guide.js?v=2192-G"></script>
+<script src="js/guide-actors.js?v=2194-G"></script>
+<script src="js/game-guide.js?v=2194-G"></script>
 <script src="js/neon-snake-core.js?v=2171-G"></script>
 <script src="js/neon-snake-input.js?v=1910-G"></script>
 <script src="js/neon-snake-store.js?v=2009-G"></script>
@@ -1547,7 +1531,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2193-G';
+            var latest = 'v=2194-G';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1574,7 +1558,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2193-G').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2194-G').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {

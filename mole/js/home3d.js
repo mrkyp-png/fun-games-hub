@@ -58,6 +58,7 @@
     const windowScope = windowPoint(.018, .474, .232);
     // cheomseongdae.glb's central platform is at y=.97215, below the raised rim.
     const roofFloor = windowPoint(0, .973, 0);
+    const observatoryClimbLabel = () => MG.Home3DSigns.labelFor(observatory, root.FGH.I18N.lang, t);
     const smooth = (n) => { const t = Math.max(0, Math.min(1, n)); return t * t * (3 - 2 * t); };
     function climbToWindow() {
       if (lookout || jumping() || riding || onBoat) return false;
@@ -84,18 +85,13 @@
       ui.setObservatoryMode(false);
     }
     let descendingObservatory = false;
-    async function descendFromWindow() {
+    function descendFromWindow() {
       if (!lookout?.resting || descendingObservatory) return;
       descendingObservatory = true;
-      ui.setExit(null);
-      try {
-        await root.FGH.wipePlazaView(() => {
-          leaveObservatory();
-          if (ready && rd?.active() && !document.hidden && !landscape.matches) {
-            return new Promise(resolve => { onReturnFrame = resolve; });
-          }
-        });
-      } finally { descendingObservatory = false; }
+      const wiping = ready && !document.hidden && !landscape.matches &&
+        rd?.beginViewWipe(() => { descendingObservatory = false; });
+      leaveObservatory();
+      if (!wiping) descendingObservatory = false;
     }
     function moveAtWindow() {
       const stage = lookout;
@@ -116,7 +112,7 @@
       if (factor === 1) {
         stage.resting = true;
         ui.setExit(root.FGH.I18N.lang === 'ko' ? '내려가기' : 'Climb down');
-        ui.setObservatoryClimb('\uC62C\uB77C\uAC00\uAE30');
+        ui.setObservatoryClimb(observatoryClimbLabel());
       }
     }
 
@@ -823,7 +819,7 @@
         onMailChanged() { refreshHud(); badges = claimables(MG); ui.setMailDot(badges.includes('mail')); },
         onClose() { if (st.state === 'FEATURE') opts.homeAction('home'); },
         onExit() { if (lookout) descendFromWindow(); else if (dockIsland && onBoat) disembark(); else exitArcade(); },
-        onObservatoryClimb() { if (!lookout?.resting || descendingObservatory) return; observatoryRoof = !observatoryRoof; if (observatoryRoof) { view.x = observatory.x; view.z = observatory.z; view.heading = observatory.faceYaw; view.yaw = observatory.faceYaw; view.pitch = .3; } ui.setObservatoryClimb(observatoryRoof ? null : '\uC62C\uB77C\uAC00\uAE30'); ui.setObservatoryRoof(observatoryRoof); ui.setWindowFade(0); },
+        onObservatoryClimb() { if (!lookout?.resting || descendingObservatory) return; observatoryRoof = !observatoryRoof; if (observatoryRoof) { view.x = observatory.x; view.z = observatory.z; view.heading = observatory.faceYaw; view.yaw = observatory.faceYaw; view.pitch = .3; } ui.setObservatoryClimb(observatoryRoof ? null : observatoryClimbLabel()); ui.setObservatoryRoof(observatoryRoof); ui.setWindowFade(0); },
         onSpin() { if (riding === 'disco' && !discoPostRide && spinLeft > 0) { spinLeft--; discoSpin = Math.min(6, discoSpin + 0.6); grip -= 2; } },
         onBounce() {
           if (riding !== 'disco') return;
@@ -863,7 +859,11 @@
       const jumpLabel = () => ui.setJumpLabel(ko() ? '점프' : 'Jump'); jumpLabel();
       refreshHud(); show(true);
       const signsNow = () => rd.buildSigns(root.FGH.I18N.lang, L.SITES, t);
-      root.FGH.I18N.onChange(() => { jumpLabel(); if (ready) { signsNow(); refreshArcade(true); if (!raf && api.renderAllowed()) wake(); } });
+      root.FGH.I18N.onChange(() => {
+        jumpLabel();
+        if (lookout?.resting && !observatoryRoof && !descendingObservatory) ui.setObservatoryClimb(observatoryClimbLabel());
+        if (ready) { signsNow(); refreshArcade(true); if (!raf && api.renderAllowed()) wake(); }
+      });
       document.addEventListener('visibilitychange', wake);
       landscape.addEventListener('change', wake);
       fetch('assets/home3d/islands/islands-walk.json?v=1784').then((r) => r.json()).then((j) => L.setIslands(j.islands)).catch(() => {}); /* V1705 C: 동서남북 섬 걷기 자료 */

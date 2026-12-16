@@ -5,7 +5,7 @@
   hammer:{name:['뿅망치','Mallet'],body:['기본 타격 무기예요.','A basic striking weapon.']},
   cannon:{name:['팡팡 캐논','Pang Pang Cannon'],body:['2·3타 대상의 첫 타격에서 연사가 발동하면 남은 타격을 자동으로 쏴요.','A burst can trigger on the first hit and fire the remaining shots automatically.']},
   goldhammer:{name:['골드 묠니르','Gold Mjolnir'],body:['타격할 때 지진이 발동하면 주변 타격 대상도 함께 공격해요.','A hit can trigger a quake that strikes nearby targets.']},
-  alipunch:{name:['돌주먹','Stone Fist'],body:['타격 대상을 처치하면 무적이 발동할 수 있어요. 무적 5초 동안 일반 두더지도 안전하게 칠 수 있어요. 폭탄을 든 두더지는 피하세요.','Defeating a target can grant 5 seconds of invincibility. Normal moles are safe to hit during that time. Avoid moles carrying bombs.']}
+  alipunch:{name:['돌주먹','Stone Fist'],body:['타격 대상을 처치하면 무적이 발동할 수 있어요. 무적 5초 동안 일반 두더지와 색깔 두더지도 잡을 수 있어요. 폭탄을 든 두더지는 피하세요.','Defeating a target can grant 5 seconds of invincibility. You can catch both normal and colored moles during that time. Avoid moles carrying bombs.']}
  };
  const bonus=()=>t('추가 보너스를 줘요.\n확률에 따라 아이템과 소모품을\n획득할 수 있어요.\n당첨 보상은 메일함으로 지급됩니다.','Golden moles give bonuses.\nWin items and consumables\nbased on drop chances.\nRewards go to your mailbox.');
  function modeFor(light,round){return light!=='easy'&&round===6?'colored':light!=='easy'&&round===8?'mixed':'prankster';}

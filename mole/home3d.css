@@ -3,7 +3,6 @@
 #home3d[hidden],#home3d [hidden]{display:none!important}
 .plaza-rotation-cover{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#e8f0f8;color:#203f55;text-align:center;touch-action:none}
 .plaza-rotation-cover[hidden]{display:none}
-.plaza-view-wipe{position:fixed;inset:0;z-index:10050;background:#14223d;touch-action:none}
 #game-screen.plaza-return-live #home3d{z-index:99999}
 .plaza-rotation-cover p{margin:0;font-size:clamp(18px,4cqh,25px);font-weight:800}
 .plaza-rotation-cover button{padding:10px 18px;border:1px solid #86abc5;border-radius:12px;background:#fff;color:inherit;font:inherit;cursor:pointer}

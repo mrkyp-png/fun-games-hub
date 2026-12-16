@@ -772,6 +772,7 @@ void main(){
     }
     let retired = false, lastView, plazaStars = null, volcanoSmoke = null;
     let lens = null, lensTarget = null, lensUnavailable = false;
+    let lastObservatoryFrame = null, viewWipe = null;
     const observatorySite = root.MoleGame.Home3DLayout.SITES.find((site) => site.id === 'cheomseongdae');
     const cornerLights = observatoryLights(observatorySite);
     const lightPlacements = cornerLights.map((light) => ({
@@ -866,10 +867,12 @@ void main(){
             uniform sampler2D uScene;
             uniform sampler2D uMask;
             uniform highp sampler2D uDepth;
+            uniform sampler2D uOutgoing;
             uniform vec2 uStrength;
-            uniform vec4 uOutlineBounds;
+            uniform vec4 uOutlineBounds,uArcadeOutlineBounds;
             uniform vec2 uOutlineStep,uDepthPlane;
             uniform bool uOutlinePlayer;
+            uniform float uWipeProgress;
             out vec4 color;
             float viewDepth(vec2 uv) {
               return uDepthPlane.x / (1.0 - texture(uDepth, uv).r * (1.0 - uDepthPlane.y));
@@ -880,18 +883,29 @@ void main(){
               if (silhouette <= 0.) return 0.;
               return silhouette * (1. - smoothstep(.035, .10, viewDepth(uv) - depth));
             }
+            bool inBounds(vec2 uv, vec4 bounds) {
+              return all(greaterThanEqual(uv,bounds.xy)) && all(lessThanEqual(uv,bounds.zw));
+            }
             void main() {
+              vec2 displayUV = screenPosition * .5 + .5;
+              // Same diagonal as the outgoing Rhythm Pang clip path, in screen coordinates.
+              if (uWipeProgress >= 0.0 && displayUV.x + 1.0 - displayUV.y >= 2.01 * uWipeProgress) {
+                color = texture(uOutgoing, displayUV);
+                return;
+              }
               vec2 square = screenPosition * screenPosition;
               vec2 source = screenPosition - uStrength * screenPosition * square * (1.0 - square);
               vec2 uv = source * 0.5 + 0.5;
               vec3 scene = texture(uScene, uv).rgb;
-              if (uOutlinePlayer && all(greaterThanEqual(uv, uOutlineBounds.xy)) && all(lessThanEqual(uv, uOutlineBounds.zw))) {
+              bool nearArcade = inBounds(uv, uArcadeOutlineBounds);
+              if (uOutlinePlayer && (inBounds(uv, uOutlineBounds) || nearArcade)) {
                 // The visible player coverage protects facial details even though they never seed an outline.
                 float coverage = texture(uMask, uv).g;
                 if (coverage < .995) {
                   float depth = viewDepth(uv), edge = 0.;
-                  vec2 x = vec2(uOutlineStep.x, 0.), y = vec2(0., uOutlineStep.y);
-                  vec2 d = uOutlineStep * .70710678;
+                  vec2 stepSize = uOutlineStep * (nearArcade ? .72 : 1.);
+                  vec2 x = vec2(stepSize.x, 0.), y = vec2(0., stepSize.y);
+                  vec2 d = stepSize * .70710678;
                   edge = max(max(outlineSample(uv+x, depth), outlineSample(uv-x, depth)),
                     max(outlineSample(uv+y, depth), outlineSample(uv-y, depth)));
                   edge = max(edge, max(max(outlineSample(uv+d, depth), outlineSample(uv-d, depth)),
@@ -913,8 +927,11 @@ void main(){
           lensTarget.sceneDepth = gl.getUniformLocation(program, 'uDepth');
           lensTarget.outlinePlayer = gl.getUniformLocation(program, 'uOutlinePlayer');
           lensTarget.outlineBounds = gl.getUniformLocation(program, 'uOutlineBounds');
+          lensTarget.arcadeOutlineBounds = gl.getUniformLocation(program, 'uArcadeOutlineBounds');
           lensTarget.outlineStep = gl.getUniformLocation(program, 'uOutlineStep');
           lensTarget.depthPlane = gl.getUniformLocation(program, 'uDepthPlane');
+          lensTarget.outgoing = gl.getUniformLocation(program, 'uOutgoing');
+          lensTarget.wipeProgress = gl.getUniformLocation(program, 'uWipeProgress');
         }
         const { framebuffer, color, mask, depth } = lensTarget;
         if (!framebuffer || !color || !mask || !depth) throw Error('Lens buffer allocation failed');
@@ -948,8 +965,10 @@ void main(){
         gl.bindTexture(gl.TEXTURE_2D, null);
       }
     }
-    function presentLens(target, outlineBounds, far) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const emptyOutlineBounds = [1,1,0,0];
+    function presentLens(target, outlineBounds, arcadeBounds, far, destination = null, progress = -1) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, destination);
+      gl.viewport(0, 0, target.width, target.height);
       gl.disable(gl.DEPTH_TEST);
       gl.useProgram(target.program);
       gl.activeTexture(gl.TEXTURE0);
@@ -962,16 +981,69 @@ void main(){
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, target.depth);
       gl.uniform1i(target.sceneDepth, 2);
-      gl.uniform1i(target.outlinePlayer, !!outlineBounds);
-      if (outlineBounds) {
-        gl.uniform4fv(target.outlineBounds, outlineBounds);
+      gl.uniform1f(target.wipeProgress, progress);
+      if (progress >= 0) {
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, viewWipe.color);
+      }
+      gl.uniform1i(target.outgoing, progress >= 0 ? 3 : 0);
+      gl.uniform1i(target.outlinePlayer, !!(outlineBounds || arcadeBounds));
+      if (outlineBounds || arcadeBounds) {
+        gl.uniform4fv(target.outlineBounds, outlineBounds || emptyOutlineBounds);
+        gl.uniform4fv(target.arcadeOutlineBounds, arcadeBounds || emptyOutlineBounds);
         gl.uniform2f(target.outlineStep, 1.65 / size.cw, 1.65 / size.ch);
         gl.uniform2f(target.depthPlane, .15, .15 / far);
       }
       gl.bindVertexArray(null);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      for (const unit of [2, 1, 0]) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, null); }
+      for (const unit of progress >= 0 ? [3, 2, 1, 0] : [2, 1, 0]) {
+        gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, null);
+      }
       gl.enable(gl.DEPTH_TEST);
+    }
+    function finishViewWipe() {
+      if (!viewWipe) return;
+      const {color, framebuffer, clock, done} = viewWipe;
+      viewWipe = null;
+      clock?.cancel();
+      gl.deleteFramebuffer(framebuffer);
+      gl.deleteTexture(color);
+      done();
+    }
+    function beginViewWipe(done) {
+      const previous = lastObservatoryFrame;
+      if (!active() || viewWipe || !previous || !root.Animation || !root.KeyframeEffect ||
+          !root.FGH.startPlazaWipeClock || root.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+      const {target, outlineBounds, arcadeBounds, far} = previous;
+      const color = gl.createTexture(), framebuffer = gl.createFramebuffer();
+      viewWipe = {color,framebuffer,width:target.width,height:target.height,clock:null,done};
+      try {
+        if (!color || !framebuffer) {
+          finishViewWipe();
+          return false;
+        }
+        // Present the outgoing render target at the canvas's current GPU resolution.
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, color);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, target.width, target.height);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, color, 0);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+          finishViewWipe();
+          return false;
+        }
+        presentLens(target, outlineBounds, arcadeBounds, far, framebuffer);
+        return true;
+      } catch (error) {
+        finishViewWipe();
+        console.warn('Observatory view transition', error);
+        return false;
+      } finally {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+      }
     }
     function shadowPass(map, lvp, draws, sceneFramebuffer) {
       // 그리는 중인 깊이 지도를 동시에 읽으면(피드백) 브라우저가 그리기를 무시 → 먼저 연결 해제
@@ -1212,17 +1284,27 @@ void main(){
         loadingView = !!pose.loading;
         lastView = view;
         // 화면 크기는 바뀔 때만 읽음(매 프레임 배치 계산 방지), 해상도는 fps 따라 1.25~2배(adaptRes)
-        adaptRes();
+        if (!viewWipe) adaptRes();
         if (!size) { const b = canvas.getBoundingClientRect(), dpr = Math.min(root.devicePixelRatio || 1, RES.cap); size = { cw: b.width, ch: b.height, w: Math.max(1, Math.round(b.width * dpr)), h: Math.max(1, Math.round(b.height * dpr)) }; }
         const w = size.w, h = size.h;
+        if (viewWipe && (viewWipe.width !== w || viewWipe.height !== h)) finishViewWipe();
         if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
         gl.viewport(0, 0, w, h);
         const cam = camera(view, w, h); vp = cam.vp;
         const observatoryAxis = observatoryProjection(vp, observatorySite, cam.fieldOfView || Math.PI / 3);
         const correction = plazaLens(cam.fieldOfView || Math.PI / 3, w / h);
-        const outlined = size.cw > 0 && size.ch > 0 && !pose.loading && pose.s !== 0 && !view.rideCamera;
-        const target = outlined || correction.some(strength => strength > .001) ? prepareLensTarget(w, h) : null;
+        const outlineVisible = size.cw > 0 && size.ch > 0 && !pose.loading;
+        const outlined = outlineVisible && pose.s !== 0 && !view.rideCamera;
+        const arcadeMole = arcade?.moleOn ? arcade.mole : null;
+        const arcadePose = arcadeMole?.pose;
+        const arcadeScale = arcadeMole?.stand?.s ?? .31;
+        const arcadeJump = arcadePose?.clip === 'Appear' ? 1.1 * Math.sin(Math.PI * Math.min(1, arcadePose.t / .8)) : 0;
+        const arcadeAnchor = arcadeMole ? arcadeMole.stand || { x:arcadeMole.x, y:arcadeMole.y + (arcadeJump - 1.2) * arcadeScale, z:arcadeMole.z } : null;
+        const target = viewWipe || outlined || outlineVisible && arcadeMole || correction.some(strength => strength > .001) ? prepareLensTarget(w, h) : null;
+        if (!target) finishViewWipe();
         const outlineBounds = target && outlined ? playerOutlineBounds(vp, view, pose, size) : null;
+        const arcadeBounds = target && outlineVisible && arcadeAnchor ?
+          playerOutlineBounds(vp, arcadeAnchor, {y:arcadeAnchor.y,s:arcadeScale/.65}, size) : null;
         lens = target ? correction : null;
         const sceneFramebuffer = target?.framebuffer || null;
         gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
@@ -1458,12 +1540,19 @@ void main(){
           for (const fl of arcade.flash || []) { const h = arcade.holes.find((x) => x.n === fl), gi = fl === 0 ? 8 : fl - 1; if (h && glowDisc[gi]) draw(glowDisc[gi], R.transform({ translation: [h.x, h.y - 0.30, h.z], scale: [h.r * 0.97, 1, h.r * 0.97] }), null); }
           gl.uniform1i(U.Glow, 0);
           drawArcadeHardware();
-          const mh = arcade.moleOn ? arcade.mole : null;
-          if (mh) { // 지금 라운드 구멍: 두더지가 고개를 내밂(정면 = 섬 가운데 쪽 +z), 살짝 들썩
-            const mp = mh.pose || { clip: 'RimIdle', t: now, loop: true }, w2 = root.MoleGame.MoleAppearances.pose(rig, mp.clip, mp.t, mp.loop, smileFace, now), sc = 0.31; // 게임과 같은 구멍 동작. 손 간격 2.16 × 0.31 ≈ 구멍 지름
-            const jumpUp = mp.clip === 'Appear' ? 1.1 * Math.sin(Math.PI * Math.min(1, mp.t / 0.8)) : 0; // 게임: 튀어오를 때 1.1 위로
-            const ms = mh.stand, i2 = ms ? R.transform({ translation: [ms.x, ms.y, ms.z], rotation: [0, Math.sin(ms.yaw / 2), 0, Math.cos(ms.yaw / 2)], scale: [ms.s, ms.s, ms.s] }) : R.transform({ translation: [mh.x, mh.y - 1.2 * sc + jumpUp * sc, mh.z], scale: [sc, sc, sc] }); /* V2165 C: 보스 말 위에 선 두더지 */ // 사용자: 대기 = 두 손이 구멍 턱에 얹힘(RimIdle 손 높이 1.2)
-            { const keepLift = hatLiftN, keepShade = hatShadeK; hatLiftN = 0; hatShadeK = 1; /* V1864 C 사용자: 게임기 안착 두더지 = 모자 쓴 채(모히칸 안 나옴) */ for (const m of actor) draw(m, R.multiply(i2, w2[m.node]), R.palette(rig, w2, m.node), true); hatLiftN = keepLift; hatShadeK = keepShade; }
+          if (arcadeAnchor) {
+            const mp = arcadePose || { clip: 'RimIdle', t: now, loop: true };
+            const w2 = root.MoleGame.MoleAppearances.pose(rig, mp.clip, mp.t, mp.loop, smileFace, now);
+            const { x, y, z, yaw=0 } = arcadeAnchor;
+            const instance = R.transform({translation:[x,y,z],rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],scale:[arcadeScale,arcadeScale,arcadeScale]});
+            const keepLift = hatLiftN, keepShade = hatShadeK;
+            hatLiftN = 0; hatShadeK = 1;
+            for (const m of actor) {
+              if (arcadeBounds) gl.uniform1i(U.PlayerMaskPart, m.skipOutline ? 2 : 1);
+              draw(m, R.multiply(instance, w2[m.node]), R.palette(rig, w2, m.node), true);
+            }
+            if (arcadeBounds) gl.uniform1i(U.PlayerMaskPart, 0);
+            hatLiftN = keepLift; hatShadeK = keepShade;
           }
         }
         if (!view.rideCamera && !view.observatoryRoof) drawMole(false, !!outlineBounds);
@@ -1584,7 +1673,18 @@ void main(){
           gl.depthFunc(gl.LESS);
           gl.uniform1i(U.NearbySurfacePass, 0);
         }
-        if (target) presentLens(target, outlineBounds, Math.max(170, view.far || 0));
+        const far = Math.max(170, view.far || 0);
+        lastObservatoryFrame = target && (view.observatoryWindow || view.observatoryRoof) ?
+          {target,outlineBounds,arcadeBounds,far} : null;
+        if (target) {
+          if (viewWipe && !viewWipe.clock) {
+            try { viewWipe.clock = root.FGH.startPlazaWipeClock(); }
+            catch (error) { finishViewWipe(); console.warn('Observatory transition timing', error); }
+          }
+          const progress = viewWipe?.clock.effect.getComputedTiming().progress ?? -1;
+          if (progress >= 1) finishViewWipe();
+          presentLens(target, outlineBounds, arcadeBounds, far, null, viewWipe ? Math.max(0, progress) : -1);
+        }
       },
       // 두더지팡 게임기 상태: holes=[{x,y,z,r,glow(라운드 색 번호, -1=빛 없음)}], mole={x,y,z}|null, buttons=[{x,y,z,r,unlocked,active,pressed}], flash=[구멍 번호…]
       setArcade(a) { arcade = a; },
@@ -1643,12 +1743,15 @@ void main(){
       vp: () => vp,
       lens: () => lens,
       size: () => size, // {cw,ch} = CSS 픽셀 크기(터치·버튼 위치 계산용)
+      beginViewWipe,
       active,
       retire(release = false) {
         retired = true;
         if (observer) observer.disconnect(); else root.removeEventListener('resize', resetSize);
         plazaStars?.dispose();
         plazaStars = null;
+        finishViewWipe();
+        lastObservatoryFrame = null;
         releaseLensTarget();
         if (release && gl && !gl.isContextLost()) gl.getExtension('WEBGL_lose_context')?.loseContext();
       }
