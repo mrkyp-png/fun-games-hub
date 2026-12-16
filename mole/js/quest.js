@@ -127,7 +127,7 @@
         '<div class="qs-list" data-qs-list></div>' +
         '<button type="button" class="qs-achbtn ws-action-frame" data-qs-ach><img class="qs-arr qs-arr--l" src="' + A + 'fx-arrow-v1556.webp" alt=""><span></span><img class="qs-arr qs-arr--r" src="' + A + 'fx-arrow-v1556.webp" alt=""></button>' + // V1556 C 사용자: 업적 = 제작소 강화하기 버튼 모양 + 새 화살표
       '</div>';
-    $('[data-qs-close]').addEventListener('click', function () { if (mode === 'ach') { mode = 'daily'; render(true); return; } if (root.FGH && root.FGH.rollOut) root.FGH.rollOut(el, opts.onClose); else opts.onClose(); }); // v898: 나갈 때 글리치
+    $('[data-qs-close]').addEventListener('click', function () { if (mode === 'ach') { mode = 'daily'; render(true); return; } opts.onClose(); });
     $('[data-qs-ach]').addEventListener('click', function () { mode = mode === 'ach' ? 'daily' : 'ach'; render(true); });
     // V1556 C 사용자: 나비·잠자리(V1557 C 최대 2마리)가 무작위로 날아다님(화면이 보일 때만)
     var bugBox = $('[data-qs-bugs]'), bugTimer = null;

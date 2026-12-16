@@ -282,7 +282,19 @@
     modal.setAttribute('aria-label', title);
     const header = element('header', 'star-observatory__header', modal);
     element('h2', '', header, title);
-    header.appendChild(game.closeButton(t('닫기', 'Close'), () => modal.close()));
+    let returned = false;
+    function returnToWindow() {
+      if (returned) return;
+      returned = true;
+      onClose?.();
+    }
+    function close() {
+      const wipe = root.FGH?.revealWithWipe;
+      if (!wipe) { modal.close(); return; }
+      modal.classList.add('star-observatory--returning');
+      wipe(modal, returnToWindow, () => modal.close());
+    }
+    header.appendChild(game.closeButton(t('닫기', 'Close'), close));
     const problem = element('p', 'star-observatory__problem', header, t('별자리 문제 준비 중', 'Preparing the star quiz'));
     problem.setAttribute('aria-live', 'polite');
 
@@ -720,7 +732,9 @@
     zoomIn.addEventListener('click', () => zoom(.8));
     zoomOut.addEventListener('click', () => zoom(1.25));
     modal.addEventListener('cancel', (event) => {
-      if (book.isOpen()) { event.preventDefault(); book.dismiss(); }
+      event.preventDefault();
+      if (book.isOpen()) book.dismiss();
+      else close();
     });
     const observer = new ResizeObserver(resize);
     modal.addEventListener('close', () => {
@@ -732,7 +746,7 @@
       skyLayer?.dispose();
       book.dispose();
       modal.remove();
-      onClose?.();
+      returnToWindow();
     }, { once: true });
 
     document.body.appendChild(modal);

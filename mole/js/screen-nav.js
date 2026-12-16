@@ -8,12 +8,12 @@
     var onClose = opts.onClose || function () {};
     var stack = [];
 
-    function render() {
+    function render(outgoing) {
       var top = stack[stack.length - 1] || null;
       if(root.MoleGame.WeaponModels)root.MoleGame.WeaponModels.setActiveScreen(top||'game-screen');
       ids.forEach(function (id) {
         var el = document.getElementById(id);
-        if (el) el.hidden = (id !== top);
+        if (el && el !== outgoing) el.hidden = (id !== top);
       });
       var gameScreen = document.getElementById('game-screen');
       var hinge = document.getElementById('fold-hinge');
@@ -33,13 +33,13 @@
       stack.push(id);
       render();
     }
-    function back() {
+    function back(outgoing) {
       stack.pop();
-      render();
+      render(outgoing);
     }
-    function reset() {
+    function reset(outgoing) {
       stack = [];
-      render();
+      render(outgoing);
     }
     function current() { return stack[stack.length - 1] || null; }
     function depth() { return stack.length; }

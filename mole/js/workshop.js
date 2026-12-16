@@ -480,7 +480,7 @@
       pick.hidden = false;
     });
     el.querySelectorAll('[data-ws-pick-close]').forEach(function (c) { c.addEventListener('click', function () { pick.hidden = true; }); }); // v845: X + 닫기
-    $('[data-ws-close]').addEventListener('click', function () { if (running) return; root.FGH.rollOut(el, opts.onClose); }); // v790: 위로 말리며 사라짐
+    $('[data-ws-close]').addEventListener('click', function () { if (!running) opts.onClose(); });
 
     // ---- 합성 실행 ----
     $('[data-ws-go]').addEventListener('click', function () {

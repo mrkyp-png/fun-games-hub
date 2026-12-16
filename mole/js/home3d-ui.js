@@ -59,7 +59,7 @@
   function create(host, opts) {
     const input = createInput();
     const wrap = el('section', 'h3-home', host); wrap.id = 'home3d'; wrap.hidden = true;
-    let canvas = el('canvas', 'h3-canvas', wrap), still = null;
+    let canvas = el('canvas', 'h3-canvas', wrap);
     const windowFade = el('div', 'h3-window-fade', wrap);
     windowFade.setAttribute('aria-hidden', 'true');
     /* V1658 C 사용자: 1000m 고래·2000m 메갈로돈 — 바다 아래 실루엣이 화면 모서리에서 헤엄쳐 지나감 */
@@ -116,8 +116,11 @@
       mailAll.disabled = !items.some((m) => !m.isClaimed && m.rewardType && m.rewardType !== 'none');
     }
     mailAll.addEventListener('click', () => { const MB = root.MoleGame.Mailbox; if (MB && MB.claimAll().length) { mailRender(); if (opts.onMailChanged) opts.onMailChanged(); } });
-    mailClose.addEventListener('click', () => { mailPop.hidden = true; if (opts.onMailChanged) opts.onMailChanged(); });
-    mailPop.addEventListener('pointerdown', (e) => { if (e.target === mailPop) { mailPop.hidden = true; if (opts.onMailChanged) opts.onMailChanged(); } });
+    function closeMail() {
+      root.FGH.revealWithWipe(mailPop, opts.onMailChanged, () => { mailPop.hidden = true; });
+    }
+    mailClose.addEventListener('click', closeMail);
+    mailPop.addEventListener('pointerdown', (e) => { if (e.target === mailPop) closeMail(); });
     const dots = {}; // 건물·사물 위 빨간 점(받을 것 있음)
     const stick = el('div', 'h3-stick', wrap), knob = el('span', '', stick);
     // 점프 버튼: 스틱과 같은 크기·같은 줄, 안에 CSS 발바닥(이미지 없이)
@@ -210,24 +213,8 @@
         resetAll();
         return next;
       },
-      capture(copy) {
-        if (!still) {
-          still = document.createElement('canvas');
-          still.className = 'h3-canvas h3-still';
-          still.style.pointerEvents = 'none';
-          still.setAttribute('aria-hidden', 'true');
-          canvas.after(still);
-        }
-        still.hidden = true;
-        if (copy(still)) return true;
-        still.remove(); still = null;
-        return false;
-      },
-      recovering() { canvas.style.visibility = 'hidden'; if (still) still.hidden = false; },
-      frameReady() {
-        canvas.style.visibility = '';
-        if (still) { still.remove(); still = null; }
-      },
+      recovering() { canvas.style.visibility = 'hidden'; },
+      frameReady() { canvas.style.visibility = ''; },
       setRetry(label, callback) { retry.hidden = !callback; retry.textContent = label || ''; retry.onclick = callback || null; },
       show(on) { wrap.hidden = !on; host.classList.toggle('home3d-on', !!on); if (!on) resetAll(); },
       setFeature(on, label, feature) {

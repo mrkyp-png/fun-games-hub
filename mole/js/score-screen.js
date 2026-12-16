@@ -110,7 +110,7 @@
     }
 
     el.querySelector('[data-back="score"]').addEventListener('click', function () {
-      root.FGH.rollOut(el, opts.onClose); // v796: 화면 전체 말림(복제본) + 뒤에 홈 즉시
+      opts.onClose();
     });
     // V1367 C(사용자 지정): 리듬팡 탭 = 앨범 목록(앨범마다 비치·네온 버튼) → 누르면 그 곡·타입 랭킹(두더지팡과 같은 화면), ◀ 로 앨범 목록
     var view = { game: 'mole', type: 'B', song: -1 };

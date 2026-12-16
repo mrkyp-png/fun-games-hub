@@ -700,7 +700,25 @@
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}
-  function close(){if(closed)return;closed=true;assetController.abort();cancelAnimationFrame(raf);renderer?.dispose();if(!renderer)canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();for(const {audio} of audioAssets){audio.pause();audio.removeAttribute('src');audio.load();}audioContext?.close().catch(()=>{});unsub();document.removeEventListener('visibilitychange',background);root.removeEventListener('pagehide',pause);host.remove();options.onClose?.();}
+  function close(){
+    if(closed)return;
+    closed=true;
+    assetController.abort();
+    cancelAnimationFrame(raf);
+    for(const {audio} of audioAssets)audio.pause();
+    audioContext?.close().catch(()=>{});
+    const cleanup=()=>{
+      renderer?.dispose();
+      if(!renderer)canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+      for(const {audio} of audioAssets){audio.removeAttribute('src');audio.load();}
+      unsub();
+      document.removeEventListener('visibilitychange',background);
+      root.removeEventListener('pagehide',pause);
+      host.remove();
+      options.onClose?.();
+    };
+    if(options.transitionOut)options.transitionOut(host,cleanup);else cleanup();
+  }
   pauseButton.addEventListener('click',pause);document.addEventListener('visibilitychange',background);root.addEventListener('pagehide',pause);
   const loading=document.createElement('div');loading.className='ppc-overlay ns-entry-loading';
   loading.setAttribute('role','status');

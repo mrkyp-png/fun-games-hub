@@ -500,7 +500,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
 /* Extend only the original rope strips above the unchanged sign. */
 </style>
 <link rel="stylesheet" href="workshop-enhance.css?v=1910-G">
-<link rel="stylesheet" href="home3d.css?v=2186-G">
+<link rel="stylesheet" href="home3d.css?v=2190-G">
 </head>
 <body class="has-splash">
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
@@ -1023,7 +1023,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2189 G</div>
+        <div id="build-tag" aria-hidden="true">V 2190 G</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1035,7 +1035,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
 <script src="../common/settings.js"></script>
 <script src="../common/i18n.js"></script>
 <script src="js/i18n-strings.js?v=2011-G"></script>
-<script src="js/screen-nav.js?v=1910-G"></script>
+<script src="js/screen-nav.js?v=2190-G"></script>
 <script src="js/item-inventory.js?v=1910-G"></script>
 <script src="js/economy.js?v=1990-G"></script>
 <script src="js/ads.js"></script>
@@ -1054,15 +1054,18 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
 <script src="js/shop-scenery-v1486.js?v=1561-C"></script>
 <script src="js/shop-models-v1509.js?v=2159-C"></script>
 <script src="js/shop.js?v=2157-C"></script>
-<script src="js/daily.js?v=1529-C"></script>
-<script src="js/quest.js?v=1557-C"></script>
+<script src="js/daily.js?v=2190-G"></script>
+<script src="js/quest.js?v=2190-G"></script>
 <script>
 /* v796(사용자 지정): 뒤로가기 말림 중 흰 화면이 비치던 문제 — 화면을 복제해 맨 위에서 말아 올리고, 원본은 즉시 닫아
    뒤에 홈 화면이 바로 보이게 한다(두 단계가 동시에). */
 window.FGH = window.FGH || {};
 // Rhythm selection contains scroll/SVG/canvas state. Wipe the live surface
 // instead of rebuilding it in a clone and briefly repainting its decorations.
-window.FGH.wipeOriginal = function (el, done) {
+var plazaWipeOut = ['polygon(-100% 100%,100% -100%,100% 100%)', 'polygon(101% 100%,301% -100%,301% 100%)'];
+var plazaWipeIn = ['polygon(-100% 100%,100% -100%,-200% -100%,-200% 100%)', 'polygon(101% 100%,301% -100%,-200% -100%,-200% 100%)'];
+var plazaWipeEasing = 'cubic-bezier(.4,0,.2,1)';
+window.FGH.wipeOriginal = function (el, done, incoming) {
   if (el._homeWipe) return;
   el._homeWipe = true;
   var properties = ['transform','transform-origin','translate','rotate','scale','opacity','filter','animation','transition'];
@@ -1084,81 +1087,55 @@ window.FGH.wipeOriginal = function (el, done) {
     }
   }
   if (!el.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
-  motion = el.animate([
-    {clipPath:'polygon(-100% 100%,100% -100%,100% 100%)'},
-    {clipPath:'polygon(101% 100%,301% -100%,301% 100%)'}
-  ], {duration:360, easing:'cubic-bezier(.4,0,.2,1)', fill:'forwards'});
+  motion = el.animate((incoming ? plazaWipeIn : plazaWipeOut).map(function (clipPath) { return { clipPath: clipPath }; }),
+    {duration:360, easing:plazaWipeEasing, fill:'both'});
   motion.finished.then(finish, finish);
 };
-window.FGH.rollOut = function (el, done) {
-  var c = el.cloneNode(true);
-  var originalNodes = [el].concat(Array.from(el.querySelectorAll('*')));
-  var cloneNodes = [c].concat(Array.from(c.querySelectorAll('*')));
-  var scrollPositions = originalNodes.map(function (node, index) {
-    return {node:cloneNodes[index], top:node.scrollTop || 0, left:node.scrollLeft || 0};
-  }).filter(function (position) { return position.node && (position.top || position.left); });
-  // Every exit must retain the current painted pose, not restart decorations
-  // when .roll-clone disables their animations (score/workshop included).
-  {
-    originalNodes.forEach(function (node, index) {
-      if (!index || !cloneNodes[index] || !node.getClientRects().length) return;
-      var style = getComputedStyle(node);
-      ['transform','transform-origin','translate','rotate','scale','opacity','filter'].forEach(function (property) {
-        cloneNodes[index].style.setProperty(property, style.getPropertyValue(property));
-      });
-      if (node.tagName === 'CANVAS') {
-        try { cloneNodes[index].getContext('2d').drawImage(node, 0, 0); } catch (error) { /* optional decorative surface */ }
-      }
-    });
-    // The original is hidden during the wipe. Keep SVG paint servers local
-    // to the frozen copy instead of referring to hidden duplicate gradient IDs.
-    var svgIds = new Map(), suffix = '-exit-' + (window.FGH._wipeSerial = (window.FGH._wipeSerial || 0) + 1);
-    c.querySelectorAll('svg [id]').forEach(function (node) { var id = node.id; svgIds.set(id, id + suffix); node.id = id + suffix; });
-    cloneNodes.forEach(function (node) {
-      Array.from(node.attributes || []).forEach(function (attribute) {
-        var value = attribute.value.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, function (all, quote, reference) {
-          var id = reference.slice(reference.lastIndexOf('#') + 1);
-          return svgIds.has(id) ? 'url(#' + svgIds.get(id) + ')' : all;
-        });
-        if (attribute.localName === 'href' && value.charAt(0) === '#' && svgIds.has(value.slice(1))) value = '#' + svgIds.get(value.slice(1));
-        if (value !== attribute.value) node.setAttribute(attribute.name, value);
-      });
-    });
+window.FGH.revealWithWipe = function (el, reveal, done, incoming) {
+  if (!el || el._returnWipe) return;
+  el._returnWipe = true;
+  var inert = el.inert;
+  var clipPath = el.style.clipPath;
+  if (incoming) el.style.clipPath = plazaWipeIn[0];
+  el.inert = true;
+  var finish = function () {
+    try { if (done) done(); } finally {
+      if (incoming) el.style.clipPath = clipPath;
+      el.inert = inert;
+      delete el._returnWipe;
+    }
+  };
+  function start() {
+    if (document.hidden || el.hidden || !el.isConnected) { finish(); return; }
+    requestAnimationFrame(function () { el.inert = inert; window.FGH.wipeOriginal(el, finish, incoming); });
   }
-  if (window.MoleGame && window.MoleGame.ShopModels && window.MoleGame.ShopModels.snapshot) window.MoleGame.ShopModels.snapshot(c);
-  // The exit clone disables animations. Preserve the current glove pose,
-  // including the right glove's reflection, before those animations disappear.
-  if (el.id === 'shop-screen') {
-    var gloveSelector = '[data-shop-motion="alipunch"] .inv-thumb--pair > .king-glove';
-    var originalGloves = el.querySelectorAll(gloveSelector);
-    var clonedGloves = c.querySelectorAll(gloveSelector);
-    originalGloves.forEach(function (glove, index) {
-      if (clonedGloves[index]) clonedGloves[index].style.transform = getComputedStyle(glove).transform;
-    });
+  var ready;
+  try { if (reveal) ready = reveal(); } catch (error) { finish(); throw error; }
+  el.inert = true;
+  if (ready && typeof ready.then === 'function') ready.then(start, finish);
+  else start();
+};
+window.FGH.wipePlazaView = async function (changeView) {
+  if (!document.body.animate || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    changeView();
+    return;
   }
-  c.classList.remove('is-in', 'is-out', 'is-rollup', 'asset-pop', 'asset-preparing', 'asset-failed', 'glitch-in', 'diagonal-wipe-in');
-  c.classList.add('roll-clone');
-  // v889: 복제본을 원본이 있던 자리·크기 그대로 고정(원본의 가운데 정렬 transform 때문에 inset:0 이면 반 화면 왼쪽으로 밀려 보였음 — 사용자 녹화 확인)
-  var rb = el.getBoundingClientRect();
-  c.style.position = 'fixed'; c.style.inset = 'auto'; c.style.left = rb.left + 'px'; c.style.top = rb.top + 'px'; c.style.width = rb.width + 'px'; c.style.height = rb.height + 'px';
-  c.style.transform = 'none'; c.style.margin = '0'; c.style.zIndex = '10050'; c.style.pointerEvents = 'none';
-  c.style.boxSizing = 'border-box';
-  c.style.animation = 'none'; c.style.willChange = 'clip-path';
-  c.style.boxShadow = getComputedStyle(el).boxShadow;
-  el.parentNode.appendChild(c);
-  scrollPositions.forEach(function (position) { position.node.scrollTop = position.top; position.node.scrollLeft = position.left; });
-  // v802(사용자 지정: 말림 도중 한 번 '꿀꺽' 멈춤) — 뒤 홈 화면 다시 그리기(무거움)를 말림 시작 전에 끝낸다:
-  // 복제본이 화면을 가린 채 정지해 있는 동안 done() → 2프레임 뒤 말림 시작(GPU 이동) → 움직이는 도중엔 끊김 없음.
-  done();
-  // 뒤 홈 그림이 처음 그려지는(이미지 올리는) 부담이 말림 초반에 걸리지 않게, 그 작업이 끝날 시간(약 0.15초)을 두고 시작
-  setTimeout(function () { requestAnimationFrame(function () {
-    c.style.animation = 'screen-diagonal-wipe-out .36s cubic-bezier(.4,0,.2,1) both';
-    setTimeout(function () { c.remove(); }, 420);
-  }); }, 150);
+  var cover = document.createElement('div');
+  cover.className = 'plaza-view-wipe';
+  cover.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(cover);
+  try {
+    await cover.animate(plazaWipeIn.map(function (clipPath) { return { clipPath: clipPath }; }),
+      {duration:180, easing:plazaWipeEasing, fill:'both'}).finished;
+    changeView();
+    await new Promise(function (resolve) { requestAnimationFrame(resolve); });
+    await cover.animate(plazaWipeOut.map(function (clipPath) { return { clipPath: clipPath }; }),
+      {duration:180, easing:plazaWipeEasing, fill:'both'}).finished;
+  } finally { cover.remove(); }
 };
 </script>
 <script src="js/workshop-enhance.js?v=1910-G"></script>
-<script src="js/workshop.js?v=2118-C"></script>
+<script src="js/workshop.js?v=2190-G"></script>
 <script src="js/shape-transition.js?v=1910-G"></script>
 <script src="js/rhythm-b-routes.js"></script>
 <script src="js/rhythm-b-flow.js?v=2085-C"></script>
@@ -1173,7 +1150,7 @@ window.FGH.rollOut = function (el, done) {
 <script src="js/rhythm.js?v=2131-C"></script>
 <script src="js/rhythm-button-feedback-v1568.js?v=1568-G"></script>
 <script src="js/rhythm-type-lighting-v1569.js?v=1910-G"></script>
-<script src="js/score-screen.js?v=1975-G"></script>
+<script src="js/score-screen.js?v=2190-G"></script>
 <script src="js/settings-screen.js?v=1527-C"></script>
 <script src="js/inventory-screen.js?v=2158-C"></script>
 <script src="js/mailbox-daily.js?v=1910-G"></script>
@@ -1324,15 +1301,15 @@ try {
 <script src="js/home3d-layout.js?v=2180-G"></script>
 <script src="js/home3d-state.js?v=1939-G"></script>
 <script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
-<script src="js/home3d-renderer.js?v=2189-G"></script>
-<script src="js/home3d-ui.js?v=2184-G"></script>
+<script src="js/home3d-renderer.js?v=2190-G"></script>
+<script src="js/home3d-ui.js?v=2190-G"></script>
 <script src="js/home3d-signs.js?v=2011-G"></script>
 <script src="js/home3d-intro.js?v=1910-G"></script>
 <script src="js/home3d-text.js?v=1910-G"></script>
 <script src="js/home3d-board.js?v=1975-G"></script>
-<script src="js/home3d.js?v=2188-G"></script>
-<script src="js/star-observatory-game.js?v=2186-G"></script>
-<script src="js/star-observatory.js?v=2154-C"></script>
+<script src="js/home3d.js?v=2190-G"></script>
+<script src="js/star-observatory-game.js?v=2190-G"></script>
+<script src="js/star-observatory.js?v=2190-G"></script>
 <script src="js/order-game.js?v=2179-G"></script>
 <script src="js/golden-rewards.js?v=1910-G"></script>
 <script src="js/guide-actors.js?v=1910-G"></script>
@@ -1341,7 +1318,7 @@ try {
 <script src="js/neon-snake-input.js?v=1910-G"></script>
 <script src="js/neon-snake-store.js?v=2009-G"></script>
 <script src="js/neon-snake-renderer.js?v=2164-C"></script>
-<script src="js/neon-snake.js?v=2171-G"></script>
+<script src="js/neon-snake.js?v=2190-G"></script>
 <script src="js/pang-cannon-themes.js"></script><script src="js/pang-cannon-config.js?v=2155-C"></script>
 <script src="js/pang-cannon-physics.js?v=1974-G"></script>
 <script src="js/pang-cannon-beach.js?v=1974-G"></script><script src="js/pang-cannon-view-math.js?v=1974-G"></script>
@@ -1352,8 +1329,8 @@ try {
 <script src="js/pang-cannon-shapes.js?v=1910-G"></script>
 <script src="js/pang-cannon-controls.js?v=2164-C"></script>
 <script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=1975-G"></script>
-<script src="js/pang-cannon.js?v=2171-G"></script>
-<script src="js/game.js?v=2189-G"></script>
+<script src="js/pang-cannon.js?v=2190-G"></script>
+<script src="js/game.js?v=2190-G"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=2157-C"></script>
 <script>
@@ -1567,7 +1544,7 @@ try {
         var gate = window.__moleAssetGate;
         function waitForCurrentWorker(registration) {
           return new Promise(function (resolve, reject) {
-            var latest = 'v=2189-G';
+            var latest = 'v=2190-G';
             var done = false;
             var timer = setTimeout(function () { finish(); }, 25000);
             function finish(error) {
@@ -1594,7 +1571,7 @@ try {
           console.warn('Starting while service worker registration continues in background');
           if (gate) gate.resolveCache();
         }, 30000);
-        navigator.serviceWorker.register('sw.js?v=2189-G').then(waitForCurrentWorker).then(function () {
+        navigator.serviceWorker.register('sw.js?v=2190-G').then(waitForCurrentWorker).then(function () {
           clearTimeout(registrationTimer);
           if (gate) gate.resolveCache();
         }).catch(function (error) {
@@ -1718,7 +1695,11 @@ try {
         cancelAnimationFrame(frame);
         cover.remove();
       }
-      cancel.addEventListener('click', function () { cleanup(); onCancel(); applyLock(); }, { once: true });
+      cancel.addEventListener('click', function () {
+        closed = true;
+        cancelAnimationFrame(frame);
+        window.FGH.revealWithWipe(cover, function () { onCancel(); applyLock(); }, function () { cover.remove(); });
+      }, { once: true });
       function waitForLayout(now) {
         if (closed) return;
         var next = portraitSize();

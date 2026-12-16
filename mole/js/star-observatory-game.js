@@ -284,6 +284,15 @@
       advance = null;
       next?.();
     }
+    function dismissQuizResult() {
+      const wipe = root.FGH?.revealWithWipe;
+      if (!wipe) { dismiss(); return; }
+      wipe(panel, () => {
+        const next = advance;
+        advance = null;
+        next?.();
+      }, dismiss);
+    }
     function fitCardCopy() {
       if (panel.hidden) return;
       for (const region of panel.querySelectorAll('.star-card__head')) {
@@ -617,7 +626,7 @@
       panel.hidden = false;
       for (const item of modal.children) if (item !== panel) item.inert = true;
       clearPanel();
-      header(t('정답!', 'Correct!'), dismiss);
+      header(t('정답!', 'Correct!'), dismissQuizResult);
       const output = add('div', 'star-book__reveal', panel);
       card(pattern, output, false, reward.first);
       const actions = add('div', 'star-book__reveal-actions', panel);

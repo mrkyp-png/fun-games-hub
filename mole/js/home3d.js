@@ -62,7 +62,7 @@
     function climbToWindow() {
       if (lookout || jumping() || riding || onBoat) return false;
       const from = { ...view, y: L.groundHeight(view.x, view.z) };
-      lookout = { from, at: time, direction: 1, factor: 0, y: from.y, scale: 1, opacity: 1, resting: false };
+      lookout = { from, at: time, factor: 0, y: from.y, scale: 1, opacity: 1, resting: false };
       route = null;
       ui.input.reset();
       ui.setObservatoryMode(true);
@@ -83,19 +83,20 @@
       ui.setObservatoryRoof(false);
       ui.setObservatoryMode(false);
     }
-    function descendFromWindow() {
-      if (!lookout?.resting) return;
-      if (observatoryRoof) { leaveObservatory(); return; }
-      lookout.at = time;
-      lookout.direction = -1;
-      lookout.resting = false;
+    let descendingObservatory = false;
+    async function descendFromWindow() {
+      if (!lookout?.resting || descendingObservatory) return;
+      descendingObservatory = true;
       ui.setExit(null);
+      try {
+        await root.FGH.wipePlazaView(leaveObservatory);
+      } finally { descendingObservatory = false; }
     }
     function moveAtWindow() {
       const stage = lookout;
       if (stage.resting) return;
       const elapsed = (time - stage.at) / 1.25;
-      const factor = Math.max(0, Math.min(1, stage.direction > 0 ? elapsed : 1 - elapsed));
+      const factor = Math.max(0, Math.min(1, elapsed));
       const atWindow = factor >= .5;
       const place = atWindow ? windowMole : stage.from;
       view.x = place.x;
@@ -107,17 +108,21 @@
       stage.factor = factor;
       walking = false;
       ui.setWindowFade(smooth(1 - Math.abs(factor - .5) / .23));
-      if (stage.direction > 0 && factor === 1) {
+      if (factor === 1) {
         stage.resting = true;
         ui.setExit(root.FGH.I18N.lang === 'ko' ? '내려가기' : 'Climb down');
         ui.setObservatoryClimb('\uC62C\uB77C\uAC00\uAE30');
-      } else if (stage.direction < 0 && factor === 0) {
-        leaveObservatory();
       }
     }
 
     let cancelPortraitEntry = null;
-    let neonSnapshot = false, neonGpuReleased = false;
+    let neonGpuReleased = false;
+    let onReturnFrame = null;
+    function finishReturnFrame() {
+      const done = onReturnFrame;
+      onReturnFrame = null;
+      done?.();
+    }
     const api = {
       state: () => st.state,
       introDone() { const ok = st.introDone(); if (ok) wake(); return ok; },      open(action, returnView) {
@@ -128,11 +133,6 @@
         stop();
         const enter = () => {
           cancelPortraitEntry = null;
-          if (ready && (action === 'shop' || action === 'inventory' || action === 'neonSnake')) {
-            const captured = ui.capture(target => rd.snapshot(target, { fullResolution: action === 'neonSnake' }));
-            if (action === 'neonSnake') neonSnapshot = captured;
-            revealFrame = true;
-          }
           if (ui) ui.setFeature(true, root.FGH.I18N.lang === 'ko' ? '닫기' : 'Close', action);
           if (opts.homeAction(action) === false) { api.homeShown(); return false; }
           return true;
@@ -144,10 +144,9 @@
         }
         return enter();
       },
-      homeShown({ returnToArcade = false } = {}) {
+      homeShown({ returnToArcade = false, onFrame } = {}) {
         cancelPortraitEntry?.();
         cancelPortraitEntry = null;
-        neonSnapshot = false;
         opts.host.classList.remove('game-entry-pending');
         const fromGame = st.state === 'GAMEPLAY';
         const ok = st.homeShown();
@@ -155,6 +154,10 @@
           if (returnToArcade) resumeArcade();
           else resetToStart();
         } else if (ok) { const v = st.view(); if (v) Object.assign(view, v); }
+        if (onFrame) {
+          if (ui && api.renderAllowed()) onReturnFrame = onFrame;
+          else onFrame();
+        }
         if (ok) { if (ui) ui.setFeature(false); refreshHud(); show(true); wake(); }
         else if (st.state === 'EXPLORE' || st.state === 'INTRO') { show(true); wake(); } /* V1788 C 사용자: 홈 복귀 때 이미 광장 상태인데 3D 홈이 숨겨져 있으면(하늘색 빈 게임판만 보이던 문제) 다시 보이게 */
         return ok;
@@ -165,9 +168,10 @@
       /* V2147 C 사용자: 네온 스네이크 긴 판에서 '화면 연결이 끊겼어요' — 게임 중에도 광장 3D(그래픽 메모리 약 135MB)가 남아 휴대폰 한도 넘김.
          게임에 들어가면 광장 3D 를 내려놓음 → 기존 끊김 처리(watchCanvas)가 돌아올 때 조용히 다시 켬(V2079 C pendingRestore) */
       releaseGpu() {
-        if (!rd?.active() || st.feature !== 'neonSnake' || !neonSnapshot) return;
+        if (!rd?.active() || st.feature !== 'neonSnake') return;
         if (!ui.canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')) return;
         neonGpuReleased = true;
+        ready = false;
         ui.recovering();
         revealFrame = true;
         rd.retire(true);
@@ -724,7 +728,10 @@
         if (arcadeState.moleOn && arcadeState.mole) updateArcadeMolePose(arcadeState.mole, time - popAt);
       }
       rd.render(cv, Object.assign(pose(), { intro: st.state === 'INTRO', loading: st.state === 'INTRO' && !!document.getElementById('splash') })); // V1868 C 사용자: 첫 시작 화면만 모자 더 깊이
-      if (revealFrame && rd.active()) { revealFrame = false; ui.frameReady(); }
+      if (rd.active()) {
+        if (revealFrame) { revealFrame = false; ui.frameReady(); }
+        if (onReturnFrame) finishReturnFrame();
+      }
       if (ui && ui.setBoardHand) { /* 게시판 손: 카메라가 다 붙었을 때 가운데 칸 아래 */
         let hp = null; if (boardAim && boardCam > 0.3 && rd.vp()) { const c = document.querySelector('#home3d .h3-canvas'), B = L.BOARD, pm = boardPanels().find((p) => p.kind === 'daily' && !p.back), q = c && pm && projectPlaza(root.StudioRig.point(pm.world, [0, -B.PANEL_H * 0.62, 0]));
           if (q) { const r = c.getBoundingClientRect(); hp = { x: (q[0] + 1) / 2 * r.width, y: (1 - q[1]) / 2 * r.height }; } }
@@ -810,7 +817,7 @@
         onMailChanged() { refreshHud(); badges = claimables(MG); ui.setMailDot(badges.includes('mail')); },
         onClose() { if (st.state === 'FEATURE') opts.homeAction('home'); },
         onExit() { if (lookout) descendFromWindow(); else if (dockIsland && onBoat) disembark(); else exitArcade(); },
-        onObservatoryClimb() { if (!lookout?.resting) return; observatoryRoof = !observatoryRoof; if (observatoryRoof) { view.x = observatory.x; view.z = observatory.z; view.heading = observatory.faceYaw; view.yaw = observatory.faceYaw; view.pitch = .3; } ui.setObservatoryClimb(observatoryRoof ? null : '\uC62C\uB77C\uAC00\uAE30'); ui.setObservatoryRoof(observatoryRoof); ui.setWindowFade(0); },
+        onObservatoryClimb() { if (!lookout?.resting || descendingObservatory) return; observatoryRoof = !observatoryRoof; if (observatoryRoof) { view.x = observatory.x; view.z = observatory.z; view.heading = observatory.faceYaw; view.yaw = observatory.faceYaw; view.pitch = .3; } ui.setObservatoryClimb(observatoryRoof ? null : '\uC62C\uB77C\uAC00\uAE30'); ui.setObservatoryRoof(observatoryRoof); ui.setWindowFade(0); },
         onSpin() { if (riding === 'disco' && !discoPostRide && spinLeft > 0) { spinLeft--; discoSpin = Math.min(6, discoSpin + 0.6); grip -= 2; } },
         onBounce() {
           if (riding !== 'disco') return;
@@ -829,7 +836,7 @@
         onBounceRelease() { discoThrust = false; },
         onRow() { if (onBoat && !air) { boatV = Math.min(4.2, boatV + 0.7); MG.Home3DLayout.BOAT.kick = (rowSide = -rowSide) * 0.08; } }, /* V1657 C: 노 한 번 = 속도 +0.7(최대 4.2), 좌우로 번갈아 기울기 */
         onJump() {
-          if (doorEntry) return;
+          if (doorEntry || descendingObservatory) return;
           if (lookout) {
             if (lookout.resting && !observatoryRoof && st.inputEnabled()) api.open('starObservatory');
             return;
@@ -883,6 +890,7 @@
       }
       function offerRetry() {
         ui.setRetry(ko() ? '광장 다시 열기' : 'Reopen plaza', () => replaceRenderer());
+        finishReturnFrame();
       }
       function watchCanvas(canvas) {
         canvas.addEventListener('webglcontextlost', event => {
@@ -897,7 +905,7 @@
           ui.recovering();
           revealFrame = true;
           clearTimeout(restoreTimer);
-          if (neonGpuReleased || (st.feature === 'neonSnake' && neonSnapshot)) {
+          if (neonGpuReleased || st.feature === 'neonSnake') {
             neonGpuReleased = false;
             pendingRestore = () => replaceRenderer(true);
             wake();

@@ -618,11 +618,9 @@ uniform int uObservatoryMaterial;
 uniform vec3 uCameraObstacle;
 uniform vec4 uCameraObstacleBounds;
 uniform vec2 uCameraObstacleForward;
-uniform bool uCameraObstacleShadow;
 uniform bool uNearbySurfacePass;
 bool isNearbySurface(){
- if(uCameraObstacle.z>=1.||uActor||uFloor||uSea||uCloud)return false;
- if(uShadowPass&&!uCameraObstacleShadow)return false;
+ if(uShadowPass||uCameraObstacle.z>=1.||uActor||uFloor||uSea||uCloud)return false;
  vec2 p=vWorld.xz-uCameraObstacle.xy, f=uCameraObstacleForward;
  vec2 local=vec2(dot(p,vec2(f.y,-f.x)),dot(p,f))/uCameraObstacleBounds.xy;
  return abs(local.x)<=1.&&abs(local.y)<=1.&&vWorld.y<=uCameraObstacleBounds.z&&vWorld.y>=uCameraObstacleBounds.w;
@@ -678,7 +676,6 @@ void main(){
     const rhythmDistance = Math.hypot(rhythmSite.x, rhythmSite.z);
     const rhythmFrontX = -rhythmSite.x / rhythmDistance, rhythmFrontZ = -rhythmSite.z / rhythmDistance;
     const cameraObstacles = plazaCameraObstacles(root.MoleGame.Home3DLayout);
-    let shadowObstacle = null;
     let rhythmWaveEmitters = [];
     const rhythmRingColors = [[.34, .76, 1], [1, .44, .78]];
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
@@ -740,7 +737,7 @@ void main(){
       }
       for (const [m, w, b] of parts) draw(m, w, b, true);
     }
-    let retired = false, lastView, lastPose, plazaStars = null, volcanoSmoke = null;
+    let retired = false, lastView, plazaStars = null, volcanoSmoke = null;
     let lens = null, lensTarget = null, lensUnavailable = false;
     const observatorySite = root.MoleGame.Home3DLayout.SITES.find((site) => site.id === 'cheomseongdae');
     const cornerLights = observatoryLights(observatorySite);
@@ -777,7 +774,7 @@ void main(){
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
-      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'ShadowVPN', 'ShadowN', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island', 'CameraObstacle', 'CameraObstacleBounds', 'CameraObstacleForward', 'CameraObstacleShadow']) U[k] = gl.getUniformLocation(program, 'u' + k);
+      U = {}; for (const k of ['HatShade', 'Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'ShadowVPN', 'ShadowN', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island', 'CameraObstacle', 'CameraObstacleBounds', 'CameraObstacleForward']) U[k] = gl.getUniformLocation(program, 'u' + k);
       A = {}; for (const k of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'UV']) A[k] = gl.getAttribLocation(program, 'a' + k);
       U.ObservatoryMaterial = gl.getUniformLocation(program, 'uObservatoryMaterial');
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
@@ -1112,7 +1109,7 @@ void main(){
       render(view, pose) {
         if (!active()) return;
         loadingView = !!pose.loading;
-        lastView = view; lastPose = pose;
+        lastView = view;
         // 화면 크기는 바뀔 때만 읽음(매 프레임 배치 계산 방지), 해상도는 fps 따라 1.25~2배(adaptRes)
         adaptRes();
         if (!size) { const b = canvas.getBoundingClientRect(), dpr = Math.min(root.devicePixelRatio || 1, RES.cap); size = { cw: b.width, ch: b.height, w: Math.max(1, Math.round(b.width * dpr)), h: Math.max(1, Math.round(b.height * dpr)) }; }
@@ -1130,12 +1127,6 @@ void main(){
         gl.useProgram(program); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniform3fv(U.Eye, cam.eye); gl.uniform2f(U.Player, view.x, view.z);
         const nearClearance = .15 * Math.hypot(1, Math.tan((cam.fieldOfView || Math.PI / 3) / 2) * Math.hypot(w / h, 1)) + .04;
         const occlusion = view.fadeNearObstacles && nearestCameraObstacle(cam.eye, cameraObstacles, nearClearance);
-        const shadowCutoff = occlusion && occlusion.obstacle === shadowObstacle ? .99 : .90;
-        const nextShadowObstacle = occlusion && occlusion.opacity < shadowCutoff
-          ? occlusion.obstacle : null;
-        const shadowChanged = nextShadowObstacle !== shadowObstacle;
-        shadowObstacle = nextShadowObstacle;
-        gl.uniform1i(U.CameraObstacleShadow, shadowObstacle !== null);
         if (occlusion) {
           const { obstacle, opacity } = occlusion;
           gl.uniform3f(U.CameraObstacle, obstacle.x, obstacle.z, opacity);
@@ -1196,7 +1187,7 @@ void main(){
         } if (pose.fade) { for (const m of actor) m.color = m.color0; gl.disable(gl.BLEND); } };
         const drawClouds = () => { clouds.forEach((m, i) => { const c = cloudPos(i, now); gl.uniform1i(U.Cloud, 1); draw(m, R.transform({ translation: [c[0], c[1], c[2]], scale: [c[3], c[3], c[3]] }), null); gl.uniform1i(U.Cloud, 0); }); };
         // 그림자: 해 쪽에서 섬 전체(반지름 16)를 내려다보는 직교 카메라. 섬·건물은 1초마다, 두더지·구름은 매 프레임
-        if (shadowChanged || now - staticAt > 1 || !staticVP) {
+        if (now - staticAt > 1 || !staticVP) {
           staticAt = now;
           /* V1707 C 사용자: 섬 그림자 — 두더지가 바깥 섬 근처면 그림자 범위를 그 섬으로 옮김(1장 그대로, 폰 부담 같음) */
           const ISL = { east: [48, 0], west: [-48, 0], south: [0, 48], north: [0, -48] }, nearIsl = Object.keys(ISL).find((k) => Math.hypot(view.x - ISL[k][0], view.z - ISL[k][1]) < 24) || null, sc = nearIsl ? [ISL[nearIsl][0], 0, ISL[nearIsl][1]] : [0, 0, 0];
@@ -1544,20 +1535,6 @@ void main(){
       vp: () => vp,
       lens: () => lens,
       size: () => size, // {cw,ch} = CSS 픽셀 크기(터치·버튼 위치 계산용)
-      snapshot(target, { fullResolution = false } = {}) {
-        const context = target.getContext('2d');
-        if (!context || !active() || !lastView) return false;
-        const bounds = canvas.getBoundingClientRect();
-        if (!bounds.width || !bounds.height) return false;
-        if (size?.cw !== bounds.width || size?.ch !== bounds.height) resetSize();
-        this.render(lastView, lastPose);
-        if (!active()) return false;
-        const scale = fullResolution ? 1 : Math.min(1, 480 / Math.max(canvas.width, canvas.height));
-        target.width = Math.max(1, Math.round(canvas.width * scale));
-        target.height = Math.max(1, Math.round(canvas.height * scale));
-        context.drawImage(canvas, 0, 0, target.width, target.height);
-        return true;
-      },
       active,
       retire(release = false) {
         retired = true;

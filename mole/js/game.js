@@ -775,7 +775,9 @@
     const back = document.createElement('button');
     back.type = 'button';
     back.textContent = ko ? '광장 복귀' : 'Back to plaza';
-    back.addEventListener('click', () => showStartScreenNow());
+    back.addEventListener('click', () => window.FGH.revealWithWipe(
+      overlay, () => showStartScreenNow({ keepEntryDuringWipe: true }), () => overlay.remove()
+    ));
     panel.append(status, retry, back);
     const entry = { overlay };
     moleEntry = entry;
@@ -828,9 +830,9 @@
     prepare();
   }
 
-  function closeMoleEntry() {
+  function closeMoleEntry(keepOverlay = false) {
     if (!moleEntry) return;
-    moleEntry.overlay.remove();
+    if (!keepOverlay) moleEntry.overlay.remove();
     moleEntry = null;
   }
 
@@ -919,13 +921,13 @@
     if (action === 'pangCannon') {
       if(!MG.PangCannon) return false;
       stopBgm();
-      MG.PangCannon.open({onClose:()=>{playScreenBgm('home');refreshBoardStats();if(home3d)home3d.homeShown();}}).catch(err=>{console.error('PANG PANG CANNON entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();});
+      MG.PangCannon.open({transitionOut: returnFeatureToPlaza, onClose: finishFeatureReturn}).catch(err=>{console.error('PANG PANG CANNON entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();});
       return true;
     }
     if (action === 'neonSnake') {
       if(!MG.NeonSnake) return false;
       stopBgm();
-      MG.NeonSnake.open({onClose:()=>{playScreenBgm('home');refreshBoardStats();if(home3d)home3d.homeShown();}}).then(()=>{if(home3d)home3d.releaseGpu?.();}).catch(err=>{console.error('NEON SNAKE entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();});
+      MG.NeonSnake.open({transitionOut: returnNeonToPlaza, onClose: finishFeatureReturn}).then(()=>{if(home3d)home3d.releaseGpu?.();}).catch(err=>{console.error('NEON SNAKE entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();});
       return true;
     }
     // V1531 C 사용자: 두더지팡 그림은 GO 와 같이 홈일 때만 진입(메일함·설정·아이템이 위에 열려 있으면 무시).
@@ -1258,9 +1260,13 @@
       bye.textContent = I18N.t('mole.quit.done');
       bye.hidden = false;
       bye.onclick = () => {
-        bye.hidden = true; bye.textContent = ''; bye.onclick = null;
-        ri.classList.remove('is-bye');
-        showStartScreen({ skipFlash: true });
+        window.FGH.revealWithWipe(ri, () => showStartScreenNow({ skipFlash: true, keepRoundIntroDuringWipe: true }), () => {
+          ri.hidden = true;
+          ri.classList.remove('is-bye');
+          bye.hidden = true;
+          bye.textContent = '';
+          bye.onclick = null;
+        });
       };
     }, 650);
   }
@@ -1471,11 +1477,11 @@
       }
     }
   }
-  function closeMore(e) {
+  function closeMore() {
     var mm = document.getElementById('more-menu');
     // 진행 중이던 게임이 있으면 그대로 더보기만 닫고, 없으면 대화 화면 — 이 경우
     // more-menu 를 여기서 먼저 숨기지 않는다(showStartScreenNow 가 플래시 시점에 맞춰 처리).
-    if (!state) { showStartScreen({ originEl: e && e.currentTarget }); return; }
+    if (!state) { showStartScreen(); return; }
     screenNav.reset();
     if (sharedLaneControls) sharedLaneControls.setActiveNav(null); // 더보기 닫음 — 확대된 네비 버튼 원위치
     flipSwap(mm, document.getElementById('mole-board')); // 이어가기 → 게임화면
@@ -1503,6 +1509,19 @@
       if (scr.classList.contains('asset-preparing') && MG.ShapeTransition) MG.ShapeTransition.run(1, () => {}, null, null, () => scr.classList.contains('asset-preparing'));
     }, 120);
   }
+  function returnFeatureToPlaza(outgoing, cleanup) {
+    window.FGH.revealWithWipe(outgoing, () => home3d?.homeShown(), cleanup);
+  }
+
+  function returnNeonToPlaza(outgoing, cleanup) {
+    window.FGH.revealWithWipe(outgoing, () => {
+      if (home3d) return new Promise(resolve => home3d.homeShown({ onFrame: resolve }));
+    }, cleanup);
+  }
+  function finishFeatureReturn() {
+    playScreenBgm('home');
+    refreshBoardStats();
+  }
   function openRhythm() {
     if (!openRhythm.covering) {
       if (window.__coverBusy) return;
@@ -1519,18 +1538,13 @@
       root: el,
       onEntryMusic: setRhythmEntryBgm,
       onClose: (why, cleanup) => {
-        const revealPlaza = () => (window.FGH.wipeOriginal || window.FGH.rollOut)(el, () => {
+        returnFeatureToPlaza(el, () => {
           el.hidden = true;
           if (cleanup) cleanup();
           if (gameScreen) gameScreen.classList.remove('hinge-hidden-by-nav');
           if (hinge) hinge.style.visibility = gameScreen && gameScreen.classList.contains('is-start') ? 'visible' : 'hidden';
-          playScreenBgm('home');
-          refreshBoardStats();
+          finishFeatureReturn();
         });
-        if (!home3d) { revealPlaza(); return; }
-        // Restore the saved plaza camera while RhythmPang still covers the screen.
-        home3d.homeShown();
-        requestAnimationFrame(revealPlaza);
       }
     });
     stopBgm();
@@ -1562,14 +1576,19 @@
     }).catch((error) => console.warn('Rhythm Pang entry assets unavailable', error));
   }
   function showStartScreen(opts) {
-    // Preserve the outgoing screen during the diagonal wipe back to home.
-    const out = ['shop-screen', 'inventory-screen', 'mailbox-screen', 'settings-screen'].map((id) => document.getElementById(id)).find((x) => x && !x.hidden);
-    if (out && window.FGH && window.FGH.rollOut) { window.FGH.rollOut(out, () => showStartScreenNow(opts)); return; }
+    const id = screenNav?.current() || 'more-menu';
+    const outgoing = document.getElementById(id);
+    if (outgoing && !outgoing.hidden) {
+      window.FGH.revealWithWipe(outgoing,
+        () => showStartScreenNow({ ...opts, outgoing }),
+        () => { outgoing.hidden = true; });
+      return;
+    }
     showStartScreenNow(opts);
   }
   function showStartScreenNow(opts) {
     const leavingMoleGame = !!(state || gameStarting || moleEntry);
-    closeMoleEntry();
+    closeMoleEntry(opts?.keepEntryDuringWipe);
     unmountFeverField();
     document.getElementById('game-screen').classList.remove('fever-hammer-parked','fever-field-active');
     const feverBar=document.getElementById('lane-button-bar');
@@ -1615,21 +1634,24 @@
     // playScreenBgm('home') 은 매번 호출 시 다음 곡으로 넘어가버려서, 안 건드리면 원래
     // 이어질 곡이 화면 전환마다 계속 스킵되는 문제였음(사용자 지정 — 브금은 화면 전환과 무관하게 유지).
     if (!(opts && opts.deferBgm) && (leavingMoleGame || !/\/bgm-home-\d/.test(currentBgm))) playScreenBgm('home');
-    hideMoleResult();
+    if (!opts?.keepResultDuringWipe) hideMoleResult();
     hideFeverResult();
     const ri = document.getElementById('round-intro-overlay');
-    ri.hidden = true; ri.classList.remove('is-opening', 'is-bye');
-    const byeEl = document.getElementById('bye-msg');
-    if (byeEl) { byeEl.hidden = true; byeEl.textContent = ''; byeEl.onclick = null; }
+    if (!opts?.keepRoundIntroDuringWipe) {
+      ri.hidden = true;
+      ri.classList.remove('is-opening', 'is-bye');
+      const byeEl = document.getElementById('bye-msg');
+      if (byeEl) { byeEl.hidden = true; byeEl.textContent = ''; byeEl.onclick = null; }
+    }
 
     setHammerLayerVisible(true);
     // 렌더링되지 않는다(키패드만 보이는 버그의 원인이었음).
     document.getElementById('mole-board').hidden = false;
     document.getElementById('game-screen').classList.add('is-start');
     setCallLabel('home'); // 홈: 초록 버튼 "시작" (빨간 대기 상태였으면 해제)
-    if (screenNav) screenNav.reset();
+    if (screenNav) screenNav.reset(opts?.outgoing);
     const mm = document.getElementById('more-menu');
-    if (mm) mm.hidden = true;
+    if (mm && mm !== opts?.outgoing) mm.hidden = true;
 
     refreshChapterNav();
     refreshBoardStats();
@@ -3410,7 +3432,6 @@
     const t = (ko, en) => I18N.lang === 'ko' ? ko : en;
     const title = I18N.t(win ? 'mole.result.success' : 'mole.result.fail');
     const back = () => {
-      hideMoleResult();
       const enter = () => {
         if (position.light === 'order') arcadeOrderRound = position.round;
         else {
@@ -3419,9 +3440,9 @@
           localStorage.setItem('mole.difficulty', position.light);
           setChapter(position.round);
         }
-        showStartScreenNow({ skipFlash: true, returnToArcade: true });
+        showStartScreenNow({ skipFlash: true, returnToArcade: true, keepResultDuringWipe: true });
       };
-      if (MG.ShapeTransition) MG.ShapeTransition.run(1, enter); else enter();
+      window.FGH.revealWithWipe(overlay, enter, hideMoleResult);
     };
     const buttons = [];
     if (action) buttons.push([win ? t('다음 라운드', 'Next round') : t('다시하기', 'Retry'), action]);
@@ -3883,15 +3904,35 @@
     // (예: 스테일 캐시로 모듈 하나 누락) ⊞ 홈버튼·일시정지 등이 죽지 않도록.
     document.getElementById('btn-score-profile').addEventListener('click', editProfileAvatar);
     // 플레이 중 홈 아이콘 — 라운드를 나가고 홈으로 복귀.
-    document.getElementById('btn-back-to-hub').addEventListener('click', (e) => {
+    document.getElementById('btn-back-to-hub').addEventListener('click', () => {
       if (navLocked) return; // 인트로/카운트다운/라운드 전환 중엔 안 먹힘 (회색 음영)
       // 피버타임 중 홈으로 나가면 보드/버튼보드가 교차된 채로 남아 위=전광판/아래=홈화면처럼
       // 화면이 깨졌다(사용자 보고) — 피버타임(진입~퇴장 연출 전부 끝날 때까지) 동안은 비활성화.
       if (state && state.feverEventActive) return;
       // 결과 화면에서도 홈 아이콘은 곧장 홈으로 돌아간다.
-      if (!document.getElementById('gameover-overlay').hidden) { showStartScreen({ retry: true, originEl: e.currentTarget }); return; }
-      if (document.getElementById('game-screen').classList.contains('is-start')) return;
-      showStartScreen();
+      const result = document.getElementById('gameover-overlay');
+      if (!result.hidden) {
+        window.FGH.revealWithWipe(result, () => showStartScreenNow({ keepResultDuringWipe: true }), hideMoleResult);
+        return;
+      }
+      const screen = document.getElementById('game-screen');
+      if (screen.classList.contains('is-start')) return;
+      const plaza = document.getElementById('home3d');
+      if (!home3d || !plaza || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        showStartScreen();
+        return;
+      }
+      if (plaza._returnWipe) return;
+      screen.classList.add('plaza-return-live');
+      window.FGH.revealWithWipe(plaza, () => {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+        setNavLock(true);
+        home3d.homeShown();
+      }, () => {
+        showStartScreenNow();
+        screen.classList.remove('plaza-return-live');
+      }, true);
     });
     // 앱 전체 버튼 탭음(버튼소리2 고정) — 게임 키패드(#lane-button-bar, 다이얼패드일 땐 버튼소리1을
     // 자체 처리, 플레이 중엔 무음)만 제외하고 전부. 더보기/설정/상점/일일/인벤토리 등을 화면마다
@@ -4074,7 +4115,7 @@
     // v1013: 문의하기 화면(js/contact.js) — 뒤로 = 설정
     window.__contact = MG.Contact.create({ root: document.getElementById('contact-screen'), onBack: () => screenNav.back() });
     // v1007: 메일함 화면(js/mailbox.js)
-    window.__mailbox = MG.Mailbox.createScreen({ root: document.getElementById('mailbox-screen'), onBack: () => screenNav.back(), onClaim: () => refreshBoardStats() });
+    window.__mailbox = MG.Mailbox.createScreen({ root: document.getElementById('mailbox-screen'), onBack: () => screenNav.depth() > 1 ? screenNav.back() : closeMore(), onClaim: () => refreshBoardStats() });
 
     faceMaker = MG.FaceMaker.create({
       root: document.getElementById('face-maker'),
@@ -4092,8 +4133,11 @@
       root: document.getElementById('workshop-screen'),
       onClose: () => {
         if (screenNav.current() !== 'workshop-screen' || screenNav.depth() < 2) return closeMore();
-        screenNav.back();
-        if (screenNav.current() === 'inventory-screen') inventoryScreen.refresh();
+        const outgoing = document.getElementById('workshop-screen');
+        window.FGH.revealWithWipe(outgoing, () => {
+          screenNav.back(outgoing);
+          if (screenNav.current() === 'inventory-screen') inventoryScreen.refresh();
+        }, () => { outgoing.hidden = true; });
       },
       onChange: () => { refreshBoardStats(); syncEnhancementVisuals(MG.roundWeapon || MG.ItemInventory.equippedWeapon()); if (moreMenu) moreMenu.refresh(); }
     });
@@ -4118,7 +4162,7 @@
       const say = (t) => { if (window.__saveDiag) window.__saveDiag(t); };
       const ent = performance.getEntriesByType('resource').find((x) => x.name.indexOf('/daily.js') >= 0);
       say('ERR DAILY 없음 ' + (ent ? 'st=' + (ent.responseStatus || '?') + ' ' + Math.round(ent.duration) + 'ms ' + ent.transferSize + '/' + ent.decodedBodySize + 'B' : 'no-entry') + ' sw=' + (navigator.serviceWorker && navigator.serviceWorker.controller ? 1 : 0));
-      const sc = document.createElement('script'); sc.src = 'js/daily.js?v=1529-C&retry=' + Date.now();
+      const sc = document.createElement('script'); sc.src = 'js/daily.js?v=2190-G&retry=' + Date.now();
       sc.onload = () => { if (MG.Daily) { daily = makeDaily(); say('DAILY 다시 불러와 성공'); } else say('ERR DAILY 다시 불러와도 없음'); };
       sc.onerror = () => say('ERR DAILY 다시 불러오기 실패');
       document.head.appendChild(sc);
