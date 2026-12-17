@@ -4,6 +4,10 @@
  const LOWER_HANDS=new Set(['smoke'])/* V2198 C 사용자: 도둑 두더지는 원래 동작으로 되돌림 */,ARM_BONE=/^(Shoulder|Clavicle|Armpit|UpperArm|Forearm|Hand|Finger|Thumb)/;
  const tints=['#E5483F','#4285E8','#FFCA52','#4DBB6E','#9B5FD8'].map(hex=>[1,3,5].map(i=>Math.pow(parseInt(hex.slice(i,i+2),16)/255,2.2)).concat(1));
  function load(id){if(!cache.has(id))cache.set(id,fetch(paths[id]).then(r=>{if(!r.ok)throw Error('Guide actor '+r.status);return r.arrayBuffer();}).then(b=>AP.prepare(R.parseGLB(b),['mohawk'])).catch(e=>{cache.delete(id);throw e;}));return cache.get(id);}
+ /* V2202 C 사용자: 설명 팝업과 두더지 동시에 — 열 때마다 모델 숫자 자료 풀기(약 2초)를 반복하던 것, 한 번 푼 자료 기억 */
+ const accCache=new WeakMap(),colorCache=new WeakMap();
+ function acc(model,i){let m=accCache.get(model);if(!m)accCache.set(model,m=new Map());if(!m.has(i))m.set(i,R.accessor(model,i));return m.get(i);}
+ function vertexColorsOf(model,p){if(!colorCache.has(p))colorCache.set(p,AP.vertexColors(model,p,'mohawk')||null);return colorCache.get(p);}
  async function mount(host,samples){
   const models=await Promise.all(samples.map(s=>load(s.behavior||'base')));if(!host.isConnected)return()=>{};
   /* V2197 C 사용자: 설명창 방귀·도둑 두더지도 콜라 두더지처럼 손 내림 = 일반 두더지 Idle 자세를 같은 이름 뼈에 덮음(소품은 원래 동작) */
@@ -48,16 +52,25 @@ void main(){if(uOutlinePass){frag=vec4(0.,1.,.2353,1.);moleMask=vec4(0.,0.,0.,1.
   const U=Object.fromEntries(['uMaskPart','uFaceJoints','uModel','uVP','uBones[0]','uSkin','uColor','uHasTexture','uTexture','uOutline','uOutlinePass'].map(n=>[n,gl.getUniformLocation(program,n)])),A=Object.fromEntries(['aPosition','aNormal','aColor','aJoints','aWeights','aUV'].map(n=>[n,gl.getAttribLocation(program,n)]));
   function buffer(data,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b;}
   function bind(b,id,n){if(id<0)return;gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(id);gl.vertexAttribPointer(id,n,gl.FLOAT,false,0,0);}
+  const sharedGeo=new Map();
   for(let a=0;a<actors.length;a++){const actor=actors[a],model=actor.model,g=model.json,sample=samples[a],color=sample.golden?[1,.62,.08,1]:tints[sample.tint]|| (sample.kind==='animal'?MG.ClayRoundOne.animalVariant(sample.color).color:null),body=g.materials.find(m=>m.name==='Clay warm caramel').pbrMetallicRoughness.baseColorFactor;
    for(let node=0;node<g.nodes.length;node++){const n=g.nodes[node],name=n.name||'';if(n.mesh===undefined||n.extras?.appearanceStyle&&n.extras.appearanceStyle!=='mohawk'||/^Surprise /.test(name)||name==='Mole_Carrier_Skin'&&!sample.bomb||name==='Mole_Clay_Skin'&&sample.bomb||LOWER_HANDS.has(sample.behavior)&&/^Tip smoke /.test(name)/* V2197 C 사용자: 손 내리면 손끝 연기가 코 앞에 떠 있음 → 뺌 */)continue;
     for(const p of g.meshes[n.mesh].primitives){const mat=g.materials[p.material]||{},pbr=mat.pbrMetallicRoughness||{};if((mat.name||'').startsWith('Carry bomb ')&&!sample.bomb)continue;if(/^Bottle text (ko|en)$/.test(name)&&!name.endsWith(root.FGH.I18N.lang==='ko'?'ko':'en'))continue;
-     const position=R.accessor(model,p.attributes.POSITION),count=position.length/3,width=p.attributes.COLOR_0===undefined?4:g.accessors[p.attributes.COLOR_0].type==='VEC3'?3:4;
-     let colors=p.attributes.COLOR_0===undefined?new Float32Array(count*4).fill(1):new Float32Array(color&&mat.name==='Head smooth tone'?R.accessor(model,p.attributes.COLOR_0):(AP.vertexColors(model,p,'mohawk')||R.accessor(model,p.attributes.COLOR_0)));
-     if(color&&mat.name==='Head smooth tone')for(let i=0;i<colors.length;i+=width)for(let k=0;k<3;k++)colors[i+k]=sample.golden?color[k]:Math.min(1,colors[i+k]/body[k]*color[k]);
+     const position=acc(model,p.attributes.POSITION),count=position.length/3,width=p.attributes.COLOR_0===undefined?4:g.accessors[p.attributes.COLOR_0].type==='VEC3'?3:4;
+     /* V2202 C: 같은 모델 두더지끼리 꼭짓점 자료(화면 메모리)는 한 번만 올려 같이 씀 — 머리 색만 다른 경우 색 자료만 따로 */
+     const tinted=!!color&&mat.name==='Head smooth tone',shared=sharedGeo.get(p);
+     let colors=null;if(!shared||tinted){colors=p.attributes.COLOR_0===undefined?new Float32Array(count*4).fill(1):new Float32Array(tinted?acc(model,p.attributes.COLOR_0):(vertexColorsOf(model,p)||acc(model,p.attributes.COLOR_0)));
+     if(tinted)for(let i=0;i<colors.length;i+=width)for(let k=0;k<3;k++)colors[i+k]=sample.golden?color[k]:Math.min(1,colors[i+k]/body[k]*color[k]);}
      let factor=AP.materialColor(mat,'mohawk');if(color&&['Clay warm caramel','Feet cocoa'].includes(mat.name))factor=color;if(color&&mat.name==='Muzzle peach cream')factor=color.map((c,i)=>i<3?c+(1-c)*.4:1);
-     const indices=p.indices===undefined?null:new Uint32Array(R.accessor(model,p.indices));let texture=null;
+     const draw0={node,factor,skipOutline:outline?.skipMesh(mat.name||'',name),bombOutline:!!sample.bomb&&(mat.name||'').startsWith('Carry bomb ')&&!/^Carry bomb (fuse|tip)$/.test(mat.name),double:mat.doubleSided,width};
+     if(shared){actor.draws.push(Object.assign(draw0,shared,tinted?{colors:buffer(colors)}:{}));continue;}
+     const indices=p.indices===undefined?null:new Uint32Array(acc(model,p.indices));let texture=null;
      if(pbr.baseColorTexture){const image=g.images[g.textures[pbr.baseColorTexture.index].source],view=g.bufferViews[image.bufferView],bitmap=await createImageBitmap(new Blob([model.bin.subarray(view.byteOffset||0,(view.byteOffset||0)+view.byteLength)],{type:image.mimeType||'image/png'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'});texture=gl.createTexture();textures.push(texture);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);bitmap.close();gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);}
-     const data=(attr,size)=>p.attributes[attr]===undefined?new Float32Array(count*size):R.accessor(model,p.attributes[attr]);actor.draws.push({node,factor,texture,skipOutline:outline?.skipMesh(mat.name||'',name),bombOutline:!!sample.bomb&&(mat.name||'').startsWith('Carry bomb ')&&!/^Carry bomb (fuse|tip)$/.test(mat.name),double:mat.doubleSided,position:buffer(position),normal:buffer(data('NORMAL',3)),colors:buffer(colors),width,joints:buffer(data('JOINTS_0',4)),weights:buffer(data('WEIGHTS_0',4)),uv:buffer(data('TEXCOORD_0',2)),indices:indices?buffer(indices,gl.ELEMENT_ARRAY_BUFFER):null,count:indices?indices.length:count});
+     const data=(attr,size)=>p.attributes[attr]===undefined?new Float32Array(count*size):acc(model,p.attributes[attr]);
+     /* 같이 쓰는 색 자료 = 머리 색 안 바꾼 원래 색 */
+     const plain=tinted?(p.attributes.COLOR_0===undefined?new Float32Array(count*4).fill(1):(vertexColorsOf(model,p)||acc(model,p.attributes.COLOR_0))):colors;
+     const geo={texture,position:buffer(position),normal:buffer(data('NORMAL',3)),colors:buffer(plain),joints:buffer(data('JOINTS_0',4)),weights:buffer(data('WEIGHTS_0',4)),uv:buffer(data('TEXCOORD_0',2)),indices:indices?buffer(indices,gl.ELEMENT_ARRAY_BUFFER):null,count:indices?indices.length:count};
+     sharedGeo.set(p,geo);actor.draws.push(Object.assign(draw0,geo,tinted?{colors:buffer(colors)}:{}));
     }
    }
   }
@@ -82,5 +95,12 @@ void main(){if(uOutlinePass){frag=vec4(0.,1.,.2353,1.);moleMask=vec4(0.,0.,0.,1.
   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();dispose();});raf=requestAnimationFrame(frame);return dispose;
   }catch(e){dispose();throw e;}
  }
+ /* V2202 C 사용자: 설명 팝업과 두더지가 동시에 나오게 — 모델을 미리 하나씩 쉬는 틈에 읽어 둠(게임 시작 때 규칙 창이 바로 떠서 앱 시작 후에 준비) */
+ function preload(){const ids=Object.keys(paths),idle=root.requestIdleCallback||(f=>setTimeout(f,200));const next=()=>{const id=ids.shift();if(id){load(id).catch(()=>{}).then(()=>idle(next,{timeout:3000}));return;}
+  /* 숫자 자료 풀기도 안 보이는 곳에서 한 번 미리(모든 종류) */
+  const host=document.createElement('div');host.style.cssText='position:fixed;left:-40px;top:0;width:8px;height:8px;opacity:0;pointer-events:none';document.body.appendChild(host);
+  const warm=[{},{bomb:true},{behavior:'smoke'},{behavior:'thief'},{behavior:'drink'},{behavior:'phone'}].map(s=>{const slot=document.createElement('div');slot.style.cssText='width:8px;height:8px';host.appendChild(slot);return Object.assign({kind:'mole',slot},s);});
+  mount(host,warm).then(stop=>{stop();host.remove();},()=>host.remove());};idle(next,{timeout:3000});}
+ if(document.readyState==='complete')setTimeout(preload,3000);else root.addEventListener('load',()=>setTimeout(preload,3000),{once:true});
  MG.GuideActors={mount};
 })(window);
