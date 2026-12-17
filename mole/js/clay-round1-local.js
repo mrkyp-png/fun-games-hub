@@ -245,7 +245,7 @@ function outlineFaceJoints(runtime,model){
   return face;
  });
 }
-function createOutlinePass(gl,shader,opaque=false){
+function createOutlinePass(gl,shader,opaque=false,msaa=false){
  // Write the silhouette alongside the normal color without drawing the moles twice.
  // The mask's second channel identifies the source hole.
  const vertex=shader(gl.VERTEX_SHADER,`#version 300 es
@@ -264,23 +264,32 @@ function createOutlinePass(gl,shader,opaque=false){
  uniform bool uUseRim,uOpaque;
  out vec4 color;
  float edgeSample(vec2 samplePx,vec2 targetPx){
-  ivec2 coord=ivec2(floor(samplePx));
-  if(any(lessThan(coord,ivec2(0)))||any(greaterThanEqual(coord,ivec2(uSize))))return 0.;
-  vec2 mask=texelFetch(uMask,coord,0).rg;
-  if(mask.r<.55)return 0.;
-  if(!uUseRim)return mask.r;
-  int hole=int(floor(mask.g*31.875/mask.r));
+  if(any(lessThan(samplePx,vec2(0.)))||any(greaterThanEqual(samplePx,uSize)))return 0.;
+  // V2196 C 사용자: 테두리 깔끔하게 — 윤곽을 부드럽게 읽어 계단·점선 없앰
+  float cover=smoothstep(.1,.9,texture(uMask,samplePx/uSize).r);
+  if(cover<=0.||!uUseRim)return cover;
+  vec2 mask=texelFetch(uMask,ivec2(floor(samplePx)),0).rg;
+  if(mask.r<.25)return 0.;
+  float code=mask.g*31.875/mask.r;
+  int hole=int(floor(code));
   if(hole<0||hole>=32)return 0.;
   vec2 delta=targetPx-uHoles[hole];
+  // V2196 C 사용자: 구멍 안쪽 몸도 테두리 — 선은 구멍 입구 안에서만, 입구 선에서 끊김
+  if(fract(code)>.625){
+   vec2 radius=vec2(135./418.*uRimSize.x,58./494.*uRimSize.y);
+   vec2 hd=delta/radius;
+   float aa=2./min(radius.x,radius.y);
+   cover*=1.-smoothstep(1.-aa,1.+aa,dot(hd,hd));
+  }
   vec2 rimUV=vec2(.5,278./494.)+delta/vec2(uRimSize.x,-uRimSize.y);
   // Cell artwork varies slightly. Extend protection toward the opening so
   // the shared floor mask covers the first bright pixels of every front lip.
   rimUV.y+=6./494.;
   if(rimUV.x>=0.&&rimUV.x<=1.&&rimUV.y>=0.){
    float protectedLip=texture(uRim,rimUV).a;
-   return mask.r*(1.-smoothstep(.03,.65,protectedLip));
+   return cover*(1.-smoothstep(.03,.65,protectedLip));
   }
-  return mask.r;
+  return cover;
  }
  void main(){
   vec2 pixel=gl_FragCoord.xy;
@@ -288,9 +297,12 @@ function createOutlinePass(gl,shader,opaque=false){
   float edge=0.;
   float coverage=uOpaque?texelFetch(uMask,ivec2(pixel),0).g:scene.a;
   if(coverage<.995&&all(greaterThanEqual(pixel,uBounds.xy))&&all(lessThanEqual(pixel,uBounds.zw))){
-   vec2 x=vec2(uRadius,0.),y=vec2(0.,uRadius),d=vec2(uRadius*.70710678),e=vec2(d.x,-d.y);
-   edge=max(max(edgeSample(pixel+x,pixel),edgeSample(pixel-x,pixel)),max(edgeSample(pixel+y,pixel),edgeSample(pixel-y,pixel)));
-   edge=max(edge,max(max(edgeSample(pixel+d,pixel),edgeSample(pixel-d,pixel)),max(edgeSample(pixel+e,pixel),edgeSample(pixel-e,pixel))));
+   // V2196 C: 8방향 → 16방향(비스듬한 곳 점선 방지)
+   for(int i=0;i<16;i++){
+    float a=float(i)*.39269908;
+    edge=max(edge,edgeSample(pixel+vec2(cos(a),sin(a))*uRadius,pixel));
+    if(edge>=1.)break;
+   }
   }
   float alpha=edge*(1.-coverage)*.94;
   vec3 ink=vec3(.085,.053,.037);
@@ -306,15 +318,21 @@ function createOutlinePass(gl,shader,opaque=false){
  const u=Object.fromEntries(['Scene','Mask','Rim','Bounds','Holes','Size','RimSize','Radius','UseRim','Opaque'].map(name=>[name,gl.getUniformLocation(program,'u'+name+(name==='Holes'?'[0]':''))]));
  const framebuffer=gl.createFramebuffer(),scene=gl.createTexture(),mask=gl.createTexture(),depth=gl.createRenderbuffer();
  let width=0,height=0,failed=false;
- function dispose(){gl.deleteFramebuffer(framebuffer);gl.deleteTexture(scene);gl.deleteTexture(mask);gl.deleteRenderbuffer(depth);gl.deleteProgram(program);}
+ // V2196 C 사용자: 리듬팡 진입 두더지 가장자리 계단 현상 → 계단 방지(여러 점 샘플) 화면에 그린 뒤 합침
+ let samples=msaa?Math.min(4,gl.getParameter(gl.MAX_SAMPLES)|0):0;
+ const ms=samples>1?{fbo:gl.createFramebuffer(),color:gl.createRenderbuffer(),mask:gl.createRenderbuffer(),depth:gl.createRenderbuffer()}:null;
+ function disposeMs(){if(!ms)return;gl.deleteFramebuffer(ms.fbo);gl.deleteRenderbuffer(ms.color);gl.deleteRenderbuffer(ms.mask);gl.deleteRenderbuffer(ms.depth);samples=0;}
+ function dispose(){gl.deleteFramebuffer(framebuffer);gl.deleteTexture(scene);gl.deleteTexture(mask);gl.deleteRenderbuffer(depth);gl.deleteProgram(program);if(samples>1)disposeMs();}
  function prepare(w,h){
   if(failed)return null;
-  if(width===w&&height===h)return framebuffer;
+  if(width===w&&height===h)return samples>1?ms.fbo:framebuffer;
   gl.activeTexture(gl.TEXTURE0);
   for(const [texture,internal,format] of [[scene,gl.RGBA8,gl.RGBA],[mask,gl.RG8,gl.RG]]){
    gl.bindTexture(gl.TEXTURE_2D,texture);
    gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,format,gl.UNSIGNED_BYTE,null);
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+   const filter=texture===mask?gl.LINEAR:gl.NEAREST;
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   }
   gl.bindTexture(gl.TEXTURE_2D,null);
   gl.bindRenderbuffer(gl.RENDERBUFFER,depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH24_STENCIL8,w,h);
@@ -326,12 +344,35 @@ function createOutlinePass(gl,shader,opaque=false){
   const complete=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);
   if(!complete){failed=true;dispose();return null;}
-  width=w;height=h;return framebuffer;
+  if(samples>1){
+   for(const [buffer,format] of [[ms.color,gl.RGBA8],[ms.mask,gl.RG8],[ms.depth,gl.DEPTH24_STENCIL8]]){
+    gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,format,w,h);
+   }
+   gl.bindFramebuffer(gl.FRAMEBUFFER,ms.fbo);
+   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.RENDERBUFFER,ms.color);
+   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.RENDERBUFFER,ms.mask);
+   gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_STENCIL_ATTACHMENT,gl.RENDERBUFFER,ms.depth);
+   gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
+   const ready=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+   if(!ready)disposeMs();
+  }
+  width=w;height=h;return samples>1?ms.fbo:framebuffer;
  }
  function present(holes,bounds,rimWidth,rimHeight,radius){
   gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT,gl.STENCIL_ATTACHMENT]);
+  gl.disable(gl.SCISSOR_TEST);
+  if(samples>1){
+   // 여러 점 샘플 화면 → 보통 화면(그림·윤곽 두 장)으로 합침
+   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,ms.fbo);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,framebuffer);
+   gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.NONE]);
+   gl.blitFramebuffer(0,0,width,height,0,0,width,height,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+   gl.readBuffer(gl.COLOR_ATTACHMENT1);gl.drawBuffers([gl.NONE,gl.COLOR_ATTACHMENT1]);
+   gl.blitFramebuffer(0,0,width,height,0,0,width,height,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+   gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);gl.readBuffer(gl.COLOR_ATTACHMENT0);
+  }
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-  gl.viewport(0,0,width,height);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
+  gl.viewport(0,0,width,height);gl.disable(gl.DEPTH_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
   gl.useProgram(program);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,scene);gl.uniform1i(u.Scene,0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mask);gl.uniform1i(u.Mask,1);
@@ -359,10 +400,10 @@ precision highp float;in vec3 aPosition;in vec4 aColor;in vec3 aNormal;in vec2 a
 precision highp float;in vec4 vColor;in float vOverRim,vDetail;in vec3 vPosition,vNormal;in vec2 vUV;uniform vec4 uHole;uniform vec4 uColor;uniform sampler2D uBase,uNormal,uRim;uniform float uRimWidth,uRimHeight;uniform bool uHasBase,uHasNormal,uJump,uCarrying,uOutlinePass,uForegroundProp,uEntering,uWithdrawing;uniform float uNormalScale,uFlash,uRoughness;uniform vec3 uEye;layout(location=0) out vec4 color;layout(location=1) out vec4 moleMask;uniform highp int uMaskPart;uniform int uOutlineSlot;int clipType;void paintMole(){vec2 hd=(gl_FragCoord.xy-uHole.xy)/uHole.zw;bool overRim=(!uEntering&&!uWithdrawing&&vOverRim>.5&&vPosition.y>(uCarrying?.55:1.10))||(uJump&&vPosition.y>1.0);float visibility=1.0;float hd2=dot(hd,hd);bool rimClips=!uForegroundProp&&!overRim;bool ellipseClips=rimClips&&(uEntering||vPosition.y<1.0||gl_FragCoord.y<uHole.y);clipType=ellipseClips?2:rimClips?1:0;if(ellipseClips){float aa=max(fwidth(hd2),.001);visibility*=1.0-smoothstep(1.0-aa,1.0+aa,hd2);}vec2 rimUV=vec2(.5,278.0/494.0)+(gl_FragCoord.xy-uHole.xy)/vec2(uRimWidth,-uRimHeight);if(!uForegroundProp&&!overRim&&all(greaterThanEqual(rimUV,vec2(0.0)))&&all(lessThanEqual(rimUV,vec2(1.0))))visibility*=1.0-texture(uRim,rimUV).a;if(visibility<.001)discard;if(uOutlinePass){color=vec4(0.0,1.0,.2353,visibility);return;}vec4 tex=uHasBase?texture(uBase,vUV):vec4(1.0);if(tex.a*uColor.a<.05)discard;vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;if(uHasNormal){vec3 q1=dFdx(vPosition),q2=dFdy(vPosition);vec2 st1=dFdx(vUV),st2=dFdy(vUV);vec3 t=normalize(q1*st2.t-q2*st1.t);vec3 b=-normalize(cross(n,t));vec3 map=texture(uNormal,vUV).xyz*2.0-1.0;map.xy*=uNormalScale;n=normalize(mat3(t,b,n)*map);}vec3 base=uColor.rgb*vColor.rgb*(uHasBase?pow(tex.rgb,vec3(2.2)):vec3(1.0));base=mix(base,vec3(1.0),uFlash);vec3 l=normalize(vec3(-.4,.85,1.0)),v=normalize(uEye-vPosition),h=normalize(l+v);float d=max(dot(n,l),0.0),spec=pow(max(dot(n,h),0.0),mix(8.0,100.0,1.0-uRoughness))*.18;color=vec4(pow(max(base*(.4+.6*d)+vec3(spec),vec3(0.0)),vec3(1.0/2.2)),tex.a*uColor.a*visibility);}
 void main(){
  paintMole();
- // An ellipse-clipped pixel belongs to the hole opening, not the mole silhouette.
- bool seed=uMaskPart>0&&vDetail<.5&&clipType<2;
+ // V2196 C 사용자: 구멍 입구에 걸린 몸도 테두리 — 입구 밖으로 나간 선은 합칠 때 지움(+6 = 입구 안쪽 표시)
+ bool seed=uMaskPart>0&&vDetail<.5;
  // A wide gap between codes keeps fractional coverage from changing the hole.
- float tag=seed?float(uOutlineSlot*8+4)/255.:0.;
+ float tag=seed?float(uOutlineSlot*8+(clipType==2?6:4))/255.:0.;
  moleMask=vec4(float(seed),tag,0.,color.a);
 }`;
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}

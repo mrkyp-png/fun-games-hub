@@ -259,7 +259,7 @@ void main(){paintMole();inkMask=vec4(float(uInk&&!uShadow),0.,0.,frag.a);}`;
     gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     const outline=root.MoleGame.MoleOutline, bounds=new Float32Array(4);
-    let ink;try{ink=outline?.createPass(gl,shader);}catch(e){console.warn('Rhythm entrance outline unavailable',e);}
+    let ink;try{ink=outline?.createPass(gl,shader,false,true);/* V2196 C 사용자: 진입 두더지 테두리 깔끔하게 = 계단 방지 */}catch(e){console.warn('Rhythm entrance outline unavailable',e);}
     const U={},A={},buffers=[],vaos=[];
     for(const name of ['Ink','Model','VP','Bones','Normal','Skin','Color','HatShade','Cloth','ClothT','Hem','Shrink','Lift','Shadow','BeamReady','BeamTexture','BeamRects','BeamAxes','BeamCells','Emitters','BeamColors','BeamCount','CanvasFit'])U[name]=gl.getUniformLocation(program,'u'+(['Bones','BeamRects','BeamAxes','BeamCells','Emitters','BeamColors'].includes(name)?name+'[0]':name));
     for(const name of ['Position','Normal','Color','Joints','Weights','UV'])A[name]=gl.getAttribLocation(program,'a'+name);
