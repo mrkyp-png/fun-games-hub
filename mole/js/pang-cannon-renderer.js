@@ -537,7 +537,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     /* V2208 C 사용자: 원 그림자 금지 → 성곽 그림 모양 그대로 바닥에 드리운 실제 그림자. 해가 낮을수록 길고, 해의 좌우 위치 반대쪽으로 기울어짐 */
     const ratio=Math.hypot(sun[0],sun[2])/Math.max(sun[1],.3),len=2*hn*(.1+.28*ratio),base=1-2*(top+hn),lean=-sun[0]/Math.max(sun[1],.3)*2*hn*h/w*.45;
     const wallShadow=R.transform({translation:[0,base-len/2,0],scale:[2.04+2*Math.abs(lean),-len,1]});/* V2209 C 사용자 '성곽 왼쪽 아래 흰 줄' = 기운 만큼 끝이 화면 가장자리에 못 닿던 빈틈 → 기운 만큼 넓힘 */wallShadow[4]=lean;wallShadow[12]+=lean*.5;
-    draw(quad,wallShadow,[.2,.3,.48,.3],null,wallTexture,0,21);
+    draw(quad,wallShadow,[.2,.3,.48,.15],null,wallTexture,0,21);/* V2210 C 사용자: 그림자 50% 더 투명하게 */
     /* V2206 C 사용자: 성곽이 그림처럼 보임 → 해 높이에 따라 밝기·색 온도가 바뀌게(낮은 해 = 따뜻하고 어둡게) */const sunK=Math.max(0,Math.min(1,(sun[1]-.4)/.35))/* 해 높이 범위 .4~.75 → 0~1 */;draw(quad,R.transform({translation:[0,1-2*(top+hn/2),0],scale:[2.04,2*hn,1]}),[1.43*(.86+.14*sunK)*(1.04-.04*sunK),1.43*(.86+.14*sunK),1.43*(.86+.14*sunK)*(.94+.06*sunK),1],null,wallTexture);
     // V1765 C: wall flags flap in a left-to-right wind (cloth only; the baked poles stay).
     for(const [left,k]of [[79,0],[1086,3]]){const fw=72,fh=72*145/256,c=px(left+fw/2,6.5+fh/2);draw(quad,R.transform({translation:[c[0],c[1],0],scale:[2.04*fw/1170,2*hn*fh/279,1]}),[1.43,1.43,1.43,1],null,wallFlagTextures[(Math.floor(time*10)+k)%wallFlagTextures.length],0,12);}gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(U.vp,false,camera.vp);}
@@ -840,7 +840,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
       draw(d.mesh,R.multiply(mounted?turretW:fallW,R.multiply(mount,world)),d.color);
      }
     }
-    {const fade=Math.max(0,1+drop/.38);if(fade>0){/* 겹친 부품이 두 번 진해지지 않게 한 픽셀에 한 번만 */gl.clear(gl.STENCIL_BUFFER_BIT);gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-4,-16)/* 바닥과 같은 높이라 가려지던 것 → 바닥보다 살짝 앞(진단 캡처로 확인) */;drawCannon(sunFlatten(sun,(cannonOrigin||cannonStart())[1]),[.2,.3,.48,(nightG>0?.19:.25)*fade]/* V2209 C 사용자: 그림자 40% 더 연하게 */);gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthMask(true);gl.disable(gl.STENCIL_TEST);}}
+    {const fade=Math.max(0,1+drop/.38);if(fade>0){/* 겹친 부품이 두 번 진해지지 않게 한 픽셀에 한 번만 */gl.clear(gl.STENCIL_BUFFER_BIT);gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-4,-16)/* 바닥과 같은 높이라 가려지던 것 → 바닥보다 살짝 앞(진단 캡처로 확인) */;drawCannon(sunFlatten(sun,(cannonOrigin||cannonStart())[1]),[.2,.3,.48,(nightG>0?.095:.125)*fade]/* V2209 C 사용자: 그림자 40% 더 연하게, V2210 C: 50% 더 투명하게 */);gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthMask(true);gl.disable(gl.STENCIL_TEST);}}
     if(outline){
      gl.clear(gl.STENCIL_BUFFER_BIT);
      gl.enable(gl.STENCIL_TEST);

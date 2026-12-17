@@ -96,11 +96,12 @@ void main(){if(uOutlinePass){frag=vec4(0.,1.,.2353,1.);moleMask=vec4(0.,0.,0.,1.
   }catch(e){dispose();throw e;}
  }
  /* V2202 C 사용자: 설명 팝업과 두더지가 동시에 나오게 — 모델을 미리 하나씩 쉬는 틈에 읽어 둠(게임 시작 때 규칙 창이 바로 떠서 앱 시작 후에 준비) */
- function preload(){const ids=Object.keys(paths),idle=root.requestIdleCallback||(f=>setTimeout(f,200));const next=()=>{const id=ids.shift();if(id){load(id).catch(()=>{}).then(()=>idle(next,{timeout:3000}));return;}
-  /* 숫자 자료 풀기도 안 보이는 곳에서 한 번 미리(모든 종류) */
-  const host=document.createElement('div');host.style.cssText='position:fixed;left:-40px;top:0;width:8px;height:8px;opacity:0;pointer-events:none';document.body.appendChild(host);
-  const warm=[{},{bomb:true},{behavior:'smoke'},{behavior:'thief'},{behavior:'drink'},{behavior:'phone'}].map(s=>{const slot=document.createElement('div');slot.style.cssText='width:8px;height:8px';host.appendChild(slot);return Object.assign({kind:'mole',slot},s);});
-  mount(host,warm).then(stop=>{stop();host.remove();},()=>host.remove());};idle(next,{timeout:3000});}
+ /* V2210 C 사용자 '광장 처음 들어가 걷기·날기 때 한두 번 끊김' = 여기서 숨은 화면을 만들어 6종을 한 번에 준비(약 0.9초 멈춤)한 탓.
+    숨은 화면·셰이더 준비는 설명 창이 열 때마다 새로 하므로 헛일 → 뺌. 숫자 자료 풀기만 부품 하나씩, 쉬는 틈이 남을 때만 */
+ function preload(){const ids=Object.keys(paths),idle=root.requestIdleCallback||(f=>setTimeout(()=>f({timeRemaining:()=>8}),200)),queue=[];
+  const next=()=>{const id=ids.shift();if(id){load(id).then(model=>{for(const mesh of model.json.meshes||[])for(const p of mesh.primitives)queue.push([model,p]);},()=>{}).then(()=>idle(next,{timeout:3000}));return;}idle(warm,{timeout:3000});};
+  const warm=deadline=>{do{const item=queue.shift();if(!item)return;const [model,p]=item;for(const i of Object.values(p.attributes))acc(model,i);if(p.indices!==undefined)acc(model,p.indices);if(p.attributes.COLOR_0!==undefined)vertexColorsOf(model,p);}while(deadline.timeRemaining()>6);idle(warm,{timeout:3000});};
+  idle(next,{timeout:3000});}
  if(document.readyState==='complete')setTimeout(preload,3000);else root.addEventListener('load',()=>setTimeout(preload,3000),{once:true});
  MG.GuideActors={mount};
 })(window);
