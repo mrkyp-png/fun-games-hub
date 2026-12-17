@@ -44,7 +44,7 @@ if(enhancementShell>0.){
  gl_Position.xy+=4.*gl_Position.w*pixels/(max(length(pixels),.0001)*beachFrame.xy);
 }
 C=color;UV=uv;}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;precision highp int;in vec3 N;in vec4 C;in vec2 UV;in vec3 W,shipLocal;uniform vec4 material,groundPlane;uniform bool textured;uniform sampler2D image;uniform vec3 eyePosition;uniform float enhancementShell;uniform vec3 enhancementColor;uniform int crewInk;layout(location=0) out vec4 frag;layout(location=1) out vec4 inkMask;${FX.fragment}
+precision highp float;precision highp int;in vec3 N;in vec4 C;in vec2 UV;in vec3 W,shipLocal;uniform vec4 material,groundPlane;uniform bool textured;uniform sampler2D image;uniform vec3 eyePosition;uniform float enhancementShell;uniform vec3 enhancementColor;uniform int crewInk;uniform float inkOrder;layout(location=0) out vec4 frag;layout(location=1) out vec4 inkMask;${FX.fragment}
 ${Beach.fragment}
 vec4 moonColor(vec2 uv){vec2 q=(uv-.5)*3.;float r=length(q),aa=fwidth(r);float t=clamp(distance(q,vec2(-.12))/.62,0.,1.);vec3 c=t<.6?mix(vec3(1.,.992,.941),vec3(.953,.906,.722),t/.6):mix(vec3(.953,.906,.722),vec3(.89,.831,.604),(t-.6)/.4);float disc=1.-smoothstep(.5-aa,.5+aa,r);float g=.33*exp(-pow(max(0.,r-.5)/.32,2.));vec4 glow=vec4(1.,.965,.784,g);return vec4(mix(glow.rgb,c,disc),max(disc,glow.a));}
 vec3 submarinePaint(vec3 texel){
@@ -108,7 +108,7 @@ if(sceneSurface==12){
  tex.rgb=clamp(mix(vec3(luma),detail,1.12),0.,1.);
 }/* V1787 C 사용자: 야광 미사일배 = 진한 파랑(모든 라운드) */if(sceneSurface==10&&tex.g>.8&&tex.r<.7&&tex.b<.5)tex.rgb=vec3(.05,.14,.48);if(sceneSurface==13||sceneSurface==14)tex.rgb=submarinePaint(tex.rgb);if(paletteRole>=8&&paletteRole<=10)tex.rgb=hullMoss(tex.rgb);if(tex.a*material.a<.03)discard;vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;if(paletteRole==6){vec3 sun=vec3(.819152,.573576,0.);float key=max(0.,(dot(n,sun)+.4)/1.4),fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=pow(tex.rgb,vec3(1.35))*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));frag=vec4(pow(clamp(lit,0.,1.),vec3(1./2.2)),1.);frag.rgb+=nightRim(n);return;}float light=.45+.55*max(0.,dot(n,normalize(vec3(-.4,.9,-.5))));frag=vec4(pow(max(sceneAlbedo(C.rgb)*material.rgb*(paletteRole==11?crewCamouflage():vec3(1.))*pow(tex.rgb,vec3(2.2))*light,vec3(0.)),vec3(1./2.2)),C.a*material.a*tex.a);if(paletteRole>=7&&paletteRole<=10)frag.rgb=min(vec3(1.),frag.rgb+weaponGloss(n)*(paletteRole>=8?.72:1.));frag.rgb+=nightRim(n);}
 uniform float hitFlash;void paintScene(){if(enhancementShell>0.){if(dot(vec4(W,1.),groundPlane)<-.005)discard;float pulse=.82+.18*sin(sceneTime*4.2);frag=vec4(enhancementColor,enhancementShell*pulse);return;}main0();if(sceneSurface==19)return;if(sceneSurface!=7&&sceneSurface!=9&&sceneSurface!=11)frag=nightPost(frag,sceneSurface==4||sceneSurface==5);if(sceneSurface==13||sceneSurface==14){float facing=abs(dot(normalize(N),normalize(eyePosition-W)));float edge=pow(1.-clamp(facing,0.,1.),1.8);frag.rgb+=vec3(.15,.22,.34)*edge*(nightA.x>.5?1.15:.7);}/* V1926: keep a cool readable submarine silhouette at night *//* V1788 C 사용자: 보스 맞으면 번쩍 */frag.rgb=mix(frag.rgb,vec3(1.,.98,.86),hitFlash);}
-void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||paletteRole==6||paletteRole==7),0.,frag.a);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['crewInk','model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','holeCount','nightGlow','nightEye','sunDirection','eyePosition','nightA','hitFlash','muzzleSqueeze','hurtMouth','shoutMouth','roarFaceLift','enhancementShell','enhancementColor','cannonEdge','bombEdge','roarView','roarTiming'].map(n=>[n,gl.getUniformLocation(program,n)]));
+void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||paletteRole==6||paletteRole==7),inkOrder,frag.a);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['crewInk','inkOrder','model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','holeCount','tracks','trackCount','nightGlow','nightEye','sunDirection','eyePosition','nightA','hitFlash','muzzleSqueeze','hurtMouth','shoutMouth','roarFaceLift','enhancementShell','enhancementColor','cannonEdge','bombEdge','roarView','roarTiming'].map(n=>[n,gl.getUniformLocation(program,n)]));
    function buffer(a,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,a,gl.STATIC_DRAW);return b;}
    function mesh(data){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);const count=data.positions.length/3;for(const [location,array,width]of [[0,data.positions,3],[1,data.normals,3],[2,data.colors||new Float32Array(count*4).fill(1),data.colorWidth||4],[3,data.joints||new Float32Array(count*4),4],[4,data.weights||new Float32Array(count*4),4],[5,data.uv||new Float32Array(count*2),2]]){buffer(array);gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,0,0);}if(data.indices)buffer(data.indices,gl.ELEMENT_ARRAY_BUFFER);return{vao,count:data.indices?data.indices.length:count,indexed:!!data.indices};}
    function primitive(model,p,style,local){const count=R.accessor(model,p.attributes.POSITION).length/3,attribute=(name,n)=>p.attributes[name]===undefined?new Float32Array(count*n):R.accessor(model,p.attributes[name]);const positions=attribute('POSITION',3),normals=attribute('NORMAL',3);
@@ -705,7 +705,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
    }
    const crewWeatherHead={low:[-.83,1.84,-.77],high:[.83,2.79,.76]};
    const crewWeatherBody={low:[-.76,.40,-.75],high:[.76,1.92,.75]};
-   function fleet(state,weatherCamera,nightCamera){const time=state?.fleetSeconds||0,pending=state?.pendingThrow;fleetRound=state?.round||1;frameNo++;flagBase=R.inverse(M.camera((canvas.width||540)/(canvas.height||960)).view);/* V1782 C 사용자 규칙: 겹침 = 성벽에 가까울수록 앞 → 먼 배부터 가까운 배 순서로 그림 */const order=[];for(let i=0;i<Fleet.count;i++)order.push([i,Fleet.sample(i,state?.sunk?.[i]?state.sunk[i].at:time,fleetRound).z]);order.sort((a,b)=>b[1]-a[1]);for(const [i] of order){curBoat=i;if(bkind(i)==='kraken'){
+   function fleet(state,weatherCamera,nightCamera){const time=state?.fleetSeconds||0,pending=state?.pendingThrow;fleetRound=state?.round||1;frameNo++;flagBase=R.inverse(M.camera((canvas.width||540)/(canvas.height||960)).view);/* V1782 C 사용자 규칙: 겹침 = 성벽에 가까울수록 앞 → 먼 배부터 가까운 배 순서로 그림 */const order=[];for(let i=0;i<Fleet.count;i++)order.push([i,Fleet.sample(i,state?.sunk?.[i]?state.sunk[i].at:time,fleetRound).z]);order.sort((a,b)=>b[1]-a[1]);/* V2207 C 사용자: 배에 탄 두더지 테두리가 배에 가려짐 → 배마다 앞뒤 순서를 테두리 정보에 적어, 뒤(같거나 먼) 배 위에는 선을 그림 */let rank=0;for(const [i] of order){curBoat=i;if(outlinePass)gl.uniform1f(U.inkOrder,(++rank)/(order.length+2));if(bkind(i)==='kraken'){
      const deathAt=state?.sunk?.[i]?.at,deathAge=deathAt==null?Infinity:time-deathAt;
      const finalFlash=deathAge>=0&&deathAge<.18?1-deathAge/.18:0;
      flash(Math.max(hitFx(i,time),finalFlash));kraken(state,i,time);flash(0);continue;
@@ -759,6 +759,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
    function draw(part,world,color,palette,texture=null,role=0,surface=0,mossModel=null){gl.uniform1i(U.paletteRole,role);if(mossModel)gl.uniformMatrix4fv(U.mossModel,false,mossModel);gl.uniform1i(U.sceneSurface,surface);gl.bindVertexArray(part.vao);gl.uniformMatrix4fv(U.model,false,world);gl.uniformMatrix3fv(U.normalMatrix,false,R.normals(world));gl.uniform4fv(U.material,color);gl.uniform1i(U.skinned,!!palette);gl.uniform1i(U.textured,!!texture);if(texture){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(U.image,0);}if(palette)gl.uniformMatrix4fv(U['bones[0]'],false,palette);if(part.indexed)gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_INT,0);else gl.drawArrays(gl.TRIANGLES,0,part.count);drawCalls++;}
    function box(pos,scale,color){draw(cube,R.transform({translation:pos,scale}),[...color,1]);}
    const iceHoles=new Float32Array(Beach.holeSlots*4),iceHoleShapes=new Float32Array(Beach.holeSlots*4);
+   const TRACK_MAX=Beach.trackSlots,trackPts=[],trackData=new Float32Array(TRACK_MAX*4),TRACK_HALF=.62/* 바퀴 사이 반폭(월드), 캡처로 맞춤 */;
    function setIceHoles(state,camera,w,h){
     const holes=Beach.visibleHoles(state),now=state?.combatSeconds||0;
     holes.forEach((hole,i)=>{
@@ -769,6 +770,10 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
      iceHoles.set([center[0]*w,center[1]*h,Math.abs(across[0]-center[0])*w,Math.abs(depth[1]-center[1])*h],i*4);
      iceHoleShapes.set([hole.lobes||7,hole.amp??.06,hole.rot||0,hole.stretch||1],i*4);
     });
+    /* V2207 C 사용자: 캐논이 지나간 바퀴 자국 — 지나간 자리를 기억해 바퀴 두 개 자리에 눌린 눈 자국, 6초 동안 옅어짐 */
+    const c=state?cannonOrigin:null;if(c&&!state.trapped){const last=trackPts[trackPts.length-1];if(!last||Math.hypot(c[0]-last[0],c[2]-last[2])>.12){trackPts.push([c[0],c[1],c[2],now]);if(trackPts.length>TRACK_MAX/2)trackPts.shift();}}else if(!state)trackPts.length=0;
+    let tn=0;const half=TRACK_HALF;for(const [x,y,z,born] of trackPts){const age=now-born;if(age<0){trackPts.length=0;break;}if(age>6)continue;for(const dz of [-.5,.5]){if(tn>=TRACK_MAX)break;const a=M.project(camera.vp,[x,y,z+dz]),b=M.project(camera.vp,[x+half,y,z+dz]);trackData.set([a[0]*w,a[1]*h,Math.abs(b[0]-a[0])*w,Math.min(1,age*4)*(1-age/6)],tn*4);tn++;}/* 앞·뒤 바퀴 */}
+    gl.uniform1i(U.trackCount,tn);if(tn)gl.uniform4fv(U.tracks,trackData,0,tn*4);
     gl.uniform1i(U.holeCount,holes.length);
     if(holes.length){
      gl.uniform4fv(U.holes,iceHoles,0,holes.length*4);
@@ -796,7 +801,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     if(nf?.mode===1)wallSearchlights(camera);
     iceWall(camera,w,h,time,sun);
     if(state&&Fleet.bossKind(Fleet.boss,state.round)==='kraken'&&!state.sunk?.[Fleet.boss])krClimb(state,state.fleetSeconds,true);/* V1786 C 사용자: 성벽 위로 올라와 앞면에 걸친 부분은 성벽보다 앞 */
-    fleet(state,weatherCamera,nf?camera:null);
+    if(outlinePass)gl.uniform1f(U.inkOrder,1);fleet(state,weatherCamera,nf?camera:null);if(outlinePass)gl.uniform1f(U.inkOrder,1)/* V2207 C: 배 밖 물체는 맨 앞 취급(기존 동작) */;
     const krakenFight=!!state?.bossPhase&&Fleet.bossKind(Fleet.boss,state.round)==='kraken';
     gl.uniform4fv(U.groundPlane,[0,1,0,10000]);if(state){glow(1);for(const p of state.playerShots)if(p.alive)projectile('player',p.pos,p.radius,time,p);for(const p of state.enemyShots)if(p.alive){incomingShadow(p,krakenFight);projectile(p.kind,p.pos,p.visualRadius||p.radius,time,p,state.combatSeconds-(p.hitAt??-Infinity));if(p.fromCannon&&p.kind==='rocket'&&p.age<p.launchSeconds+.5&&p.previous)sparks(p,time);}glow(0);}
     combatEffects(state,time);
@@ -863,7 +868,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     }
     gl.uniform3f(U.cannonEdge,0,0,0);
     glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);
-    if(inkTarget){inkBounds[2]=w;inkBounds[3]=h;outlinePass.present(null,inkBounds,1,1,1.3*dpr);}
+    if(inkTarget){inkBounds[2]=w;inkBounds[3]=h;outlinePass.present(null,inkBounds,1,1,1.3*dpr,true);}
     const muzzle=R.point(muzzleWorld,[0,1.34,0]);
     lastAim={target,muzzle,pivot:P.add(pose.pivot,pose.mountOffset),yaw:pose.yaw,pitch:pose.pitch,projectedTarget:M.project(camera.vp,target)};return lastAim;
    }

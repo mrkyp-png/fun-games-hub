@@ -261,7 +261,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
  uniform vec2 uHoles[32];
  uniform vec2 uSize,uRimSize;
  uniform float uRadius;
- uniform bool uUseRim,uOpaque;
+ uniform bool uUseRim,uOpaque,uOrder;
  out vec4 color;
  float edgeSample(vec2 samplePx,vec2 targetPx,float side){
   if(any(lessThan(samplePx,vec2(0.)))||any(greaterThanEqual(samplePx,uSize)))return 0.;
@@ -317,15 +317,22 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
    return;
   }
   float edge=0.;
-  float coverage=uOpaque?texelFetch(uMask,ivec2(pixel),0).g:scene.a;
-  if(coverage<.995&&all(greaterThanEqual(pixel,uBounds.xy))&&all(lessThanEqual(pixel,uBounds.zw))){
+  vec4 ownMask=texelFetch(uMask,ivec2(pixel),0);
+  float coverage=uOpaque?ownMask.g:scene.a;
+  // V2207 C 사용자(팡팡캐논): 앞뒤 순서 — 두더지가 아닌 물체 위라도, 그 물체가 두더지와 같거나 뒤에 있으면 선을 그림
+  bool ordered=uOpaque&&uOrder&&ownMask.r<.5&&ownMask.g>0.;
+  if((coverage<.995||ordered)&&all(greaterThanEqual(pixel,uBounds.xy))&&all(lessThanEqual(pixel,uBounds.zw))){
    // V2196 C: 8방향 → 16방향(비스듬한 곳 점선 방지)
    for(int i=0;i<16;i++){
     float a=float(i)*.39269908;
     vec2 dir=vec2(cos(a),sin(a));
-    edge=max(edge,edgeSample(pixel+dir*uRadius,pixel,smoothstep(.15,.4,abs(dir.y))));
+    vec2 sp=pixel+dir*uRadius;
+    float e=edgeSample(sp,pixel,smoothstep(.15,.4,abs(dir.y)));
+    if(ordered&&e>0.){vec4 m=texelFetch(uMask,ivec2(clamp(floor(sp),vec2(0.),uSize-1.)),0);if(m.r>.5&&ownMask.b>m.b+.002)e=0.;}
+    edge=max(edge,e);
     if(edge>=1.)break;
    }
+   if(ordered&&edge>0.)coverage=0.;
   }
   float alpha=edge*(1.-coverage)*.94;
   color=uOpaque?vec4(mix(scene.rgb,ink,alpha),scene.a+alpha*(1.-scene.a)):
@@ -337,7 +344,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
   const message=gl.getProgramInfoLog(program);gl.deleteProgram(program);throw Error(message);
  }
- const u=Object.fromEntries(['Scene','Mask','Rim','Bounds','Holes','Size','RimSize','Radius','UseRim','Opaque'].map(name=>[name,gl.getUniformLocation(program,'u'+name+(name==='Holes'?'[0]':''))]));
+ const u=Object.fromEntries(['Scene','Mask','Rim','Bounds','Holes','Size','RimSize','Radius','UseRim','Opaque','Order'].map(name=>[name,gl.getUniformLocation(program,'u'+name+(name==='Holes'?'[0]':''))]));
  const framebuffer=gl.createFramebuffer(),scene=gl.createTexture(),mask=gl.createTexture(),depth=gl.createRenderbuffer();
  let width=0,height=0,failed=false;
  // V2196 C 사용자: 리듬팡 진입 두더지 가장자리 계단 현상 → 계단 방지(여러 점 샘플) 화면에 그린 뒤 합침
@@ -349,7 +356,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
   if(failed)return null;
   if(width===w&&height===h)return samples>1?ms.fbo:framebuffer;
   gl.activeTexture(gl.TEXTURE0);
-  for(const [texture,internal,format] of [[scene,gl.RGBA8,gl.RGBA],[mask,gl.RG8,gl.RG]]){
+  for(const [texture,internal,format] of [[scene,gl.RGBA8,gl.RGBA],[mask,gl.RGBA8,gl.RGBA]]){/* V2207 C: 셋째 칸 = 팡팡캐논 앞뒤 순서 */
    gl.bindTexture(gl.TEXTURE_2D,texture);
    gl.texImage2D(gl.TEXTURE_2D,0,internal,w,h,0,format,gl.UNSIGNED_BYTE,null);
    const filter=texture===mask?gl.LINEAR:gl.NEAREST;
@@ -367,7 +374,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindRenderbuffer(gl.RENDERBUFFER,null);
   if(!complete){failed=true;dispose();return null;}
   if(samples>1){
-   for(const [buffer,format] of [[ms.color,gl.RGBA8],[ms.mask,gl.RG8],[ms.depth,gl.DEPTH24_STENCIL8]]){
+   for(const [buffer,format] of [[ms.color,gl.RGBA8],[ms.mask,gl.RGBA8],[ms.depth,gl.DEPTH24_STENCIL8]]){
     gl.bindRenderbuffer(gl.RENDERBUFFER,buffer);gl.renderbufferStorageMultisample(gl.RENDERBUFFER,samples,format,w,h);
    }
    gl.bindFramebuffer(gl.FRAMEBUFFER,ms.fbo);
@@ -381,7 +388,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
   }
   width=w;height=h;return samples>1?ms.fbo:framebuffer;
  }
- function present(holes,bounds,rimWidth,rimHeight,radius){
+ function present(holes,bounds,rimWidth,rimHeight,radius,order=false){
   gl.invalidateFramebuffer(gl.FRAMEBUFFER,[gl.DEPTH_ATTACHMENT,gl.STENCIL_ATTACHMENT]);
   gl.disable(gl.SCISSOR_TEST);
   if(samples>1){
@@ -398,7 +405,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
   gl.useProgram(program);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,scene);gl.uniform1i(u.Scene,0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mask);gl.uniform1i(u.Mask,1);
-  gl.uniform1i(u.UseRim,!!holes);gl.uniform1i(u.Opaque,opaque);gl.uniform1i(u.Rim,holes?2:0);
+  gl.uniform1i(u.UseRim,!!holes);gl.uniform1i(u.Opaque,opaque);gl.uniform1i(u.Order,order);gl.uniform1i(u.Rim,holes?2:0);
   if(holes)gl.uniform2fv(u.Holes,holes);
   gl.uniform4fv(u.Bounds,bounds);
   gl.uniform2f(u.Size,width,height);gl.uniform2f(u.RimSize,rimWidth,rimHeight);gl.uniform1f(u.Radius,radius);
