@@ -556,7 +556,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     });
     wallShadow[1]=wallShadow[0]*sun[2]*w/h*.055;
     draw(shadowMesh,wallShadow,[.021,.065,.12,.33+.15*sun[1]]);
-    draw(quad,R.transform({translation:[0,1-2*(top+hn/2),0],scale:[2.04,2*hn,1]}),[1.43,1.43,1.43,1],null,wallTexture);
+    /* V2206 C 사용자: 성곽이 그림처럼 보임 → 해 높이에 따라 밝기·색 온도가 바뀌게(낮은 해 = 따뜻하고 어둡게) */const sunK=Math.max(0,Math.min(1,(sun[1]-.4)/.35))/* 해 높이 범위 .4~.75 → 0~1 */;draw(quad,R.transform({translation:[0,1-2*(top+hn/2),0],scale:[2.04,2*hn,1]}),[1.43*(.86+.14*sunK)*(1.04-.04*sunK),1.43*(.86+.14*sunK),1.43*(.86+.14*sunK)*(.94+.06*sunK),1],null,wallTexture);
     // V1765 C: wall flags flap in a left-to-right wind (cloth only; the baked poles stay).
     for(const [left,k]of [[79,0],[1086,3]]){const fw=72,fh=72*145/256,c=px(left+fw/2,6.5+fh/2);draw(quad,R.transform({translation:[c[0],c[1],0],scale:[2.04*fw/1170,2*hn*fh/279,1]}),[1.43,1.43,1.43,1],null,wallFlagTextures[(Math.floor(time*10)+k)%wallFlagTextures.length],0,12);}gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(U.vp,false,camera.vp);}
    function drawCrew(pose,place,palettes,variant){
@@ -805,7 +805,8 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     const spinWheel=R.transform({rotation:[0,Math.sin(wheelRoll/2),0,Math.cos(wheelRoll/2)]});
     const chassis=cannonChassis(pose,camera);
     cannonContactShadows(pose,chassis,drop,krakenFight);
-    const fallW=R.transform({translation:[0,drop,0]}),turretW=R.transform({translation:pose.mountOffset});
+    /* V2206 C 사용자: 눈 쌓인 바닥 → 캐논이 살짝 파묻히게(몸 전체를 조금 내리고 바닥 아래는 잘라 냄) */const sink=drop?0:.035*pose.scale/* 사용자 "아주살짝" */;
+    const fallW=R.transform({translation:[0,drop-sink,0]}),turretW=R.transform({translation:[pose.mountOffset[0],pose.mountOffset[1]-sink,pose.mountOffset[2]]});
     const barrel=k?R.multiply(pose.barrel,R.transform({translation:P.mul(barrelAxis,-.22*k)})):pose.barrel;
     const muzzleWorld=R.multiply(turretW,R.multiply(barrel,rig.barrelBasis));
     if(weatherCamera){
@@ -818,7 +819,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
      // The ice and its rim stay behind the cannon, while the ground plane still hides its submerged half.
      gl.clear(gl.DEPTH_BUFFER_BIT);
      gl.uniform4fv(U.groundPlane,[0,1,0,-((cannonOrigin||cannonStart())[1]-.05)]);
-    }
+    }else gl.uniform4fv(U.groundPlane,[0,1,0,-(cannonOrigin||cannonStart())[1]]);
     const enhancement=Math.max(0,Math.min(5,state?.cannonEnhancementLevel||0));
     const outline=outlineAvailable&&enhancement>0;
     gl.uniform1f(U.nightGlow,nightG);
