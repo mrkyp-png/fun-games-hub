@@ -792,8 +792,9 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     smokeColumns(time,camera);
     if(state&&Fleet.bossKind(Fleet.boss,state.round)==='kraken'&&!state.sunk?.[Fleet.boss])krClimb(state,state.fleetSeconds,false);/* 성벽 뒤(바다)에서 솟음 → 성벽이 앞(겹침 규칙) */
     drawDriftingWreckage(state,time);
-    iceWall(camera,w,h,time,sun);
+    /* V2205 C 사용자: 2라운드 성곽 탐조등도 4라운드처럼 성곽 뒤 → 성곽보다 먼저 그림 */
     if(nf?.mode===1)wallSearchlights(camera);
+    iceWall(camera,w,h,time,sun);
     if(state&&Fleet.bossKind(Fleet.boss,state.round)==='kraken'&&!state.sunk?.[Fleet.boss])krClimb(state,state.fleetSeconds,true);/* V1786 C 사용자: 성벽 위로 올라와 앞면에 걸친 부분은 성벽보다 앞 */
     fleet(state,weatherCamera,nf?camera:null);
     const krakenFight=!!state?.bossPhase&&Fleet.bossKind(Fleet.boss,state.round)==='kraken';

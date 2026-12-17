@@ -46,7 +46,7 @@
   else if(K==='battleline'){const x=-.25-.13*j+1.6*(s/14);if(x<-.3||x>1.3)return HIDDEN;return side(x,1,{z:190});}
   else if(K==='crossT'){const x=1.25+.13*j-1.7*(s/12);if(x<-.3||x>1.4)return HIDDEN;return side(x,-1,{z:150});}
   else if(K==='breakLine'){const col=j<n/2?-1:1,row=j%(n/2),a=ease(cl(s/8)),b=ease(cl((s-8)/4));u=.5+col*.05+col*.33*b;z=355+(170+row*14-355)*a;}
-  else if(K==='ram'||K==='fireship'){const lanes=n,p=cl(s/T.ram);if(p>=1)return HIDDEN;u=.15+.7*(j+.5)/lanes;z=355-(355-28)*p*p;return{...base,u,z,dir:1,move:1,fire:K==='fireship'};}
+  else if(K==='ram'||K==='fireship'){const lanes=n,p=cl(s/T.ram);if(p>=1)return HIDDEN;u=.15+.7*(j+.5)/lanes;z=355-(355-28)*p*p;return{...base,u,z,dir:1,move:1,fire:K==='fireship',scaleMul:K==='ram'?.8:1/* V2205 C 사용자: 충각 돌격 배 = 오는 거리 그대로, 크기 20% 줄임 */};}
   else if(K==='wolfpack'){const from=j%3,start=from===0?[-.25,190]:from===1?[1.25,190]:[.5,355],tgt=[.12+((j*.618)%1)*.76,140+((j*.37)%1)*70],e=ease(cl(s/6)),wob=s>6?.04*Math.sin(s*1.3+j):0;u=start[0]+(tgt[0]-start[0])*e+wob;z=start[1]+(tgt[1]-start[1])*e;return{...base,u,z,scaleMul:.7,dir:1,move:.9,...(s>out?{z:z+(355-z)*ease(cl((s-out)/5)),turn:1,dir:-1}:{})};}
   if(s>out){const k=ease(Math.min(1,(s-out)/5));return{...base,u,z:z+(355-z)*k,turn:Math.min(1,k*3),dir:-1,move:.9};}
   return{...base,u,z,dir:s<6?1:0,move:s<6?.9:.25};}
@@ -55,7 +55,7 @@
  // V1781 C 사용자: 먼 곳(300)에서 좌우로 오가며 점점 앞으로(150까지, 약 60초) 다가온다.
  // V1782 C 사용자: 3라운드 보스 = 잠수함 — 7초 떠 있음 → 1.5초 잠수 → 4초 잠김(맞지도 쏘지도 않음) → 1.5초 떠오름.
  function bossDive(s,kind,k=0){if(kind==='kraken'){/* V1785 C 사용자: 감질나게 — 머리는 8초마다 2.5초만 살짝 나옴(나와 있을 때만 맞음) */if(s<6)return 1;const c=(s-6)%8;return c<5?1:c<5.7?1-ease((c-5)/.7):c<7.2?0:ease((c-7.2)/.8);}if(!/sub$/.test(kind||'')||s<5)return 0;const c=(s-5+k*5)%14;return c<7?0:c<8.5?ease((c-7)/1.5):c<12.5?1:1-ease((c-12.5)/1.5);}
- function bossLife(time,r,kind,k=0){const s=Math.max(0,time),dive=bossDive(s,kind,k);if(kind==='kraken')return{u:.5,z:215,far:355,turn:0,visible:true,move:0,dir:0,side:0,type:0,dive,kraken:true,ready:s>4};const E=5,z=Math.max(150+k*22,300+k*18-2.5*s),sg=k%2?-1:1;let u,side;if(s<E){u=.5-sg*.7+sg*.7*ease(s/E);side=sg;}else{const p=(s-E)*.4+k*1.9;u=.5+.6*Math.sin(p);side=Math.cos(p)>=0?1:-1;}return{u,z,far:355,turn:0,visible:true,move:.7,dir:0,side,type:0,dive,ready:s>E*.7&&u>.06&&u<.94&&dive<.02};}
+ function bossLife(time,r,kind,k=0){const s=Math.max(0,time),dive=bossDive(s,kind,k);if(kind==='kraken')return{u:.5,z:215,far:355,turn:0,visible:true,move:0,dir:0,side:0,type:0,dive,kraken:true,ready:s>4};const E=5,z=Math.max(150+k*22,300+k*18-2.5*s),sg=k%2?-1:1;let u,side;if(s<E){u=.5-sg*.7+sg*.7*ease(s/E);side=sg;}else{const p=(s-E)*.4+k*1.9;u=.5+.85*Math.sin(p)/* V2205 C 사용자: 좌우로 갈 때 화면 밖으로 완전히 사라졌다가 다시 나타남(.6→.85) */;side=Math.cos(p)>=0?1:-1;}return{u,z,far:355,turn:0,visible:true,move:.7,dir:0,side,type:0,dive,ready:s>E*.7&&u>.06&&u<.94&&dive<.02};}
  // V1767 C: a sunk slot restarts as a brand-new boat from the horizon (shifts[i] = round time it restarts).
  const shifts=[];
  const HIDDEN={u:.5,z:355,far:355,turn:0,visible:false,move:0,dir:0,type:0,ready:false};

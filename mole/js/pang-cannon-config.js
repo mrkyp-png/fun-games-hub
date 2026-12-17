@@ -12,7 +12,7 @@
  // V1759 C: boat types. Add a new boat = put its glb in assets and add one row (deck = standing height, draft = sink depth, width = model width across, all in model units).
  const boats=Object.freeze([Object.freeze({id:'swan',model:'assets/home3d/boat.glb',deck:.185,draft:.14,width:.9797166883945465})]);
  // V1781 C 사용자: 1라운드 보스배 체력 2배.
- const bossHpFor=r=>r===1?30:r===8?60/* V1785 C: 크라켄 */:15;
+ const bossHpFor=r=>r===1?60:r===8?120/* V1785 C: 크라켄 */:30;/* V2205 C 사용자: 라운드 보스 체력 2배(30·60·15 → 60·120·30) */
  const playerProjectileLaunchScale=.85;
  const playerCannonScale=.85*.85;
  const krakenWave=Object.freeze({seaSeconds:.9,landSeconds:.6,fadeSeconds:.25,ringInterval:.13,shelterFraction:.20});
