@@ -296,6 +296,26 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
  void main(){
   vec2 pixel=gl_FragCoord.xy;
   vec4 scene=texelFetch(uScene,ivec2(pixel),0);
+  vec3 ink=vec3(.085,.053,.037);
+  // V2201 C 사용자: 코덱스 방식 유지, 두더지팡 게임판은 보이는 두더지 모양 '안쪽' 가장자리에 선 —
+  // 선이 항상 두더지 위에만 그려져 링·턱에 번지지 않고, 링에 가려지는 경계에도 자동으로 생김
+  if(uUseRim){
+   float inner=0.;
+   vec2 own=texelFetch(uMask,ivec2(pixel),0).rg;
+   // V2200 C 사용자: 손톱도 몸, 손가락 선과 자연스럽게 이어지게 — 같은 안쪽 선, 가는 손톱은 절반 굵기
+   float reach=(own.r>.5&&own.g/own.r>.75)?uRadius*.5:uRadius;
+   if(scene.a>.5&&own.r>.5&&all(greaterThanEqual(pixel,uBounds.xy))&&all(lessThanEqual(pixel,uBounds.zw))){
+    for(int i=0;i<16;i++){
+     float a=float(i)*.39269908;
+     vec2 p=pixel+vec2(cos(a),sin(a))*reach;
+     vec2 q=p-.5,fq=fract(q);ivec2 c=ivec2(floor(q)),mx=ivec2(uSize)-1;float near=mix(mix(texelFetch(uScene,clamp(c,ivec2(0),mx),0).a,texelFetch(uScene,clamp(c+ivec2(1,0),ivec2(0),mx),0).a,fq.x),mix(texelFetch(uScene,clamp(c+ivec2(0,1),ivec2(0),mx),0).a,texelFetch(uScene,clamp(c+ivec2(1,1),ivec2(0),mx),0).a,fq.x),fq.y);
+     inner=max(inner,1.-smoothstep(.2,.8,near));
+     if(inner>=1.)break;
+    }
+   }
+   color=vec4(mix(scene.rgb,ink*scene.a,inner*.94),scene.a);
+   return;
+  }
   float edge=0.;
   float coverage=uOpaque?texelFetch(uMask,ivec2(pixel),0).g:scene.a;
   if(coverage<.995&&all(greaterThanEqual(pixel,uBounds.xy))&&all(lessThanEqual(pixel,uBounds.zw))){
@@ -308,7 +328,6 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
    }
   }
   float alpha=edge*(1.-coverage)*.94;
-  vec3 ink=vec3(.085,.053,.037);
   color=uOpaque?vec4(mix(scene.rgb,ink,alpha),scene.a+alpha*(1.-scene.a)):
    scene+vec4(ink*alpha,alpha);
  }`);
@@ -398,22 +417,22 @@ async function initialize(canvas,job){
  // 나쁜 두더지 모델은 관절 54개 → 셰이더 배열을 54로(54*4+14+24=254 ≤ WebGL2 최소 256)
  const joints=Math.max(54,...runtime.skins.map(s=>s.joints.length));if(joints*4+Math.ceil(joints/4)+26>gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS))throw Error('이 기기의 관절 셰이더 용량을 초과합니다.');
  const vs=`#version 300 es
-precision highp float;in vec3 aPosition;in vec4 aColor;in vec3 aNormal;in vec2 aUV;in vec4 aJoints;in vec4 aWeights;uniform vec2 uOffset,uViewportY;uniform float uOutline;uniform mat4 uModel,uVP,uJoints[${joints}];uniform vec4 uRimJoint[${Math.ceil(joints/4)}];uniform bool uSkinned;uniform highp int uMaskPart;uniform highp uvec2 uFaceJoints;out vec4 vColor;out float vOverRim,vDetail;out vec3 vPosition,vNormal;out vec2 vUV;float rimFlag(float j){int i=int(j);return uRimJoint[i/4][i%4];}void main(){mat4 s=mat4(1.0);if(uSkinned)s=aWeights.x*uJoints[int(aJoints.x)]+aWeights.y*uJoints[int(aJoints.y)]+aWeights.z*uJoints[int(aJoints.z)]+aWeights.w*uJoints[int(aJoints.w)];vOverRim=uSkinned?aWeights.x*rimFlag(aJoints.x)+aWeights.y*rimFlag(aJoints.y)+aWeights.z*rimFlag(aJoints.z)+aWeights.w*rimFlag(aJoints.w):0.0;vDetail=0.;if(uSkinned&&uMaskPart>0){for(int i=0;i<4;i++){uint j=uint(aJoints[i]);vDetail+=float((uFaceJoints[int(j>>5u)]>>(j&31u))&1u)*aWeights[i];}}vec4 p=uModel*s*vec4(aPosition,1.0);p.xyz+=normalize(mat3(uModel)*mat3(s)*aNormal)*uOutline;vPosition=p.xyz;vNormal=mat3(uModel)*mat3(s)*aNormal;vUV=aUV;vColor=aColor;gl_Position=uVP*p;gl_Position.xy+=uOffset*gl_Position.w;gl_Position.y=gl_Position.y*uViewportY.x+uViewportY.y*gl_Position.w;if(uMaskPart>0&&uOutline>0.)gl_Position.z+=.012*gl_Position.w;}`;
+precision highp float;in vec3 aPosition;in vec4 aColor;in vec3 aNormal;in vec2 aUV;in vec4 aJoints;in vec4 aWeights;uniform vec2 uOffset,uViewportY;uniform float uOutline;uniform mat4 uModel,uVP,uJoints[${joints}];uniform vec4 uRimJoint[${Math.ceil(joints/4)}];uniform bool uSkinned;uniform highp int uMaskPart;uniform highp uvec2 uFaceJoints;out vec4 vColor;out float vOverRim,vDetail;out vec3 vPosition,vNormal;out vec2 vUV;float rimFlag(float j){int i=int(j);return uRimJoint[i/4][i%4];}void main(){mat4 s=mat4(1.0);if(uSkinned)s=aWeights.x*uJoints[int(aJoints.x)]+aWeights.y*uJoints[int(aJoints.y)]+aWeights.z*uJoints[int(aJoints.z)]+aWeights.w*uJoints[int(aJoints.w)];vOverRim=uSkinned?aWeights.x*rimFlag(aJoints.x)+aWeights.y*rimFlag(aJoints.y)+aWeights.z*rimFlag(aJoints.z)+aWeights.w*rimFlag(aJoints.w):0.0;vDetail=0.;if(uSkinned&&uMaskPart>0){for(int i=0;i<4;i++){uint j=uint(aJoints[i]);vDetail+=float((uFaceJoints[int(j>>5u)]>>(j&31u))&1u)*aWeights[i];}}vec4 p=uModel*s*vec4(aPosition,1.0);p.xyz+=normalize(mat3(uModel)*mat3(s)*aNormal)*uOutline;vPosition=p.xyz;vNormal=mat3(uModel)*mat3(s)*aNormal;vUV=aUV;vColor=aColor;gl_Position=uVP*p;gl_Position.xy+=uOffset*gl_Position.w;gl_Position.y=gl_Position.y*uViewportY.x+uViewportY.y*gl_Position.w;}`;
  const fs=`#version 300 es
-precision highp float;in vec4 vColor;in float vOverRim,vDetail;in vec3 vPosition,vNormal;in vec2 vUV;uniform vec4 uHole;uniform vec4 uColor;uniform sampler2D uBase,uNormal,uRim;uniform float uRimWidth,uRimHeight;uniform bool uHasBase,uHasNormal,uJump,uCarrying,uOutlinePass,uForegroundProp,uEntering,uWithdrawing;uniform float uNormalScale,uFlash,uRoughness;uniform vec3 uEye;layout(location=0) out vec4 color;layout(location=1) out vec4 moleMask;uniform vec3 uOutlineColor;uniform highp int uMaskPart;uniform int uOutlineSlot;int clipType;void paintMole(){vec2 hd=(gl_FragCoord.xy-uHole.xy)/uHole.zw;bool overRim=(!uEntering&&!uWithdrawing&&vOverRim>.5&&vPosition.y>(uCarrying?.55:1.10))||(uJump&&vPosition.y>1.0);float visibility=1.0;float hd2=dot(hd,hd);bool rimClips=!uForegroundProp&&!overRim;bool ellipseClips=rimClips&&(uEntering||vPosition.y<1.0||gl_FragCoord.y<uHole.y);clipType=ellipseClips?2:rimClips?1:0;if(ellipseClips){float aa=max(fwidth(hd2),.001);visibility*=1.0-smoothstep(1.0-aa,1.0+aa,hd2);}vec2 rimUV=vec2(.5,278.0/494.0)+(gl_FragCoord.xy-uHole.xy)/vec2(uRimWidth,-uRimHeight);if(!uForegroundProp&&!overRim&&all(greaterThanEqual(rimUV,vec2(0.0)))&&all(lessThanEqual(rimUV,vec2(1.0))))visibility*=1.0-texture(uRim,rimUV).a;if(visibility<.001)discard;if(uOutlinePass){if(uMaskPart>0&&vDetail>.5)discard;color=vec4(uOutlineColor,visibility);return;}vec4 tex=uHasBase?texture(uBase,vUV):vec4(1.0);if(tex.a*uColor.a<.05)discard;vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;if(uHasNormal){vec3 q1=dFdx(vPosition),q2=dFdy(vPosition);vec2 st1=dFdx(vUV),st2=dFdy(vUV);vec3 t=normalize(q1*st2.t-q2*st1.t);vec3 b=-normalize(cross(n,t));vec3 map=texture(uNormal,vUV).xyz*2.0-1.0;map.xy*=uNormalScale;n=normalize(mat3(t,b,n)*map);}vec3 base=uColor.rgb*vColor.rgb*(uHasBase?pow(tex.rgb,vec3(2.2)):vec3(1.0));base=mix(base,vec3(1.0),uFlash);vec3 l=normalize(vec3(-.4,.85,1.0)),v=normalize(uEye-vPosition),h=normalize(l+v);float d=max(dot(n,l),0.0),spec=pow(max(dot(n,h),0.0),mix(8.0,100.0,1.0-uRoughness))*.18;color=vec4(pow(max(base*(.4+.6*d)+vec3(spec),vec3(0.0)),vec3(1.0/2.2)),tex.a*uColor.a*visibility);}
+precision highp float;in vec4 vColor;in float vOverRim,vDetail;in vec3 vPosition,vNormal;in vec2 vUV;uniform vec4 uHole;uniform vec4 uColor;uniform sampler2D uBase,uNormal,uRim;uniform float uRimWidth,uRimHeight;uniform bool uHasBase,uHasNormal,uJump,uCarrying,uOutlinePass,uForegroundProp,uEntering,uWithdrawing;uniform float uNormalScale,uFlash,uRoughness;uniform vec3 uEye;layout(location=0) out vec4 color;layout(location=1) out vec4 moleMask;uniform highp int uMaskPart;uniform int uOutlineSlot;uniform bool uClaw;int clipType;void paintMole(){vec2 hd=(gl_FragCoord.xy-uHole.xy)/uHole.zw;bool overRim=(!uEntering&&!uWithdrawing&&vOverRim>.5&&vPosition.y>(uCarrying?.55:1.10))||(uJump&&vPosition.y>1.0);float visibility=1.0;float hd2=dot(hd,hd);bool rimClips=!uForegroundProp&&!overRim;bool ellipseClips=rimClips&&(uEntering||vPosition.y<1.0||gl_FragCoord.y<uHole.y);clipType=ellipseClips?2:rimClips?1:0;if(ellipseClips){float aa=max(fwidth(hd2),.001);visibility*=1.0-smoothstep(1.0-aa,1.0+aa,hd2);}vec2 rimUV=vec2(.5,278.0/494.0)+(gl_FragCoord.xy-uHole.xy)/vec2(uRimWidth,-uRimHeight);if(!uForegroundProp&&!overRim&&all(greaterThanEqual(rimUV,vec2(0.0)))&&all(lessThanEqual(rimUV,vec2(1.0))))visibility*=1.0-texture(uRim,rimUV).a;if(visibility<.001)discard;if(uOutlinePass){color=vec4(0.0,1.0,.2353,visibility);return;}vec4 tex=uHasBase?texture(uBase,vUV):vec4(1.0);if(tex.a*uColor.a<.05)discard;vec3 n=normalize(vNormal);if(!gl_FrontFacing)n=-n;if(uHasNormal){vec3 q1=dFdx(vPosition),q2=dFdy(vPosition);vec2 st1=dFdx(vUV),st2=dFdy(vUV);vec3 t=normalize(q1*st2.t-q2*st1.t);vec3 b=-normalize(cross(n,t));vec3 map=texture(uNormal,vUV).xyz*2.0-1.0;map.xy*=uNormalScale;n=normalize(mat3(t,b,n)*map);}vec3 base=uColor.rgb*vColor.rgb*(uHasBase?pow(tex.rgb,vec3(2.2)):vec3(1.0));base=mix(base,vec3(1.0),uFlash);vec3 l=normalize(vec3(-.4,.85,1.0)),v=normalize(uEye-vPosition),h=normalize(l+v);float d=max(dot(n,l),0.0),spec=pow(max(dot(n,h),0.0),mix(8.0,100.0,1.0-uRoughness))*.18;color=vec4(pow(max(base*(.4+.6*d)+vec3(spec),vec3(0.0)),vec3(1.0/2.2)),tex.a*uColor.a*visibility);}
 void main(){
  paintMole();
- // V2196 C 사용자: 구멍 입구에 걸린 몸도 테두리 — 입구 밖으로 나간 선은 합칠 때 지움(+6 = 입구 안쪽 표시)
+ // An ellipse-clipped pixel belongs to the hole opening, not the mole silhouette.
  bool seed=uMaskPart>0&&vDetail<.5;
  // A wide gap between codes keeps fractional coverage from changing the hole.
- float tag=seed?float(uOutlineSlot*8+(clipType==2?6:4))/255.:0.;
+ float tag=seed?(uClaw?1.:float(uOutlineSlot*8+4)/255.):0.;
  moleMask=vec4(float(seed),tag,0.,color.a);
 }`;
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
- /* V2199 C 사용자: 노이즈 없이 두더지 테두리 — 화면 덧그리기 대신 몸을 살짝 부풀린 짙은 껍데기(구멍 턱·입구에 몸과 똑같이 가려짐) */
- const outlinePass=null;
- const loc=Object.fromEntries(['uOutlineColor','uMaskPart','uFaceJoints','uOutlineSlot','uWithdrawing','uEntering','uForegroundProp','uCarrying','uOutlinePass','uOutline','uJump','uViewportY','uRimJoint','uRim','uRimWidth','uRimHeight','uOffset','uHole','uModel','uVP','uJoints','uSkinned','uColor','uBase','uNormal','uHasBase','uHasNormal','uNormalScale','uFlash','uRoughness','uEye'].map(n=>[n,gl.getUniformLocation(program,n==='uJoints'?'uJoints[0]':n==='uRimJoint'?'uRimJoint[0]':n)]));
+ let outlinePass=null;
+ try{outlinePass=job.outline=createOutlinePass(gl,shader);}catch(e){console.warn('Mole outline unavailable',e);}
+ const loc=Object.fromEntries(['uClaw','uMaskPart','uFaceJoints','uOutlineSlot','uWithdrawing','uEntering','uForegroundProp','uCarrying','uOutlinePass','uOutline','uJump','uViewportY','uRimJoint','uRim','uRimWidth','uRimHeight','uOffset','uHole','uModel','uVP','uJoints','uSkinned','uColor','uBase','uNormal','uHasBase','uHasNormal','uNormalScale','uFlash','uRoughness','uEye'].map(n=>[n,gl.getUniformLocation(program,n==='uJoints'?'uJoints[0]':n==='uRimJoint'?'uRimJoint[0]':n)]));
  const attr=Object.fromEntries(['aPosition','aColor','aNormal','aUV','aJoints','aWeights'].map(n=>[n,gl.getAttribLocation(program,n)]));
  function buffer(values,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,values,gl.STATIC_DRAW);estimatedGpuBytes+=values.byteLength;return b}
  function solid(pixel){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(pixel));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);return t}
@@ -429,11 +448,11 @@ void main(){
   const colorSize=p.attributes.COLOR_0===undefined?4:({VEC3:3,VEC4:4}[g.accessors[p.attributes.COLOR_0].type]);
   if(!colorSize||vertexColors.length!==n*colorSize)throw Error('Invalid vertex color layout');
    const nodeName=g.nodes[node].name||'',materialName=material.name||'';
-   const skipMoleOutline=skipOutline(materialName,nodeName);
+   const claw=/^Ivory teeth and claws/.test(materialName),skipMoleOutline=(/^(Sack|Money|Landscape phone|Phone|Bottle (?!glass)|Open bottle|Dark open|Alcohol)/.test(nodeName)?OUTLINE_DETAIL_MATERIAL.test(materialName):skipOutline(materialName,nodeName))/* V2200 C 사용자: 자루·휴대폰·병 소품도 테두리 *//* V2200 C 사용자: 손톱이 선에 덮여 날카로워 보임 → 게임판 손톱은 선 없음 */;
   const colorVariants=material.name==='Head smooth tone'?Object.fromEntries(AP.styles.map(id=>[id,buffer(AP.vertexColors(model,p,id))])):null;
   // 색깔 두더지 머리: 원래 머리 정점색을 몸색 비율로 바꿈(AP.vertexColors 와 같은 방식)
   const animalHead=material.name==='Head smooth tone'&&p.attributes.COLOR_0!==undefined?animalVariants.concat([{color:GOLD},{color:MULTI_RED}],ORDER_TINTS.map(color=>({color}))).map(v=>{const old=g.materials.find(x=>x.name==='Clay warm caramel').pbrMetallicRoughness.baseColorFactor,r=new Float32Array(vertexColors);for(let i=0;i<r.length;i+=colorSize)for(let k=0;k<3;k++)r[i+k]=Math.min(1,Math.max(0,vertexColors[i+k]/old[k]*v.color[k]));return buffer(r)}):null;
-   draws.push({node,count:n,material,materialName,skipMoleOutline,colorVariants,animalHead,appearance:AP.hairStyle(g.nodes[node]),vertexColors:buffer(vertexColors),colorSize,positions:buffer(positions),normals:buffer(p.attributes.NORMAL===undefined?zero(n,3):R.accessor(model,p.attributes.NORMAL)),uv:buffer(p.attributes.TEXCOORD_0===undefined?zero(n,2):R.accessor(model,p.attributes.TEXCOORD_0)),joints:buffer(p.attributes.JOINTS_0===undefined?zero(n,4):R.accessor(model,p.attributes.JOINTS_0)),weights:buffer(weights),indices:indices?buffer(indices,gl.ELEMENT_ARRAY_BUFFER):null,indexCount:indices?.length||0,color:pbr.baseColorFactor||[1,1,1,1],roughness:pbr.roughnessFactor??.5,base:pbr.baseColorTexture?await texture(pbr.baseColorTexture.index,model):white,normal:material.normalTexture?await texture(material.normalTexture.index,model):normalWhite,hasBase:!!pbr.baseColorTexture,hasNormal:!!material.normalTexture,normalScale:material.normalTexture?.scale??1,double:material.doubleSided});
+   draws.push({node,count:n,material,materialName,skipMoleOutline,claw,colorVariants,animalHead,appearance:AP.hairStyle(g.nodes[node]),vertexColors:buffer(vertexColors),colorSize,positions:buffer(positions),normals:buffer(p.attributes.NORMAL===undefined?zero(n,3):R.accessor(model,p.attributes.NORMAL)),uv:buffer(p.attributes.TEXCOORD_0===undefined?zero(n,2):R.accessor(model,p.attributes.TEXCOORD_0)),joints:buffer(p.attributes.JOINTS_0===undefined?zero(n,4):R.accessor(model,p.attributes.JOINTS_0)),weights:buffer(weights),indices:indices?buffer(indices,gl.ELEMENT_ARRAY_BUFFER):null,indexCount:indices?.length||0,color:pbr.baseColorFactor||[1,1,1,1],roughness:pbr.roughnessFactor??.5,base:pbr.baseColorTexture?await texture(pbr.baseColorTexture.index,model):white,normal:material.normalTexture?await texture(material.normalTexture.index,model):normalWhite,hasBase:!!pbr.baseColorTexture,hasNormal:!!material.normalTexture,normalScale:material.normalTexture?.scale??1,double:material.doubleSided});
  }
  return draws}
  await makeDraws(model,draws);
@@ -550,7 +569,7 @@ void main(){
      if(skin)gl.uniform4fv(loc.uRimJoint,rimFlags[skinIndex]);
      if(outlineTarget){
       const seed=slot>=0&&!d.skipMoleOutline&&!outline?1:0;
-      if(maskPart!==seed){gl.uniform1i(loc.uMaskPart,seed);maskPart=seed;}
+      if(maskPart!==seed){gl.uniform1i(loc.uMaskPart,seed);gl.uniform1i(loc.uClaw,!!d.claw);maskPart=seed;}
       if(seed&&skin&&outlineSkin!==skinIndex){gl.uniform2uiv(loc.uFaceJoints,faceJoints[skinIndex]);outlineSkin=skinIndex;}
      }
     const color=colorOverride?colorOverride:carriedObject&&d.materialName==='Carry bomb shell'&&m.bombKind==='strong'?[.68,.055,.04,1]:isColored(m)&&coloredMaterial(m,d.materialName)?coloredMaterial(m,d.materialName):m.kind==='mole'?AP.materialColor(d.material,'mohawk'):d.color;
@@ -558,14 +577,8 @@ void main(){
     d.double?gl.disable(gl.CULL_FACE):gl.enable(gl.CULL_FACE);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,d.base);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,d.normal);
     bind(d.positions,attr.aPosition,3);bind(m.kind==='mole'&&d.colorVariants&&!m.golden&&!isRed(m)&&!hasTint(m)?d.colorVariants.mohawk:isColored(m)&&d.animalHead?d.animalHead[m.golden?animalVariants.length:isRed(m)?animalVariants.length+1:hasTint(m)?animalVariants.length+2+m.tint:animalIndex(m.poseIndex)]:d.vertexColors,attr.aColor,d.colorSize);bind(d.normals,attr.aNormal,3);bind(d.uv,attr.aUV,2);bind(d.joints,attr.aJoints,4);bind(d.weights,attr.aWeights,4);
     gl.uniform1f(loc.uOutline,outline?span/Math.max(1,cw(board))*1.4:0);gl.uniform1i(loc.uOutlinePass,outline);
-    if(outline){gl.uniform3f(loc.uOutlineColor,0,1,.2353);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT)}else gl.cullFace(gl.BACK);
-    const draw=()=>{if(d.indices){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,d.indices);gl.drawElements(gl.TRIANGLES,d.indexCount,gl.UNSIGNED_INT,0)}else gl.drawArrays(gl.TRIANGLES,0,d.count);};draw();
-    /* V2199 C: 짙은 갈색 껍데기 테두리 — 눈·눈썹·수염·코·입 뼈와 소품은 제외 */
-    if(!outline&&!colorOverride&&!d.skipMoleOutline){
-     gl.uniform3f(loc.uOutlineColor,.085,.053,.037);gl.uniform1i(loc.uMaskPart,1);if(skin)gl.uniform2uiv(loc.uFaceJoints,faceJoints[skinIndex]);
-     gl.uniform1f(loc.uOutline,span/Math.max(1,cw(board))*1.65);gl.uniform1i(loc.uOutlinePass,true);gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT);draw();
-     gl.uniform1i(loc.uMaskPart,0);gl.uniform1f(loc.uOutline,0);gl.uniform1i(loc.uOutlinePass,false);gl.cullFace(gl.BACK);
-    }
+    if(outline){gl.enable(gl.CULL_FACE);gl.cullFace(gl.FRONT)}else gl.cullFace(gl.BACK);
+    if(d.indices){gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,d.indices);gl.drawElements(gl.TRIANGLES,d.indexCount,gl.UNSIGNED_INT,0)}else gl.drawArrays(gl.TRIANGLES,0,d.count);
    }
    bindActor();const props=[];
    for(const d of act.draws){
