@@ -1,17 +1,40 @@
 ﻿/* Separate, scissored viewports for guide actors; never touches the game renderer. */
 (function(root){'use strict';const MG=root.MoleGame,R=root.StudioRig,AP=MG.MoleAppearances,cache=new Map();
  const paths={smoke:'assets/characters-v1729/behavior-smoke.glb',thief:'assets/characters-v1694/behavior-thief.glb',drink:'assets/characters-v1725/behavior-drink.glb',phone:'assets/characters-v1694/behavior-phone.glb',base:'assets/characters-v1727/mole-game-smile.glb'};
+ const LOWER_HANDS=new Set(['smoke','thief']),ARM_BONE=/^(Shoulder|Clavicle|Armpit|UpperArm|Forearm|Hand|Finger|Thumb)/;
  const tints=['#E5483F','#4285E8','#FFCA52','#4DBB6E','#9B5FD8'].map(hex=>[1,3,5].map(i=>Math.pow(parseInt(hex.slice(i,i+2),16)/255,2.2)).concat(1));
  function load(id){if(!cache.has(id))cache.set(id,fetch(paths[id]).then(r=>{if(!r.ok)throw Error('Guide actor '+r.status);return r.arrayBuffer();}).then(b=>AP.prepare(R.parseGLB(b),['mohawk'])).catch(e=>{cache.delete(id);throw e;}));return cache.get(id);}
  async function mount(host,samples){
   const models=await Promise.all(samples.map(s=>load(s.behavior||'base')));if(!host.isConnected)return()=>{};
+  /* V2197 C 사용자: 설명창 방귀·도둑 두더지도 콜라 두더지처럼 손 내림 = 일반 두더지 Idle 자세를 같은 이름 뼈에 덮음(소품은 원래 동작) */
+  const lowered=samples.some(s=>LOWER_HANDS.has(s.behavior))?R.prepare(await load('base')):null;if(!host.isConnected)return()=>{};
+  /* 팔·손 뼈만: 일반 두더지 Idle 값(없으면 기본 자세)으로 고정 — 몸·표정은 원래 동작 */
+  const parentOf=(nodes,i)=>nodes.findIndex(n=>(n.children||[]).includes(i));
+  const baseWorlds=lowered&&AP.pose(lowered,'Idle',0,true,null,0,'mohawk');
+  /* 방귀·도둑 오른손은 몸통에 바로 붙어 있음(일반은 위팔) → 일반 두더지의 손 내린 실제 위치로 옮김(손가락·돈 자루 같이) */
+  const handFixOf=model=>{if(!lowered)return [];const nodes=model.json.nodes,base=lowered.model.json.nodes,fixes=[];
+   nodes.forEach((n,node)=>{if(!ARM_BONE.test(n.name||''))return;const src=base.findIndex(b=>b.name===n.name),parent=parentOf(nodes,node);if(src<0||parent<0)return;const baseParent=parentOf(base,src);if(baseParent>=0&&base[baseParent].name===nodes[parent].name)return;const anchor=base.findIndex(b=>b.name===nodes[parent].name);if(anchor<0)return;
+    const under=[],walk=i=>{under.push(i);(nodes[i].children||[]).forEach(walk);};walk(node);const bones=under.filter(k=>ARM_BONE.test(nodes[k].name||'')),props=under.filter(k=>!bones.includes(k));fixes.push({node,parent,bones,props,propRoot:(nodes[node].children||[]).find(k=>props.includes(k))??-1,rel:R.multiply(R.inverse(baseWorlds[anchor]),baseWorlds[src])});});
+   return fixes;};
+  const PROP_AT=[.3,-.25,.3];
+  const applyHandFix=(fixes,worlds)=>{for(const f of fixes){const hand=R.multiply(worlds[f.parent],f.rel),delta=R.multiply(hand,R.inverse(worlds[f.node]));
+   for(const i of f.bones)worlds[i]=R.multiply(delta,worlds[i]);
+   /* 손에 든 소품(돈 자루) = 돌리지 않고 내린 손 바로 옆·앞으로 옮김(손 따라 돌리면 몸 뒤로 숨음) */
+   if(f.propRoot<0)continue;const old=worlds[f.propRoot],s=Math.hypot(old[0],old[1],old[2]);
+   /* 똑바로 세워 앞($)이 보이게 */
+   const move=R.multiply([0,0,s,0,0,s,0,0,-s,0,0,0,hand[12]+PROP_AT[0],hand[13]+PROP_AT[1],hand[14]+PROP_AT[2],1],R.inverse(old));
+   for(const i of f.props)worlds[i]=R.multiply(move,worlds[i]);}};
+  const idleOf=model=>{if(!lowered)return null;const base=lowered.model.json.nodes,clip=lowered.animations.find(a=>a.name==='Idle'),tracks=[];
+   model.json.nodes.forEach((n,node)=>{if(!ARM_BONE.test(n.name||''))return;const src=base.findIndex(b=>b.name===n.name);if(src<0)return;
+    for(const [path,width,rest] of [['translation',3,[0,0,0]],['rotation',4,[0,0,0,1]],['scale',3,[1,1,1]]]){const tr=clip?.tracks.find(t=>t.node===src&&t.path===path);tracks.push(tr?{...tr,node}:{node,path,width,times:new Float32Array([0]),values:new Float32Array(base[src][path]||rest),interpolation:'STEP'});}});
+   return tracks;};
   const canvas=document.createElement('canvas');canvas.className='guide-actors';canvas.setAttribute('aria-hidden','true');host.appendChild(canvas);
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:true});if(!gl){canvas.remove();throw Error('Guide WebGL2 unavailable');}
   let stopped=false,raf=0,last=0,time=0;const buffers=[],textures=[],shaders=[];let program,outlinePass;
   function dispose(){if(stopped)return;stopped=true;cancelAnimationFrame(raf);outlinePass?.dispose();buffers.forEach(b=>gl.deleteBuffer(b));textures.forEach(t=>gl.deleteTexture(t));shaders.forEach(s=>gl.deleteShader(s));if(program)gl.deleteProgram(program);canvas.remove();const ext=gl.getExtension('WEBGL_lose_context');if(ext)ext.loseContext();}
   try{
   const outline=MG.MoleOutline;
-  const actors=models.map(model=>{const runtime=R.prepare(model);return {model,runtime,faceJoints:outline?.faceJoints(runtime,model),draws:[]};});const joints=Math.max(1,...actors.flatMap(a=>a.runtime.skins.map(s=>s.joints.length)));
+  const actors=models.map((model,i)=>{const runtime=R.prepare(model);return {model,runtime,idle:LOWER_HANDS.has(samples[i].behavior)?idleOf(model):null,handFix:LOWER_HANDS.has(samples[i].behavior)?handFixOf(model):[],faceJoints:outline?.faceJoints(runtime,model),draws:[]};});const joints=Math.max(1,...actors.flatMap(a=>a.runtime.skins.map(s=>s.joints.length)));
   if(joints*4+16>gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS))throw Error('Guide joint capacity');
   const vs=`#version 300 es
 precision highp float;in vec3 aPosition,aNormal;in vec4 aColor,aJoints,aWeights;in vec2 aUV;uniform mat4 uModel,uVP,uBones[${joints}];uniform bool uSkin;uniform float uOutline;uniform bool uMaskPart;uniform highp uvec2 uFaceJoints;out float vDetail;out vec3 vNormal;out vec4 vColor;out vec2 vUV;
@@ -26,7 +49,7 @@ void main(){if(uOutlinePass){frag=vec4(0.,1.,.2353,1.);moleMask=vec4(0.,0.,0.,1.
   function buffer(data,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b;}
   function bind(b,id,n){if(id<0)return;gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(id);gl.vertexAttribPointer(id,n,gl.FLOAT,false,0,0);}
   for(let a=0;a<actors.length;a++){const actor=actors[a],model=actor.model,g=model.json,sample=samples[a],color=sample.golden?[1,.62,.08,1]:tints[sample.tint]|| (sample.kind==='animal'?MG.ClayRoundOne.animalVariant(sample.color).color:null),body=g.materials.find(m=>m.name==='Clay warm caramel').pbrMetallicRoughness.baseColorFactor;
-   for(let node=0;node<g.nodes.length;node++){const n=g.nodes[node],name=n.name||'';if(n.mesh===undefined||n.extras?.appearanceStyle&&n.extras.appearanceStyle!=='mohawk'||/^Surprise /.test(name)||name==='Mole_Carrier_Skin'&&!sample.bomb||name==='Mole_Clay_Skin'&&sample.bomb)continue;
+   for(let node=0;node<g.nodes.length;node++){const n=g.nodes[node],name=n.name||'';if(n.mesh===undefined||n.extras?.appearanceStyle&&n.extras.appearanceStyle!=='mohawk'||/^Surprise /.test(name)||name==='Mole_Carrier_Skin'&&!sample.bomb||name==='Mole_Clay_Skin'&&sample.bomb||LOWER_HANDS.has(sample.behavior)&&/^Tip smoke /.test(name)/* V2197 C 사용자: 손 내리면 손끝 연기가 코 앞에 떠 있음 → 뺌 */)continue;
     for(const p of g.meshes[n.mesh].primitives){const mat=g.materials[p.material]||{},pbr=mat.pbrMetallicRoughness||{};if((mat.name||'').startsWith('Carry bomb ')&&!sample.bomb)continue;if(/^Bottle text (ko|en)$/.test(name)&&!name.endsWith(root.FGH.I18N.lang==='ko'?'ko':'en'))continue;
      const position=R.accessor(model,p.attributes.POSITION),count=position.length/3,width=p.attributes.COLOR_0===undefined?4:g.accessors[p.attributes.COLOR_0].type==='VEC3'?3:4;
      let colors=p.attributes.COLOR_0===undefined?new Float32Array(count*4).fill(1):new Float32Array(color&&mat.name==='Head smooth tone'?R.accessor(model,p.attributes.COLOR_0):(AP.vertexColors(model,p,'mohawk')||R.accessor(model,p.attributes.COLOR_0)));
@@ -48,7 +71,7 @@ void main(){if(uOutlinePass){frag=vec4(0.,1.,.2353,1.);moleMask=vec4(0.,0.,0.,1.
    gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.SCISSOR_TEST);
    actors.forEach((actor,i)=>{const sample=samples[i],r=sample.slot.getBoundingClientRect(),x=Math.round((r.left-box.left)*dpr),y=Math.round((box.bottom-r.bottom)*dpr),sw=Math.max(1,Math.round(r.width*dpr)),sh=Math.max(1,Math.round(r.height*dpr));gl.viewport(x,y,sw,sh);gl.scissor(x,y,sw,sh);gl.clear(gl.DEPTH_BUFFER_BIT);
     const span=4.4,projection=new Float32Array([2/(span*sw/sh),0,0,0,0,2/span,0,0,0,0,-2/50,0,0,0,-1,1]);gl.uniformMatrix4fv(U.uVP,false,R.multiply(projection,R.lookAt([0,6.6,8.66],[0,1.6,0])));
-    const runtime=actor.runtime,t=sample.behavior==='smoke'&&time>3?1.5+(time-1.5)%1.5:time,clip=sample.behavior?'Behavior':sample.bomb?'CarryIdle':'RimIdle',worlds=AP.pose(runtime,clip,t,true,null,time,'mohawk');
+    const runtime=actor.runtime,t=sample.behavior==='smoke'&&time>3?1.5+(time-1.5)%1.5:time,clip=sample.behavior?'Behavior':sample.bomb?'CarryIdle':'Idle'/* V2197 C 사용자: 일반·색깔·황금 = 턱에 손 올림(RimIdle) → 손 내림 */,worlds=AP.pose(runtime,clip,t,true,actor.idle,time,'mohawk');applyHandFix(actor.handFix,worlds);
     gl.uniform1f(U.uOutline,0);gl.uniform1i(U.uOutlinePass,0);
     for(const d of actor.draws){const palette=R.palette(runtime,worlds,d.node);
      const seed=!!target&&!d.skipOutline;gl.uniform1i(U.uMaskPart,seed);
