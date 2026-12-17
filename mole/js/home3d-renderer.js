@@ -1336,7 +1336,10 @@ void main(){
           const skyProjection = R.multiply(vp, R.transform({ translation: cam.eye }));
           gl.enable(gl.BLEND);
           gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          /* V2215 C 사용자: 광장 밤하늘 도감 별자리(별·선)가 안 보임 — V2194 G 외곽선용 2장 그리기(색+외곽선 표시) 화면에 별 프로그램(1장 출력)이 그리면 그래픽 오류(1282)로 통째로 버려짐 → 별 그릴 때만 색 1장으로 */
+          if (target) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]);
           plazaStars.draw(skyProjection, epoch, plazaNightForSun(sun[1]), w / Math.max(1, size.cw), now);
+          if (target) gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
           gl.disable(gl.BLEND);
           gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
           gl.useProgram(program);
