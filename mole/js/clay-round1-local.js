@@ -304,7 +304,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
    vec2 own=texelFetch(uMask,ivec2(pixel),0).rg;
    // V2200 C 사용자: 손톱도 몸, 손가락 선과 자연스럽게 이어지게 — 같은 안쪽 선, 가는 손톱은 절반 굵기
    float reach=(own.r>.5&&own.g/own.r>.75)?uRadius*.5:uRadius;
-   if(scene.a>.5&&own.r>.5&&all(greaterThanEqual(pixel,uBounds.xy))&&all(lessThanEqual(pixel,uBounds.zw))){
+   if(scene.a>.01&&own.r>.01&&all(greaterThanEqual(pixel,uBounds.xy))&&all(lessThanEqual(pixel,uBounds.zw))){
     for(int i=0;i<16;i++){
      float a=float(i)*.39269908;
      vec2 p=pixel+vec2(cos(a),sin(a))*reach;
@@ -431,7 +431,7 @@ void main(){
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  let outlinePass=null;
- try{outlinePass=job.outline=createOutlinePass(gl,shader);}catch(e){console.warn('Mole outline unavailable',e);}
+ try{outlinePass=job.outline=createOutlinePass(gl,shader,false,true)/* V2201 C 사용자: 턱 잡은 손 선 계단 → 게임판도 계단 방지 */;}catch(e){console.warn('Mole outline unavailable',e);}
  const loc=Object.fromEntries(['uClaw','uMaskPart','uFaceJoints','uOutlineSlot','uWithdrawing','uEntering','uForegroundProp','uCarrying','uOutlinePass','uOutline','uJump','uViewportY','uRimJoint','uRim','uRimWidth','uRimHeight','uOffset','uHole','uModel','uVP','uJoints','uSkinned','uColor','uBase','uNormal','uHasBase','uHasNormal','uNormalScale','uFlash','uRoughness','uEye'].map(n=>[n,gl.getUniformLocation(program,n==='uJoints'?'uJoints[0]':n==='uRimJoint'?'uRimJoint[0]':n)]));
  const attr=Object.fromEntries(['aPosition','aColor','aNormal','aUV','aJoints','aWeights'].map(n=>[n,gl.getAttribLocation(program,n)]));
  function buffer(values,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,values,gl.STATIC_DRAW);estimatedGpuBytes+=values.byteLength;return b}
