@@ -263,7 +263,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
  uniform float uRadius;
  uniform bool uUseRim,uOpaque;
  out vec4 color;
- float edgeSample(vec2 samplePx,vec2 targetPx){
+ float edgeSample(vec2 samplePx,vec2 targetPx,float side){
   if(any(lessThan(samplePx,vec2(0.)))||any(greaterThanEqual(samplePx,uSize)))return 0.;
   // V2196 C 사용자: 테두리 깔끔하게 — 윤곽을 부드럽게 읽어 계단·점선 없앰
   float cover=smoothstep(.1,.9,texture(uMask,samplePx/uSize).r);
@@ -279,7 +279,8 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
    vec2 radius=vec2(135./418.*uRimSize.x,58./494.*uRimSize.y);
    vec2 hd=delta/radius;
    float aa=2./min(radius.x,radius.y);
-   cover*=1.-smoothstep(1.-aa,1.+aa,dot(hd,hd));
+   // V2198 C 사용자: 입구 둘레 노이즈 — 입구 경계는 흐리지 않고 안쪽에서 딱 끊음
+   cover*=1.-step(1.-aa,dot(hd,hd));
   }
   vec2 rimUV=vec2(.5,278./494.)+delta/vec2(uRimSize.x,-uRimSize.y);
   // Cell artwork varies slightly. Extend protection toward the opening so
@@ -287,7 +288,8 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
   rimUV.y+=6./494.;
   if(rimUV.x>=0.&&rimUV.x<=1.&&rimUV.y>=0.){
    float protectedLip=texture(uRim,rimUV).a;
-   return cover*(1.-smoothstep(.03,.65,protectedLip));
+   // V2198 C 사용자: 손 아래 몸 테두리 없음 — 턱 위에서도 몸 옆선(가로로 찾은 윤곽)은 그림, 앞턱에 가려진 가로 경계만 지움
+   return cover*(1.-smoothstep(.03,.65,protectedLip)*side);
   }
   return cover;
  }
@@ -300,7 +302,8 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
    // V2196 C: 8방향 → 16방향(비스듬한 곳 점선 방지)
    for(int i=0;i<16;i++){
     float a=float(i)*.39269908;
-    edge=max(edge,edgeSample(pixel+vec2(cos(a),sin(a))*uRadius,pixel));
+    vec2 dir=vec2(cos(a),sin(a));
+    edge=max(edge,edgeSample(pixel+dir*uRadius,pixel,smoothstep(.15,.4,abs(dir.y))));
     if(edge>=1.)break;
    }
   }
@@ -409,7 +412,7 @@ void main(){
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  let outlinePass=null;
- try{outlinePass=job.outline=createOutlinePass(gl,shader);}catch(e){console.warn('Mole outline unavailable',e);}
+ try{outlinePass=job.outline=createOutlinePass(gl,shader,false,true)/* V2198 C 사용자: 구멍·두더지마다 테두리 노이즈 = 계단 현상 → 계단 방지 */;}catch(e){console.warn('Mole outline unavailable',e);}
  const loc=Object.fromEntries(['uMaskPart','uFaceJoints','uOutlineSlot','uWithdrawing','uEntering','uForegroundProp','uCarrying','uOutlinePass','uOutline','uJump','uViewportY','uRimJoint','uRim','uRimWidth','uRimHeight','uOffset','uHole','uModel','uVP','uJoints','uSkinned','uColor','uBase','uNormal','uHasBase','uHasNormal','uNormalScale','uFlash','uRoughness','uEye'].map(n=>[n,gl.getUniformLocation(program,n==='uJoints'?'uJoints[0]':n==='uRimJoint'?'uRimJoint[0]':n)]));
  const attr=Object.fromEntries(['aPosition','aColor','aNormal','aUV','aJoints','aWeights'].map(n=>[n,gl.getAttribLocation(program,n)]));
  function buffer(values,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,values,gl.STATIC_DRAW);estimatedGpuBytes+=values.byteLength;return b}

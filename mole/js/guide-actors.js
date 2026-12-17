@@ -1,7 +1,7 @@
 ﻿/* Separate, scissored viewports for guide actors; never touches the game renderer. */
 (function(root){'use strict';const MG=root.MoleGame,R=root.StudioRig,AP=MG.MoleAppearances,cache=new Map();
  const paths={smoke:'assets/characters-v1729/behavior-smoke.glb',thief:'assets/characters-v1694/behavior-thief.glb',drink:'assets/characters-v1725/behavior-drink.glb',phone:'assets/characters-v1694/behavior-phone.glb',base:'assets/characters-v1727/mole-game-smile.glb'};
- const LOWER_HANDS=new Set(['smoke','thief']),ARM_BONE=/^(Shoulder|Clavicle|Armpit|UpperArm|Forearm|Hand|Finger|Thumb)/;
+ const LOWER_HANDS=new Set(['smoke'])/* V2198 C 사용자: 도둑 두더지는 원래 동작으로 되돌림 */,ARM_BONE=/^(Shoulder|Clavicle|Armpit|UpperArm|Forearm|Hand|Finger|Thumb)/;
  const tints=['#E5483F','#4285E8','#FFCA52','#4DBB6E','#9B5FD8'].map(hex=>[1,3,5].map(i=>Math.pow(parseInt(hex.slice(i,i+2),16)/255,2.2)).concat(1));
  function load(id){if(!cache.has(id))cache.set(id,fetch(paths[id]).then(r=>{if(!r.ok)throw Error('Guide actor '+r.status);return r.arrayBuffer();}).then(b=>AP.prepare(R.parseGLB(b),['mohawk'])).catch(e=>{cache.delete(id);throw e;}));return cache.get(id);}
  async function mount(host,samples){
@@ -71,7 +71,7 @@ void main(){if(uOutlinePass){frag=vec4(0.,1.,.2353,1.);moleMask=vec4(0.,0.,0.,1.
    gl.disable(gl.SCISSOR_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.SCISSOR_TEST);
    actors.forEach((actor,i)=>{const sample=samples[i],r=sample.slot.getBoundingClientRect(),x=Math.round((r.left-box.left)*dpr),y=Math.round((box.bottom-r.bottom)*dpr),sw=Math.max(1,Math.round(r.width*dpr)),sh=Math.max(1,Math.round(r.height*dpr));gl.viewport(x,y,sw,sh);gl.scissor(x,y,sw,sh);gl.clear(gl.DEPTH_BUFFER_BIT);
     const span=4.4,projection=new Float32Array([2/(span*sw/sh),0,0,0,0,2/span,0,0,0,0,-2/50,0,0,0,-1,1]);gl.uniformMatrix4fv(U.uVP,false,R.multiply(projection,R.lookAt([0,6.6,8.66],[0,1.6,0])));
-    const runtime=actor.runtime,t=sample.behavior==='smoke'&&time>3?1.5+(time-1.5)%1.5:time,clip=sample.behavior?'Behavior':sample.bomb?'CarryIdle':'Idle'/* V2197 C 사용자: 일반·색깔·황금 = 턱에 손 올림(RimIdle) → 손 내림 */,worlds=AP.pose(runtime,clip,t,true,actor.idle,time,'mohawk');applyHandFix(actor.handFix,worlds);
+    const runtime=actor.runtime,t=sample.behavior==='smoke'&&time>3?1.5+(time-1.5)%1.5:time,bombT=time%3.4/* V2198 C 사용자: 폭탄 두더지 = 게임처럼 폭탄 살짝 위로 던지기(1.4초) 뒤 들고 있기, 반복 */,clip=sample.behavior?'Behavior':sample.bomb?(bombT<1.4?'CarryBounce':'CarryIdle'):'Idle'/* V2197 C 사용자: 일반·색깔·황금 = 턱에 손 올림(RimIdle) → 손 내림 */,worlds=AP.pose(runtime,clip,clip==='CarryBounce'?bombT:clip==='CarryIdle'?Math.max(0,bombT-1.4):t,clip!=='CarryBounce',actor.idle,time,'mohawk');applyHandFix(actor.handFix,worlds);
     gl.uniform1f(U.uOutline,0);gl.uniform1i(U.uOutlinePass,0);
     for(const d of actor.draws){const palette=R.palette(runtime,worlds,d.node);
      const seed=!!target&&!d.skipOutline;gl.uniform1i(U.uMaskPart,seed);
