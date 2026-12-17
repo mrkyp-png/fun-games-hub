@@ -153,7 +153,7 @@
       moleTab.querySelector('span').textContent = T('mole.pad.gameMole');
       albums.querySelectorAll('.sr-album-btn').forEach(function (b) { b.textContent = T(b.dataset.type === 'B' ? 'mole.score.neon' : 'mole.score.beach'); });
       var r = view.game === 'rhythm', list = r && view.song < 0;
-      if (cannonTab) cannonTab.querySelector('span').textContent = root.FGH.I18N.lang === 'ko' ? '팡팡캐논' : 'Pang Cannon';
+      if (cannonTab) cannonTab.querySelector('span').textContent = root.FGH.I18N.lang === 'ko' ? '팡! 팡! 팡!' : 'PANG! PANG! PANG!';
       [[moleTab, 'mole'], [rhythmTab, 'rhythm'], [cannonTab, 'cannon']].forEach(function (p) { if (!p[0]) return; var on = view.game === p[1]; p[0].classList.toggle('sr-tab--on', on); p[0].classList.toggle('sr-tab--off', !on); });
       el.classList.toggle('is-albums', list);
       albums.hidden = !list; rp.hidden = !r || list;
@@ -222,7 +222,7 @@
       var all = RankingSource.top('pang_cannon').slice();
       if (best) all.push(Object.assign({}, best, {playerName:myName(), avatar:myAvatar(), isMe:true}));
       var norm = function (e) { return { playerName:e.playerName, avatar:e.avatar, pill:'R'+e.clearedRound, cls:'mid', score:e.clearedScore, isMe:e.isMe }; };
-      return {sorted:store ? store.rankClears(all).map(norm) : [], mine:best ? norm(best) : null, mineName:'팡팡캐논'};
+      return {sorted:store ? store.rankClears(all).map(norm) : [], mine:best ? norm(best) : null, mineName:'팡! 팡! 팡!'};
     }
     function render() {
       var board = view.game === 'rhythm' ? rhythmBoard() : view.game === 'cannon' ? cannonBoard() : moleBoard(), me = board.mine;

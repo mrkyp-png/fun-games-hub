@@ -221,7 +221,7 @@
  async function open(options={}){
   if(document.querySelector('.pang-cannon-screen'))return false;
   if(!(MG.LaneCannon?.FLIGHT_MS>0))throw Error('Existing cannon flight timing unavailable');
-  const en=Settings.get('lang')==='en',t=(ko,eng)=>en?eng:ko,rootEl=document.createElement('section');rootEl.className='pang-cannon-screen';rootEl.setAttribute('aria-label','PANG PANG CANNON');rootEl.innerHTML='<main class="pang-cannon"><canvas class="ppc-canvas"></canvas><header class="ppc-hud"><div class="ppc-hearts"><img src="assets/home2/ic-heart.png" alt=""><span class="ppc-heart-count"></span></div><div class="ppc-score"><span>SCORE</span><span class="ppc-score-value">0</span></div><div class="ppc-progress"><span class="ppc-round-label">ROUND</span><span class="ppc-round-detail">1–8</span></div><button class="ppc-pause" aria-label="'+t('일시정지','Pause')+'">Ⅱ</button></header><div class="ppc-reticle" hidden></div><div class="ppc-labels"></div><div class="ppc-notice" aria-live="polite"></div><div class="rp-count ppc-count" hidden></div><div class="ppc-overlay"><div class="ppc-dialog"></div></div></main>';document.body.appendChild(rootEl);
+  const en=Settings.get('lang')==='en',t=(ko,eng)=>en?eng:ko,rootEl=document.createElement('section');rootEl.className='pang-cannon-screen';rootEl.setAttribute('aria-label','PANG! PANG! PANG!');rootEl.innerHTML='<main class="pang-cannon"><canvas class="ppc-canvas"></canvas><header class="ppc-hud"><div class="ppc-hearts"><img src="assets/home2/ic-heart.png" alt=""><span class="ppc-heart-count"></span></div><div class="ppc-score"><span>SCORE</span><span class="ppc-score-value">0</span></div><div class="ppc-progress"><span class="ppc-round-label">ROUND</span><span class="ppc-round-detail">1–8</span></div><button class="ppc-pause" aria-label="'+t('일시정지','Pause')+'">Ⅱ</button></header><div class="ppc-reticle" hidden><i class="ppc-rt-ring"></i><i class="ppc-rt-corners"></i></div><div class="ppc-labels"></div><div class="ppc-notice" aria-live="polite"></div><div class="rp-count ppc-count" hidden></div><div class="ppc-overlay"><div class="ppc-dialog"></div></div></main>';document.body.appendChild(rootEl);
   const $=s=>rootEl.querySelector(s),host=$('main'),canvas=$('canvas'),overlay=$('.ppc-overlay'),dialog=$('.ppc-dialog'),reticle=$('.ppc-reticle'),count=$('.ppc-count'),labels=$('.ppc-labels'),abort=new AbortController();let viewer=null,game=null,runId=null,closed=false,ready=false,blocked=false,raf=0,last=0,accum=0,clock=0,seen=0,lastPhase='',screenToken=0,settled=null,noticeUntil=0,adBusy=false,lastManualFire=-Infinity,renderKey='';const badges=new Map();
   const heartBadge=$('.ppc-hearts'),heartCount=$('.ppc-heart-count');
   const scoreValue=$('.ppc-score-value'),roundLabel=$('.ppc-round-label'),roundDetail=$('.ppc-round-detail');
@@ -873,7 +873,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    const enhancement=document.createElement('p');
    enhancement.className='ppc-enhancement';
    enhancement.textContent=t('\uC5F0\uD0C0 \uBC1C\uB3D9 \uD655\uB960 ','Rapid-hit chance ')+burstChance+'%';
-   modal('PANG PANG CANNON',t('왼쪽 조이스틱으로 캐논을 움직이고, 오른쪽 조이스틱으로 조준창을 움직여요. 조준창에 무기가 들어오면 자동 발사! 격추하거나 피하세요!','Left stick moves the cannon, right stick moves the reticle. Weapons inside the reticle are fired at automatically. Shoot them down or dodge!'),[
+   modal(t('팡! 팡! 팡!','PANG! PANG! PANG!'),t('왼쪽 조이스틱으로 캐논을 움직이고, 오른쪽 조이스틱으로 조준창을 움직여요. 조준창에 무기가 들어오면 자동 발사! 격추하거나 피하세요!','Left stick moves the cannon, right stick moves the reticle. Weapons inside the reticle are fired at automatically. Shoot them down or dodge!'),[
     [t('게임 시작','Start'),newGame],
     [t('라운드 선택','Round select'),roundPicker],
     [t('광장 복귀','Back to plaza'),close],
@@ -1165,7 +1165,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    const bar=document.createElement('div');
    bar.className='ppc-loading-bar';
    bar.setAttribute('role','progressbar');
-   bar.setAttribute('aria-label',t('팡팡캐논 로딩 중','Loading Pang Pang Cannon'));
+   bar.setAttribute('aria-label',t('팡! 팡! 팡! 로딩 중','Loading PANG! PANG! PANG!'));
    modal(t('로딩 중','Loading'),'',[],bar);
    dialog.classList.add('ppc-dialog--loading');
   }

@@ -20,7 +20,7 @@
     for (const g of SCORE_GAMES) for (const pg of g(MG, S, ko, me, best)) pages.push(page(pg.title, pg.list, pg.sort, pg.scoreOf));
     const pangPages = SCORE_GAMES[SCORE_GAMES.length - 1](MG, S, ko, me, best).map((pg) => page(pg.title, pg.list, pg.sort, pg.scoreOf));
     return {
-      pangScore: { title: ko ? '팡팡캐논' : 'Pang Cannon', pages: pangPages, dot: false },
+      pangScore: { title: ko ? '팡! 팡! 팡!' : 'PANG! PANG! PANG!', pages: pangPages, dot: false },
       score: { title: ko ? '스코어' : 'Score', line: best ? (ko ? best.round + '라운드 · ' + n(best.score) + '점' : 'R' + best.round + ' · ' + n(best.score)) : (ko ? '첫 기록에 도전!' : 'Set a record!'), pages, dot: false },
       daily: { title: ko ? '일일 선물' : 'Daily Gift', line: daily ? (ko ? '오늘 선물 도착!' : 'Gift ready!') : (ko ? '내일 또 만나요' : 'See you tomorrow'), dot: daily },
       quest: { title: ko ? '퀘스트' : 'Quest', line: q > 0 ? (ko ? '보상 ' + q + '개 받기' : q + ' to claim') : (ko ? '도전 중' : 'In progress'), dot: q > 0 }
@@ -45,7 +45,7 @@
       try{best=store?.bestClear();}catch(e){best=null;}
       const list=S?.RankingSource?.top('pang_cannon').slice()||[];
       if(best)list.push({...best,playerName:me,isMe:true});
-      return [{title:ko?'팡팡캐논':'Pang Cannon',list,sort:l=>store?store.rankClears(l):[],scoreOf:e=>e.clearedScore}];
+      return [{title:ko?'팡! 팡! 팡!':'PANG! PANG! PANG!',list,sort:l=>store?store.rankClears(l):[],scoreOf:e=>e.clearedScore}];
     }
   ];
   const ko = (pg) => /[가-힣]/.test(pg.title);

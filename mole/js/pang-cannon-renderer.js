@@ -536,8 +536,8 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
    function iceWall(camera,w,h,time,sun){const {height:hn,top}=M.fortressFrame(camera),px=(x,y)=>[-1.02+2.04*x/1170,1-2*top-2*hn*y/279];gl.uniformMatrix4fv(U.vp,false,IDENT);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
     /* V2208 C 사용자: 원 그림자 금지 → 성곽 그림 모양 그대로 바닥에 드리운 실제 그림자. 해가 낮을수록 길고, 해의 좌우 위치 반대쪽으로 기울어짐 */
     const ratio=Math.hypot(sun[0],sun[2])/Math.max(sun[1],.3),len=2*hn*(.1+.28*ratio),base=1-2*(top+hn),lean=-sun[0]/Math.max(sun[1],.3)*2*hn*h/w*.45;
-    const wallShadow=R.transform({translation:[0,base-len/2,0],scale:[2.04,-len,1]});wallShadow[4]=lean;wallShadow[12]+=lean*.5;
-    draw(quad,wallShadow,[.2,.3,.48,.5],null,wallTexture,0,21);
+    const wallShadow=R.transform({translation:[0,base-len/2,0],scale:[2.04+2*Math.abs(lean),-len,1]});/* V2209 C 사용자 '성곽 왼쪽 아래 흰 줄' = 기운 만큼 끝이 화면 가장자리에 못 닿던 빈틈 → 기운 만큼 넓힘 */wallShadow[4]=lean;wallShadow[12]+=lean*.5;
+    draw(quad,wallShadow,[.2,.3,.48,.3],null,wallTexture,0,21);
     /* V2206 C 사용자: 성곽이 그림처럼 보임 → 해 높이에 따라 밝기·색 온도가 바뀌게(낮은 해 = 따뜻하고 어둡게) */const sunK=Math.max(0,Math.min(1,(sun[1]-.4)/.35))/* 해 높이 범위 .4~.75 → 0~1 */;draw(quad,R.transform({translation:[0,1-2*(top+hn/2),0],scale:[2.04,2*hn,1]}),[1.43*(.86+.14*sunK)*(1.04-.04*sunK),1.43*(.86+.14*sunK),1.43*(.86+.14*sunK)*(.94+.06*sunK),1],null,wallTexture);
     // V1765 C: wall flags flap in a left-to-right wind (cloth only; the baked poles stay).
     for(const [left,k]of [[79,0],[1086,3]]){const fw=72,fh=72*145/256,c=px(left+fw/2,6.5+fh/2);draw(quad,R.transform({translation:[c[0],c[1],0],scale:[2.04*fw/1170,2*hn*fh/279,1]}),[1.43,1.43,1.43,1],null,wallFlagTextures[(Math.floor(time*10)+k)%wallFlagTextures.length],0,12);}gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(U.vp,false,camera.vp);}
@@ -742,11 +742,17 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
    function box(pos,scale,color){draw(cube,R.transform({translation:pos,scale}),[...color,1]);}
    const iceHoles=new Float32Array(Beach.holeSlots*4),iceHoleShapes=new Float32Array(Beach.holeSlots*4);
    /* V2208 C 사용자: 바퀴 자국 = 지나간 자리에 남는 흰 눌림(따라다니는 줄 금지). 화면 절반 해상도 자국 그림에 한 번씩 찍어 두고 라운드 끝까지 유지 — 지난 자국은 다시 계산 안 함 */
-   const TRACK_HALF=.62/* 바퀴 사이 반폭(월드), 캡처로 맞춤 */,TRACK_RES=.5,TRACK_STEP=.12,trackCanvas=root.document.createElement('canvas'),trackCtx=trackCanvas.getContext('2d'),trackGrad=trackCtx.createRadialGradient(0,0,0,0,0,1),trackTex=gl.createTexture();textures.push(trackTex);let trackLast=null,trackT=0,trackDirty=true;
+   const TRACK_HALF=.62/* 바퀴 사이 반폭(월드), 캡처로 맞춤 */,TRACK_RES=.5,TRACK_STEP=.12,trackCanvas=root.document.createElement('canvas'),trackCtx=trackCanvas.getContext('2d'),trackGrad=trackCtx.createRadialGradient(0,0,0,0,0,1),trackTex=gl.createTexture();textures.push(trackTex);let trackLast=null,trackT=0,trackRound=null,trackDirty=true;
    trackGrad.addColorStop(0,'#fff');trackGrad.addColorStop(.55,'#fff');trackGrad.addColorStop(1,'#000');
    gl.bindTexture(gl.TEXTURE_2D,trackTex);for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
-   function clearTracks(){trackCtx.setTransform(1,0,0,1,0,0);trackCtx.globalCompositeOperation='source-over';trackCtx.fillStyle='#000';trackCtx.fillRect(0,0,trackCanvas.width,trackCanvas.height);trackLast=null;trackDirty=true;}
-   function stampTrack(x,y,z,camera,w,h){trackCtx.globalCompositeOperation='lighten';trackCtx.fillStyle=trackGrad;const c=Math.cos(bodyYaw),s=Math.sin(bodyYaw)/* V2208 C 사용자: 바퀴 자리 = 캐논 방향대로 돌림(앞 = sin,cos) */;for(const dz of [-.5,.5])for(const side of [-1,1]){const ox=side*TRACK_HALF*c+dz*s,oz=-side*TRACK_HALF*s+dz*c,a=M.project(camera.vp,[x+ox,y,z+oz]),b=M.project(camera.vp,[x+ox+TRACK_HALF,y,z+oz]),r=Math.abs(b[0]-a[0])*w*TRACK_RES;trackCtx.setTransform(.3*r,0,0,.15*r,a[0]*w*TRACK_RES,a[1]*h*TRACK_RES);trackCtx.beginPath();trackCtx.arc(0,0,1,0,Math.PI*2);trackCtx.fill();}/* 앞·뒤 바퀴 × 좌우 */trackCtx.setTransform(1,0,0,1,0,0);trackDirty=true;}
+   /* V2209 C 사용자: 자국마다 생긴 시각 기록 → 15초 지난 것부터 차례로 1초 동안 옅어지며 사라짐. 자국 그림은 0.2초마다 한 번만 다시 그림 */
+   const TRACK_LIFE=15,TRACK_FADE=1,trackMarks=[];let trackNeed=false,trackPaintT=-1;
+   function clearTracks(){trackMarks.length=0;trackCtx.setTransform(1,0,0,1,0,0);trackCtx.globalCompositeOperation='source-over';trackCtx.fillStyle='#000';trackCtx.fillRect(0,0,trackCanvas.width,trackCanvas.height);trackLast=null;trackNeed=false;trackPaintT=-1;trackDirty=true;}
+   function stampTrack(x,y,z,camera,w,h,t){const c=Math.cos(bodyYaw),s=Math.sin(bodyYaw)/* V2208 C 사용자: 바퀴 자리 = 캐논 방향대로 돌림(앞 = sin,cos) */;for(const dz of [-.5,.5])for(const side of [-1,1]){const ox=side*TRACK_HALF*c+dz*s,oz=-side*TRACK_HALF*s+dz*c,a=M.project(camera.vp,[x+ox,y,z+oz]),b=M.project(camera.vp,[x+ox+TRACK_HALF,y,z+oz]),r=Math.abs(b[0]-a[0])*w*TRACK_RES;trackMarks.push([.3*r,.15*r,a[0]*w*TRACK_RES,a[1]*h*TRACK_RES,t]);}/* 앞·뒤 바퀴 × 좌우 */trackNeed=true;}
+   function paintTracks(now){while(trackMarks.length&&now-trackMarks[0][4]>=TRACK_LIFE+TRACK_FADE){trackMarks.shift();trackNeed=true;}if(trackMarks.length&&now-trackMarks[0][4]>TRACK_LIFE)trackNeed=true;if(!trackNeed||(trackPaintT>=0&&now>=trackPaintT&&now-trackPaintT<.2))return;trackNeed=false;
+    trackCtx.setTransform(1,0,0,1,0,0);trackCtx.globalCompositeOperation='source-over';trackCtx.globalAlpha=1;trackCtx.fillStyle='#000';trackCtx.fillRect(0,0,trackCanvas.width,trackCanvas.height);trackCtx.globalCompositeOperation='lighten';trackCtx.fillStyle=trackGrad;
+    for(const [sx,sy,px,py,t] of trackMarks){trackCtx.globalAlpha=Math.max(0,Math.min(1,(TRACK_LIFE+TRACK_FADE-(now-t))/TRACK_FADE));trackCtx.setTransform(sx,0,0,sy,px,py);trackCtx.beginPath();trackCtx.arc(0,0,1,0,Math.PI*2);trackCtx.fill();}
+    trackCtx.globalAlpha=1;trackCtx.setTransform(1,0,0,1,0,0);trackPaintT=now;trackDirty=true;}
    function setIceHoles(state,camera,w,h){
     const holes=Beach.visibleHoles(state),now=state?.combatSeconds||0;
     holes.forEach((hole,i)=>{
@@ -757,10 +763,10 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
      iceHoles.set([center[0]*w,center[1]*h,Math.abs(across[0]-center[0])*w,Math.abs(depth[1]-center[1])*h],i*4);
      iceHoleShapes.set([hole.lobes||7,hole.amp??.06,hole.rot||0,hole.stretch||1],i*4);
     });
-    /* V2208 C 사용자: 캐논이 지나간 자리에 흰 눌린 자국이 그대로 남음(사라지지 않음, 새 라운드·게임 끝에 지움) */
+    /* V2208 C 사용자: 캐논이 지나간 자리에 흰 눌린 자국이 남음(V2209: 15초 뒤 차례로 사라짐, 새 라운드·게임 끝에 지움) */
     const tw=Math.max(1,Math.round(w*TRACK_RES)),th=Math.max(1,Math.round(h*TRACK_RES));if(trackCanvas.width!==tw||trackCanvas.height!==th){trackCanvas.width=tw;trackCanvas.height=th;clearTracks();}
-    if((!state||now<trackT)&&trackLast)clearTracks();trackT=now;
-    const c=state?cannonOrigin:null;if(c&&!state.trapped){if(!trackLast){stampTrack(c[0],c[1],c[2],camera,w,h);trackLast=[c[0],c[1],c[2]];}else{const d=Math.hypot(c[0]-trackLast[0],c[2]-trackLast[2]);if(d>TRACK_STEP){const n=Math.min(40,Math.ceil(d/TRACK_STEP));for(let i=1;i<=n;i++){const f=i/n;stampTrack(trackLast[0]+(c[0]-trackLast[0])*f,trackLast[1]+(c[1]-trackLast[1])*f,trackLast[2]+(c[2]-trackLast[2])*f,camera,w,h);}trackLast=[c[0],c[1],c[2]];}}}/* 빨리 움직여도 끊기지 않게 사이를 채움 */
+    /* V2209 C 사용자: 라운드가 바뀌면 바퀴 자국 처음부터 */if((!state||now<trackT||state.round!==trackRound)&&trackLast)clearTracks();trackT=now;trackRound=state?.round;
+    const c=state?cannonOrigin:null;if(c&&!state.trapped){if(!trackLast){stampTrack(c[0],c[1],c[2],camera,w,h,now);trackLast=[c[0],c[1],c[2]];}else{const d=Math.hypot(c[0]-trackLast[0],c[2]-trackLast[2]);if(d>TRACK_STEP){const n=Math.min(40,Math.ceil(d/TRACK_STEP));for(let i=1;i<=n;i++){const f=i/n;stampTrack(trackLast[0]+(c[0]-trackLast[0])*f,trackLast[1]+(c[1]-trackLast[1])*f,trackLast[2]+(c[2]-trackLast[2])*f,camera,w,h,now);}trackLast=[c[0],c[1],c[2]];}}}/* 빨리 움직여도 끊기지 않게 사이를 채움 */paintTracks(now);
     gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,trackTex);if(trackDirty){gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,trackCanvas);trackDirty=false;}gl.uniform1i(U.trackMap,3);gl.activeTexture(gl.TEXTURE0);
     gl.uniform1i(U.holeCount,holes.length);
     if(holes.length){
@@ -834,7 +840,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
       draw(d.mesh,R.multiply(mounted?turretW:fallW,R.multiply(mount,world)),d.color);
      }
     }
-    {const fade=Math.max(0,1+drop/.38);if(fade>0){/* 겹친 부품이 두 번 진해지지 않게 한 픽셀에 한 번만 */gl.clear(gl.STENCIL_BUFFER_BIT);gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-4,-16)/* 바닥과 같은 높이라 가려지던 것 → 바닥보다 살짝 앞(진단 캡처로 확인) */;drawCannon(sunFlatten(sun,(cannonOrigin||cannonStart())[1]),[.2,.3,.48,(nightG>0?.32:.42)*fade]);gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthMask(true);gl.disable(gl.STENCIL_TEST);}}
+    {const fade=Math.max(0,1+drop/.38);if(fade>0){/* 겹친 부품이 두 번 진해지지 않게 한 픽셀에 한 번만 */gl.clear(gl.STENCIL_BUFFER_BIT);gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);gl.depthMask(false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(-4,-16)/* 바닥과 같은 높이라 가려지던 것 → 바닥보다 살짝 앞(진단 캡처로 확인) */;drawCannon(sunFlatten(sun,(cannonOrigin||cannonStart())[1]),[.2,.3,.48,(nightG>0?.19:.25)*fade]/* V2209 C 사용자: 그림자 40% 더 연하게 */);gl.disable(gl.POLYGON_OFFSET_FILL);gl.depthMask(true);gl.disable(gl.STENCIL_TEST);}}
     if(outline){
      gl.clear(gl.STENCIL_BUFFER_BIT);
      gl.enable(gl.STENCIL_TEST);

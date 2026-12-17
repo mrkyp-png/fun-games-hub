@@ -434,7 +434,7 @@
     t('2라운드부터 바위와 굴러오는 불덩이가 나와요. 불덩이에 선두가 맞으면 끝, 뒤 두더지가 맞으면 그 두더지만 사라져요.','From round 2, rocks and rolling fireballs appear. A fireball on the leader ends the game; on a tail mole, that mole is lost.'),
     t('돌주먹을 착용하면 PUNCH로 바위·불덩이를 부숴 점수를 얻고, 별을 먹을 때 확률로 10초 무적이 돼요.','With Stone Fist equipped, PUNCH breaks rocks and fireballs for points, and candies can grant 10s of invincibility.'),
     t('스킬: 실드(공격 1번 막기) · 타겟팅(로켓 펀치) · AI(자동 조종).','Skills: Shield (blocks one hit) · Targeting (rocket punch) · AI (autopilot).'),
-    t('목표를 채운 뒤 보스 대결에 도전할 수 있어요.','After clearing the goal you can challenge the boss.')];
+    t('목표를 채운 뒤 보스 대결에 도전할 수 있어요. 보스를 이긴 스테이지에서도 \'기록 도전\'으로 계속 기록을 경신할 수 있어요.','After clearing the goal you can challenge the boss. Even after beating a boss, choose Record Challenge to keep setting new records.')];
    MG.GameGuide.showInfo({skipKey:GUIDE_KEY,title:t('네온 스네이크 게임 규칙','Neon Snake rules'),clearCondition:t('목표 개수만큼 별사탕을 먹으면 라운드 클리어','Eat the goal number of star candies to clear the round'),notes,onDone:()=>{S.tutorial();if(!state||closed)return;state.state='countdown';startCountdown();}});syncMusic();}
   function pause(){if(!state||!C.pause(state))return;input.clear();down.clear();last=0;arrow.hidden=true;pauseMenu();syncMusic();}
   function pauseMenu(){

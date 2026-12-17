@@ -720,3 +720,10 @@
 .pang-cannon .ppc-stick-aim{--ppc-line:#ff6fd8}
 .pang-cannon .ppc-stick-aim span{--c1:#ff8f8f;--c2:#f2242c;--c3:#b30a12;--c4:#6e0006}
 .pang-cannon .ppc-stick.is-held span{scale:.92;filter:brightness(.85);box-shadow:inset 0 -2px 5px #0007,inset 0 2px 2px #ffffff40,0 0 0 2px #000a,0 0 1px #000b}
+/* V2209 C 사용자: 타겟창 조금 멋지게(원래 관 모양·십자 유지) — 천천히 도는 바깥 눈금 고리 + 숨 쉬는 빛, 모서리 꺾쇠 4개, 조준 고정 때 꺾쇠가 조여 들며 빨강 */
+.pang-cannon .ppc-rt-ring,.pang-cannon .ppc-rt-corners{position:absolute;pointer-events:none}
+.pang-cannon .ppc-rt-ring{inset:-24px;border-radius:50%;background:repeating-conic-gradient(#fff3d6 0 2deg,transparent 2deg 15deg);-webkit-mask:radial-gradient(circle closest-side,transparent 0 calc(100% - 6px),#000 calc(100% - 6px) calc(100% - 1px),transparent calc(100% - 1px));mask:radial-gradient(circle closest-side,transparent 0 calc(100% - 6px),#000 calc(100% - 6px) calc(100% - 1px),transparent calc(100% - 1px));filter:drop-shadow(0 0 2px #fff3d6);animation:ppc-rt-spin 9s linear infinite,ppc-rt-glow 2.4s ease-in-out infinite}
+.pang-cannon .ppc-rt-corners{--rt:#fff3d6;inset:-30px;background:linear-gradient(var(--rt),var(--rt)) left top/13px 3px,linear-gradient(var(--rt),var(--rt)) left top/3px 13px,linear-gradient(var(--rt),var(--rt)) right top/13px 3px,linear-gradient(var(--rt),var(--rt)) right top/3px 13px,linear-gradient(var(--rt),var(--rt)) left bottom/13px 3px,linear-gradient(var(--rt),var(--rt)) left bottom/3px 13px,linear-gradient(var(--rt),var(--rt)) right bottom/13px 3px,linear-gradient(var(--rt),var(--rt)) right bottom/3px 13px;background-repeat:no-repeat;filter:drop-shadow(0 1px 1px #26405a90);transition:inset .16s ease-out}
+.pang-cannon .ppc-reticle.is-locked .ppc-rt-corners{--rt:#ff4b4b;inset:-18px}
+@keyframes ppc-rt-spin{to{rotate:360deg}}
+@keyframes ppc-rt-glow{0%,100%{opacity:.55}50%{opacity:1}}

@@ -778,6 +778,23 @@
 
     document.body.appendChild(modal);
     modal.showModal();
+    /* V2209 C 사용자: 첨성대 진입 설명 창 = 두더지팡 규칙 창과 같은 틀(앱 켜고 처음 한 번 · 다시 보지 않기). 관측창은 맨 위 층(dialog)이라 설명 창을 그 안으로 옮김 */
+    const Guide = root.MoleGame.GameGuide, GUIDE_KEY = 'mole.observatory.guide.v1';
+    if (Guide?.showInfo && !open.guideShown && Guide.shouldShow(GUIDE_KEY)) {
+      open.guideShown = true;
+      Guide.showInfo({ skipKey: GUIDE_KEY, title: t('첨성대 별자리 관측', 'Cheomseongdae Stargazing'),
+        clearCondition: t('문제 힌트에 맞는 별자리를 하늘에서 찾아 이름을 누르면 정답', 'Find the constellation that matches the clue and tap its name'),
+        notes: [
+          t('하늘을 끌어서 움직이고 −/+ 버튼으로 넓게 보거나 확대해요.', 'Drag to move the sky and use −/+ to zoom.'),
+          t('오늘의 퀴즈는 하루 2문제예요. 광고 버튼으로 광고를 보면 1문제를 더 풀 수 있어요(볼 때마다 계속).', 'You get 2 quiz questions a day. Watch an ad for one more, as many times as you like.'),
+          t('정답이면 별자리 카드를 받아요. 처음 받는 카드는 등급에 따라 하트·티켓을 N 1개 · R 2개 · SR 3개씩, 이미 가진 카드는 티켓 1장이에요.', 'Correct answers give constellation cards. New cards give hearts and tickets: N 1 · R 2 · SR 3 each; duplicates give 1 ticket.'),
+          t('카드는 봄·여름·가을·겨울로 나뉘어요. 도감에서 카드 모음과 별자리 지도를 보고, 카드의 ⓘ로 신화·찾는 법 같은 자세한 이야기를 읽어요.', 'Cards are sorted by season. Browse them and the star map in the journal; tap ⓘ on a card for myths and viewing tips.'),
+          t('88장을 모두 모으면 팡팡 캐논 1개를 우편함으로 보내 드려요(한 번만).', 'Collect all 88 cards to receive a Pang Pang Cannon in your mailbox (once).'),
+          t('자유 관측 버튼으로 문제 없이 하늘을 둘러볼 수도 있어요.', 'Use Free view to look around the sky without a quiz.')
+        ] });
+      const overlay = document.getElementById('mole-game-rules');
+      if (overlay) modal.appendChild(overlay);
+    }
     observer.observe(lens);
     resize();
 
