@@ -728,3 +728,6 @@
 .pang-cannon .ppc-reticle.is-locked .ppc-rt-corners{--rt:#ff4b4b;inset:-8px}/* V2210 C 사용자: 눈금 고리는 원 안으로, 꺾쇠는 원에 가깝게 */
 @keyframes ppc-rt-spin{to{rotate:360deg}}
 @keyframes ppc-rt-glow{0%,100%{opacity:.55}50%{opacity:1}}
+/* V2212 C 사용자: 일시정지 글자 'Ⅱ' 가 글꼴 위아래 가로줄 때문에 'ㅍ' 처럼 보임 → 글자 숨기고 세로 막대 2개로 그림 */
+.pang-cannon .ppc-pause{font-size:0!important}
+.pang-cannon .ppc-pause::before{content:'';width:34%;height:40%;border-radius:2px;background:linear-gradient(90deg,currentColor 0 33%,transparent 33% 67%,currentColor 67%)}

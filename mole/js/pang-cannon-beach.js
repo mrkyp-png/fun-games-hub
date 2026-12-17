@@ -59,7 +59,7 @@ vec4 nightPost(vec4 frag,bool sky){
 uniform vec4 holes[${holeSlots}];uniform vec4 holeShape[${holeSlots}];uniform int holeCount;float iceHole=0.;uniform sampler2D trackMap;
 // V2208 C 사용자: 바퀴 자국 = 지나간 자리에 남는 흰 눌림(따라다니는 줄 금지) — 렌더러가 자국 그림에 찍어 둔 것을 읽음
 float trackAt(vec2 p,vec2 size){return texture(trackMap,p/size).r;}
-vec3 pressedTracks(vec3 c,vec2 p,vec2 size){float t=trackAt(p,size);if(t<.004)return c;float o=max(2.,size.x*.004);vec2 g=vec2(trackAt(p+vec2(o,0.),size)-trackAt(p-vec2(o,0.),size),trackAt(p+vec2(0.,o),size)-trackAt(p-vec2(0.,o),size));float wall=dot(g,normalize(vec2(-sunDirection.x,-.8)));c=mix(c,vec3(.985,.99,1.),t*.85);c*=1.-clamp(wall,0.,1.)*.2;c+=vec3(.03)*clamp(-wall,0.,1.);return mix(c,c*vec3(.9,.94,.99),t*(1.-t)*1.2);}/* 안쪽 = 매끈한 흰 눈, 벽 한쪽만 옅은 그늘 */
+vec3 pressedTracks(vec3 c,vec2 p,vec2 size){float t=trackAt(p,size);if(t<.004)return c;float o=max(2.,size.x*.004);vec2 g=vec2(trackAt(p+vec2(o,0.),size)-trackAt(p-vec2(o,0.),size),trackAt(p+vec2(0.,o),size)-trackAt(p-vec2(0.,o),size));float wall=dot(g,normalize(vec2(-sunDirection.x,-.8)));c=mix(c,min(c*1.015+.004,vec3(1.)),t*.7);c*=1.-clamp(wall,0.,1.)*.04;return c;}/* V2212 C 사용자: 자국이 회색 테두리 흰 줄로 튐 → 양옆 회색 선 삭제, 가운데는 주변 눈과 거의 같은 밝기(살짝 매끈), 벽 그늘은 아주 옅게 *//* 안쪽 = 매끈한 흰 눈, 벽 한쪽만 옅은 그늘 */
 // V2206 C 사용자: 바닥에 눈이 쌓인 효과(바다처럼 셰이더로) — 평평한 바닥은 그대로, 바람 결 눈 질감 + 햇빛 반짝임
 float snowNoise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(nHash(i),nHash(i+vec2(1,0)),f.x),mix(nHash(i+vec2(0,1)),nHash(i+vec2(1,1)),f.x),f.y);}
 float snowDrift(vec2 g){vec2 w=vec2(g.x*1.6+g.y*.35,g.y*3.2);return snowNoise(w*.45)*.75+snowNoise(w*.9+7.1)*.25;}/* 사용자 "지저분" → 잔무늬 빼고 큰 완만한 물결만 */

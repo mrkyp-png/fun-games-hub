@@ -56,6 +56,9 @@ function load(id){
      if(material.name==='Dojo | unbleached canvas')material.pbrMetallicRoughness.baseColorFactor=[.019,.049,.208,1];
      else if(material.name==='Dojo | folded canvas edge')material.pbrMetallicRoughness.baseColorFactor=[.013,.034,.147,1];
     }
+    /* V2212 C 사용자: 상점·세트 도복 = 글러브가 옷에 조금 파묻혀 보임 → 글러브(가죽·소매끝)만 바깥(좌우)·앞으로 살짝 꺼냄 */
+    if(id==='double-hit')for(const mesh of model.json.meshes)for(const p of mesh.primitives){const name=model.json.materials[p.material]?.name;if(name!=='Dojo | vermilion glove leather'&&name!=='Dojo | glove cuff')continue;
+     const pos=accessor(model,p.attributes.POSITION);for(let i=0;i<pos.length;i+=3){pos[i]+=Math.sign(pos[i])*.07;pos[i+2]+=.08;}}
    }
    return model;
   }).catch(e=>{assets.delete(id);throw e;}).finally(()=>clearTimeout(timer)));
@@ -240,6 +243,8 @@ async function create(host,id,index,options={}){
    // V1810 C 사용자: 상점 단독 타임 키퍼 = 회전 없이 정면, 망토가 윗부분을 축으로 좌우로 흔들림
    const keeperSway=id==='hold-time'&&costume&&!worn&&!setPiece&&!outfit;
    if(keeperSway)yaw=0;
+   /* V2212 C 사용자: 상점 연타 도장 사범(파란 도복) = 돌면 안쪽 빨간 글러브가 비쳐 보임 → 돌리지 말고 오른쪽 세트처럼 좌우로만 흔들림 */
+   if(id==='double-hit'&&costume&&!worn&&!setPiece&&!outfit)yaw=.26*Math.sin(phase*2);
    let motion=identity();
    const about=(p,r)=>multiply(multiply(translation(...p),r),translation(...p.map(v=>-v)));let capeM=null,watchM=null;if(keeperSway&&!reduced){/* 망토: 윗단 축으로 뒤로 펄럭 + 좌우 살짝, 시계: 고리 축 진자, 바늘: 회전 */const ct=[0,1.7,-.96];capeM=about(ct,multiply(rotate([1,0,0],-(.1+.1*Math.sin(elapsed/260))),rotate([0,0,1],.05*Math.sin(elapsed/410))));watchM=about([0,1.46,.97],rotate([0,0,1],.16*Math.sin(elapsed/520)));}
    if(id==='cannon')motion=options.external?multiply(rotate([0,1,0],view.pose.bodyYaw||0),translation(0,0,-radius*.23*amount)):translation(0,0,-radius*.23*amount);
