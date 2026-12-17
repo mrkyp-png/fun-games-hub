@@ -90,5 +90,7 @@
     t('일반 두더지를 때리면 하트가 1개 줄어요. 하트 '+hearts+'개를 모두 잃으면 실패예요.','A hit on a normal mole costs one heart. The stage ends if you lose all '+hearts+' hearts.')
    ],onDone});
  }
- MG.GameGuide={modeFor,shouldShow,showRules,showMission,close,samplesFor,showBossRules,BOSS_KEY};
+ /* V2208 C 사용자: 리듬팡(비치·네온)·네온 스네이크 첫 진입 설명 = 두더지팡 규칙 창과 같은 틀(다시 보지 않기는 게임마다 따로) */
+ function showInfo({skipKey,title,clearCondition,notes,onDone}){return panel({skipKey,title,clearCondition,notes,sections:[],onDone});}
+ MG.GameGuide={modeFor,shouldShow,showRules,showMission,close,samplesFor,showBossRules,BOSS_KEY,showInfo};
 })(window);

@@ -3,7 +3,7 @@
  function frame(width,height,stageHeight){const scale=Math.max(width/1024,height/1536),offset=(height-1536*scale)/2,shore=offset+942*scale,horizon=Math.max(0,Math.min(shore-1,stageHeight*.37));return{width,height,horizon,shore};}
  function layout(aspect){const width=390,height=width/aspect,buttonWidth=(width-6-9)/4,buttons=buttonWidth*205/222+6,status=buttonWidth/1.55+5,dock=31+buttons+status+10,stageHeight=Math.max(height*.4,height-dock-56);return frame(width,height,stageHeight);}
  const ocean=Ocean.fragment.replace('#version 300 es','').replace('precision highp float;','').replace('uniform vec2 uSize;uniform float uTime;uniform vec3 uSun;out vec4 frag;','').replace(/void main\(\)\{\s*vec2 uv=vec2\(gl_FragCoord.x\/uSize.x,1.-gl_FragCoord.y\/uSize.y\);/,'vec4 beachOcean(vec2 uv,vec2 uSize,float uTime,vec3 uSun){').replace('frag=vec4(c,alpha);','return vec4(c,alpha);');
- const slamHoleSlots=2,holeSlots=Config.rules.holeMax+slamHoleSlots,trackSlots=40;
+ const slamHoleSlots=2,holeSlots=Config.rules.holeMax+slamHoleSlots;
  function visibleHoles(state){
   return [...(state?.holes||[]).slice(-Config.rules.holeMax),...(state?.slamHoles||[]).slice(-slamHoleSlots)];
  }
@@ -56,15 +56,16 @@ vec4 nightPost(vec4 frag,bool sky){
  if(nightA.x>1.5)frag.rgb=mix(frag.rgb,vec3(1.),plazaSearchlights(p,size));
  return frag;
 }
-uniform vec4 holes[${holeSlots}];uniform vec4 holeShape[${holeSlots}];uniform int holeCount;float iceHole=0.;uniform vec4 tracks[${trackSlots}];uniform int trackCount;
-// V2207 C 사용자: 캐논 바퀴 자국 — 지나간 자리마다 바퀴 두 개 자리에 눌린 눈(살짝 푸른 그늘)
-float wheelTracks(vec2 p){float t=0.;for(int i=0;i<trackCount;i++){vec4 k=tracks[i];vec2 d=p-k.xy;vec2 r=vec2(.3,.15)*k.z;for(int s=-1;s<=1;s+=2){vec2 q=(d-vec2(float(s)*k.z,0.))/r;t=max(t,k.w*(1.-smoothstep(.55,1.,length(q))));}}return t;}
+uniform vec4 holes[${holeSlots}];uniform vec4 holeShape[${holeSlots}];uniform int holeCount;float iceHole=0.;uniform sampler2D trackMap;
+// V2208 C 사용자: 바퀴 자국 = 지나간 자리에 남는 흰 눌림(따라다니는 줄 금지) — 렌더러가 자국 그림에 찍어 둔 것을 읽음
+float trackAt(vec2 p,vec2 size){return texture(trackMap,p/size).r;}
+vec3 pressedTracks(vec3 c,vec2 p,vec2 size){float t=trackAt(p,size);if(t<.004)return c;float o=max(2.,size.x*.004);vec2 g=vec2(trackAt(p+vec2(o,0.),size)-trackAt(p-vec2(o,0.),size),trackAt(p+vec2(0.,o),size)-trackAt(p-vec2(0.,o),size));float wall=dot(g,normalize(vec2(-sunDirection.x,-.8)));c=mix(c,vec3(.985,.99,1.),t*.85);c*=1.-clamp(wall,0.,1.)*.2;c+=vec3(.03)*clamp(-wall,0.,1.);return mix(c,c*vec3(.9,.94,.99),t*(1.-t)*1.2);}/* 안쪽 = 매끈한 흰 눈, 벽 한쪽만 옅은 그늘 */
 // V2206 C 사용자: 바닥에 눈이 쌓인 효과(바다처럼 셰이더로) — 평평한 바닥은 그대로, 바람 결 눈 질감 + 햇빛 반짝임
 float snowNoise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(nHash(i),nHash(i+vec2(1,0)),f.x),mix(nHash(i+vec2(0,1)),nHash(i+vec2(1,1)),f.x),f.y);}
 float snowDrift(vec2 g){vec2 w=vec2(g.x*1.6+g.y*.35,g.y*3.2);return snowNoise(w*.45)*.75+snowNoise(w*.9+7.1)*.25;}/* 사용자 "지저분" → 잔무늬 빼고 큰 완만한 물결만 */
-vec3 snowCover(vec3 base,vec2 p,vec2 size){float dy=max(p.y-beachFrame.z,1.);vec2 g=vec2((p.x-size.x*.5)/dy*1.4,size.y/dy*.9);float e=.04,h=snowDrift(g),hx=snowDrift(g+vec2(e,0.)),hz=snowDrift(g+vec2(0.,e));vec2 grad=vec2(hx-h,hz-h)/e;float shade=clamp(1.+dot(grad,normalize(vec2(-sunDirection.x,.6)))*.05,.95,1.03);vec3 snow=mix(vec3(.95,.97,1.),vec3(1.,1.,1.),smoothstep(.25,.8,h))*shade/* 사용자: 칙칙함 → 밝은 흰색 */;
- float cs=max(4.,size.x*.012);vec2 sc=floor(p/cs);float sh=nHash(sc+vec2(17.3,4.1));vec2 sp=(sc+.25+.5*vec2(nHash(sc+3.3),nHash(sc+8.9)))*cs;float dot0=1.-smoothstep(0.,cs*.16,length(p-sp));float tw=step(.965,sh)*dot0*(.5+.5*sin(sceneTime*(3.+sh*5.)+sh*60.));snow+=vec3(1.,.98,.9)*tw*.7;return snow;}
-vec4 cannonIce(vec2 p,vec2 size,float shore){iceHole=0.;float t=(p.y-shore)/(size.y-shore),v=${Config.scene.iceEdgeV.toFixed(6)}+(1.-${Config.scene.iceEdgeV.toFixed(6)})*t;vec4 ice=texture(image,vec2(p.x/size.x,clamp(v,0.,1.)));ice.rgb=snowCover(ice.rgb,p,size);ice.rgb=mix(ice.rgb,ice.rgb*vec3(.72,.8,.92),wheelTracks(p)*.8);float a=smoothstep(0.,.97,ice.a),rim=0.,soot=0.;for(int i=0;i<holeCount;i++){vec4 h=holes[i];if(h.z<.5)continue;vec4 s=holeShape[i];vec2 q=(p-h.xy)/h.zw;q=mat2(cos(s.z),-sin(s.z),sin(s.z),cos(s.z))*q;q.x/=s.w;float an=atan(q.y,q.x),d=length(q)+s.y*sin(an*s.x+h.x)+s.y*.5*sin(an*(s.x*2.+1.)+h.y);a*=smoothstep(.92,1.,d);iceHole=max(iceHole,1.-smoothstep(.6,1.,d));rim=max(rim,(1.-smoothstep(1.,1.22,d))*smoothstep(.92,1.,d));soot=max(soot,(1.-smoothstep(1.15,2.1,d))*smoothstep(1.,1.25,d)*(.65+.35*sin(an*13.+h.y*.1)));}vec3 c=mix(ice.rgb,vec3(.97,.99,1.),rim*.85);c=mix(c,vec3(.2,.22,.27),soot*.55);return vec4(c,a);}
+vec3 snowCover(vec3 base,vec2 p,vec2 size){float dy=max(p.y-beachFrame.z,1.);vec2 g=vec2((p.x-size.x*.5)/dy*1.4,size.y/dy*.9);float e=.04,h=snowDrift(g),hx=snowDrift(g+vec2(e,0.)),hz=snowDrift(g+vec2(0.,e));vec2 grad=vec2(hx-h,hz-h)/e;float lump=snowNoise(g*vec2(5.,9.)+3.7);float shade=clamp(1.+dot(grad,normalize(vec2(-sunDirection.x,.6)))*.16+(lump-.5)*.05,.86,1.06);vec3 snow=mix(vec3(.84,.89,.97),vec3(1.,1.,1.),smoothstep(.2,.85,h))*shade/* V2208 C 사용자: "그냥 흰 바닥" → 쌓인 눈 = 우묵한 곳 푸른 그늘 + 둥근 눈 덩이 굴곡 */;snow=mix(snow,vec3(.86,.91,.98),(1.-smoothstep(0.,.35,dy/max(size.y-beachFrame.z,1.)))*.35)/* 먼 눈은 살짝 푸르게(깊이감) */;
+ float cs=max(3.,size.x*.007)/* V2208 C: 반짝임 더 잘고 촘촘하게(눈 결정) */;vec2 sc=floor(p/cs);float sh=nHash(sc+vec2(17.3,4.1));vec2 sp=(sc+.25+.5*vec2(nHash(sc+3.3),nHash(sc+8.9)))*cs;float dot0=1.-smoothstep(0.,cs*.16,length(p-sp));float tw=step(.965,sh)*dot0*(.5+.5*sin(sceneTime*(3.+sh*5.)+sh*60.));snow+=vec3(1.,.98,.9)*tw*.7;return snow;}
+vec4 cannonIce(vec2 p,vec2 size,float shore){iceHole=0.;float t=(p.y-shore)/(size.y-shore),v=${Config.scene.iceEdgeV.toFixed(6)}+(1.-${Config.scene.iceEdgeV.toFixed(6)})*t;vec4 ice=texture(image,vec2(p.x/size.x,clamp(v,0.,1.)));ice.rgb=snowCover(ice.rgb,p,size);ice.rgb=pressedTracks(ice.rgb,p,size);float a=smoothstep(0.,.97,ice.a),rim=0.,soot=0.;for(int i=0;i<holeCount;i++){vec4 h=holes[i];if(h.z<.5)continue;vec4 s=holeShape[i];vec2 q=(p-h.xy)/h.zw;q=mat2(cos(s.z),-sin(s.z),sin(s.z),cos(s.z))*q;q.x/=s.w;float an=atan(q.y,q.x),d=length(q)+s.y*sin(an*s.x+h.x)+s.y*.5*sin(an*(s.x*2.+1.)+h.y);a*=smoothstep(.92,1.,d);iceHole=max(iceHole,1.-smoothstep(.6,1.,d));rim=max(rim,(1.-smoothstep(1.,1.22,d))*smoothstep(.92,1.,d));soot=max(soot,(1.-smoothstep(1.15,2.1,d))*smoothstep(1.,1.25,d)*(.65+.35*sin(an*13.+h.y*.1)));}vec3 c=mix(ice.rgb,vec3(.97,.99,1.),rim*.85);c=mix(c,vec3(.2,.22,.27),soot*.55);return vec4(c,a);}
 // Color the full sky in one pass. A continuous cloud field has no tile or layer edges.
 vec3 stormSky(vec3 sky,vec2 pixel,vec2 size,float horizon){
  bool rainy=nightA.x<2.5;
@@ -121,5 +122,5 @@ vec4 water=beachOcean(vec2(clamp(waterPoint.x/size.x,0.,1.),clamp((waterPoint.y-
 vec3 waterColor=mix(vec3(166.,206.,239.)/255.,water.rgb*exp(pressure.z),smoothstep(0.,5.,p.y-horizon));vec4 ice=cannonIce(p,size,shore);waterColor=mix(waterColor,waterColor*vec3(.32,.5,.78)+vec3(0.,.03,.08)*(.5+.5*sin(sceneTime*2.4+p.x*.05+p.y*.08)),iceHole*step(shore,p.y));return vec4(mix(waterColor,ice.rgb,ice.a),1.);}
 
 `;
- const api={frame,layout,fragment,holeSlots,trackSlots,visibleHoles,defenseV:Config.scene.impactV};if(node)module.exports=api;else root.MoleGame.PangCannonBeach=api;
+ const api={frame,layout,fragment,holeSlots,visibleHoles,defenseV:Config.scene.impactV};if(node)module.exports=api;else root.MoleGame.PangCannonBeach=api;
 })(typeof window!=='undefined'?window:globalThis);

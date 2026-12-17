@@ -467,6 +467,7 @@
 #home3d .h3-hud .h3-pill:nth-child(1) img{scale:1.3} /* 코인도 하트 크기에 맞춤 */
 /* V2057 C 사용자: 광장 박스(재화 알약·설정·우편·가방) 바탕 투명도 50% → 20% 더(바탕 30%만 보임) — 아이콘·숫자는 그대로 */
 #home3d :is(.h3-pill,.h3-gear,.h3-mail){background:#fffaf04d;box-shadow:0 2px 0 #c9b79a4d}
+#home3d .h3-alt{background:#fffaf04d;box-shadow:0 3px 0 #c9b79a4d} /* V2208 C 사용자: 하늘 날 때 높이 표시 = 인벤토리 버튼과 같은 투명도 */
 #home3d .h3-pill b{color:#fff;text-shadow:0 1px 2px #000b,0 0 1px #000}/* 사용자: 바탕이 투명해 흐려 보이는 숫자 → 흰색 */
 /* V2152 C 사용자: 도감 탭 옆 물음표 + 도감 완성 선물(팡팡 캐논) 설명창 */
 .star-book__tabs .star-book__help, .star-book__help { width:40px; height:40px; min-width:0; min-height:0; padding:0; border:0; background:none; box-shadow:none; align-self:center; }

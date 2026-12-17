@@ -297,7 +297,7 @@
   function clearRings(){visibleNotes.length=0;for(const pool of notePools)for(const slot of pool){if(slot.owner)releaseNoteVisual(slot.owner);else{slot.el.hidden=true;slot.el.remove();}}}
   function stop(){if(dancers)dancers.clear();if(opts.onStop)opts.onStop();generation++;cancelAnimationFrame(frame);frame=0;stopAudio();clearEffects();clearRings();clearLights();clearCues();resetSpace();updateProgress(0);updateCombo(0,true);feverReset();state=null;error.hidden=true;}
   /* V1885 C 사용자: 롱노트 끝 — 끝까지 누르면 누를 때 등급 점수 한 번 더·콤보 +1, 끝나기 0.2초 넘게 일찍 떼면 MISS·콤보 끊김 */
-  function holdEnd(n,ok,t){const i=state.holds.indexOf(n);if(i<0)return;state.holds.splice(i,1);n.holdUntil=0;if(ok){const g=n.holdGrade;state.cnt[g]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);state.score+=rules.points(g,state.combo)*scoreMul(g,t);label(g,g);showTiming(g);}else{state.cnt.MISS++;state.combo=0;feverMiss(t);label('MISS','MISS');showTiming('MISS');}const dz=dancersOn();if(dz&&dz.unhold)dz.unhold(n,t,ok);updateHud();}
+  function holdEnd(n,ok,t){const i=state.holds.indexOf(n);if(i<0)return;state.holds.splice(i,1);n.holdUntil=0;if(ok){const g=n.holdGrade;state.cnt[g]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);state.score+=rules.points(g,state.combo,state.diff)*scoreMul(g,t);label(g,g);showTiming(g);}else{state.cnt.MISS++;state.combo=0;feverMiss(t);label('MISS','MISS');showTiming('MISS');}const dz=dancersOn();if(dz&&dz.unhold)dz.unhold(n,t,ok);updateHud();}
   function release(lane){if(!state||state.ended||state.paused||!state.holds||!state.holds.length)return;const t=time();for(const n of [...state.holds])if(n.lane===lane&&t<n.holdUntil-.2)holdEnd(n,false,t);}
   function finish(clear){
    if(!state||state.ended)return;
@@ -324,7 +324,7 @@
    // Like A: an existing future note outside the input window remains pending until its deadline.
    const grade=rules.grade(delta*1000,state.diff,t>best.targetTime);if(!grade)return false;
    best.state='hit';hitSound(best,grade);successEffect(best,t,grade);if(best.hold>0){best.holdUntil=best.targetTime+best.hold;best.holdGrade=grade;state.holds.push(best);const dz=dancersOn();if(dz&&dz.hold)dz.hold(best,best.holdUntil);} /* V1885 C 사용자: 롱노트 — 누른 채로 끝까지(끝 판정은 holdEnd) */darkenLane(best.lane);state.cnt[grade]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);
-   state.score+=rules.points(grade,state.combo)*scoreMul(grade,t);if(DANCE_MODE){const m=scoreMul(grade,t);if(m>1)showMult(lane,m);} /* V2091 C 사용자: 배수 있으면 두더지 위 표기(피버 GREAT·GOOD ×2 포함) */if(grade==='PERFECT')feverPerfect(lane,t);muteMelody(true);label(grade,grade);updateHud();
+   state.score+=rules.points(grade,state.combo,state.diff)*scoreMul(grade,t);if(DANCE_MODE){const m=scoreMul(grade,t);if(m>1)showMult(lane,m);} /* V2091 C 사용자: 배수 있으면 두더지 위 표기(피버 GREAT·GOOD ×2 포함) */if(grade==='PERFECT')feverPerfect(lane,t);muteMelody(true);label(grade,grade);updateHud();
    showTiming(grade,(t-best.targetTime)*1000);
    showPowerWord('perfect-'+lane,'PANG!',timingColors[grade]); /* V2070 C 사용자: 아래 버튼 글자 = PANG!(모든 등급), 색 = 판정판(JUDGEMENT) 등급 색 */
    vibrate(160);

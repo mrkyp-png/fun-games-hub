@@ -29,7 +29,7 @@
   const NEON_SKILL_ART={shield:'assets/neon-snake-pad-v1/skill-shield.webp',targeting:'assets/neon-snake-pad-v1/skill-targeting.webp',ai:'assets/neon-snake-pad-v1/skill-ai.webp'};
   const invincibleCount=document.createElement('div');invincibleCount.className='invincible-countdown ns-invincible-count';invincibleCount.hidden=true;invincibleCount.setAttribute('aria-hidden','true');
   let activeSkills=[],aiRemaining=0,fistFlights=[];
-  const rockNodes=new Map(),strikeDuration=.22,skillButtons=[],FIST_FLIGHT=.42,FIST_ROLLS=2;let shotSide=1;
+  const rockNodes=new Map(),strikeDuration=.22,swingDuration=.11/* V2208 C 사용자: 주먹 휘두르는 동작만 2배 빠르게(펀치 간격·바위 뒤 멈춤은 그대로 .22) */,skillButtons=[],FIST_FLIGHT=.42,FIST_ROLLS=2;let shotSide=1;
   let shieldOnAt=null;
   const reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
@@ -388,7 +388,7 @@
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
    clearPickupFx();resetAttack();attackSide=0;notice.textContent='';
    bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;
-   if(needsTutorial)tutorial();else startCountdown();
+   if(needsTutorial||(!guideShown&&MG.GameGuide?.shouldShow(GUIDE_KEY)))tutorial();else startCountdown();
    updatePlayUi();
   }
   function resetMenu(){
@@ -424,7 +424,18 @@
    choices.push([t('뒤로','Back'),entryMenu,false,'ppc-round-back ws-action-frame']);
    show(t('라운드 선택','Select round'),'',choices,null,true);
   }
-  function tutorial(){state.state='tutorial';const list=document.createElement('ol');list.className='ns-tutorial';for(const text of [t('방향 버튼으로 이동 방향을 바꿔요.','Use the direction buttons to turn.'),t('벽이나 몸체에 부딪히면 게임이 끝나요.','Hitting a wall or your body ends the game.'),t('별사탕을 모으면 점수가 오르고 두더지 친구들이 합류해요.','Collect star candies to score points and add moles to your line.'),t('남은 별사탕이 0개가 되면 라운드를 클리어할 수 있어요.','Clear the round when no goal candies remain.'),t('100%를 채우면 PERFECT CLEAR!','Fill 100% for a PERFECT CLEAR!')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}show(t('게임 방법','HOW TO PLAY'),'',[[t('시작','Start'),()=>{S.tutorial();state.state='countdown';startCountdown();}]],list);syncMusic();}
+  /* V2208 C 사용자: 첫 게임 진입 설명 = 두더지팡 규칙 창과 같은 틀(앱 켜고 처음 한 번 · 다시 보지 않기 가능). 예전 '벽에 부딪히면 끝' 문구는 지금 규칙과 달라 새로 씀 */
+  const GUIDE_KEY='mole.snake.guide.v1';let guideShown=false;
+  function tutorial(){state.state='tutorial';guideShown=true;hide();const notes=[
+    t('방향 버튼으로 선두 두더지의 방향을 바꿔요. 별사탕을 먹으면 점수가 오르고 꼬리 두더지가 늘어나요.','Turn the lead mole with the direction buttons. Star candies add points and tail moles.'),
+    t('벽에 부딪히면 멈추고 꼬리 1마리를 잃어요. 방향을 바꾸면 다시 출발해요.','Hitting a wall stops you and costs one tail mole. Turn to move again.'),
+    t('자기 몸에 부딪히면 게임이 끝나요. 벽·돌 앞에 막혀 10초 동안 못 움직여도 끝나요.','Running into your own body ends the game, as does being stuck for 10 seconds.'),
+    t('앞이 내 몸·돌·불덩이이고 너머에 내려앉을 수 있으면 JUMP 버튼이 켜져요. 눌러서 한 칸 뛰어넘어요.','JUMP lights up when your body, a rock or a fireball is ahead and you can land beyond it.'),
+    t('2라운드부터 바위와 굴러오는 불덩이가 나와요. 불덩이에 선두가 맞으면 끝, 뒤 두더지가 맞으면 그 두더지만 사라져요.','From round 2, rocks and rolling fireballs appear. A fireball on the leader ends the game; on a tail mole, that mole is lost.'),
+    t('돌주먹을 착용하면 PUNCH로 바위·불덩이를 부숴 점수를 얻고, 별을 먹을 때 확률로 10초 무적이 돼요.','With Stone Fist equipped, PUNCH breaks rocks and fireballs for points, and candies can grant 10s of invincibility.'),
+    t('스킬: 실드(공격 1번 막기) · 타겟팅(로켓 펀치) · AI(자동 조종).','Skills: Shield (blocks one hit) · Targeting (rocket punch) · AI (autopilot).'),
+    t('목표를 채운 뒤 보스 대결에 도전할 수 있어요.','After clearing the goal you can challenge the boss.')];
+   MG.GameGuide.showInfo({skipKey:GUIDE_KEY,title:t('네온 스네이크 게임 규칙','Neon Snake rules'),clearCondition:t('목표 개수만큼 별사탕을 먹으면 라운드 클리어','Eat the goal number of star candies to clear the round'),notes,onDone:()=>{S.tutorial();if(!state||closed)return;state.state='countdown';startCountdown();}});syncMusic();}
   function pause(){if(!state||!C.pause(state))return;input.clear();down.clear();last=0;arrow.hidden=true;pauseMenu();syncMusic();}
   function pauseMenu(){
    renderedState='paused';
@@ -686,8 +697,8 @@
     });
     if(!arrow.hidden){const direction=C.DIR[state.queued||state.direction];positionAtCell(arrow,head.x+direction.x,head.y+direction.y,arena,camera);}
     for(const item of foodFloats)positionAtCell(item.el,item.x,item.y,arena,camera);
-    const punch=state.state==='playing'&&strike&&clock-strike.at<strikeDuration
-     ?{progress:(clock-strike.at)/strikeDuration,side:strike.side,direction:strike.direction}
+    const punch=state.state==='playing'&&strike&&clock-strike.at<swingDuration
+     ?{progress:(clock-strike.at)/swingDuration,side:strike.side,direction:strike.direction}
      :null;
     // V2031 C 사용자: AI 중에는 앞 2칸에 방해물(돌·공격물)이 있을 때만 팔 회전(한 번 0.94초=9바퀴, 계속 있으면 이어서)
     if(state.state==='playing'&&(aiRemaining>0||state.invincible)){

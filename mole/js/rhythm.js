@@ -138,8 +138,28 @@
       adBusy=true;var token=resultSerial;document.body.classList.add('rhythm-ad-active');
       Promise.resolve().then(function(){return MG.Ads.rewarded();}).then(function(ok){adBusy=false;if(token===resultSerial&&!el.hidden&&ok)done();else if(token===resultSerial)$('[data-rp-song-message]').textContent=root.FGH.I18N.t('mole.rp.ad.once');}).catch(function(){if(token===resultSerial)$('[data-rp-song-message]').textContent=root.FGH.I18N.t('mole.rp.ad.fail');}).finally(function(){adBusy=false;document.body.classList.remove('rhythm-ad-active');});
     }
+    /* V2208 C 사용자: 리듬팡 진입 시 두더지팡과 같은 설명 창(비치·네온 따로, 앱 켜고 처음 한 번 · 다시 보지 않기 가능) */
+    var guideShown={};
+    function rhythmGuide(neon,done){
+      var G=MG.GameGuide,key=neon?'mole.rp.guide.neon.v1':'mole.rp.guide.beach.v1',ko=root.FGH.I18N.lang==='ko',t=function(a,b){return ko?a:b;};
+      if(!G||!G.showInfo||guideShown[key]||!G.shouldShow(key))return false;guideShown[key]=true;
+      var common=[t('판정 점수: PERFECT 300 · GREAT 200 · GOOD 100. 놓치면 MISS가 되고 콤보가 끊겨요.','Scores: PERFECT 300 · GREAT 200 · GOOD 100. A MISS breaks your combo.'),
+        t('콤보가 쌓일수록 점수가 올라가요(100콤보에서 최대 +50%).','Your score rises with your combo (up to +50% at 100 combo).'),
+        t('100콤보부터 점수 배율! 쉬움 1.5배 · 노말 2배 · 어려움 3배. 콤보가 끊기면 원래대로 돌아가요.','From 100 combo: Easy ×1.5 · Normal ×2 · Hard ×3. The bonus ends when your combo breaks.')];
+      var notes=neon?[t('노트 테두리가 버튼 빛에 닿는 순간 그 칸을 눌러요. 긴 노트는 끝날 때까지 누르고 있어요.','Tap a lane as its note ring reaches the glowing button. Hold long notes until they end.')].concat(common,[
+        t('네온 판정 배율: 평소 PERFECT 2배 · GREAT·GOOD 1배 / 피버 중 PERFECT 4배 · GREAT·GOOD 2배.','Neon judgement bonus: normally PERFECT ×2 · GREAT/GOOD ×1; during Fever PERFECT ×4 · GREAT/GOOD ×2.'),
+        t('9칸을 모두 PERFECT로 불 켜면 8초 피버타임! MISS가 나면 켜진 칸 하나가 꺼져요.','Light all 9 lanes with PERFECT for an 8-second Fever. A MISS turns off one lit lane.'),
+        t('피버타임(9칸 퍼펙트)은 100콤보 배율과 다른 규칙이라 둘 다 겹쳐 적용돼요. 예) 어려움 100콤보 + 피버: PERFECT = 3배 × 4배, GREAT·GOOD = 3배 × 2배.','Fever (all 9 lanes) is separate from the 100-combo bonus, so both stack. e.g. Hard 100 combo + Fever: PERFECT ×3 × ×4, GREAT/GOOD ×3 × ×2.')])
+       :[t('무기가 타겟창에 들어오는 순간 그 칸 버튼을 눌러 두더지를 점프시켜 맞혀요.','Tap a lane as its weapon enters the target ring to make the mole jump and hit it.')].concat(common,[
+        t('비치볼을 맞히면 점수 2배예요.','Hitting a beach ball scores double.'),
+        t('스킬: 실드는 MISS 1번에도 콤보를 지켜 줘요. 타겟팅·AI도 아래 버튼으로 쓸 수 있어요.','Skills: Shield keeps your combo through one MISS. Targeting and AI are on the buttons below.')]);
+      notes.push(t('정확도에 따라 SSS~F 등급을 받아요.','You get a rank from SSS to F based on accuracy.'));
+      G.showInfo({skipKey:key,title:neon?t('리듬팡 네온 게임 규칙','Rhythm Pang Neon rules'):t('리듬팡 비치 게임 규칙','Rhythm Pang Beach rules'),clearCondition:t('곡을 끝까지 연주 · A 등급 이상이면 다음 곡이 열려요','Play to the end · Rank A or higher unlocks the next song'),notes:notes,onDone:done});
+      return true;
+    }
     function launchSong(modal){
       if(entryBusy||adBusy)return;
+      if(rhythmGuide(activeB,function(){launchSong(modal);}))return;
       if(adRequired&&!adReady){watchSongAd(function(){adReady=true;launchSong(modal);});return;}
       var paid=MG.Economy&&MG.Economy.spendRhythmPlay?MG.Economy.spendRhythmPlay():'free';if(!paid){showSelect();$('[data-rp-selected-song]').textContent=(activeB?selectedBSong:selectedASong).title+' · '+root.FGH.I18N.t('mole.rp.ticket.none');return;}entryPaid=paid;paintTickets();
       var token=++entryGeneration,choice=activeB?selectedBSong:selectedASong,wasB=activeB,completed=0,total=wasB?3:6,loader=$('[data-rp-preloader]'),loaderShownAt=0;entryBusy=true;
@@ -671,7 +691,7 @@
       var J = DIFFS[diff].judge;
       // V1859 C 사용자: 비치볼 = 상대 무기 — 그 칸에 더 가까운 비치볼이 있으면 볼을 맞힘(점수 2배, 판정·콤보는 무기와 같음)
       var bd = beachExtras ? beachExtras.ballDue(lane, t) : null; // V1875 C 사용자: 볼은 아래→위, 과녁 안에서 누르면 정타 — 점프 시간 빼고 누른 순간으로 판정
-      if (bd && bd.d * 1000 <= J.goodMs && (!best || bd.d < best.d)) { var bms = bd.d * 1000, bg = bms <= J.perfectMs ? 'PERFECT' : bms <= J.greatMs ? 'GREAT' : 'GOOD'; beachExtras.ballHit(bd, t, bg); st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo); st.score += 2 * sharedRules.points(bg, st.combo); showJudge(lane, bg, bg.toLowerCase()); beachExtras.sand(lane, bg, L); /* V1868 C 사용자: 볼 맞히면 PANG·판정 글자(PERFECT 등) 띄우고 날아감 — 무기 맞힐 때와 같은 연출 */ var bdDelay = 0; setTimeout(function () { if (!st || st.over) return; pang(lane, L.laneX[lane], L.targetY); burst(L.laneX[lane], L.targetY, bg === 'PERFECT' ? 10 : bg === 'GREAT' ? 7 : 5); var word = perfectWords[lane], geometry = hitGeometry.buttons[lane]; if (word && geometry) { word.textContent = bg; word.dataset.grade = bg; word.style.left = geometry.x + 'px'; word.style.top = geometry.y + 'px'; word.style.setProperty('--rp-grade-rise', geometry.rise + 'px'); replay(word, 'is-on'); } }, bdDelay); hud(); sfx('hit'); comboFx(); return; }
+      if (bd && bd.d * 1000 <= J.goodMs && (!best || bd.d < best.d)) { var bms = bd.d * 1000, bg = bms <= J.perfectMs ? 'PERFECT' : bms <= J.greatMs ? 'GREAT' : 'GOOD'; beachExtras.ballHit(bd, t, bg); st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo); st.score += 2 * sharedRules.points(bg, st.combo, diff); showJudge(lane, bg, bg.toLowerCase()); beachExtras.sand(lane, bg, L); /* V1868 C 사용자: 볼 맞히면 PANG·판정 글자(PERFECT 등) 띄우고 날아감 — 무기 맞힐 때와 같은 연출 */ var bdDelay = 0; setTimeout(function () { if (!st || st.over) return; pang(lane, L.laneX[lane], L.targetY); burst(L.laneX[lane], L.targetY, bg === 'PERFECT' ? 10 : bg === 'GREAT' ? 7 : 5); var word = perfectWords[lane], geometry = hitGeometry.buttons[lane]; if (word && geometry) { word.textContent = bg; word.dataset.grade = bg; word.style.left = geometry.x + 'px'; word.style.top = geometry.y + 'px'; word.style.setProperty('--rp-grade-rise', geometry.rise + 'px'); replay(word, 'is-on'); } }, bdDelay); hud(); sfx('hit'); comboFx(); return; }
       if (!best || best.d * 1000 > J.goodMs) {
         // 잘못된 레인/근처에 노트 없음 → MISS(명세 §22)
         if (!best) { miss(lane, null); return; }
@@ -688,7 +708,7 @@
       melody(true);
       var g = n.press.grade; st.cnt[g]++; st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo);
       MG.RhythmBeachStunts.cue(st.moles[lane],st.combo,n.hitAt,7*CONFIG.jumpFrameMs/1000);
-      st.score += sharedRules.points(g, st.combo); if (beachExtras) beachExtras.hit(lane, g, n, L);
+      st.score += sharedRules.points(g, st.combo, diff); if (beachExtras) beachExtras.hit(lane, g, n, L);
       n.vx = (Math.random() < 0.5 ? -1 : 1) * (L.laneW * (1.5 + Math.random())); n.vy = -L.H * 1.1; n.bx = n.cx; n.by = n.cy;
       n.perfectFlight = null;
       if(g==='PERFECT'){
@@ -1081,7 +1101,8 @@
       }); });
       return passed ? null : { needTitle: prev.title };
     },
-    points: function (grade, combo) { return Math.round(CONFIG.score[grade] * (1 + Math.min(combo, 100) / 200)); },
+    // V2208 C 사용자: 콤보 100 이상이면 난이도별 배율 추가(쉬움 1.5·노말 2·어려움 3배) — 비치·네온 공통, 끊기면(콤보 100 미만) 원래대로
+    points: function (grade, combo, difficulty) { var boost = combo >= 100 ? ({ EASY: 1.5, NORMAL: 2, HARD: 3 })[difficulty] || 1 : 1; return Math.round(CONFIG.score[grade] * (1 + Math.min(combo, 100) / 200) * boost); },
     resultRating: function (cnt, totalNotes, clear) {
       var n=totalNotes||0,base=(cnt.PERFECT||0)*300+(cnt.GREAT||0)*200+(cnt.GOOD||0)*100,max=n*300;
       var accuracy=max?Math.min(100,base/max*100):0,allPerfect=!!clear&&n>0&&cnt.PERFECT===n;
