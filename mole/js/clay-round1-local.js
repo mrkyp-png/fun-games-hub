@@ -5,6 +5,8 @@ let active=false,ready=false,loading=null,clockTime=0,lastClock=0,canvas,paint,f
 const entries=new Map();
 const BEHAVIORS=['drink','smoke','phone','thief'],behaviorActors=new Map();
 // 일반 두더지 자리: 기본·술·담배·휴대폰·도둑 5가지 중 무작위(폭탄 든 두더지는 폭탄 동작 유지)
+/* V2216 C 사용자: 턱 잡은 왼손이 방귀 두더지와 다름 — 도둑 동작 파일만 왼손 손목이 앞으로 약 40° 꺾여 있음 → 방귀 두더지 손목 각도로 맞춤(나머지 동작 그대로) */
+function thiefLeftWrist(clip,model){const node=model.json.nodes.findIndex(n=>n.name==='Hand.L'),track=clip.tracks.find(t=>t.node===node&&t.path==='rotation');if(!track)return;const q=[-0.21314117,0.70056063,0.03459567,0.68013883];for(let i=0;i<track.values.length;i+=4)track.values.set(q,i);}
 function pickBehavior(){const i=Math.floor(Math.random()*5);return i<4?BEHAVIORS[i]:null}
 // 올라와 자리 잡은 뒤, 맞기 전·들어가기 전까지만 나쁜 두더지 동작. 맞으면 일반 두더지와 같음.
 function behaviorActor(m,now){
@@ -469,7 +471,7 @@ void main(){
  const flagsFor=(runtime,model)=>runtime.skins.map(skeleton=>{const flags=new Float32Array(Math.ceil(skeleton.joints.length/4)*4);skeleton.joints.forEach((j,i)=>{flags[i]=/^(UpperArm|Forearm|Hand|Finger[123]|Thumb)\.|^BombCarry$/.test(model.json.nodes[j].name||'')?1:0});return flags});
   const baseActor={model,runtime,draws,rimFlags:flagsFor(runtime,model),faceJoints:outlineFaceJoints(runtime,model)};
  // 나쁜 두더지(술·담배·휴대폰·도둑): 기본 두더지 준비 후 뒤에서 불러옴. 못 불러오면 일반 두더지로 나옴.
- Promise.all(BEHAVIORS.map(async id=>{const r=await fetch(id==='drink'?'assets/characters-v1725/behavior-drink.glb':id==='smoke'?'assets/characters-v1729/behavior-smoke.glb' /* V1727 C 사용자: 담배 → 방귀 두더지 */:'assets/characters-v1694/behavior-'+id+'.glb',{signal}) /* V1724 C 사용자: 술 두더지 → 쥬스 두더지(주황 병·동그란 눈·연분홍 볼, 동작 그대로) */;if(!r.ok)throw Error('Behavior model '+id+' '+r.status);const raw=R.parseGLB(await r.arrayBuffer());raw.json.animations=raw.json.animations||[];const bm=AP.permHair(await AP.prepare(raw),perm),brt=R.prepare(bm),clip=brt.animations.find(c=>c.name==='Behavior');signal.throwIfAborted();const behaviorDraws=await makeDraws(bm,[]);signal.throwIfAborted();behaviorActors.set(id,{model:bm,runtime:brt,draws:behaviorDraws,rimFlags:flagsFor(brt,bm),faceJoints:outlineFaceJoints(brt,bm),clip:clip?'Behavior':null})})).catch(e=>{if(!signal.aborted)console.error('Behavior moles',e)});
+ Promise.all(BEHAVIORS.map(async id=>{const r=await fetch(id==='drink'?'assets/characters-v1725/behavior-drink.glb':id==='smoke'?'assets/characters-v1729/behavior-smoke.glb' /* V1727 C 사용자: 담배 → 방귀 두더지 */:'assets/characters-v1694/behavior-'+id+'.glb',{signal}) /* V1724 C 사용자: 술 두더지 → 쥬스 두더지(주황 병·동그란 눈·연분홍 볼, 동작 그대로) */;if(!r.ok)throw Error('Behavior model '+id+' '+r.status);const raw=R.parseGLB(await r.arrayBuffer());raw.json.animations=raw.json.animations||[];const bm=AP.permHair(await AP.prepare(raw),perm),brt=R.prepare(bm),clip=brt.animations.find(c=>c.name==='Behavior');if(id==='thief'&&clip)thiefLeftWrist(clip,bm);signal.throwIfAborted();const behaviorDraws=await makeDraws(bm,[]);signal.throwIfAborted();behaviorActors.set(id,{model:bm,runtime:brt,draws:behaviorDraws,rimFlags:flagsFor(brt,bm),faceJoints:outlineFaceJoints(brt,bm),clip:clip?'Behavior':null})})).catch(e=>{if(!signal.aborted)console.error('Behavior moles',e)});
  function bind(b,id,size){gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.enableVertexAttribArray(id);gl.vertexAttribPointer(id,size,gl.FLOAT,false,0,0)}
  const angle=Math.PI/6,eye=[0,1+10*Math.sin(angle),10*Math.cos(angle)];
  const goldenEyes=['Eye.L','Eye.R'].map(name=>model.json.nodes.findIndex(node=>node.name===name));

@@ -7122,7 +7122,6 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 .rp-a-cloud-boss { position:absolute; left:50%; top:max(2%,env(safe-area-inset-top)); width:min(76%,calc(100dvh * .27 * 592 / 464)); aspect-ratio:592/464; transform:translateX(-50%) scale(var(--rp-boss-scale,1)); transform-origin:50% 40%; transition:transform .55s ease-out,opacity .55s ease-out; pointer-events:none; }
 .rp-a-cloud-boss .rp-hippo { left:0; top:0; width:100%; height:100%; isolation:isolate; }
 .rp-a-hippo-image { display:block; width:100%; height:100%; }
-.rp-a-cloud-tint { position:absolute; inset:0; background:var(--rp-boss-color,transparent); mask:url('assets/rhythm/hippo-cloud.png') center/100% 100% no-repeat; mix-blend-mode:color; opacity:1; }
 .rp-a-combo-lasers { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2; overflow:visible; }
 .rp-a-combo-lasers path { fill:none; stroke:var(--rp-ray-color,#ff94d6); stroke-width:3; stroke-linecap:round; stroke-dasharray:.16 1; stroke-dashoffset:1; opacity:0; }
 .rp-a-combo-lasers.is-on path { animation:rp-a-combo-ray 360ms linear both; }
@@ -7355,11 +7354,6 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 .is-cloud-hurt .rp-cloud-happy { opacity:0; }
 .rp-a-cloud-boss .is-cloud-hurt .rp-cloud-arm { animation:rp-cloud-tap .65s ease-out both; }
 .rp-cloud-tint { position:absolute; inset:0; background:var(--rp-boss-color,transparent); mix-blend-mode:color; pointer-events:none; mask-position:center; mask-size:contain; mask-repeat:no-repeat; }
-.rp-cloud-body .rp-cloud-tint { mask-image:url('assets/rhythm/beach-v1172/hippo-happy.webp'); }
-.rp-cloud-clump-1 .rp-cloud-tint { mask-image:url('assets/rhythm/beach-v1172/hippo-cloud-clump-1-v2.png'); }
-.rp-cloud-clump-2 .rp-cloud-tint { mask-image:url('assets/rhythm/beach-v1172/hippo-cloud-clump-2-v2.png'); }
-.rp-cloud-clump-3 .rp-cloud-tint { mask-image:url('assets/rhythm/beach-v1172/hippo-cloud-clump-3-v2.png'); }
-.rp-cloud-arm .rp-cloud-tint { mask-image:url('assets/rhythm/beach-v1172/hippo-hand-mallet-v2.png'); }
 .rp-cloud-arm img { object-fit:contain; }
 .rp-beach-running .rp-cloud-arm { animation:none; }
 .rp-beach-running .rp-cloud-body { animation:rp-cloud-breathe var(--rp-cloud-beat,1.4s) ease-in-out infinite; }
