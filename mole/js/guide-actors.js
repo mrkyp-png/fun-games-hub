@@ -38,7 +38,8 @@
   function dispose(){if(stopped)return;stopped=true;cancelAnimationFrame(raf);outlinePass?.dispose();buffers.forEach(b=>gl.deleteBuffer(b));textures.forEach(t=>gl.deleteTexture(t));shaders.forEach(s=>gl.deleteShader(s));if(program)gl.deleteProgram(program);canvas.remove();const ext=gl.getExtension('WEBGL_lose_context');if(ext)ext.loseContext();}
   try{
   const outline=MG.MoleOutline;
-  const actors=models.map((model,i)=>{const runtime=R.prepare(model);return {model,runtime,idle:LOWER_HANDS.has(samples[i].behavior)?idleOf(model):null,handFix:LOWER_HANDS.has(samples[i].behavior)?handFixOf(model):[],faceJoints:outline?.faceJoints(runtime,model),draws:[]};});const joints=Math.max(1,...actors.flatMap(a=>a.runtime.skins.map(s=>s.joints.length)));
+  /* V2217 C 사용자: 도둑 두더지 손 안 바뀜 — 게임판(V2216 C)만 고치고 설명 창은 옛 왼손 손목 그대로였음 → 같은 각도 */
+  const actors=models.map((model,i)=>{const runtime=R.prepare(model);if(samples[i].behavior==='thief'){const node=model.json.nodes.findIndex(n=>n.name==='Hand.L'),track=runtime.animations.find(c=>c.name==='Behavior')?.tracks.find(t=>t.node===node&&t.path==='rotation');if(track)for(let k=0;k<track.values.length;k+=4)track.values.set([-0.21314117,0.70056063,0.03459567,0.68013883],k);}return {model,runtime,idle:LOWER_HANDS.has(samples[i].behavior)?idleOf(model):null,handFix:LOWER_HANDS.has(samples[i].behavior)?handFixOf(model):[],faceJoints:outline?.faceJoints(runtime,model),draws:[]};});const joints=Math.max(1,...actors.flatMap(a=>a.runtime.skins.map(s=>s.joints.length)));
   if(joints*4+16>gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS))throw Error('Guide joint capacity');
   const vs=`#version 300 es
 precision highp float;in vec3 aPosition,aNormal;in vec4 aColor,aJoints,aWeights;in vec2 aUV;uniform mat4 uModel,uVP,uBones[${joints}];uniform bool uSkin;uniform float uOutline;uniform bool uMaskPart;uniform highp uvec2 uFaceJoints;out float vDetail;out vec3 vNormal;out vec4 vColor;out vec2 vUV;
