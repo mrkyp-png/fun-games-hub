@@ -714,7 +714,7 @@ void main(){
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     let bossRipple = null;
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
-    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], growMole = null, arcadeRig = null, rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
+    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], growMole = null, arcadeRig = null, portraitFB = null, portraitAt = -1, rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
     /* V2062 C 사용자: 목도리 두더지(어른) NPC — 광장 두더지(청소년)보다 1.2배, 3분 걷기·1분 쉬기 반복. 광장 둘레 원을 따라 걸음 */
     const NPC_GLB = 'assets/home3d/npc-muffler-mole-v2062.glb', NPC_S = 2.7 /* 모델 키 1.0 × 2.7 = 광장 두더지(2.88 × 0.65) × 1.44 (V2063 C 사용자: 1.2배 더 크게) */, NPC_WALK = 180, NPC_REST = 60, NPC_SPEED = 0.8, NPC_BLOCK = 1.3 /* 두 두더지 몸 반지름 합(커진 몸에 맞춤) */, NPC_CAM = 6.5 /* 카메라와 이 거리보다 가까워지지 않음(화면에 일정 크기 이하) */;
     let npcEye = null; /* 지난 프레임 카메라 위치 */
@@ -1086,6 +1086,29 @@ void main(){
       const material = (model.json.materials && model.json.materials[p.material]) || {};
       const color = (material.pbrMetallicRoughness && material.pbrMetallicRoughness.baseColorFactor) || [1, 1, 1, 1];
       return { vao, count, indexed, color, matName: material.name || '', floor: material.name === 'Hub checker floor', sea: material.name === 'Home sea' };
+    }
+    function drawPortrait(pc, view, pose, drawMole) {
+      const S = 2, cw = Math.max(1, Math.round(pc.clientWidth * S)), ch = Math.max(1, Math.round(pc.clientHeight * S));
+      let P = portraitFB;
+      if (!P || P.w !== cw || P.h !== ch) {
+        if (P) { gl.deleteFramebuffer(P.fb); gl.deleteTexture(P.tex); gl.deleteRenderbuffer(P.depth); }
+        const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cw, ch, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        const depth = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, cw, ch);
+        const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+        P = portraitFB = { fb, tex, depth, w: cw, h: ch, px: new Uint8Array(cw * ch * 4), img: new ImageData(cw, ch) };
+        gl.bindTexture(gl.TEXTURE_2D, null); /* 그리는 곳 그림을 바로 읽으면 안 됨(GL 경고) */
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, P.fb); gl.viewport(0, 0, cw, ch); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+      gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(program); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+      /* 키·가운데 = 레벨 사진 만들 때와 같은 비율(review/plaza-mole-growth-viewer.html ?portrait) */
+      const st = root.MoleGame.Growth.current().stage, hf = st <= 5 ? .62 + .38 * (st - 1) / 4 : 1 + .28 * (st - 5) / 5, k = .65 * (pose.s ?? 1), span = 3.75 * hf * k, cy = (pose.y || 0) + 1.72 * hf * k, hd = view.heading, c = Math.cos(hd), s = Math.sin(hd);
+      const proj = new Float32Array([2 / (span * cw / ch), 0, 0, 0, 0, 2 / span, 0, 0, 0, 0, -2 / 60, 0, 0, 0, -1, 1]);
+      gl.uniformMatrix4fv(U.VP, false, R.multiply(proj, R.lookAt([view.x + 3 * c + 10 * s, cy, view.z - 3 * s + 10 * c], [view.x, cy, view.z])));
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowS.tex); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowM.tex); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, shadowN.tex); gl.activeTexture(gl.TEXTURE0);
+      drawMole();
+      gl.readPixels(0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, P.px); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      const row = cw * 4, d = P.img.data; for (let r = 0; r < ch; r++) d.set(P.px.subarray((ch - 1 - r) * row, (ch - r) * row), r * row);
+      if (pc.width !== cw || pc.height !== ch) { pc.width = cw; pc.height = ch; } pc.getContext('2d').putImageData(P.img, 0, 0);
     }
     function draw(m, world, bones, isActor = !!bones, clothLag = null) {
       gl.bindVertexArray(m.vao);
@@ -1697,6 +1720,8 @@ void main(){
           if (progress >= 1) finishViewWipe();
           presentLens(target, outlineBounds, arcadeBounds, far, null, viewWipe ? Math.max(0, progress) : -1);
         }
+        /* 사용자: 레벨 창 두더지 = 움직이는 3D. 창이 열려 있을 때만, 1초 20번, 지금 두더지(레벨·옷)를 작은 화면에 그려 창 캔버스로 옮김 */
+        { const G = root.MoleGame.Growth, pc = G && G.portrait; if (pc && pc.getClientRects().length && pose.s !== 0 && Math.abs(now - portraitAt) > .045) { portraitAt = now; try { drawPortrait(pc, view, pose, drawMole); G.portraitShown(true); } catch (e) { console.warn('portrait', e); G.portraitShown(false); } } }
       },
       // 두더지팡 게임기 상태: holes=[{x,y,z,r,glow(라운드 색 번호, -1=빛 없음)}], mole={x,y,z}|null, buttons=[{x,y,z,r,unlocked,active,pressed}], flash=[구멍 번호…]
       setArcade(a) { arcade = a; },

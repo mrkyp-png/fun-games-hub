@@ -71,23 +71,31 @@
 .mg-x2{font-size:11px;font-weight:900;color:#fff;background:linear-gradient(#ff7a59,#e0402a);border-radius:8px;padding:1px 5px;border:1.5px solid #fff}
 .mg-x2[hidden],.mg-pop[hidden],.mg-fx[hidden],.mg-badge[hidden]{display:none!important}
 .mg-pop{position:absolute;inset:0;z-index:40;background:rgba(20,30,50,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
-.mg-win{position:absolute;left:11px;right:11px;top:calc(env(safe-area-inset-top,0px) + 70px);border-radius:24px;background:#fff6df;border:7px solid #d6ad63;box-shadow:inset 0 0 0 3px #f3e2bb,0 6px 18px rgba(0,0,0,.35);padding:14px 14px 16px;color:#6b3f12;font-weight:800}
+.mg-win{position:absolute;left:11px;right:11px;top:50%;transform:translateY(-50%);max-height:calc(100% - 24px);overflow-y:auto;box-sizing:border-box;border-radius:24px;background:#fff6df;border:7px solid #d6ad63;box-shadow:inset 0 0 0 3px #f3e2bb,0 6px 18px rgba(0,0,0,.35);padding:14px 14px 16px;color:#6b3f12;font-weight:800}
 .mg-title{font-size:22px;font-weight:900;text-align:center;margin:2px 0 10px}
 .mg-close{position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff6b6b,#d4161c);border:3px solid #fff;box-shadow:0 2px 0 #8d0c10;color:#fff;font-size:20px;font-weight:900;padding:0;font-family:inherit}
 .mg-top{display:flex;gap:12px}
 .mg-pic{flex:none;width:130px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .mg-frame{width:130px;height:150px;background:url('assets/inventory/rarity/card-basic.png') center/100% 100%;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
 .mg-frame img{width:112px;height:134px;object-fit:contain;margin-bottom:7px}
+.mg-frame{position:relative}.mg-frame canvas{position:absolute;left:9px;bottom:7px;width:112px;height:134px;visibility:hidden}.mg-frame.live canvas{visibility:visible}.mg-frame.live img{visibility:hidden}
 .mg-pic b{font-size:20px;font-weight:900;color:#7a3e00;background:linear-gradient(#ffd85a,#f0a81c);border:2px solid #fff;border-radius:14px;padding:1px 16px;box-shadow:0 2px 0 #c07a10}
 .mg-info{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
 .mg-stage{font-size:15px;font-weight:900}.mg-small{font-size:12px;color:#8a6a40}
 .mg-info .mg-bar{height:16px}.mg-nums{display:flex;justify-content:space-between;font-size:12px}
 .mg-boost{background:#ffe9e0;border:2px solid #ffb59e;border-radius:12px;padding:5px 8px;font-size:12px;color:#b3361d}
-.mg-steps{display:flex;justify-content:space-between;align-items:center;margin:14px 2px 4px}
+.mg-steps{display:flex;justify-content:space-between;align-items:center;margin:10px 2px 2px}
 .mg-st{width:22px;height:22px;border-radius:50%;background:#fff;border:2.5px solid #d6ad63;font-size:9px;font-weight:900;color:#8a6a40;display:flex;align-items:center;justify-content:center}
 .mg-st.on{background:#45b52f;border-color:#fff;color:#fff}.mg-st.big{width:30px;height:30px;font-size:10px}.mg-st.big:not(.on){background:#ffd85a;border-color:#fff;color:#7a3e00}
-.mg-sec{font-size:15px;font-weight:900;margin:12px 0 6px}
-.mg-row{display:flex;align-items:center;justify-content:space-between;background:#fffaf0;border:2px solid #ead2a0;border-radius:12px;padding:7px 10px;margin-bottom:6px;font-size:14px}
+.mg-sec{font-size:15px;font-weight:900;margin:8px 0 4px}
+.mg-row{display:flex;align-items:center;justify-content:space-between;background:#fffaf0;border:2px solid #ead2a0;border-radius:12px;padding:5px 10px;margin-bottom:4px;font-size:14px}
+.mg-gifts{display:flex;gap:5px;margin-top:2px}
+.mg-gift{flex:1;min-width:0;background:#fffaf0;border:2px solid #ead2a0;border-radius:10px;padding:3px 2px 2px;display:flex;flex-direction:column;align-items:center;position:relative}
+.mg-wm{position:relative;width:56px;height:46px}.mg-wm>img{width:100%;height:100%;object-fit:contain}.mg-wm.shop-model-ready>img{visibility:hidden}.mg-wm>.shop-model-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.mg-wm[data-w="goldhammer"]>.shop-model-canvas{scale:.8}/* 사용자: 묠니르 20% 작게 */
+.mg-wm .inv-thumb--pair{position:absolute;left:50%;top:50%;width:122px;height:88px;gap:6px;--kp-tilt:15deg;transform:translate(-50%,-50%) scale(.52)}
+.mg-gift span{font-size:12px;font-weight:900;color:#7a3e00}
+.mg-gift.got{border-color:#45b52f;background:#eefbe6}
+.mg-gift.got::after{content:'✓';position:absolute;top:-6px;right:-5px;width:16px;height:16px;border-radius:50%;background:#45b52f;color:#fff;font-size:11px;line-height:16px;text-align:center}
 .mg-row b{color:#2f8f1f}.mg-done{font-size:11px;color:#fff;background:#45b52f;border-radius:8px;padding:1px 6px;margin-left:6px}
 .mg-btns{display:flex;gap:8px;margin-top:10px}
 /* 사용자: 팡! 팡! 팡! 일시정지 창 버튼(.ppc-action)과 같은 초록 알약 버튼 */
@@ -116,19 +124,23 @@
     const pop = el('div', 'mg-pop', wrap); pop.hidden = true;
     const win = el('div', 'mg-win', pop);
     const close = el('button', 'mg-close', win, '✕'); close.type = 'button'; el('div', 'mg-title', win, '광장 두더지');
-    const top = el('div', 'mg-top', win), pic = el('div', 'mg-pic', top), frame = el('div', 'mg-frame', pic), photo = el('img', '', frame), fLv = el('b', '', pic), info = el('div', 'mg-info', top);
+    const top = el('div', 'mg-top', win), pic = el('div', 'mg-pic', top), frame = el('div', 'mg-frame', pic), photo = el('img', '', frame), live = el('canvas', '', frame), fLv = el('b', '', pic), info = el('div', 'mg-info', top);
     const stageEl = el('div', 'mg-stage', info), next = el('div', 'mg-small', info), wbar = el('div', 'mg-bar', info), wfill = el('i', '', wbar), nums = el('div', 'mg-nums', info), boost = el('div', 'mg-boost', info, '⚡ 경험치 2배 (영구)');
     const steps = el('div', 'mg-steps', win), stepEls = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => el('span', 'mg-st' + (n === 50 || n === 100 ? ' big' : ''), steps, String(n)));
-    el('div', 'mg-sec', win, '레벨 선물'); const giftRows = REWARDS.map(([lv, , name]) => el('div', 'mg-row', win, '<span>Lv ' + lv + '</span><b>' + name + '</b>'));
+    /* 사용자: 레벨 선물 = 경험치 바 아래 상자 안에 무기 그림 + 레벨 */
+    const ICON = { cannon: 'assets/weapon-stills-v1509/cannon-front.png', goldhammer: 'assets/weapon-stills-v1509/goldhammer-15.png', alipunch: 'assets/weapons/kingpunch-ingame-pair-v2118.webp' };
+    const gifts = el('div', 'mg-gifts', info), giftRows = REWARDS.map(([lv, id, name]) => el('div', 'mg-gift', gifts, (id === 'alipunch' ? '<div class="mg-wm"><div class="inv-thumb inv-thumb--pair"><span class="king-glove"><img alt="" src="assets/weapons/kingpunch-ingame-idle-v2118.webp"></span><span class="king-glove inv-thumb-mirror"><img alt="" src="assets/weapons/kingpunch-ingame-idle-v2118.webp"></span></div></div>' : '<div class="mg-wm" data-w="' + id + '"><img src="' + ICON[id] + '" alt="' + name + '"></div>') + '<span>Lv ' + lv + '</span>'));
     el('div', 'mg-sec', win, '경험치 얻기');
     const loginRow = el('div', 'mg-row', win); el('div', 'mg-row', win, '<span>게임 한 판</span><b>+30</b>'); el('div', 'mg-row', win, '<span>오늘 처음 하는 게임</span><b>+50</b>'); el('div', 'mg-row', win, '<span>광고 보기</span><b>+150</b>');
     const btns = el('div', 'mg-btns', win), adBtn = el('button', 'mg-btn ad', btns, '광고 보기<small>경험치 +150</small>'), payBtn = el('button', 'mg-btn pay', btns, '₩10,000<small>+10,000 · 영구 2배</small>'); adBtn.type = payBtn.type = 'button';
     payBtn.disabled = true; /* 출시(TWA) 때 구글 결제 연결 */
     const fx = el('div', 'mg-fx', wrap); fx.hidden = true;
-    photo.alt = ''; ui = { wrap, badge, num, fill, txt, x2, pop, fLv, photo, stageEl, next, wfill, nums, boost, stepEls, loginRow, adBtn, fx, giftRows };
-    badge.addEventListener('click', () => { refresh(); pop.hidden = false; });
-    close.addEventListener('click', () => { pop.hidden = true; });
-    pop.addEventListener('click', (e) => { if (e.target === pop) pop.hidden = true; });
+    photo.alt = ''; ui = { wrap, badge, num, fill, txt, x2, pop, fLv, photo, live, frame, stageEl, next, wfill, nums, boost, stepEls, loginRow, adBtn, fx, giftRows };
+    /* 사용자: 선물 무기도 상점 애니메이션(팡팡 캐논·골드 묠니르 = 상점 3D, 돌주먹 = 상점 글러브 맞부딪힘) — 창 열 때만 3D 켜고 닫으면 끔 */
+    const WM = () => MG.WeaponModels, show = (on) => { pop.hidden = !on; const W = WM(); if (!W) return; if (on) { gifts.querySelectorAll('.mg-wm[data-w]').forEach((h) => { if (!h.querySelector('canvas')) W.create(h, h.dataset.w, {}); }); W.attachGloves(gifts); /* 돌주먹 = 상점처럼 돌 3D 글러브 */ } else W.clearWithin(gifts); };
+    badge.addEventListener('click', () => { refresh(); show(true); });
+    close.addEventListener('click', () => show(false));
+    pop.addEventListener('click', (e) => { if (e.target === pop) show(false); });
     let busy = false;
     adBtn.addEventListener('click', () => { if (busy) return; busy = true; adBtn.disabled = true; watchAd().finally(() => { busy = false; adBtn.disabled = false; }); });
     root.addEventListener('mole-growth', refresh);
@@ -142,7 +154,7 @@
     ui.fLv.textContent = 'Lv ' + lv; { const c = current(), k = lv < 10 ? 1 : Math.floor(lv / 10) * 10; ui.photo.src = 'assets/growth-v2219/mole-' + c.sex + '-lv' + k + '.webp'; } /* 사용자: 사진 = 지금 두더지(10레벨 단위 그림), 레벨은 사진 아래 줄 */ ui.stageEl.textContent = STAGE_NAME(lv); ui.next.textContent = full ? '다 자랐어요!' : '다음 성장 연출: Lv ' + (Math.floor(lv / 10) + 1) * 10;
     ui.wfill.style.width = pct + '%'; ui.nums.innerHTML = '<span>경험치</span><span>' + t + '</span>'; ui.boost.hidden = !st.boost;
     [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].forEach((n, i) => ui.stepEls[i].classList.toggle('on', lv >= n));
-    REWARDS.forEach(([n, , name], i) => { ui.giftRows[i].innerHTML = '<span>Lv ' + n + (lv >= n ? '<span class="mg-done">우편함</span>' : '') + '</span><b>' + name + '</b>'; });
+    REWARDS.forEach(([n], i) => ui.giftRows[i].classList.toggle('got', lv >= n));
     newDay(); ui.loginRow.innerHTML = '<span>하루 첫 접속' + (st.loginDay === st.day ? '<span class="mg-done">받음</span>' : '') + '</span><b>+100</b>';
   }
   /* 10레벨 연출: 광장이 보일 때 한 번 — 빛 + 글자 + 몸이 이전 단계에서 쑥 커짐 */
@@ -155,6 +167,7 @@
     root.dispatchEvent(new CustomEvent('mole-growth-fx', { detail: { lv } }));
   }
 
-  MG.Growth = { need, state: () => ({ ...st }), add, login, gamePlayed, watchAd, purchased, stageOf, current, shape, mount, armpit: () => current().stage >= 5 };
+  /* 사용자: 레벨 창 두더지 = 움직이는 3D — 창이 열려 있으면 광장 그리기(home3d-renderer)가 이 캔버스에 지금 두더지를 그림(못 그리면 사진) */
+  MG.Growth = { need, state: () => ({ ...st }), add, login, gamePlayed, watchAd, purchased, stageOf, current, shape, mount, armpit: () => current().stage >= 5, get portrait() { return ui && !ui.pop.hidden ? ui.live : null; }, portraitShown(on) { if (ui) ui.frame.classList.toggle('live', !!on); } };
   login();
 })(window);
