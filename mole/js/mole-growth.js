@@ -7,7 +7,7 @@
   const KEY = 'mole.growth.v1', MAX = 100;
   const need = (lv) => 240 + 36 * lv;
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
-  function read() { let s = null; try { s = JSON.parse(root.localStorage.getItem(KEY) || 'null'); } catch (_) {} s = s && typeof s === 'object' ? s : {}; return { lv: Math.min(MAX, Math.max(1, s.lv | 0 || 1)), exp: Math.max(0, +s.exp || 0), boost: !!s.boost, sex: s.sex === 'f' ? 'f' : 'm', day: s.day || '', played: Array.isArray(s.played) ? s.played : [], loginDay: s.loginDay || '', pending: s.pending | 0 }; }
+  function read() { let s = null; try { s = JSON.parse(root.localStorage.getItem(KEY) || 'null'); } catch (_) {} s = s && typeof s === 'object' ? s : {}; return { lv: Math.min(MAX, Math.max(1, s.lv | 0 || 1)), exp: Math.max(0, +s.exp || 0), boost: !!s.boost, sex: s.sex === 'f' ? 'f' : 'm', day: s.day || '', played: Array.isArray(s.played) ? s.played : [], loginDay: s.loginDay || '', pending: s.pending | 0, name: typeof s.name === 'string' ? s.name.slice(0, 10) : '' }; }
   let st = read();
   function save() { try { root.localStorage.setItem(KEY, JSON.stringify(st)); } catch (_) {} }
   function newDay() { const d = today(); if (st.day !== d) { st.day = d; st.played = []; } }
@@ -57,6 +57,10 @@
     if (stage > 5) { const t = (stage - 5) / 5 * .6, armK = lerp(1, 1.35, t), leg = lerp(0, .6, t), k = (.455 + leg) / .455;
       for (const s of ['L', 'R']) { const hi = at('Hand.' + s); if (hi < 0) continue; const h0 = g.nodes[hi].translation.slice(); move('ArmLow.' + s, (p) => p.map((x, j) => x + h0[j] * (armK - 1))); move('Forearm.' + s, (p) => p.map((x) => x * armK)); move('Hand.' + s, (p) => p.map((x) => x * armK)); }
       move('Body', (p) => [p[0], p[1] + leg, p[2]]); for (const s of ['L', 'R']) { move('Thigh.' + s, (p) => [p[0] * lerp(1, .72, t), p[1] + leg, p[2]]); move('Calf.' + s, (p) => p.map((x) => x * k)); move('Foot.' + s, (p) => p.map((x) => x * k)); } }
+    /* 사용자: Lv50부터 남자 = 상체 큰 체형(어깨 넓게·허리 날씬하게), Lv100에서 최대 */
+    /* 사용자: 더 근육질로 과하게 → 가슴 넓게(몸통 가로), 팔 굵게, 허리는 더 가늘게(머리는 원래 폭 유지) */
+    if (!female && stage > 5) { const m = (stage - 5) / 5, cx = lerp(1, 1.1, m), cz = lerp(1, 1.06, m); grow('Body', [cx, 1, cz]); grow('Head', [1 / cx, 1, 1 / cz]); grow('Waist', [lerp(1, .8, m) / cx, 1, lerp(1, .88, m) / cz]); /* 사용자: Lv100 너무 과함 → 줄임, 팔뚝 얇게 */
+      for (const s of ['L', 'R']) { move('UpperArm.' + s, (p) => [p[0] * lerp(1, 1.08, m), p[1], p[2]]); move('Armpit.' + s, (p) => [p[0] * lerp(1, 1.08, m), p[1], p[2]]); grow('UpperArm.' + s, [lerp(1, 1.1, m), lerp(1, 1.05, m), lerp(1, 1.1, m)]); } }
     if (female) { const f = Math.min(1, (stage - 1) / 4); for (const s of ['L', 'R']) { move('UpperArm.' + s, (p) => [p[0] * lerp(1, .9, f), p[1], p[2]]); grow('UpperArm.' + s, lerp(1, .9, f)); grow('Hand.' + s, lerp(1, .92, f)); grow('Foot.' + s, .88); move('Thigh.' + s, (p) => [p[0] * 1.12, p[1], p[2]]); } grow('Head', 1.06); grow('Waist', [.8, 1, .8]); if (stage > 5) grow('Root', lerp(1, .95, (stage - 5) / 5)); }
   }
 
@@ -72,8 +76,9 @@
 .mg-x2[hidden],.mg-pop[hidden],.mg-fx[hidden],.mg-badge[hidden]{display:none!important}
 .mg-pop{position:absolute;inset:0;z-index:40;background:rgba(20,30,50,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .mg-win{position:absolute;left:11px;right:11px;top:50%;transform:translateY(-50%);max-height:calc(100% - 24px);overflow-y:auto;box-sizing:border-box;border-radius:24px;background:#fff6df;border:7px solid #d6ad63;box-shadow:inset 0 0 0 3px #f3e2bb,0 6px 18px rgba(0,0,0,.35);padding:14px 14px 16px;color:#6b3f12;font-weight:800}
-.mg-title{font-size:22px;font-weight:900;text-align:center;margin:2px 0 10px}
-.mg-close{position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff6b6b,#d4161c);border:3px solid #fff;box-shadow:0 2px 0 #8d0c10;color:#fff;font-size:20px;font-weight:900;padding:0;font-family:inherit}
+.mg-title{display:block;margin:2px auto 10px;padding:0 4px;font:inherit;font-size:22px;font-weight:900;text-align:center;color:inherit;background:none;border:0;cursor:pointer}
+.mg-title .pen{font-size:14px;opacity:.55;margin-left:6px;vertical-align:middle}
+.mg-name{display:block;margin:0 auto 10px;width:62%;box-sizing:border-box;font:inherit;font-size:20px;font-weight:900;text-align:center;color:#3c2a12;background:#fff;border:3px solid #d6ad63;border-radius:12px;padding:3px 8px;outline:none}
 .mg-top{display:flex;gap:12px}
 .mg-pic{flex:none;width:130px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .mg-frame{width:130px;height:150px;background:url('assets/inventory/rarity/card-basic.png') center/100% 100%;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
@@ -112,7 +117,7 @@
 .mg-burst .mg-lv{font-size:64px;font-weight:900;color:#ffd85a;-webkit-text-stroke:3px #7a3e00;text-shadow:0 5px 0 #7a3e00,0 8px 14px rgba(0,0,0,.4)}
 .mg-burst .mg-msg{display:inline-block;margin-top:6px;font-size:20px;font-weight:900;color:#fff;background:linear-gradient(#55c13a,#2f8f1f);border:3px solid #fff;border-radius:20px;padding:4px 16px;box-shadow:0 3px 0 #1f6a12}
 @keyframes mgSpin{to{transform:rotate(360deg)}}@keyframes mgPop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}`;
-  const STAGE_NAME = (lv) => lv < 10 ? '아기 두더지' : lv < 30 ? '어린이 두더지' : lv < 50 ? '청소년 두더지' : lv < 80 ? '어른 두더지' : lv < 100 ? '든든한 두더지' : '전설의 두더지';
+  const STAGE_NAME = (lv) => lv < 10 ? '아주 어린 아이' : lv < 30 ? '어린아이' : lv < 50 ? '청소년' : lv < 80 ? '어른' : lv < 100 ? '든든한 어른' : st.sex === 'f' ? '엄마 두더지' : '아빠 두더지'; /* 사용자: '두더지' 빼기, 아기 아님 → 아주 어린 아이, Lv100 = 아빠 두더지·엄마 두더지(전설 안 씀) */
   const fmt = (n) => Math.floor(n).toLocaleString('en-US');
   let ui = null;
   function el(tag, cls, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (parent) parent.append(e); return e; }
@@ -123,7 +128,14 @@
     const num = el('div', 'mg-num', badge), mid = el('div', '', badge), bar = el('div', 'mg-bar', mid), fill = el('i', '', bar), txt = el('div', 'mg-t', mid), x2 = el('span', 'mg-x2', badge, '×2');
     const pop = el('div', 'mg-pop', wrap); pop.hidden = true;
     const win = el('div', 'mg-win', pop);
-    const close = el('button', 'mg-close', win, '✕'); close.type = 'button'; el('div', 'mg-title', win, '광장 두더지');
+    const close = el('button', 'mg-close game-close game-close--dialog', win); close.type = 'button'; close.setAttribute('aria-label', '닫기'); close.innerHTML = '<img src="assets/score/icon-close-red.svg" alt="">';
+    /* 사용자: 위 '광장 두더지' = 유저가 이름 등록(누르면 입력, 10자, 레벨 기록과 함께 저장) */
+    const title = el('button', 'mg-title', win); title.type = 'button'; title.setAttribute('aria-label', '이름 바꾸기');
+    const showName = () => { title.innerHTML = ''; title.append(st.name || '광장 두더지'); el('span', 'pen', title, '✏️'); };
+    title.addEventListener('click', () => { const inp = document.createElement('input'); inp.className = 'mg-name'; inp.maxLength = 10; inp.placeholder = '이름 입력'; inp.value = st.name; title.replaceWith(inp); inp.focus(); let done = false;
+      const end = (ok) => { if (done) return; done = true; if (ok) { st.name = inp.value.trim().slice(0, 10); save(); } inp.replaceWith(title); showName(); };
+      inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); }); inp.addEventListener('keyup', (e) => e.stopPropagation()); inp.addEventListener('blur', () => end(true)); });
+    showName();
     const top = el('div', 'mg-top', win), pic = el('div', 'mg-pic', top), frame = el('div', 'mg-frame', pic), photo = el('img', '', frame), live = el('canvas', '', frame), fLv = el('b', '', pic), info = el('div', 'mg-info', top);
     const stageEl = el('div', 'mg-stage', info), next = el('div', 'mg-small', info), wbar = el('div', 'mg-bar', info), wfill = el('i', '', wbar), nums = el('div', 'mg-nums', info), boost = el('div', 'mg-boost', info, '⚡ 경험치 2배 (영구)');
     const steps = el('div', 'mg-steps', win), stepEls = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => el('span', 'mg-st' + (n === 50 || n === 100 ? ' big' : ''), steps, String(n)));
@@ -168,6 +180,6 @@
   }
 
   /* 사용자: 레벨 창 두더지 = 움직이는 3D — 창이 열려 있으면 광장 그리기(home3d-renderer)가 이 캔버스에 지금 두더지를 그림(못 그리면 사진) */
-  MG.Growth = { need, state: () => ({ ...st }), add, login, gamePlayed, watchAd, purchased, stageOf, current, shape, mount, armpit: () => current().stage >= 5, get portrait() { return ui && !ui.pop.hidden ? ui.live : null; }, portraitShown(on) { if (ui) ui.frame.classList.toggle('live', !!on); } };
+  MG.Growth = { need, state: () => ({ ...st }), add, login, gamePlayed, watchAd, purchased, stageOf, current, shape, mount, armpit: () => current().stage >= 5, glasses: () => { const s = current().stage; return s >= 10 ? 'square' : s >= 7.5 ? 'star' : s >= 5 ? 'round' : null; } /* 사용자: Lv50 동그라미·Lv75 별·Lv100 각진 안경 */, get portrait() { return ui && !ui.pop.hidden ? ui.live : null; }, portraitShown(on) { if (ui) ui.frame.classList.toggle('live', !!on); } };
   login();
 })(window);

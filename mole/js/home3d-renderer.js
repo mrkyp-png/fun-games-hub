@@ -1104,7 +1104,8 @@ void main(){
       gl.bindFramebuffer(gl.FRAMEBUFFER, P.msFb); gl.viewport(0, 0, cw, ch); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(program); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
       /* 키·가운데 = 레벨 사진 만들 때와 같은 비율(review/plaza-mole-growth-viewer.html ?portrait) */
-      const st = root.MoleGame.Growth.current().stage, hf = st <= 5 ? .62 + .38 * (st - 1) / 4 : 1 + .28 * (st - 5) / 5, k = .65 * (pose.s ?? 1), span = 3.75 * hf * k * 1.25 /* 사용자: 두더지 20% 작게 */, cy = (pose.y || 0) + 1.72 * hf * k, hd = view.heading, c = Math.cos(hd), s = Math.sin(hd);
+      /* 사용자: 사진 틀은 Lv100 크기로 고정 → 레벨 낮을수록 작게 보임, 크기와 상관없이 몸 가운데를 틀 정중앙에 */
+      const st = root.MoleGame.Growth.current().stage, hf = st <= 5 ? .62 + .38 * (st - 1) / 4 : 1 + .28 * (st - 5) / 5, k = .65 * (pose.s ?? 1), span = 3.75 * 1.28 * k * 1.25 /* 사용자: 두더지 20% 작게 */, cy = (pose.y || 0) + 1.72 * hf * k, hd = view.heading, c = Math.cos(hd), s = Math.sin(hd);
       const proj = new Float32Array([2 / (span * cw / ch), 0, 0, 0, 0, 2 / span, 0, 0, 0, 0, -2 / 60, 0, 0, 0, -1, 1]);
       { const v = [.6 * s + .3 * c, .75, .6 * c - .3 * s], l = Math.hypot(...v); gl.uniform3fv(U.Sun, v.map((x) => x / l)); } /* 사용자: 레벨 창 두더지 = 낮 조명 고정(해는 앞 위쪽, 다음 화면에서 진짜 해로 돌아감) */
       gl.uniformMatrix4fv(U.VP, false, R.multiply(proj, R.lookAt([view.x + 10 * s, cy, view.z + 10 * c], [view.x, cy, view.z]) /* 사용자: 정면샷 */));
@@ -1113,6 +1114,15 @@ void main(){
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.msFb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, P.fb); gl.blitFramebuffer(0, 0, cw, ch, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, P.fb);
       gl.readPixels(0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, P.px); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       const row = cw * 4, d = P.img.data; for (let r = 0; r < ch; r++) d.set(P.px.subarray((ch - 1 - r) * row, (ch - r) * row), r * row);
+      /* 사용자: 레벨 창 두더지 테두리 = 광장 두더지와 같은 진갈색 외곽선(바깥쪽 3칸) */
+      const al = P.al || (P.al = new Uint8Array(cw * ch)); for (let i = 0; i < al.length; i++) al[i] = d[i * 4 + 3];
+      const OR = 3, OD = [[OR, 0], [-OR, 0], [0, OR], [0, -OR], [2, 2], [-2, 2], [2, -2], [-2, -2], [1, 0], [-1, 0], [0, 1], [0, -1]];
+      for (let y = 0; y < ch; y++) for (let x = 0; x < cw; x++) {
+        const i = y * cw + x, a = al[i]; if (a >= 255) continue; let e = 0;
+        for (const [ox, oy] of OD) { const xx = x + ox, yy = y + oy; if (xx >= 0 && yy >= 0 && xx < cw && yy < ch) { const v = al[yy * cw + xx]; if (v > e) e = v; } }
+        if (e <= a) continue; const A = a / 255, E = e / 255 * .94 * (1 - A), oa = A + E, j = i * 4;
+        d[j] = (d[j] + 22 * E) / oa; d[j + 1] = (d[j + 1] + 14 * E) / oa; d[j + 2] = (d[j + 2] + 9 * E) / oa; d[j + 3] = oa * 255;
+      }
       if (pc.width !== cw || pc.height !== ch) { pc.width = cw; pc.height = ch; } pc.getContext('2d').putImageData(P.img, 0, 0);
     }
     function draw(m, world, bones, isActor = !!bones, clothLag = null) {
@@ -1168,6 +1178,7 @@ void main(){
         if (!active()) throw Error('Plaza renderer unavailable');
         mole = appearance.paint(mole, 'mohawk');
         mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
+        for (const [k, id] of [['round', 'glasses-round-v2223'], ['star', 'glasses-star-v2223'], ['square', 'suit-glasses-v1898']]) mole = appearance.glassesOn(mole, await appearance.wornCostume(id).catch(() => null), k); /* 사용자: 레벨 안경 Lv50 동그라미·Lv75 별·Lv100 각진(남녀 모두, 항상 씀) */
         const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat');
         /* 고정 소품(Tripo, 그림 질감): [{url, world}] — 디스코 팡팡 상판·받침 */
         for (const pr of propList || []) {
@@ -1293,7 +1304,7 @@ void main(){
             || (track.path === 'scale' && /^(Eye|PainEye)\.[LR]$/.test(name));
         });
         mole.json.nodes.forEach((n, node) => { // 일반 홈 = Mole_Clay_Skin 만(Carrier/CarryBomb 렌더 금지)
-          if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk') || n.mesh === undefined) return;
+          if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && !/^Glasses_/.test(n.name) && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk') || n.mesh === undefined) return;
           const shrink = hasHat && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk';
           for (const p of mole.json.meshes[n.mesh].primitives) {
             const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink });
@@ -1302,7 +1313,7 @@ void main(){
             glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {});
           }
         });
-        for (const m of actor) m.armpit = m.matName === 'Armpit cocoa fur'; /* V2218 C 사용자: 겨드랑이털은 Lv50부터 */
+        for (const m of actor) { m.armpit = m.matName === 'Armpit cocoa fur'; m.glasses = /^Glasses (\w+)$/.exec(m.matName || '')?.[1] || null; } /* V2218 C 사용자: 겨드랑이털은 Lv50부터 */
         if (!actor.length) throw Error('Mole skin missing');
         for (const { joint, primitive } of root.MoleGame.MoleAppearances.costumeParts(mole, playerCostume)) {
           if (hasHat && mole.json.nodes[joint].name === 'Head') continue;
@@ -1397,7 +1408,7 @@ void main(){
           if (body >= 0) playerClothLag = stepClothLag(clothState ||= {}, R.multiply(inst, worlds[body]), now);
         }
         const drawMole = (visibleSurfaceOnly = false, writeOutline = false) => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 && !pose.intro ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = R.multiply(R.transform({ translation: [0, hatOff, 0] }), pose.intro ? R.multiply(inst, HAT_SEAT) : inst); /* V1868 C 사용자: 첫 시작 화면(구멍에서 올라옴)에서만 모자를 더 깊이, 이후엔 원래대로(눈썹·뒤 챙 뚫림 없음) */ hatShadeK = 1 - Math.min(1, hatOff / (sc * 1.8 * .5)); hatLiftN = root.MoleGame.MoleAppearances.hairSpring(hairState, Math.min(1, hatOff / (sc * 1.8 * .35)), now); /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ const drawParts = () => {
-          for (const m of actor) { if (m.armpit && !(root.MoleGame.Growth?.armpit() ?? true)) continue;
+          for (const m of actor) { if (m.armpit && !(root.MoleGame.Growth?.armpit() ?? true)) continue; if (m.glasses && m.glasses !== root.MoleGame.Growth?.glasses?.()) continue;
             if (writeOutline) gl.uniform1i(U.PlayerMaskPart, m.skipOutline ? 2 : 1);
             draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true, playerClothLag);
           }
@@ -1587,7 +1598,7 @@ void main(){
             const instance = R.transform({translation:[x,y,z],rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],scale:[arcadeScale,arcadeScale,arcadeScale]});
             const keepLift = hatLiftN, keepShade = hatShadeK;
             hatLiftN = 0; hatShadeK = 1;
-            for (const m of actor) {
+            for (const m of actor) { if (m.glasses) continue; /* 게임기 안 두더지 = 원래 모습(안경 없음) */
               if (arcadeBounds) gl.uniform1i(U.PlayerMaskPart, m.skipOutline ? 2 : 1);
               draw(m, R.multiply(instance, w2[m.node]), R.palette(ar, w2, m.node), true);
             }
