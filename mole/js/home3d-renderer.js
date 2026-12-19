@@ -1101,9 +1101,9 @@ void main(){
       gl.bindFramebuffer(gl.FRAMEBUFFER, P.fb); gl.viewport(0, 0, cw, ch); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(program); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
       /* 키·가운데 = 레벨 사진 만들 때와 같은 비율(review/plaza-mole-growth-viewer.html ?portrait) */
-      const st = root.MoleGame.Growth.current().stage, hf = st <= 5 ? .62 + .38 * (st - 1) / 4 : 1 + .28 * (st - 5) / 5, k = .65 * (pose.s ?? 1), span = 3.75 * hf * k, cy = (pose.y || 0) + 1.72 * hf * k, hd = view.heading, c = Math.cos(hd), s = Math.sin(hd);
+      const st = root.MoleGame.Growth.current().stage, hf = st <= 5 ? .62 + .38 * (st - 1) / 4 : 1 + .28 * (st - 5) / 5, k = .65 * (pose.s ?? 1), span = 3.75 * hf * k * 1.25 /* 사용자: 두더지 20% 작게 */, cy = (pose.y || 0) + 1.72 * hf * k, hd = view.heading, c = Math.cos(hd), s = Math.sin(hd);
       const proj = new Float32Array([2 / (span * cw / ch), 0, 0, 0, 0, 2 / span, 0, 0, 0, 0, -2 / 60, 0, 0, 0, -1, 1]);
-      gl.uniformMatrix4fv(U.VP, false, R.multiply(proj, R.lookAt([view.x + 3 * c + 10 * s, cy, view.z - 3 * s + 10 * c], [view.x, cy, view.z])));
+      gl.uniformMatrix4fv(U.VP, false, R.multiply(proj, R.lookAt([view.x + 10 * s, cy, view.z + 10 * c], [view.x, cy, view.z]) /* 사용자: 정면샷 */));
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowS.tex); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowM.tex); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, shadowN.tex); gl.activeTexture(gl.TEXTURE0);
       drawMole();
       gl.readPixels(0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, P.px); gl.bindFramebuffer(gl.FRAMEBUFFER, null);

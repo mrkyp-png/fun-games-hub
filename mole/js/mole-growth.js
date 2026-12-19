@@ -78,7 +78,7 @@
 .mg-pic{flex:none;width:130px;display:flex;flex-direction:column;align-items:center;gap:4px}
 .mg-frame{width:130px;height:150px;background:url('assets/inventory/rarity/card-basic.png') center/100% 100%;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
 .mg-frame img{width:112px;height:134px;object-fit:contain;margin-bottom:7px}
-.mg-frame{position:relative}.mg-frame canvas{position:absolute;left:9px;bottom:7px;width:112px;height:134px;visibility:hidden}.mg-frame.live canvas{visibility:visible}.mg-frame.live img{visibility:hidden}
+.mg-frame{position:relative}.mg-wm .king-glove{margin:0 -7px}/* 사용자: 돌주먹 좌우 간격 줄임 */.mg-frame canvas{filter:brightness(1.3) saturate(1.1);/* 사용자: 두더지 밝게 */position:absolute;left:9px;bottom:7px;width:112px;height:134px;visibility:hidden}.mg-frame.live canvas{visibility:visible}.mg-frame.live img{visibility:hidden}
 .mg-pic b{font-size:20px;font-weight:900;color:#7a3e00;background:linear-gradient(#ffd85a,#f0a81c);border:2px solid #fff;border-radius:14px;padding:1px 16px;box-shadow:0 2px 0 #c07a10}
 .mg-info{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
 .mg-stage{font-size:15px;font-weight:900}.mg-small{font-size:12px;color:#8a6a40}
@@ -92,7 +92,7 @@
 .mg-gifts{display:flex;gap:5px;margin-top:2px}
 .mg-gift{flex:1;min-width:0;background:#fffaf0;border:2px solid #ead2a0;border-radius:10px;padding:3px 2px 2px;display:flex;flex-direction:column;align-items:center;position:relative}
 .mg-wm{position:relative;width:56px;height:46px}.mg-wm>img{width:100%;height:100%;object-fit:contain}.mg-wm.shop-model-ready>img{visibility:hidden}.mg-wm>.shop-model-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}.mg-wm[data-w="goldhammer"]>.shop-model-canvas{scale:.8}/* 사용자: 묠니르 20% 작게 */
-.mg-wm .inv-thumb--pair{position:absolute;left:50%;top:50%;width:122px;height:88px;gap:6px;--kp-tilt:15deg;transform:translate(-50%,-50%) scale(.52)}
+.mg-wm .inv-thumb--pair{position:absolute;left:50%;top:50%;width:122px;height:88px;gap:0;--kp-tilt:15deg;transform:translate(-50%,-50%) scale(.52)}
 .mg-gift span{font-size:12px;font-weight:900;color:#7a3e00}
 .mg-gift.got{border-color:#45b52f;background:#eefbe6}
 .mg-gift.got::after{content:'✓';position:absolute;top:-6px;right:-5px;width:16px;height:16px;border-radius:50%;background:#45b52f;color:#fff;font-size:11px;line-height:16px;text-align:center}
