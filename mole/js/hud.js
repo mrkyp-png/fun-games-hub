@@ -184,6 +184,12 @@
     var comboValue = Math.max(0, Math.trunc(Number(state.combo) || 0));
     setText(combo, String(comboValue));
     syncComboColors(comboValue);
+    // 사용자: 콤보가 오를 때마다 숫자가 톡 커졌다 돌아옴 — 10·20·30 이상일수록 더 크게, 노랑·주황·빨강 빛
+    if (combo) {
+      var prevCombo = +combo.dataset.prev || 0; combo.dataset.prev = comboValue;
+      combo.dataset.ct = comboValue >= 30 ? 3 : comboValue >= 20 ? 2 : comboValue >= 10 ? 1 : 0;
+      if (comboValue > prevCombo) { combo.classList.remove('combo-bump'); void combo.offsetWidth; combo.classList.add('combo-bump'); }
+    }
     var round = String(Math.max(1, Math.trunc(Number(state.round) || 1))).padStart(2, '0');
     var prefix = roundPrefixes[state.light];
     var roundLabel = prefix ? prefix + ' ' + round : round;

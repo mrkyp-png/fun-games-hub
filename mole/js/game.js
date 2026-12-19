@@ -2897,6 +2897,8 @@
       }
       // 폭탄(bombKind)은 항상 이 분기로 — V1430 C 사용자: 6라운드(reverseTarget)는 폭탄을 동물이 듦(두더지는 안 듦).
       if (effType === 'mole' || r.bombKind) {
+        if (sharedPopElements && r.popId != null) sharedPopElements.flash(r.popId); // 사용자: 모든 무기 타격 때 두더지가 하얗게 번쩍(있던 flash 가 호출 안 되고 있었음)
+  if (!r.bombKind) setTimeout(() => MG.HitFx.moleVoice(), 90); // 사용자: 맞으면 귀여운 '아우~/읍!' 번갈아(모든 무기)
         if (r.juggle) {
           const before = run.combo.score;
           if (r.doubleHit) run.combo.onMoleHit(false); // Normal combo scoring, one extra hit and no second kill.
@@ -2945,6 +2947,7 @@
             const coin = r.golden ? COIN_DROP.golden : (COIN_DROP[r.behavior] || 0);
             if (coin) { MG.Economy.addCoins(coin); funTextAt(board, r.xFrac, r.yFrac - 0.08, '+' + coin + '🪙'); }
             if (r.golden) {
+              for (let i = 0; i < 14; i++) { /* 사용자: 황금 두더지 = 코인 분수 */ const c = MG.HitFx.spawnTop(board, 'hit-fx-coinf', r.xFrac, r.yFrac - 0.04, '🪙'); c.style.setProperty('--cx', Math.round((Math.random() - 0.5) * 150) + 'px'); c.style.setProperty('--cy', Math.round(70 + Math.random() * 70) + 'px'); c.style.animationDelay = Math.round(i * 22) + 'ms'; }
               MG.HitFx.skillWord(board, I18N.lang === 'ko' ? '✨ 황금 두더지! ×5' : '✨ GOLDEN! ×5');
               const loot = MG.GoldenRewards.award(r);
               if (loot && !loot.error) MG.HitFx.skillWord(board, '🎁 ' + MG.GoldenRewards.name(loot,I18N.lang) + (I18N.lang === 'ko' ? ' 당첨! 메일함에 도착했습니다' : ' won! Sent to your mailbox'));
@@ -2970,6 +2973,7 @@
             }
           } else MG.HitFx.moleHit(board, r.xFrac, r.yFrac, true);
           moleHits += 1;
+          { /* 사용자: 짧은 시간(0.45초) 안에 여러 마리 처치 = 더블·트리플 팡 */ const nowMs = performance.now(); run.multiN = (nowMs - (run.multiAt || 0) < 450) ? (run.multiN || 1) + 1 : 1; run.multiAt = nowMs; if (run.multiN >= 2) { const w = run.multiN === 2 ? '더블 팡!' : run.multiN === 3 ? '트리플 팡!' : run.multiN === 4 ? '쿼드 팡!' : '멀티 팡! ×' + run.multiN; MG.HitFx.spawnTop(board, 'hit-fx-fun hit-fx-multi hit-fx-multi--' + Math.min(4, run.multiN), r.xFrac, r.yFrac - 0.16, w); } }
         } else {
           MG.HitFx.moleTap(board, r.xFrac, r.yFrac);
         }

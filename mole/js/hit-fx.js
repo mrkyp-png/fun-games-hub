@@ -19,11 +19,10 @@
   let hitBuffers = null;   // AudioBuffer[] (디코드 완료 후)
   let hitLoading = false;
 
-  // 두더지 피격 시 귀여운 비명(사용자 제공, 바탕화면 "두더지 음성.mp4" → 무음구간 기준 트림 +
-  // 1.5배속(asetrate, 피치도 같이 올라감 — 사용자 지정) "아이고/아야/엄마야/왜때려/아삭" 등
-  // 9개 중 랜덤 1개, 타격마다.
-  const MOLE_HURT_URLS = [];
-  for (let i = 1; i <= 9; i++) MOLE_HURT_URLS.push('audio/mole-hurt-' + i + '.mp3');
+  // 두더지 피격 시 귀여운 비명.
+  // 사용자: Pixabay '아우~'(a)·'읍!'(b) 2개를 높게(1.5배) 해서 번갈아 재생(CREDITS.txt).
+  const MOLE_HURT_URLS = ['audio/mole-ouch-a.mp3', 'audio/mole-ouch-b.mp3'];
+  let moleHurtTurn = 0;
   let moleHurtBuffers = null;
   let moleHurtLoading = false;
   function loadMoleHurtBuffers(ctx) {
@@ -41,7 +40,7 @@
       if (!ctx || !moleHurtBuffers || !moleHurtBuffers.length) return;
       whenReady(ctx, () => {
         const src = ctx.createBufferSource();
-        src.buffer = moleHurtBuffers[(Math.random() * moleHurtBuffers.length) | 0];
+        src.buffer = moleHurtBuffers[(moleHurtTurn++) % moleHurtBuffers.length];
         const g = ctx.createGain();
         g.gain.value = 1; // 안 들린다는 사용자 지적 — 최대치로
         src.connect(g).connect(effectDestination(ctx));
@@ -783,7 +782,7 @@
   // 페이드는 pop-elements.js(m.punch)가 담당, 이건 그 위에 얹는 별 오버레이만.
   function punchStar(boardEl, xFrac, yFrac) {
     vibrate([0, 15, 35, 12]); // moleHit과 동일한 처치 진동 — 알리 펀치 처치 경로엔 빠져있던 것
-    return spawnAt(boardEl, 'hit-fx-punch-star', xFrac, yFrac - 0.09, '<span>⭐</span><span>⭐</span>');
+    return spawnAt(boardEl, 'hit-fx-punch-star', xFrac, yFrac - 0.09, '<span>⭐</span><span>⭐</span><span>⭐</span>'); /* 사용자: 별 3개가 머리 위 타원으로 입체 회전 */
   }
 
   // 알리 펀치 무적 발동 — 두더지 위치가 아니라 보드 중앙에서, 점처럼 작게 시작해

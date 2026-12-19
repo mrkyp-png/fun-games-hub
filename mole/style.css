@@ -1999,27 +1999,36 @@ img.gold-model-source { visibility:hidden !important; }
 }
 
 /* ---- 알리 펀치 처치 연출 (hit-fx.js punchStar) ---- */
-/* 별 2개가 머리 위 지점을 중심으로 회전 — 컨테이너를 돌리고 별은 좌우로 벌려 배치. */
+/* 별 3개가 머리 위 타원을 도는 입체 회전(아래 span 규칙). */
 .hit-fx-punch-star {
   position: absolute;
   width: 0; height: 0;
   transform: translate(-50%, -50%);
   pointer-events: none;
-  animation: punch-star-spin 0.6s ease-out forwards;
+  animation: punch-star-life 0.8s ease-out forwards;
 }
+/* 사용자: 입체감 — 별 3개가 머리 위 납작한 타원을 돎. 앞(아래쪽)은 크고 밝게, 뒤(위쪽)는 작고 어둡게 */
 .hit-fx-punch-star span {
   position: absolute;
-  top: -10px;
+  left: 0; top: -10px;
   font-size: 1.3rem;
   line-height: 1;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4));
+  animation: punch-star-orbit 0.45s linear infinite;
 }
-.hit-fx-punch-star span:nth-child(1) { left: -24px; }
-.hit-fx-punch-star span:nth-child(2) { left: 6px; }
-@keyframes punch-star-spin {
-  0%   { transform: translate(-50%, -50%) rotate(0deg) scale(0.5); opacity: 0; }
-  20%  { opacity: 1; }
-  100% { transform: translate(-50%, -50%) rotate(650deg) scale(1) translateY(-10px); opacity: 0; }
+.hit-fx-punch-star span:nth-child(2) { animation-delay: -0.15s; }
+.hit-fx-punch-star span:nth-child(3) { animation-delay: -0.3s; }
+@keyframes punch-star-orbit {
+  0%   { transform: translate(calc(-50% + 28px), -50%) scale(0.9); filter: brightness(0.9) drop-shadow(0 1px 1px rgba(0,0,0,.4)); z-index: 2; }
+  25%  { transform: translate(-50%, calc(-50% + 9px)) scale(1.25); filter: brightness(1.15) drop-shadow(0 2px 2px rgba(0,0,0,.45)); z-index: 3; }
+  50%  { transform: translate(calc(-50% - 28px), -50%) scale(0.9); filter: brightness(0.9) drop-shadow(0 1px 1px rgba(0,0,0,.4)); z-index: 2; }
+  75%  { transform: translate(-50%, calc(-50% - 9px)) scale(0.6); filter: brightness(0.6) drop-shadow(0 1px 1px rgba(0,0,0,.3)); z-index: 1; }
+  100% { transform: translate(calc(-50% + 28px), -50%) scale(0.9); filter: brightness(0.9) drop-shadow(0 1px 1px rgba(0,0,0,.4)); z-index: 2; }
+}
+@keyframes punch-star-life {
+  0%   { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+  15%  { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  75%  { opacity: 1; }
+  100% { transform: translate(-50%, calc(-50% - 8px)) scale(1); opacity: 0; }
 }
 
 /* ---------- 앱 최초 1회 인트로 (두더지 게임의 역사) ---------- */
@@ -10411,3 +10420,16 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 #rhythm-screen:not(.is-type-b) .rp-skill[data-rp-skill="targeting"]::before { -webkit-mask-image:url(assets/skills/targeting.png); mask-image:url(assets/skills/targeting.png); }
 #rhythm-screen:not(.is-type-b) .rp-skill[data-rp-skill="ai"]::before { -webkit-mask-image:url(assets/skills/ai.png); mask-image:url(assets/skills/ai.png); }
 #rhythm-screen:not(.is-type-b) .rp-skill.is-on { box-shadow:inset 0 -5px 8px #0007,0 0 0 2px var(--rp-button-rim),0 0 0 4px #fff7a8,0 0 18px 6px #ffe45a; }
+/* 사용자: 콤보 숫자 톡 커짐 + 단계 빛(10 노랑·20 주황·30 빨강) */
+#hud-combo.combo-bump { animation: combo-bump 0.22s ease-out; }
+@keyframes combo-bump { 0% { scale: 1; } 35% { scale: var(--cb, 1.2); } 100% { scale: 1; } }
+#hud-combo[data-ct="1"] { --cb: 1.3; filter: drop-shadow(0 0 3px #ffe14a) drop-shadow(0 0 2px #ffe14a); }
+#hud-combo[data-ct="2"] { --cb: 1.4; filter: drop-shadow(0 0 3px #ff9a1f) drop-shadow(0 0 3px #ff9a1f); }
+#hud-combo[data-ct="3"] { --cb: 1.5; filter: drop-shadow(0 0 4px #ff3b2f) drop-shadow(0 0 3px #ff3b2f); }
+/* 사용자: 더블·트리플 팡 글자 */
+.hit-fx-fun.hit-fx-multi { font-size: 2.2rem; color: #ffe14a; -webkit-text-stroke: 4px #6b2a00; z-index: 60; }
+.hit-fx-fun.hit-fx-multi--3 { font-size: 2.5rem; color: #ff9a1f; }
+.hit-fx-fun.hit-fx-multi--4 { font-size: 2.8rem; color: #ff4a3a; }
+/* 사용자: 황금 두더지 코인 분수 — 위로 솟았다 떨어짐 */
+.hit-fx-coinf { position: absolute; font-size: 22px; line-height: 1; pointer-events: none; z-index: 59; transform: translate(-50%, -50%); opacity: 0; animation: hit-fx-coinf 0.95s cubic-bezier(.3,.6,.6,1) forwards; }
+@keyframes hit-fx-coinf { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.6); } 40% { opacity: 1; transform: translate(calc(-50% + var(--cx) * .55), calc(-50% - var(--cy))) scale(1.1) rotate(160deg); } 100% { opacity: 0; transform: translate(calc(-50% + var(--cx)), calc(-50% + 40px)) scale(.9) rotate(360deg); } }

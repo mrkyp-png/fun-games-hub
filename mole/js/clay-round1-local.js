@@ -528,7 +528,7 @@ void main(){
    const ox=horizontal&&lower?size:0,oy=feverField&&!horizontal&&!lower?size:0;
    const motion=clipFor(m);
     const act=behaviorActor(m,clockTime)||baseActor,{runtime,model,rimFlags,faceJoints}=act;
-   const worlds=act===baseActor?poseFor(runtime,m,motion):AP.pose(runtime,act.clip,behaviorTime(m,clockTime),true,null,clockTime,m._appearance||'mohawk'),palettes=new Map(),withdraw=withdrawProgress(m),instance=R.multiply(R.transform({translation:motion.appearing?[0,1.1*Math.sin(Math.PI*motion.progress),0]:retreatTranslation(m)}),spinUp(m,motion));
+   const worlds=act===baseActor?poseFor(runtime,m,motion):AP.pose(runtime,act.clip,behaviorTime(m,clockTime),true,null,clockTime,m._appearance||'mohawk'),palettes=new Map(),withdraw=withdrawProgress(m),instance=R.multiply(R.multiply(R.transform({translation:motion.appearing?[0,1.1*Math.sin(Math.PI*motion.progress),0]:retreatTranslation(m)}),spinUp(m,motion)),squashOf(m));
    const region=lower?lowerRegion:upperRegion;
    const shake=lower?lowerShake:upperShake;
    const [sx,sy]=region==null||m.regionId===region?shake:[0,0];
@@ -749,7 +749,9 @@ function renderPop(m){
 
 function clock(now){if(lastClock)clockTime+=Math.min(.05,Math.max(0,(now-lastClock)/1000));lastClock=now}
 function clear(){stopBoardShake();entries.clear();lastClock=0;if(paint)paint()}
-function flash(m){if(active&&canRender(m))m._clayFlashUntil=clockTime+.09}
+function flash(m){if(active&&canRender(m)){m._clayFlashUntil=clockTime+.09;m._claySquashAt=clockTime}}
+/* 사용자: 눌림 탄성 — 맞으면 납작해졌다 띠용 튀며 돌아옴(0.24초) */
+function squashOf(m){const k=(clockTime-(m._claySquashAt??-9))/.24;if(k<0||k>=1)return R.transform({});const s=Math.sin(k*Math.PI*2)*(1-k);return R.transform({scale:[1+.14*s,1-.2*s,1+.14*s]})}
 function goldenFace(regionId){
  for(const m of entries.values())if(m.regionId===regionId&&m.golden&&!m.dying)return m.goldenFace;
 }
