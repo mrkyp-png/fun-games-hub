@@ -10465,3 +10465,14 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
   75% { transform: translate(calc(var(--x0) + (var(--x1) - var(--x0)) * .75), calc(var(--wy) * -1)); }
   100% { opacity: 1; transform: translate(var(--x1), 0); }
 }
+
+/* 사용자: 피버타임 진입 — 화면 전체 하얀 번쩍 + 게임판 줌 펀치 */
+.fever-flash { position: fixed; inset: 0; z-index: 960; pointer-events: none; background: radial-gradient(circle at 50% 45%, #fff 0, rgba(255,255,255,.92) 45%, rgba(255,250,220,.75) 100%); animation: fever-flash 0.55s ease-out forwards; }
+@keyframes fever-flash { 0% { opacity: 0; } 12% { opacity: 1; } 100% { opacity: 0; } }
+#mole-board.fever-zoom-punch { animation: fever-zoom-punch 0.42s cubic-bezier(.2,1.6,.4,1); }
+@keyframes fever-zoom-punch { 0% { scale: 1; } 35% { scale: 1.08; } 100% { scale: 1; } }
+/* 사용자: 피버 동안 화면 전체 불티(아래→위로 흔들리며 올라가고 깜빡임) */
+.fever-embers { position: fixed; inset: 0; z-index: 890; pointer-events: none; overflow: hidden; opacity: .5; } /* 사용자: 불티 투명도 50% */
+.fever-embers i { position: absolute; bottom: -12px; border-radius: 50%; background: radial-gradient(circle, #fff6c8 0, #ffb52e 40%, #ff5a1a 75%, rgba(255,60,0,0) 100%); box-shadow: 0 0 6px 2px rgba(255,120,30,.75); animation-name: fever-ember-rise, fever-ember-flicker; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
+@keyframes fever-ember-rise { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 50% { transform: translate(var(--ex), -55vh); } 85% { opacity: .8; } 100% { transform: translate(calc(var(--ex) * -.4), -112vh); opacity: 0; } }
+@keyframes fever-ember-flicker { from { filter: brightness(1); } to { filter: brightness(1.6); } }

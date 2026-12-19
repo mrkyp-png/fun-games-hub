@@ -917,6 +917,33 @@
     }
   }
 
+  // 사용자: 피버타임 들어가는 순간 — 화면 전체 하얀 번쩍 + 게임판이 톡 커졌다 돌아옴(줌 펀치)
+  function feverFlash(boardEl) {
+    const f = document.createElement('div');
+    f.className = 'fever-flash';
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 600);
+    if (boardEl) { boardEl.classList.remove('fever-zoom-punch'); void boardEl.offsetWidth; boardEl.classList.add('fever-zoom-punch'); setTimeout(() => boardEl.classList.remove('fever-zoom-punch'), 450); }
+  }
+
+  // 사용자: 피버 20초 동안 화면 전체에 아래에서 위로 주황빛 불티가 올라감(휴대폰 부담 적게 36개, 21초 뒤엔 저절로 꺼짐)
+  let embersEl = null, embersTimer = 0;
+  function feverEmbers(on) {
+    clearTimeout(embersTimer);
+    if (embersEl) { embersEl.remove(); embersEl = null; }
+    if (!on) return;
+    embersEl = document.createElement('div');
+    embersEl.className = 'fever-embers';
+    let html = '';
+    for (let i = 0; i < 36; i++) {
+      const s = (3 + Math.random() * 5).toFixed(1), dur = (2.6 + Math.random() * 2.2).toFixed(2);
+      html += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;width:' + s + 'px;height:' + s + 'px;animation-duration:' + dur + 's,' + (0.3 + Math.random() * 0.4).toFixed(2) + 's;animation-delay:-' + (Math.random() * dur).toFixed(2) + 's,0s;--ex:' + Math.round((Math.random() - 0.5) * 80) + 'px"></i>';
+    }
+    embersEl.innerHTML = html;
+    document.body.appendChild(embersEl);
+    embersTimer = setTimeout(() => feverEmbers(false), 21000);
+  }
+
   function whiff(boardEl, xFrac, yFrac) {
     const y = (typeof yFrac === 'number') ? yFrac : 0.9;
     for (let i = 0; i < 3; i++) {
@@ -1127,7 +1154,7 @@
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
 
-  const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, crowFly, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
+  const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, crowFly, feverFlash, feverEmbers, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio, playCountdownVoice, clearRoundEffects }; }
 })(typeof window !== 'undefined' ? window : null);
 

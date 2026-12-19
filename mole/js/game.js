@@ -1600,7 +1600,7 @@
       releaseMoleAudio();
       MG.GameGuide?.close?.();
       document.getElementById('game-screen').classList.remove('gs-rush');
-      document.querySelectorAll('#mole-board [class^="hit-fx-"], .fx-top, .hit-fx-smoke--top').forEach(el => el.remove());
+      document.querySelectorAll('#mole-board [class^="hit-fx-"], .fx-top, .hit-fx-smoke--top, .fever-embers').forEach(el => el.remove());
     }
     orderHudUnmount();
     document.getElementById('game-screen').classList.remove('gs-intro');
@@ -3040,8 +3040,9 @@
   function checkFeverEventTrigger() {
     if (!state || state.ended || state.order || !run?.combo) return;
     const step = Math.floor(run.combo.combo / FEVER_COMBO_STEP);
+    if (state.feverEventActive) return; // 피버 중 콤보 변화는 무시(피버 끝나면 시작 때 콤보로 되돌아감 — 여기서 단계를 낮추면 끝나자마자 또 피버가 떴음)
     if (step < (run.feverStep || 0)) run.feverStep = step; // 콤보가 끊겼음
-    if (state.feverEventActive || step <= (run.feverStep || 0)) return;
+    if (step <= (run.feverStep || 0)) return;
     run.feverStep = step;
     const artwork = document.getElementById('fever-result-art');
     const kind = FEVER_RESULT_ART[(step - 1) % FEVER_RESULT_ART.length];
@@ -3185,6 +3186,7 @@
     feverLater(()=>{
       const board = document.getElementById('mole-board');
       MG.HitFx.dopamineUpWord(board);
+      MG.HitFx.feverFlash(board); // 사용자: 피버 들어갈 때 화면 하얗게 번쩍 + 게임판 줌 펀치
       feverLater(()=>{
         feverBgmOverride=true;
         if(bgmEls)bgmEls.forEach(el=>{if(el&&!el.paused)el.pause()});
@@ -3197,6 +3199,7 @@
           state.feverScoreStart = run.combo.score;
           state.feverComboStart = run.combo.combo;
           state.feverTransitioning=false;state.feverEventUntil=performance.now()+20000;
+          MG.HitFx.feverEmbers(true); // 사용자: 피버 20초 동안 아래에서 위로 불티
           feverLater(showFeverResult,20000,token);
         },{spinDeg:360,durationMs:900,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
           if(token===sessionGen&&state&&!state.ended)mountFeverField();
@@ -3208,6 +3211,7 @@
   // 끝나면, 창하나 띠워줘 게임복귀 문구 나오게 하고") — "게임복귀" 버튼을 눌러야 실제 복귀
   // 연출(endFeverEvent)이 시작된다. 그동안도 계속 pausedByFever=true 라 타이머는 안 흐른다.
   function showFeverResult() {
+    MG.HitFx.feverEmbers(false);
     if (!state || state.ended || !run || !run.combo) return;
     state.feverResultShown = true;
     if(state.laneHammer)state.laneHammer.home();
