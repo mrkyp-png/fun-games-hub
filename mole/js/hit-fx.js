@@ -783,7 +783,7 @@
   // 페이드는 pop-elements.js(m.punch)가 담당, 이건 그 위에 얹는 별 오버레이만.
   function punchStar(boardEl, xFrac, yFrac) {
     vibrate([0, 15, 35, 12]); // moleHit과 동일한 처치 진동 — 알리 펀치 처치 경로엔 빠져있던 것
-    return spawnAt(boardEl, 'hit-fx-punch-star', xFrac, yFrac - 0.09, '<span>⭐</span><span>⭐</span><span>⭐</span>'); /* 사용자: 별 3개가 머리 위 타원으로 입체 회전 */
+    return spawnTop(boardEl, 'hit-fx-punch-star', xFrac, yFrac - 0.09, /* 사용자: 별이 두더지(3D) 뒤로 가려짐 → 맨 앞층(까마귀보다는 뒤) */ '<span>⭐</span><span>⭐</span><span>⭐</span>'); /* 사용자: 별 3개가 머리 위 타원으로 입체 회전 */
   }
 
   // 알리 펀치 무적 발동 — 두더지 위치가 아니라 보드 중앙에서, 점처럼 작게 시작해
