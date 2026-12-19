@@ -1762,7 +1762,9 @@
     // 자동 다음 라운드면 그대로 이어간다.
     if (opts && opts.fresh) {
       run = { combo: MG.ComboScore.create(), lives: MG.Economy.getHearts(), comboMilestone: 0, shield: false };
-      if(MG.HUD.resetComboColors)MG.HUD.resetComboColors();
+      const keep = opts.keepCombo | 0; // 사용자: 라운드 클리어 후 다음 라운드로 가면 콤보 이어감(목숨 보너스·피버는 이미 받은 단계부터)
+      if (keep > 0) { run.combo.restoreCombo(keep); run.comboMilestone = Math.floor(keep / COMBO_LIFE_STEP); run.feverStep = Math.floor(keep / FEVER_COMBO_STEP); }
+      else if(MG.HUD.resetComboColors)MG.HUD.resetComboColors();
     }
     updateShieldHud();
     if (rafId) cancelAnimationFrame(rafId);
@@ -2013,8 +2015,6 @@
       ended: false,
       paused: false,
       introActive: true, // 카운트다운 동안은 시간도 안 흐르고 구멍 입력도 무시 (handleCell 참고)
-      // 피버타임 보너스 게임의 마지막 발동 순번. 콤보 점수 배율과는 독립적이다.
-      feverMilestone: 0,
       feverEventActive: false,
       pausedByFever: false,
       feverEventUntil: 0,
@@ -2934,7 +2934,7 @@
           const bombPenalty = (effType === 'animal' ? 1 : 0) + (r.bombKind === 'strong' ? 2 : 1); // V1430 C: 6라운드 폭탄은 동물(타겟)이 들어 -1/-2 그대로
           setRunLives(run.lives - bombPenalty);
           run.combo.onObstacleHit();
-          MG.HitFx.bombBlast(board, r.xFrac, r.yFrac);
+          MG.HitFx.bombBlast(board, r.xFrac, r.yFrac); if (opts && opts.source === 'player') MG.HitFx.crowFly(board); // 사용자: 실패 타격 = 까마귀 놀림(직접 친 것만 — AI·타겟팅·지진·연사 자동샷은 제외)
           flashHud('hud-hearts');
         } else if (r.done) {
           const before = run.combo.score;
@@ -2995,7 +2995,7 @@
         } else {
           setRunLives(run.lives - (r.good && currentLight() === 'legend' ? 2 : 1));     // 동물 = 공유 생명 -1 (즉시 풀에 반영) / V1716 C: 프로에서 일반 두더지는 -2
           run.combo.onObstacleHit();
-          MG.HitFx.obstacleHit(board, r.xFrac, r.yFrac, 'animal');
+          MG.HitFx.obstacleHit(board, r.xFrac, r.yFrac, 'animal'); if (opts && opts.source === 'player') MG.HitFx.crowFly(board); // 사용자: 실패 타격 = 까마귀 놀림(직접 친 것만 — AI·타겟팅·지진·연사 자동샷은 제외)
           if (r.good) funTextAt(board, r.xFrac, r.yFrac - 0.1, '💢'); // V1710 C 사용자: 일반 두더지를 잘못 치면 화남
           flashHud('hud-hearts');
         }
@@ -3013,7 +3013,7 @@
           state.timeRemaining = Math.max(0, state.timeRemaining - 3); // 스펙 §8
           flashHud('hud-time'); // 시간 −3 — 상태판 TIME 칸을 잠깐 번쩍
           run.combo.onObstacleHit();
-          MG.HitFx.obstacleHit(board, r.xFrac, r.yFrac, 'bomb');
+          MG.HitFx.obstacleHit(board, r.xFrac, r.yFrac, 'bomb'); if (opts && opts.source === 'player') MG.HitFx.crowFly(board); // 사용자: 실패 타격 = 까마귀 놀림(직접 친 것만 — AI·타겟팅·지진·연사 자동샷은 제외)
         }
       }
     });
@@ -3034,19 +3034,20 @@
     }
   }
 
-  // 출시 전에는 2라운드에서만 세 가지 피버타임을 확인한다.
-  const FEVER_TEST_COMBOS = [5, 10, 15];
+  // 사용자: 피버타임 = 모든 라운드에서 100콤보마다(100·200·300…). 콤보가 끊기면 다시 100부터. 결과 그림은 3가지 차례로.
+  const FEVER_COMBO_STEP = 100;
   const FEVER_RESULT_ART = ['stars', 'medal', 'confetti'];
   function checkFeverEventTrigger() {
-    if (!state || state.ended || state.order || state.feverEventActive || !run?.combo || currentChapter() !== 2) return;
-    const target = FEVER_TEST_COMBOS[state.feverMilestone];
-    if (target === undefined || run.combo.combo < target) return;
+    if (!state || state.ended || state.order || !run?.combo) return;
+    const step = Math.floor(run.combo.combo / FEVER_COMBO_STEP);
+    if (step < (run.feverStep || 0)) run.feverStep = step; // 콤보가 끊겼음
+    if (state.feverEventActive || step <= (run.feverStep || 0)) return;
+    run.feverStep = step;
     const artwork = document.getElementById('fever-result-art');
-    const kind = FEVER_RESULT_ART[state.feverMilestone];
+    const kind = FEVER_RESULT_ART[(step - 1) % FEVER_RESULT_ART.length];
     artwork.dataset.art = kind;
     artwork.querySelectorAll('img').forEach((image) => { image.src = 'assets/result/fever-' + kind + '.webp'; });
     artwork.hidden = false;
-    state.feverMilestone += 1;
     startFeverEvent();
   }
 
@@ -3419,6 +3420,7 @@
       setChapter(next.chapter);
     }
     const destination = win ? next : { chapter, light };
+    const keepCombo = win ? run.combo.combo : 0; // 사용자: 클리어하고 다음 라운드로 가면 콤보 이어감
     showMoleResult(win, total, coins, { round: chapter, light }, boss ? () => { bossLight = light; bossRun = { score: 0, coins: 0 }; setHammerLayerVisible(true); setNavLock(true); startOrderRound(bossStages(light)[0]); } : destination && (() => {
       if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
       localStorage.setItem('mole.difficulty', destination.light);
@@ -3427,7 +3429,7 @@
       applyDiffClass(currentDiff);
       setHammerLayerVisible(true);
       setNavLock(true);
-      startRound({ fresh: true, direct: true });
+      startRound({ fresh: true, direct: true, keepCombo });
     }), { perfectBonus, targetCounts: reason === 'done' ? targetCounts : null, bossChallenge: !!boss });
   }
 

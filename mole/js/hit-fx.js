@@ -510,6 +510,7 @@
     audioCtx = audioCtx || new Ctx();
     loadHitBuffers(audioCtx); // ctx 생기는 즉시 타격음 파일 프리로드
     loadMoleHurtBuffers(audioCtx); // 두더지 비명도 무기 무관 항상 프리로드
+    loadCrowBuffer(audioCtx); // 실패 타격 까마귀 소리
     loadRoundAnnounceBuffers(audioCtx); // 라운드 음성도 무기 무관 항상 프리로드
     loadCountdownVoice(audioCtx);
     loadBombBlastBuffer(audioCtx); // 폭탄 든 두더지 처치음도 무기 무관 항상 프리로드
@@ -523,7 +524,7 @@
 
   /* V2113 C 사용자: 피버·AI·타겟팅 몰아칠 때 fps 10 이하 — 효과 조각 동시 개수 제한 + 몰아칠 때(0.15초 안 연속 타격) 가볍게.
      중요 연출(과녁·스킬 글자·황금·파워업)은 제한 없음. 넘치면 화면에 안 붙는 빈 조각을 돌려줌(부르는 쪽 style 설정 그대로 안전) */
-  const FX_CAP = 24, FX_KEEP = /hit-fx-(target|burstword|golden|powerup)/;
+  const FX_CAP = 24, FX_KEEP = /hit-fx-(target|burstword|golden|powerup|crow)/; /* 까마귀도 제한 없음(몰아칠 때 안 나오면 안 됨) */
   const activeEffects = new Set();
   let burstUntil = 0, lastHitAt = 0;
   function fxAllowed(cls) { return FX_KEEP.test(cls) || activeEffects.size < FX_CAP; }
@@ -872,6 +873,46 @@
     tone(140, 'sawtooth');
   }
 
+  // 사용자: 잘못 친 때(동물·폭탄) = 클레이 까마귀 3마리가 날갯짓하며 게임판을 가로질러 감(놀림). 1.5초 안 연속이면 한 번만.
+  // 소리 = Pixabay kave_msri "crow sfx"(3번 까악, 1.8초로 자름 — CREDITS.txt)
+  let crowUntil = 0, crowBuf = null, crowLoading = false;
+  function loadCrowBuffer(ctx) {
+    if (crowBuf || crowLoading || typeof fetch !== 'function') return;
+    crowLoading = true;
+    ['up', 'down'].forEach((k) => { new Image().src = 'assets/fail-crow-v2228/crow-' + k + '.webp'; }); // 첫 실패 때 그림 늦게 뜨지 않게
+    fetch('audio/fail-crow.mp3').then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
+      .then((buf) => { crowBuf = buf; }).catch(() => { crowLoading = false; });
+  }
+  function crowSound() {
+    if (sfxOff()) return;
+    try {
+      const ctx = getCtx();
+      if (!ctx || !crowBuf) return;
+      whenReady(ctx, () => {
+        const src = ctx.createBufferSource();
+        src.buffer = crowBuf;
+        src.connect(effectDestination(ctx));
+        src.start();
+      });
+    } catch (e) { /* 오디오 불가 환경 무시 */ }
+  }
+  function crowFly(boardEl) {
+    const now = performance.now();
+    if (now < crowUntil) return;
+    crowUntil = now + 1500;
+    crowSound();
+    const rtl = Math.random() < 0.5, w = boardRect(boardEl).width;
+    const A = 'assets/fail-crow-v2228/';
+    for (let i = 0; i < 3; i++) {
+      const d = spawnTop(boardEl, 'hit-fx-crow' + (rtl ? ' hit-fx-crow--rtl' : ''), rtl ? 1 : 0, 0.3 + i * 0.2, /* 사용자: 위아래 간격 똑같이, 가운데 까마귀 = 게임판 위아래 한가운데 */
+        '<img src="' + A + 'crow-up.webp" alt=""><img src="' + A + 'crow-down.webp" alt="">', 2100);
+      d.style.setProperty('--bw', w + 'px');
+      d.style.setProperty('--dir', rtl ? -1 : 1);
+      d.style.setProperty('--wy', '16px');
+      d.style.marginLeft = (-40 - (rtl ? -1 : 1) * i * 50) + 'px'; // 동시에 출발, 옆으로만 50px씩 비켜 줄지어(물결 높이가 같아 위아래 간격 일정)
+    }
+  }
+
   function whiff(boardEl, xFrac, yFrac) {
     const y = (typeof yFrac === 'number') ? yFrac : 0.9;
     for (let i = 0; i < 3; i++) {
@@ -1082,7 +1123,7 @@
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
 
-  const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
+  const api = { spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, crowFly, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio, playCountdownVoice, clearRoundEffects }; }
 })(typeof window !== 'undefined' ? window : null);
 

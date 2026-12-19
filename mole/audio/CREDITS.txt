@@ -101,6 +101,11 @@
   ⚠️ 라이선스 미확인 — 원 영상 저작권자 크레딧/허락 확인 안 됨. 배포 범위 넓힐
   계획이면 재검토 필요.
 
+■ fail-crow.mp3  (실패 타격 — 동물·폭탄을 쳤을 때 까마귀가 날아가며 '까악' 3번)
+  출처: Pixabay Sound Effects — kave_msri "crow sfx" (https://pixabay.com/sound-effects/crow-sfx-318131/)
+  라이선스: Pixabay Content License — 상업 이용 가능, 크레딧 표기 불필요(기록용).
+  가공: 0.26초부터 1.8초만 자름 + 끝 0.1초 페이드 + 음량 정규화, 모노 96kbps.
+
 ■ mole-ouch-a.mp3 / mole-ouch-b.mp3  (두더지 피격 시 '아우~'/'읍!', 번갈아 재생)
   출처: Pixabay Sound Effects — freesound_community
   a = "ow sound" (https://pixabay.com/sound-effects/ow-sound-38502/)

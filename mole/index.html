@@ -81,7 +81,7 @@ d.textContent=head.concat(['그리기 '+n+'회/초  계산 평균 '+(n?(js/n).to
 <script>/* V1820 C 사용자: 모양(css) 파일이 받아지지 않으면(빠지면 몇 달 전 버튼이 보임) 바로 한 번 더 받음 */document.addEventListener("error",function(e){var l=e.target;if(l&&l.tagName==="IMG"){var s=l.currentSrc||l.src;if(!s||l.dataset.retry||/^(data|blob):/.test(s))return;l.dataset.retry="1";setTimeout(function(){l.src=s+(s.indexOf("?")<0?"?":"&")+"r="+Date.now();},500);return;}if(!l||l.tagName!=="LINK"||l.rel!=="stylesheet"||l.dataset.retry)return;var n=l.cloneNode();n.dataset.retry="1";n.href=l.href+(l.href.indexOf("?")<0?"?":"&")+"r="+Date.now();l.parentNode.insertBefore(n,l.nextSibling);},true);/* V1822 C 사용자: 깨진 그림(IMG)도 0.5초 뒤 한 번 더 받음 */</script>
 <link rel="stylesheet" href="../cosmic-theme.css">
 <link rel="stylesheet" href="../common/settings.css">
-<link rel="stylesheet" href="style.css?v=2227-C">
+<link rel="stylesheet" href="style.css?v=2228-C">
 <link rel="stylesheet" href="clay-round1-local.css?v=2167-C">
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=2192-G">
@@ -564,7 +564,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
       <!-- 플레이 중 홈버튼 — 게임판 안에서 피버 전환과 함께 이동. -->
       <button id="btn-back-to-hub" class="icon-btn" aria-label="나가기" data-i18n-aria-label="common.back">
         <!-- 실제 플레이 중: 홈 아이콘(탭하면 라운드 나가고 홈으로, 사용자 지정 — 예전 ⊞ 더보기 아이콘 대체). -->
-        <svg class="hub-menu-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5M6 10v9h5v-5h2v5h5v-9"/></svg><span class="ms-label hud-home-text">HOME</span>
+        <img class="hub-menu-ic hud-clay-ic" src="assets/hud-clay-v2228/home.webp" alt="" aria-hidden="true"><span class="ms-label hud-home-text">HOME</span>
       </button>
       <img loading="lazy" decoding="async" id="mole-emoji-img" class="mole-board-layer" alt="">
       <canvas id="mole-reveal-canvas" class="mole-board-layer"></canvas>
@@ -579,11 +579,11 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
       </div>
       <!-- 게임 중 상단 상태판(V1315 C, 사용자 지정): 리듬팡 비치 상태판 박스 — SCORE·COMBO | 홈버튼(카메라 구멍 아래) | TIME·HEART -->
       <div id="mole-status" class="ms-status" aria-hidden="true">
-        <div class="ms-box ms-score"><svg class="ms-ic ms-trophy" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ffcf4a" d="M7 2h10v3h4v3a6 6 0 0 1-5.3 6 6 6 0 0 1-2.2 1.7V19H18v3H6v-3h4.5v-3.3A6 6 0 0 1 8.3 14 6 6 0 0 1 3 8V5h4V2Zm0 5H5v1a4 4 0 0 0 2.3 3.6A13 13 0 0 1 7 9V7Zm10 0v2a13 13 0 0 1-.3 2.6A4 4 0 0 0 19 8V7h-2Z"/></svg><span class="ms-label">SCORE</span><b id="hud-score" class="ms-val">0</b></div>
-        <div class="ms-box ms-combo"><svg class="ms-ic ms-combo-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#ff4b3e" d="M12 2c1 4 6 6.5 6 12a6 6 0 0 1-12 0c0-3 1.6-4.8 3-6 .2 2 1 3.2 2.3 3.7C11 8.5 10.8 5 12 2Z"/></svg><span class="ms-label">COMBO</span><b id="hud-combo" class="ms-val">0</b></div>
+        <div class="ms-box ms-score"><img class="ms-ic ms-trophy hud-clay-ic" src="assets/hud-clay-v2228/trophy.webp" alt="" aria-hidden="true"><span class="ms-label">SCORE</span><b id="hud-score" class="ms-val">0</b></div>
+        <div class="ms-box ms-combo"><img class="ms-ic ms-combo-icon hud-clay-ic" src="assets/hud-clay-v2228/flame.webp" alt="" aria-hidden="true"><span class="ms-label">COMBO</span><b id="hud-combo" class="ms-val">0</b></div>
         <i></i>
-        <div id="hud-time" class="ms-box ms-time"><svg class="ms-clock ms-clock--clean" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 12l5 3"/><path class="ms-clock-hand" d="M12 12V6"/></g></svg><span class="ms-label">TIME</span><b id="hud-time-val" class="ms-val">0:00</b></div>
-        <div class="ms-box ms-heart"><svg class="ms-ic ms-heart-icon" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="hud-heart-fill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ff6262"/><stop offset="1" stop-color="#ef303b"/></linearGradient></defs><path fill="url(#hud-heart-fill)" d="M12 21S2 15.2 2 8.7A5.7 5.7 0 0 1 12 5a5.7 5.7 0 0 1 10 3.7C22 15.2 12 21 12 21Z"/></svg><span class="ms-label">HEART</span><b id="hud-hearts" class="ms-val">0</b></div>
+        <div id="hud-time" class="ms-box ms-time"><span class="ms-clock ms-clock--clean ms-clock--clay" aria-hidden="true"><img src="assets/hud-clay-v2228/clockface.webp" alt=""><i class="ms-clock-hand"><img src="assets/hud-clay-v2228/clockhand.webp" alt=""></i></span><span class="ms-label">TIME</span><b id="hud-time-val" class="ms-val">0:00</b></div>
+        <div class="ms-box ms-heart"><img class="ms-ic ms-heart-icon hud-clay-ic" src="assets/shop-ui-v1450/11-heart.webp" alt="" aria-hidden="true"><span class="ms-label">HEART</span><b id="hud-hearts" class="ms-val">0</b></div>
       </div>
       <div id="skl-passive-hud" class="skl-passive-hud" aria-hidden="true"></div>
       <div id="fever-badge" class="fever-badge" aria-hidden="true" data-i18n="mole.hud.fever" hidden>피버타임!</div>
@@ -1023,7 +1023,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2227 C</div>
+        <div id="build-tag" aria-hidden="true">V 2228 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1273,7 +1273,7 @@ try {
 <script src="js/clay-round1-local.js?v=2227-C"></script>
 <script src="js/pop-elements.js?v=1979-G"></script>
 <script src="js/hole-layer.js?v=1936-G"></script>
-<script src="js/hit-fx.js?v=2227-C"></script>
+<script src="js/hit-fx.js?v=2228-C"></script>
 <script src="js/game-hammer-models.js?v=2204-C"></script>
 <script src="js/lane-hammer.js?v=2113-C"></script>
 <script src="js/lane-cannon.js?v=1910-G"></script>
@@ -1282,7 +1282,7 @@ try {
 <script src="js/weapon-pool.js?v=1910-G"></script>
 <script src="js/lane-controls.js?v=2189-G"></script>
 <script src="js/region-reveal.js"></script>
-<script src="js/hud.js?v=2227-C"></script>
+<script src="js/hud.js?v=2228-C"></script>
 <script src="js/sky.js"></script>
 <script src="js/fever-field.js?v=1910-G"></script>
 <script src="js/home3d-layout.js?v=2180-G"></script>
@@ -1318,7 +1318,7 @@ try {
 <script src="js/pang-cannon-controls.js?v=2164-C"></script>
 <script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=2213-C"></script>
 <script src="js/pang-cannon.js?v=2218-C"></script>
-<script src="js/game.js?v=2227-C"></script>
+<script src="js/game.js?v=2228-C"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=2157-C"></script>
 <script>
