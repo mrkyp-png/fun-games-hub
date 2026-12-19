@@ -901,15 +901,17 @@
     if (now < crowUntil) return;
     crowUntil = now + 1500;
     crowSound();
-    const rtl = Math.random() < 0.5, w = boardRect(boardEl).width;
+    const rtl = Math.random() < 0.5, r = boardRect(boardEl), vw = window.innerWidth;
     const A = 'assets/fail-crow-v2228/';
+    // 사용자: 화면 밖에서 들어와 화면 밖으로 끝까지 날아가 사라짐(중간에 뚝 끊기지 않게). 3마리 동시 출발, 옆으로 50px씩 비켜 줄지어
+    const travel = vw + 160 + 100;
     for (let i = 0; i < 3; i++) {
       const d = spawnTop(boardEl, 'hit-fx-crow' + (rtl ? ' hit-fx-crow--rtl' : ''), rtl ? 1 : 0, 0.3 + i * 0.2, /* 사용자: 위아래 간격 똑같이, 가운데 까마귀 = 게임판 위아래 한가운데 */
-        '<img src="' + A + 'crow-up.webp" alt=""><img src="' + A + 'crow-down.webp" alt="">', 2100);
-      d.style.setProperty('--bw', w + 'px');
-      d.style.setProperty('--dir', rtl ? -1 : 1);
+        '<img src="' + A + 'crow-up.webp" alt=""><img src="' + A + 'crow-down.webp" alt="">', 2300);
+      const x0 = rtl ? (vw - r.right + 60 + i * 50) : -(r.left + 60 + i * 50);
+      d.style.setProperty('--x0', x0 + 'px');
+      d.style.setProperty('--x1', (x0 + (rtl ? -travel : travel)) + 'px');
       d.style.setProperty('--wy', '16px');
-      d.style.marginLeft = (-40 - (rtl ? -1 : 1) * i * 50) + 'px'; // 동시에 출발, 옆으로만 50px씩 비켜 줄지어(물결 높이가 같아 위아래 간격 일정)
     }
   }
 
