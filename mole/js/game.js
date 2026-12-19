@@ -2878,6 +2878,7 @@
   function onHammerImpact(hitXFrac, hitYFrac, results, opts) {
     recordInputTrace('impact', { regionId: opts && opts.regionId });
     if (!state || state.ended || !run || !run.combo) return;
+    if (state.feverTransitioning) return; // 사용자: 피버 판정 뒤 이미 휘두르던 망치(빠른 타격·AI)가 닿아도 콤보가 안 올라감 — 딱 100단위에서 피버
     const board = opts && opts.board || document.getElementById('mole-board');
     const cfg = state.config || {};
     let moleHits = 0;
@@ -3180,6 +3181,7 @@
   }
   function startFeverEvent() {
     state.feverEventActive=true;state.pausedByFever=true;state.feverTransitioning=true;
+    { /* 사용자: 피버 동안 스킬 시간(AI·킹 판취 무적)은 멈췄다가 피버 끝나면 남은 만큼 이어짐 */ const now = performance.now(); state.feverSkillLeft = { ai: Math.max(0, (state.aiUntil || 0) - now), inv: Math.max(0, (state.alipunchInvincibleUntil || 0) - now) }; state.aiUntil = 0; state.alipunchInvincibleUntil = 0; }
     setHammerTargetRims(new Set());
     state.scheduler.forceRetreatAll?.({ preserveTargets: true });
     const token=sessionGen;
@@ -3257,6 +3259,7 @@
       state.feverComboStart = null;
       state.feverResultShown=false;state.feverReturning=false;state.feverTransitioning=false;
       state.pausedByFever=false;state.feverEventActive=false;state.feverEventUntil=0;
+      if (state.feverSkillLeft) { const now = performance.now(), k = state.feverSkillLeft; if (k.ai > 0) { state.aiUntil = now + k.ai; state.aiNextAt = 0; } if (k.inv > 0) state.alipunchInvincibleUntil = now + k.inv; state.feverSkillLeft = null; }
       lastTime = performance.now();
       state.scheduler.restoreSuspendedTargets?.();
       const bgm=document.getElementById('bgm-fever');if(bgm){bgm.pause();bgm.currentTime=0}
