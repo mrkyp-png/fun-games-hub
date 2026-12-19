@@ -3507,7 +3507,7 @@
     applyBoardTheme();
     applyWeather();
     const myGen = sessionGen;
-    run = { combo: MG.ComboScore.create(), lives: MG.OrderGame.CONFIG.hearts, comboMilestone: 0, shield: false };
+    run = { combo: MG.ComboScore.create(), lives: MG.Economy.getHearts(), comboMilestone: 0, shield: false };
     updateShieldHud();
     if (rafId) cancelAnimationFrame(rafId);
     if (state && state.holeLayer) state.holeLayer.clear();
@@ -3534,7 +3534,7 @@
 
     const rng = { next: MG.RNG.mulberry32(MG.RNG.hashSeed('mole-order-' + round + '-' + Date.now())) };
     const { regions, spawnPoints } = partitionWeaponBoard(GRID_SIZE, true, weapon);
-    const order = MG.OrderGame.create({ spawnPoints, round, random: rng.next });
+    const order = MG.OrderGame.create({ spawnPoints, round, random: rng.next, hearts: MG.Economy.getHearts() }); // 사용자: 보스도 남은 하트로 시작(3개 고정 아님)
     ensurePopElements();
     sharedPopElements.clear();
     const holeLayer = MG.HoleLayer.create({
@@ -3664,8 +3664,9 @@
       o.impact(r.popId);
       MG.HitFx.shake(board, r.x, r.y); // V1723 C 사용자: 타격한 칸 흔들림(두더지팡과 같은 칸 흔들림)
       MG.HitFx.punch();
+      if (r.kind === 'wrong' || r.kind === 'good') MG.HitFx.crowFly(board); // 사용자: 보스에서도 실패 타격(순서 틀림·폭탄·착한 두더지) = 까마귀
       if (r.kind === 'wrong') funTextAt(board, r.x, r.y - 0.08, '✖');
-      else if (r.kind === 'good') { funTextAt(board, r.x, r.y - 0.1, '💢'); flashHud('hud-hearts'); }
+      else if (r.kind === 'good') { setRunLives(o.lives()); funTextAt(board, r.x, r.y - 0.1, '💢'); flashHud('hud-hearts'); } // 잃은 하트는 공유 하트에서도 빠짐(일반 라운드와 같게)
       syncPops();
       orderHud();
       if (o.lives() <= 0) orderEnd();

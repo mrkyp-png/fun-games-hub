@@ -109,7 +109,7 @@
     const points = opts.spawnPoints.slice().sort((a, b) => a.regionId - b.regionId);
     const holes = points.map((p) => ({ p, pop: null, next: null, respawnAt: -1 })); // next = 다음에 올라올 두더지 특징(없으면 그때 정함)
     const stats = { score: 0, missions: 0, hits: 0, wrong: 0, goodHits: 0 };
-    let time = 0, nextId = 1, lives = CONFIG.hearts, clues = [], progress = 0, phase = 'idle', phaseAt = 0, pending = null;
+    let time = 0, nextId = 1, lives = opts.hearts > 0 ? opts.hearts | 0 : CONFIG.hearts, /* 사용자: 보스는 남아 있는 하트로 시작 */ clues = [], progress = 0, phase = 'idle', phaseAt = 0, pending = null;
 
     function popFor(hole, traits) {
       const hair = traits.hair === 'bald' ? 'mohawk' : traits.hair;

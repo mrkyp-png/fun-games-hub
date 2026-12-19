@@ -873,9 +873,9 @@
     tone(140, 'sawtooth');
   }
 
-  // 사용자: 잘못 친 때(동물·폭탄) = 클레이 까마귀 3마리가 날갯짓하며 게임판을 가로질러 감(놀림). 1.5초 안 연속이면 한 번만.
+  // 사용자: 잘못 친 때(동물·폭탄) = 클레이 까마귀 3마리가 날갯짓하며 게임판을 가로질러 감(놀림). 연속 실패면 새 무리가 같은 방향으로 뒤따름(동시에 최대 3무리), 소리는 앞 소리 끝난 뒤에만.
   // 소리 = Pixabay kave_msri "crow sfx"(3번 까악, 1.8초로 자름 — CREDITS.txt)
-  let crowUntil = 0, crowBuf = null, crowLoading = false;
+  let crowFlocks = [], crowRtl = false, crowSoundUntil = 0, crowBuf = null, crowLoading = false;
   function loadCrowBuffer(ctx) {
     if (crowBuf || crowLoading || typeof fetch !== 'function') return;
     crowLoading = true;
@@ -898,16 +898,18 @@
   }
   function crowFly(boardEl) {
     const now = performance.now();
-    if (now < crowUntil) return;
-    crowUntil = now + 1500;
-    crowSound();
-    const rtl = Math.random() < 0.5, r = boardRect(boardEl), vw = window.innerWidth;
+    crowFlocks = crowFlocks.filter((end) => end > now);
+    if (crowFlocks.length >= 3) return; // 화면이 까마귀로 덮이지 않게 동시에 3무리까지
+    if (!crowFlocks.length) crowRtl = Math.random() < 0.5; // 날고 있는 무리가 있으면 같은 방향으로 따라감
+    crowFlocks.push(now + 1400);
+    if (now >= crowSoundUntil) { crowSoundUntil = now + 1800; crowSound(); }
+    const rtl = crowRtl, r = boardRect(boardEl), vw = window.innerWidth;
     const A = 'assets/fail-crow-v2228/';
     // 사용자: 화면 밖에서 들어와 화면 밖으로 끝까지 날아가 사라짐(중간에 뚝 끊기지 않게). 3마리 동시 출발, 옆으로 50px씩 비켜 줄지어
     const travel = vw + 160 + 100;
     for (let i = 0; i < 3; i++) {
       const d = spawnTop(boardEl, 'hit-fx-crow' + (rtl ? ' hit-fx-crow--rtl' : ''), rtl ? 1 : 0, 0.3 + i * 0.2, /* 사용자: 위아래 간격 똑같이, 가운데 까마귀 = 게임판 위아래 한가운데 */
-        '<img src="' + A + 'crow-up.webp" alt=""><img src="' + A + 'crow-down.webp" alt="">', 2300);
+        '<img src="' + A + 'crow-up.webp" alt=""><img src="' + A + 'crow-down.webp" alt="">', 1600);
       const x0 = rtl ? (vw - r.right + 60 + i * 50) : -(r.left + 60 + i * 50);
       d.style.setProperty('--x0', x0 + 'px');
       d.style.setProperty('--x1', (x0 + (rtl ? -travel : travel)) + 'px');
