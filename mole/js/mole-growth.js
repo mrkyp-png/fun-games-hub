@@ -7,7 +7,7 @@
   const KEY = 'mole.growth.v1', MAX = 100;
   const need = (lv) => 240 + 36 * lv;
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
-  function read() { let s = null; try { s = JSON.parse(root.localStorage.getItem(KEY) || 'null'); } catch (_) {} s = s && typeof s === 'object' ? s : {}; return { lv: Math.min(MAX, Math.max(1, s.lv | 0 || 1)), exp: Math.max(0, +s.exp || 0), boost: !!s.boost, sex: s.sex === 'f' ? 'f' : 'm', day: s.day || '', played: Array.isArray(s.played) ? s.played : [], loginDay: s.loginDay || '', pending: s.pending | 0, name: typeof s.name === 'string' ? s.name.slice(0, 10) : '' }; }
+  function read() { let s = null; try { s = JSON.parse(root.localStorage.getItem(KEY) || 'null'); } catch (_) {} s = s && typeof s === 'object' ? s : {}; return { lv: Math.min(MAX, Math.max(1, s.lv | 0 || 1)), exp: Math.max(0, +s.exp || 0), boost: !!s.boost, sex: s.sex === 'f' ? 'f' : 'm', day: s.day || '', played: Array.isArray(s.played) ? s.played : [], loginDay: s.loginDay || '', pending: s.pending | 0, name: typeof s.name === 'string' ? s.name.slice(0, 10) : '', nameAt: +s.nameAt || 0 }; }
   let st = read();
   function save() { try { root.localStorage.setItem(KEY, JSON.stringify(st)); } catch (_) {} }
   function newDay() { const d = today(); if (st.day !== d) { st.day = d; st.played = []; } }
@@ -77,13 +77,15 @@
 .mg-pop{position:absolute;inset:0;z-index:40;background:rgba(20,30,50,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .mg-win{position:absolute;left:11px;right:11px;top:50%;transform:translateY(-50%);max-height:calc(100% - 24px);overflow-y:auto;box-sizing:border-box;border-radius:24px;background:#fff6df;border:7px solid #d6ad63;box-shadow:inset 0 0 0 3px #f3e2bb,0 6px 18px rgba(0,0,0,.35);padding:14px 14px 16px;color:#6b3f12;font-weight:800}
 .mg-title{display:block;margin:2px auto 10px;padding:0 4px;font:inherit;font-size:22px;font-weight:900;text-align:center;color:inherit;background:none;border:0;cursor:pointer}
+.mg-wait{margin:-6px 0 8px;text-align:center;font-size:13px;font-weight:800;color:#b5532a}
+.mg-wait[hidden]{display:none!important}
 .mg-title .pen{font-size:14px;opacity:.55;margin-left:6px;vertical-align:middle}
 .mg-name{display:block;margin:0 auto 10px;width:62%;box-sizing:border-box;font:inherit;font-size:20px;font-weight:900;text-align:center;color:#3c2a12;background:#fff;border:3px solid #d6ad63;border-radius:12px;padding:3px 8px;outline:none}
 .mg-top{display:flex;gap:12px}
 .mg-pic{flex:none;width:130px;display:flex;flex-direction:column;align-items:center;gap:4px}
-.mg-frame{width:130px;height:150px;background:url('assets/inventory/rarity/card-basic.png') center/100% 100%;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.mg-frame{width:130px;height:150px;border-radius:12px;background:url('assets/growth-v2223/frame-bronze.webp') center/100% 100%;/* 사용자: 티어 액자(클레이·이미지젠) */display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
 .mg-frame img{width:112px;height:134px;object-fit:contain;margin-bottom:7px}
-.mg-frame{position:relative}.mg-wm .king-glove{margin:0 -7px}/* 사용자: 돌주먹 좌우 간격 줄임 */.mg-frame canvas{filter:brightness(1.3) saturate(1.1);/* 사용자: 두더지 밝게 */position:absolute;left:9px;bottom:7px;width:112px;height:134px;visibility:hidden}.mg-frame.live canvas{visibility:visible}.mg-frame.live img{visibility:hidden}
+.mg-frame{position:relative}.mg-wm .king-glove{margin:0 -7px}/* 사용자: 돌주먹 좌우 간격 줄임 */.mg-frame canvas{filter:brightness(1.12) saturate(1.1);/* 사용자: 두더지 밝게 */position:absolute;left:9px;bottom:7px;width:112px;height:134px;visibility:hidden}.mg-frame.live canvas{visibility:visible}.mg-frame.live img{visibility:hidden}
 .mg-pic b{font-size:20px;font-weight:900;color:#7a3e00;background:linear-gradient(#ffd85a,#f0a81c);border:2px solid #fff;border-radius:14px;padding:1px 16px;box-shadow:0 2px 0 #c07a10}
 .mg-info{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
 .mg-stage{font-size:15px;font-weight:900}.mg-small{font-size:12px;color:#8a6a40}
@@ -117,7 +119,7 @@
 .mg-burst .mg-lv{font-size:64px;font-weight:900;color:#ffd85a;-webkit-text-stroke:3px #7a3e00;text-shadow:0 5px 0 #7a3e00,0 8px 14px rgba(0,0,0,.4)}
 .mg-burst .mg-msg{display:inline-block;margin-top:6px;font-size:20px;font-weight:900;color:#fff;background:linear-gradient(#55c13a,#2f8f1f);border:3px solid #fff;border-radius:20px;padding:4px 16px;box-shadow:0 3px 0 #1f6a12}
 @keyframes mgSpin{to{transform:rotate(360deg)}}@keyframes mgPop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}`;
-  const STAGE_NAME = (lv) => lv < 10 ? '아주 어린 아이' : lv < 30 ? '어린아이' : lv < 50 ? '청소년' : lv < 80 ? '어른' : lv < 100 ? '든든한 어른' : st.sex === 'f' ? '엄마 두더지' : '아빠 두더지'; /* 사용자: '두더지' 빼기, 아기 아님 → 아주 어린 아이, Lv100 = 아빠 두더지·엄마 두더지(전설 안 씀) */
+  const STAGE_NAME = (lv) => lv < 10 ? '브론즈 꼬마' : lv < 30 ? '실버 꼬마' : lv < 50 ? '골드 꼬마' : lv < 80 ? '플래티넘' : lv < 100 ? '다이아' : '마스터'; /* 사용자: 두더지 빼기 */ /* 사용자: 랭크 티어형, Lv100 = 마스터 */ /* 사용자: '두더지' 빼기, 아기 아님 → 아주 어린 아이, Lv100 = 아빠 두더지·엄마 두더지(전설 안 씀) */
   const fmt = (n) => Math.floor(n).toLocaleString('en-US');
   let ui = null;
   function el(tag, cls, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (parent) parent.append(e); return e; }
@@ -132,8 +134,12 @@
     /* 사용자: 위 '광장 두더지' = 유저가 이름 등록(누르면 입력, 10자, 레벨 기록과 함께 저장) */
     const title = el('button', 'mg-title', win); title.type = 'button'; title.setAttribute('aria-label', '이름 바꾸기');
     const showName = () => { title.innerHTML = ''; title.append(st.name || '광장 두더지'); el('span', 'pen', title, '✏️'); };
-    title.addEventListener('click', () => { const inp = document.createElement('input'); inp.className = 'mg-name'; inp.maxLength = 10; inp.placeholder = '이름 입력'; inp.value = st.name; title.replaceWith(inp); inp.focus(); let done = false;
-      const end = (ok) => { if (done) return; done = true; if (ok) { st.name = inp.value.trim().slice(0, 10); save(); } inp.replaceWith(title); showName(); };
+    /* 사용자: 이름 바꾸기는 일주일에 한 번(처음 등록은 바로) */
+    const WEEK = 7 * 864e5, wait = el('div', 'mg-wait', win); wait.hidden = true; win.insertBefore(wait, title.nextSibling); let waitT = 0;
+    title.addEventListener('click', () => { const left = st.name && st.nameAt ? st.nameAt + WEEK - Date.now() : 0;
+      if (left > 0) { const hh = Math.ceil(left / 36e5), d = Math.floor(hh / 24), h = hh % 24; wait.textContent = '이름은 ' + [d ? d + '일' : '', h ? h + '시간' : ''].filter(Boolean).join(' ') + ' 뒤에 바꿀 수 있어요'; wait.hidden = false; clearTimeout(waitT); waitT = setTimeout(() => { wait.hidden = true; }, 2500); return; }
+      const inp = document.createElement('input'); inp.className = 'mg-name'; inp.maxLength = 10; inp.placeholder = '이름 입력'; inp.value = st.name; title.replaceWith(inp); inp.focus(); let done = false;
+      const end = (ok) => { if (done) return; done = true; if (ok) { const v = inp.value.trim().slice(0, 10); if (v && v !== st.name) { st.name = v; st.nameAt = Date.now(); save(); } } inp.replaceWith(title); showName(); };
       inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); }); inp.addEventListener('keyup', (e) => e.stopPropagation()); inp.addEventListener('blur', () => end(true)); });
     showName();
     const top = el('div', 'mg-top', win), pic = el('div', 'mg-pic', top), frame = el('div', 'mg-frame', pic), photo = el('img', '', frame), live = el('canvas', '', frame), fLv = el('b', '', pic), info = el('div', 'mg-info', top);
@@ -163,7 +169,7 @@
     if (!ui) return;
     const lv = st.lv, full = lv >= MAX, pct = full ? 100 : Math.min(100, st.exp / need(lv) * 100), t = full ? 'MAX' : fmt(st.exp) + ' / ' + fmt(need(lv));
     ui.num.innerHTML = '<small>Lv</small>' + lv; ui.fill.style.width = pct + '%'; ui.txt.textContent = t; ui.x2.hidden = !st.boost;
-    ui.fLv.textContent = 'Lv ' + lv; { const c = current(), k = lv < 10 ? 1 : Math.floor(lv / 10) * 10; ui.photo.src = 'assets/growth-v2219/mole-' + c.sex + '-lv' + k + '.webp'; } /* 사용자: 사진 = 지금 두더지(10레벨 단위 그림), 레벨은 사진 아래 줄 */ ui.stageEl.textContent = STAGE_NAME(lv); ui.next.textContent = full ? '다 자랐어요!' : '다음 성장 연출: Lv ' + (Math.floor(lv / 10) + 1) * 10;
+    ui.fLv.textContent = 'Lv ' + lv; { const c = current(), k = lv < 10 ? 1 : Math.floor(lv / 10) * 10; ui.photo.src = 'assets/growth-v2219/mole-' + c.sex + '-lv' + k + '.webp'; } /* 사용자: 사진 = 지금 두더지(10레벨 단위 그림), 레벨은 사진 아래 줄 */ ui.frame.style.backgroundImage = "url('assets/growth-v2223/frame-" + (lv < 10 ? 'bronze' : lv < 30 ? 'silver' : lv < 50 ? 'gold' : lv < 80 ? 'platinum' : lv < 100 ? 'diamond' : 'master') + ".webp')"; /* 사용자: 단계(티어)마다 액자 */ ui.stageEl.textContent = STAGE_NAME(lv); ui.next.textContent = full ? '다 자랐어요!' : '다음 성장 연출: Lv ' + (Math.floor(lv / 10) + 1) * 10;
     ui.wfill.style.width = pct + '%'; ui.nums.innerHTML = '<span>경험치</span><span>' + t + '</span>'; ui.boost.hidden = !st.boost;
     [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].forEach((n, i) => ui.stepEls[i].classList.toggle('on', lv >= n));
     REWARDS.forEach(([n], i) => ui.giftRows[i].classList.toggle('got', lv >= n));
