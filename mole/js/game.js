@@ -3390,6 +3390,7 @@
     const prog = MG.Progress.record(chapter, light, total, { completed: reason === 'done', targetCounts });
     // v894: 퀘스트·업적 기록(플레이 수, 점수, 최고 콤보, 처치 수)
     try { if (MG.Quest) MG.Quest.recordGame({ score: total, maxCombo: run.combo.maxCombo, kills: run.combo.kills }); } catch (e) { /* 무시 */ }
+    try { if (MG.Growth) MG.Growth.gamePlayed('mole'); } catch (e) { /* 무시 */ } // V2218 C 사용자: 게임 한 판 = 광장 두더지 경험치
 
     // 점수를 획득한 완주에만 기존 20코인 완주 보너스를 지급한다.
     const perfectBonus = prog.perfect ? PERFECT_BONUS_COINS[light] : 0;

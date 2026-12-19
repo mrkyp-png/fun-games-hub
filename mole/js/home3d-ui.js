@@ -72,6 +72,7 @@
       const pill = el('div', 'h3-pill', hud), img = el('img', '', pill); img.src = ICON[k]; img.alt = '';
       vals[k] = el('b', '', pill);
     }
+    if (root.MoleGame.Growth) root.MoleGame.Growth.mount(wrap); /* V2218 C 사용자: 광장 두더지 레벨 표시·레벨 창·10레벨 연출 */
     const gear = el('button', 'h3-gear', hud); gear.type = 'button'; gear.setAttribute('aria-label', 'settings');
     const gimg = el('img', '', gear); gimg.src = ICON.gear; gimg.alt = '';
     /* 메일 아이콘: 설정 버튼 밑(V1631 C 사용자), 받을 메일 있으면 빨간 점 */

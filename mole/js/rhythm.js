@@ -908,6 +908,7 @@
       var bk = (isB ? bBestPrefix() : aBestPrefix()) + resultDiff, old = parseInt(localStorage.getItem(bk), 10) || 0, isNew = !result.practice && result.score > old;
       if (isNew) { localStorage.setItem(bk, String(result.score)); localStorage.setItem(bk+'.result', JSON.stringify({rank:rating.rank,accuracy:rating.accuracy,fullCombo:rating.fullCombo})); }
       try { if (!isB && !result.practice && MG.Quest) MG.Quest.recordRhythm({ diff: resultDiff, clear: clear, miss: result.cnt.MISS, perfect: result.cnt.PERFECT }); } catch (e) { /* 무시 */ } // v895: 리듬팡 업적
+      try { if (!result.practice && MG.Growth) MG.Growth.gamePlayed(isB ? 'rhythm-beach' : 'rhythm-neon'); } catch (e) { /* 무시 */ } // V2218 C 사용자: 게임 한 판 = 광장 두더지 경험치
       $('[data-rp-res-best]').innerHTML = '<small>' + (result.practice ? 'TEST · ' + resultDiff : resultDiff + ' BEST') + '</small><b>' + (result.practice ? old : Math.max(old, result.score)).toLocaleString('en-US') + '</b>';
       var stamp = $('[data-rx-new]'); stamp.classList.remove('is-on');
       r.classList.toggle('is-fail', !clear);

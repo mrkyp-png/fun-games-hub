@@ -379,7 +379,7 @@ function discoTopMatrix() { const D = root.MoleGame.Home3DLayout.DISCO, s = D.to
 uniform vec4 uObservatoryAxis;
 precision highp float;
 in vec3 aPosition;in vec3 aNormal;in vec4 aColor;in vec4 aJoints;in vec4 aWeights;in vec2 aUV;
-uniform mat4 uVP,uModel,uBones[48];uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate,uCloth,uHem;uniform bool uShrink;uniform float uLift,uHatShade;
+uniform mat4 uVP,uModel,uBones[56];uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate,uCloth,uHem;uniform bool uShrink;uniform float uLift,uHatShade;
 uniform bool uSkyPass;uniform mat3 uSkyRay;uniform float uOutline;
 uniform highp int uPlayerMaskPart;uniform highp uvec2 uFaceJoints;
 out vec3 vWorld,vNormal;out vec4 vColor;out vec2 vUV;out float vRestY,vFaceDetail;
@@ -714,7 +714,7 @@ void main(){
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     let bossRipple = null;
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
-    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
+    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], growMole = null, rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
     /* V2062 C 사용자: 목도리 두더지(어른) NPC — 광장 두더지(청소년)보다 1.2배, 3분 걷기·1분 쉬기 반복. 광장 둘레 원을 따라 걸음 */
     const NPC_GLB = 'assets/home3d/npc-muffler-mole-v2062.glb', NPC_S = 2.7 /* 모델 키 1.0 × 2.7 = 광장 두더지(2.88 × 0.65) × 1.44 (V2063 C 사용자: 1.2배 더 크게) */, NPC_WALK = 180, NPC_REST = 60, NPC_SPEED = 0.8, NPC_BLOCK = 1.3 /* 두 두더지 몸 반지름 합(커진 몸에 맞춤) */, NPC_CAM = 6.5 /* 카메라와 이 거리보다 가까워지지 않음(화면에 일정 크기 이하) */;
     let npcEye = null; /* 지난 프레임 카메라 위치 */
@@ -1242,6 +1242,13 @@ void main(){
         lightLens = mk(new Geo().cyl(0, .096, 0, .11, .012, [.64, .57, .44, 1], 20));
         rides = root.MoleGame.Home3DLayout.RIDES.map((rd) => { const pr = rideParts(rd.id), yaw = Math.atan2(-rd.x, -rd.z); return { id: rd.id, base: mk(pr.base), mov: mk(pr.mov), pivot: pr.pivot, world: R.transform({ translation: [rd.x, 0, rd.z], rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] }) }; });
         rig = R.prepare(mole); actor = [];
+        /* V2218 C 사용자: 광장 두더지 다마고치 — 레벨에 따라 뼈 크기·길이(mole-growth.js). 10레벨 연출 때 이전 몸 → 새 몸으로 쑥 */
+        growMole = (stage) => { const G = root.MoleGame.Growth; if (!G) return; const c = G.current(); G.shape(mole, rig, stage == null ? c.stage : stage, c.sex === 'f'); if (vestLift) { const rest = R.pose(rig, null, 0, false), ids = vestLift.ids; vestLift.base = (rest[ids[1]][13] + rest[ids[2]][13]) / 2 - rest[ids[0]][13]; } };
+        growMole();
+        if (!root.__moleGrowHooked) { root.__moleGrowHooked = true;
+          root.addEventListener('mole-growth', () => { const G = root.MoleGame.Growth; if (growMole && G && !G.state().pending) growMole(); });
+          root.addEventListener('mole-growth-fx', (e) => { const G = root.MoleGame.Growth; if (!growMole || !G) return; const to = G.current().stage, from = G.stageOf(Math.max(1, e.detail.lv - 10)), t0 = performance.now();
+            const step = () => { const k = Math.min(1, (performance.now() - t0) / 900), s = from + (to - from) * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * .15; if (growMole) growMole(s); if (k < 1) requestAnimationFrame(step); else growMole(); }; requestAnimationFrame(step); }); }
         const faceJoints = new Uint32Array(2);
         mole.json.skins[0].joints.forEach((node, index) => {
           if (/^(Brow|Eye|HappyEye|PainEye|Whisker\d*|Nose|Jaw|Tongue|MouthCorner)(?:\.|$)/.test(mole.json.nodes[node].name)) {
@@ -1266,6 +1273,7 @@ void main(){
             glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {});
           }
         });
+        for (const m of actor) m.armpit = m.matName === 'Armpit cocoa fur'; /* V2218 C 사용자: 겨드랑이털은 Lv50부터 */
         if (!actor.length) throw Error('Mole skin missing');
         for (const { joint, primitive } of root.MoleGame.MoleAppearances.costumeParts(mole, playerCostume)) {
           if (hasHat && mole.json.nodes[joint].name === 'Head') continue;
@@ -1360,7 +1368,7 @@ void main(){
           if (body >= 0) playerClothLag = stepClothLag(clothState ||= {}, R.multiply(inst, worlds[body]), now);
         }
         const drawMole = (visibleSurfaceOnly = false, writeOutline = false) => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 && !pose.intro ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = R.multiply(R.transform({ translation: [0, hatOff, 0] }), pose.intro ? R.multiply(inst, HAT_SEAT) : inst); /* V1868 C 사용자: 첫 시작 화면(구멍에서 올라옴)에서만 모자를 더 깊이, 이후엔 원래대로(눈썹·뒤 챙 뚫림 없음) */ hatShadeK = 1 - Math.min(1, hatOff / (sc * 1.8 * .5)); hatLiftN = root.MoleGame.MoleAppearances.hairSpring(hairState, Math.min(1, hatOff / (sc * 1.8 * .35)), now); /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ const drawParts = () => {
-          for (const m of actor) {
+          for (const m of actor) { if (m.armpit && !(root.MoleGame.Growth?.armpit() ?? true)) continue;
             if (writeOutline) gl.uniform1i(U.PlayerMaskPart, m.skipOutline ? 2 : 1);
             draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true, playerClothLag);
           }
@@ -1550,7 +1558,7 @@ void main(){
             const instance = R.transform({translation:[x,y,z],rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],scale:[arcadeScale,arcadeScale,arcadeScale]});
             const keepLift = hatLiftN, keepShade = hatShadeK;
             hatLiftN = 0; hatShadeK = 1;
-            for (const m of actor) {
+            for (const m of actor) { if (m.armpit && !(root.MoleGame.Growth?.armpit() ?? true)) continue;
               if (arcadeBounds) gl.uniform1i(U.PlayerMaskPart, m.skipOutline ? 2 : 1);
               draw(m, R.multiply(instance, w2[m.node]), R.palette(rig, w2, m.node), true);
             }

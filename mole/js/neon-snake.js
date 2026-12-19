@@ -451,7 +451,7 @@
     action=>{if(closed||inAction||resultOverlay.hidden||token!==screenToken)return;inAction=true;try{unlockAudio();action();}catch(errorValue){error(errorValue,action);}finally{inAction=false;}});
   }
   function settleResult(){
-   if(!settled){settled=S.settle(state);if(state.arenaId===0)heartBase=MG.Economy.getHearts();}
+   if(!settled){settled=S.settle(state);if(state.arenaId===0)heartBase=MG.Economy.getHearts();try{if(MG.Growth)MG.Growth.gamePlayed('neon-snake');}catch(e){/* 무시 */}}/* V2218 C 사용자: 게임 한 판 = 광장 두더지 경험치 */
    storageBlocked=false;
   }
   function finishGoal(destination){

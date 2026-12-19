@@ -137,6 +137,7 @@
     if (progress.solved >= DAILY_LIMIT + (progress.bonus || 0)) return false;
     progress.solved++;
     try { root.localStorage.setItem(DAILY_KEY, JSON.stringify(progress)); } catch (_) {}
+    try { if (root.MoleGame && root.MoleGame.Growth) root.MoleGame.Growth.gamePlayed('observatory'); } catch (_) {} /* V2218 C 사용자: 첨성대 한 문제 = 게임 한 판 경험치 */
     return true;
   }
 

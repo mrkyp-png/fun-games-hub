@@ -995,6 +995,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    if(!settled){
     game.finalize();
     settled=S.settle(game.state,runId);
+    try{if(MG.Growth)MG.Growth.gamePlayed('pang-cannon');}catch(e){/* 무시 */}/* V2218 C 사용자: 게임 한 판 = 광장 두더지 경험치 */
    }
    return settled;
   }
