@@ -1088,24 +1088,29 @@ void main(){
       return { vao, count, indexed, color, matName: material.name || '', floor: material.name === 'Hub checker floor', sea: material.name === 'Home sea' };
     }
     function drawPortrait(pc, view, pose, drawMole) {
-      const S = 2, cw = Math.max(1, Math.round(pc.clientWidth * S)), ch = Math.max(1, Math.round(pc.clientHeight * S));
+      const S = 2 /* 사용자: 조끼 가장자리 계단 → 계단 방지(4배 겹쳐 그림), 해상도는 그대로 2배 */, cw = Math.max(1, Math.round(pc.clientWidth * S)), ch = Math.max(1, Math.round(pc.clientHeight * S));
       let P = portraitFB;
       if (!P || P.w !== cw || P.h !== ch) {
-        if (P) { gl.deleteFramebuffer(P.fb); gl.deleteTexture(P.tex); gl.deleteRenderbuffer(P.depth); }
+        if (P) { gl.deleteFramebuffer(P.fb); gl.deleteTexture(P.tex); gl.deleteRenderbuffer(P.depth); gl.deleteFramebuffer(P.msFb); gl.deleteRenderbuffer(P.msColor); gl.deleteRenderbuffer(P.msDepth); }
         const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cw, ch, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
         const depth = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, cw, ch);
         const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
-        P = portraitFB = { fb, tex, depth, w: cw, h: ch, px: new Uint8Array(cw * ch * 4), img: new ImageData(cw, ch) };
+        const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) || 0), msColor = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, msColor); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, cw, ch);
+        const msDepth = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, msDepth); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, cw, ch);
+        const msFb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, msFb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, msColor); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, msDepth);
+        P = portraitFB = { msFb, msColor, msDepth, fb, tex, depth, w: cw, h: ch, px: new Uint8Array(cw * ch * 4), img: new ImageData(cw, ch) };
         gl.bindTexture(gl.TEXTURE_2D, null); /* 그리는 곳 그림을 바로 읽으면 안 됨(GL 경고) */
       }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, P.fb); gl.viewport(0, 0, cw, ch); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, P.msFb); gl.viewport(0, 0, cw, ch); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(program); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
       /* 키·가운데 = 레벨 사진 만들 때와 같은 비율(review/plaza-mole-growth-viewer.html ?portrait) */
       const st = root.MoleGame.Growth.current().stage, hf = st <= 5 ? .62 + .38 * (st - 1) / 4 : 1 + .28 * (st - 5) / 5, k = .65 * (pose.s ?? 1), span = 3.75 * hf * k * 1.25 /* 사용자: 두더지 20% 작게 */, cy = (pose.y || 0) + 1.72 * hf * k, hd = view.heading, c = Math.cos(hd), s = Math.sin(hd);
       const proj = new Float32Array([2 / (span * cw / ch), 0, 0, 0, 0, 2 / span, 0, 0, 0, 0, -2 / 60, 0, 0, 0, -1, 1]);
+      { const v = [.6 * s + .3 * c, .75, .6 * c - .3 * s], l = Math.hypot(...v); gl.uniform3fv(U.Sun, v.map((x) => x / l)); } /* 사용자: 레벨 창 두더지 = 낮 조명 고정(해는 앞 위쪽, 다음 화면에서 진짜 해로 돌아감) */
       gl.uniformMatrix4fv(U.VP, false, R.multiply(proj, R.lookAt([view.x + 10 * s, cy, view.z + 10 * c], [view.x, cy, view.z]) /* 사용자: 정면샷 */));
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowS.tex); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowM.tex); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, shadowN.tex); gl.activeTexture(gl.TEXTURE0);
       drawMole();
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.msFb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, P.fb); gl.blitFramebuffer(0, 0, cw, ch, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, P.fb);
       gl.readPixels(0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, P.px); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       const row = cw * 4, d = P.img.data; for (let r = 0; r < ch; r++) d.set(P.px.subarray((ch - 1 - r) * row, (ch - r) * row), r * row);
       if (pc.width !== cw || pc.height !== ch) { pc.width = cw; pc.height = ch; } pc.getContext('2d').putImageData(P.img, 0, 0);
