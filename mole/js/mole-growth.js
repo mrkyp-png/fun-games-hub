@@ -21,8 +21,15 @@
     if (st.lv >= MAX) st.exp = 0;
     if (Math.floor(st.lv / 10) > Math.floor(from / 10)) st.pending = Math.floor(st.lv / 10) * 10; /* 10레벨 연출은 광장에서 보여 줌 */
     save();
+    rewards();
     root.dispatchEvent(new CustomEvent('mole-growth', { detail: { from, to: st.lv, gain, why } }));
     return gain;
+  }
+  /* V2219 C 사용자: Lv50 팡팡 캐논, Lv75 골드 묠니르, Lv100 돌주먹 — 우편함으로 한 번씩(같은 id 는 다시 안 보냄) */
+  const REWARDS = [[50, 'cannon', '팡팡 캐논'], [75, 'goldhammer', '골드 묠니르'], [100, 'alipunch', '돌주먹']];
+  function rewards() {
+    const M = MG.Mailbox; if (!M || !M.send) return;
+    for (const [lv, id, name] of REWARDS) if (st.lv >= lv) M.send({ id: 'growth-lv' + lv + '-' + id, title: '광장 두더지 Lv ' + lv + ' 달성!', description: '레벨 ' + lv + ' 달성 선물로 ' + name + '을(를) 드려요.', mailType: 'system', rewardType: 'item', rewardAmount: 1, rewardItem: { kind: 'weapon', id } });
   }
   function login() { newDay(); if (st.loginDay === st.day) return 0; st.loginDay = st.day; return add(100, 'login'); }
   function gamePlayed(kind) { newDay(); let a = 30; if (kind && !st.played.includes(kind)) { st.played.push(kind); a += 50; } return add(a, 'game'); }
@@ -68,8 +75,10 @@
 .mg-title{font-size:22px;font-weight:900;text-align:center;margin:2px 0 10px}
 .mg-close{position:absolute;right:10px;top:10px;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#ff6b6b,#d4161c);border:3px solid #fff;box-shadow:0 2px 0 #8d0c10;color:#fff;font-size:20px;font-weight:900;padding:0;font-family:inherit}
 .mg-top{display:flex;gap:12px}
-.mg-frame{width:130px;height:150px;flex:none;background:url('assets/inventory/rarity/card-basic.png') center/100% 100%;position:relative;display:flex;align-items:center;justify-content:center}
-.mg-frame b{font-size:34px;color:#fff;-webkit-text-stroke:2px #1c5fa8;text-shadow:0 3px 0 #1c5fa8}
+.mg-pic{flex:none;width:130px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.mg-frame{width:130px;height:150px;background:url('assets/inventory/rarity/card-basic.png') center/100% 100%;display:flex;align-items:flex-end;justify-content:center;overflow:hidden}
+.mg-frame img{width:112px;height:134px;object-fit:contain;margin-bottom:7px}
+.mg-pic b{font-size:20px;font-weight:900;color:#7a3e00;background:linear-gradient(#ffd85a,#f0a81c);border:2px solid #fff;border-radius:14px;padding:1px 16px;box-shadow:0 2px 0 #c07a10}
 .mg-info{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
 .mg-stage{font-size:15px;font-weight:900}.mg-small{font-size:12px;color:#8a6a40}
 .mg-info .mg-bar{height:16px}.mg-nums{display:flex;justify-content:space-between;font-size:12px}
@@ -81,11 +90,13 @@
 .mg-row{display:flex;align-items:center;justify-content:space-between;background:#fffaf0;border:2px solid #ead2a0;border-radius:12px;padding:7px 10px;margin-bottom:6px;font-size:14px}
 .mg-row b{color:#2f8f1f}.mg-done{font-size:11px;color:#fff;background:#45b52f;border-radius:8px;padding:1px 6px;margin-left:6px}
 .mg-btns{display:flex;gap:8px;margin-top:10px}
-.mg-btn{flex:1;height:54px;border:0;background:center/100% 100% no-repeat;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:15px;line-height:1.15;font-family:inherit;padding:0}
-.mg-btn small{font-size:11px}
-.mg-btn.ad{background-image:url('assets/inventory/rarity/btn-equip.png');color:#7a3e00}
-.mg-btn.pay{background-image:url('assets/inventory/rarity/btn-equipped.png');color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45)}
-.mg-btn:disabled{filter:grayscale(.4);opacity:.75}
+/* 사용자: 팡! 팡! 팡! 일시정지 창 버튼(.ppc-action)과 같은 초록 알약 버튼 */
+.mg-btn{flex:1;position:relative;isolation:isolate;min-height:48px;padding:6px 10px;border:0;border-radius:999px;background:none;color:#fff;box-shadow:none;font:900 16px/1.1 'Jua',sans-serif;text-shadow:0 1px 1px rgba(30,80,10,.35);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.mg-btn::before{content:'';position:absolute;inset:0;z-index:-1;border:3px solid transparent;border-radius:999px;background:var(--popup-confirm-face) padding-box,var(--popup-confirm-rim) border-box}
+.mg-btn::after{content:'';position:absolute;inset:3px;z-index:-1;border:1px solid var(--popup-confirm-highlight);border-radius:999px;pointer-events:none}
+.mg-btn:active:not(:disabled)::after{background-color:rgba(235,255,235,.18);box-shadow:inset 0 0 8px rgba(218,255,218,.9),inset 0 0 18px rgba(110,233,148,.38)}
+.mg-btn small{font-size:12px}
+.mg-btn:disabled{opacity:.5}
 .mg-fx{position:absolute;inset:0;z-index:30;pointer-events:none;overflow:hidden}
 .mg-rays{position:absolute;left:50%;top:46%;width:700px;height:700px;margin:-350px 0 0 -350px;background:repeating-conic-gradient(rgba(255,240,150,.55) 0 8deg,rgba(255,240,150,0) 8deg 20deg);-webkit-mask:radial-gradient(circle,#000 10%,transparent 60%);mask:radial-gradient(circle,#000 10%,transparent 60%);animation:mgSpin 6s linear infinite}
 .mg-glow{position:absolute;left:50%;top:46%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,220,.45),rgba(255,230,120,.2) 45%,transparent 70%)}
@@ -105,15 +116,16 @@
     const pop = el('div', 'mg-pop', wrap); pop.hidden = true;
     const win = el('div', 'mg-win', pop);
     const close = el('button', 'mg-close', win, '✕'); close.type = 'button'; el('div', 'mg-title', win, '광장 두더지');
-    const top = el('div', 'mg-top', win), frame = el('div', 'mg-frame', top), fLv = el('b', '', frame), info = el('div', 'mg-info', top);
+    const top = el('div', 'mg-top', win), pic = el('div', 'mg-pic', top), frame = el('div', 'mg-frame', pic), photo = el('img', '', frame), fLv = el('b', '', pic), info = el('div', 'mg-info', top);
     const stageEl = el('div', 'mg-stage', info), next = el('div', 'mg-small', info), wbar = el('div', 'mg-bar', info), wfill = el('i', '', wbar), nums = el('div', 'mg-nums', info), boost = el('div', 'mg-boost', info, '⚡ 경험치 2배 (영구)');
     const steps = el('div', 'mg-steps', win), stepEls = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => el('span', 'mg-st' + (n === 50 || n === 100 ? ' big' : ''), steps, String(n)));
+    el('div', 'mg-sec', win, '레벨 선물'); const giftRows = REWARDS.map(([lv, , name]) => el('div', 'mg-row', win, '<span>Lv ' + lv + '</span><b>' + name + '</b>'));
     el('div', 'mg-sec', win, '경험치 얻기');
     const loginRow = el('div', 'mg-row', win); el('div', 'mg-row', win, '<span>게임 한 판</span><b>+30</b>'); el('div', 'mg-row', win, '<span>오늘 처음 하는 게임</span><b>+50</b>'); el('div', 'mg-row', win, '<span>광고 보기</span><b>+150</b>');
     const btns = el('div', 'mg-btns', win), adBtn = el('button', 'mg-btn ad', btns, '광고 보기<small>경험치 +150</small>'), payBtn = el('button', 'mg-btn pay', btns, '₩10,000<small>+10,000 · 영구 2배</small>'); adBtn.type = payBtn.type = 'button';
     payBtn.disabled = true; /* 출시(TWA) 때 구글 결제 연결 */
     const fx = el('div', 'mg-fx', wrap); fx.hidden = true;
-    ui = { wrap, badge, num, fill, txt, x2, pop, fLv, stageEl, next, wfill, nums, boost, stepEls, loginRow, adBtn, fx };
+    photo.alt = ''; ui = { wrap, badge, num, fill, txt, x2, pop, fLv, photo, stageEl, next, wfill, nums, boost, stepEls, loginRow, adBtn, fx, giftRows };
     badge.addEventListener('click', () => { refresh(); pop.hidden = false; });
     close.addEventListener('click', () => { pop.hidden = true; });
     pop.addEventListener('click', (e) => { if (e.target === pop) pop.hidden = true; });
@@ -127,9 +139,10 @@
     if (!ui) return;
     const lv = st.lv, full = lv >= MAX, pct = full ? 100 : Math.min(100, st.exp / need(lv) * 100), t = full ? 'MAX' : fmt(st.exp) + ' / ' + fmt(need(lv));
     ui.num.innerHTML = '<small>Lv</small>' + lv; ui.fill.style.width = pct + '%'; ui.txt.textContent = t; ui.x2.hidden = !st.boost;
-    ui.fLv.textContent = 'Lv ' + lv; ui.stageEl.textContent = STAGE_NAME(lv); ui.next.textContent = full ? '다 자랐어요!' : '다음 성장 연출: Lv ' + (Math.floor(lv / 10) + 1) * 10;
+    ui.fLv.textContent = 'Lv ' + lv; { const c = current(), k = lv < 10 ? 1 : Math.floor(lv / 10) * 10; ui.photo.src = 'assets/growth-v2219/mole-' + c.sex + '-lv' + k + '.webp'; } /* 사용자: 사진 = 지금 두더지(10레벨 단위 그림), 레벨은 사진 아래 줄 */ ui.stageEl.textContent = STAGE_NAME(lv); ui.next.textContent = full ? '다 자랐어요!' : '다음 성장 연출: Lv ' + (Math.floor(lv / 10) + 1) * 10;
     ui.wfill.style.width = pct + '%'; ui.nums.innerHTML = '<span>경험치</span><span>' + t + '</span>'; ui.boost.hidden = !st.boost;
     [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].forEach((n, i) => ui.stepEls[i].classList.toggle('on', lv >= n));
+    REWARDS.forEach(([n, , name], i) => { ui.giftRows[i].innerHTML = '<span>Lv ' + n + (lv >= n ? '<span class="mg-done">우편함</span>' : '') + '</span><b>' + name + '</b>'; });
     newDay(); ui.loginRow.innerHTML = '<span>하루 첫 접속' + (st.loginDay === st.day ? '<span class="mg-done">받음</span>' : '') + '</span><b>+100</b>';
   }
   /* 10레벨 연출: 광장이 보일 때 한 번 — 빛 + 글자 + 몸이 이전 단계에서 쑥 커짐 */

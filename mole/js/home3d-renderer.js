@@ -714,7 +714,7 @@ void main(){
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     let bossRipple = null;
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
-    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], growMole = null, rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
+    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0,  hatShadeK = 1, clothState = null, environment = [], actor = [], growMole = null, arcadeRig = null, rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
     /* V2062 C 사용자: 목도리 두더지(어른) NPC — 광장 두더지(청소년)보다 1.2배, 3분 걷기·1분 쉬기 반복. 광장 둘레 원을 따라 걸음 */
     const NPC_GLB = 'assets/home3d/npc-muffler-mole-v2062.glb', NPC_S = 2.7 /* 모델 키 1.0 × 2.7 = 광장 두더지(2.88 × 0.65) × 1.44 (V2063 C 사용자: 1.2배 더 크게) */, NPC_WALK = 180, NPC_REST = 60, NPC_SPEED = 0.8, NPC_BLOCK = 1.3 /* 두 두더지 몸 반지름 합(커진 몸에 맞춤) */, NPC_CAM = 6.5 /* 카메라와 이 거리보다 가까워지지 않음(화면에 일정 크기 이하) */;
     let npcEye = null; /* 지난 프레임 카메라 위치 */
@@ -1244,6 +1244,7 @@ void main(){
         rig = R.prepare(mole); actor = [];
         /* V2218 C 사용자: 광장 두더지 다마고치 — 레벨에 따라 뼈 크기·길이(mole-growth.js). 10레벨 연출 때 이전 몸 → 새 몸으로 쑥 */
         growMole = (stage) => { const G = root.MoleGame.Growth; if (!G) return; const c = G.current(); G.shape(mole, rig, stage == null ? c.stage : stage, c.sex === 'f'); if (vestLift) { const rest = R.pose(rig, null, 0, false), ids = vestLift.ids; vestLift.base = (rest[ids[1]][13] + rest[ids[2]][13]) / 2 - rest[ids[0]][13]; } };
+        arcadeRig = R.prepare({ json: JSON.parse(JSON.stringify(mole.json)), bin: mole.bin }); /* 사용자: 두더지 게임기 안 두더지 크기는 기존 그대로 — 성장 안 한 원래 뼈로 따로 */
         growMole();
         if (!root.__moleGrowHooked) { root.__moleGrowHooked = true;
           root.addEventListener('mole-growth', () => { const G = root.MoleGame.Growth; if (growMole && G && !G.state().pending) growMole(); });
@@ -1553,14 +1554,14 @@ void main(){
           drawArcadeHardware();
           if (arcadeAnchor) {
             const mp = arcadePose || { clip: 'RimIdle', t: now, loop: true };
-            const w2 = root.MoleGame.MoleAppearances.pose(rig, mp.clip, mp.t, mp.loop, smileFace, now);
+            const ar = arcadeRig || rig, w2 = root.MoleGame.MoleAppearances.pose(ar, mp.clip, mp.t, mp.loop, smileFace, now);
             const { x, y, z, yaw=0 } = arcadeAnchor;
             const instance = R.transform({translation:[x,y,z],rotation:[0,Math.sin(yaw/2),0,Math.cos(yaw/2)],scale:[arcadeScale,arcadeScale,arcadeScale]});
             const keepLift = hatLiftN, keepShade = hatShadeK;
             hatLiftN = 0; hatShadeK = 1;
-            for (const m of actor) { if (m.armpit && !(root.MoleGame.Growth?.armpit() ?? true)) continue;
+            for (const m of actor) {
               if (arcadeBounds) gl.uniform1i(U.PlayerMaskPart, m.skipOutline ? 2 : 1);
-              draw(m, R.multiply(instance, w2[m.node]), R.palette(rig, w2, m.node), true);
+              draw(m, R.multiply(instance, w2[m.node]), R.palette(ar, w2, m.node), true);
             }
             if (arcadeBounds) gl.uniform1i(U.PlayerMaskPart, 0);
             hatLiftN = keepLift; hatShadeK = keepShade;
