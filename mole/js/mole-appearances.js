@@ -131,7 +131,7 @@ function strawHat(model,hat){return hat?attachHead(model,hat,'Straw_Hat','Straw 
 function glassesOn(model,src,kind){return src?attachHead(model,src,'Glasses_'+kind,'Glasses '+kind,{glasses:kind}):model;}
 // 사용자(V2236 C): 장착 코스튬을 광장 두더지가 입음 — 코스튬 옷(비치 두더지 v47 뼈 순서로 입혀 둔 것)의 뼈 번호를 이름으로 광장 두더지 뼈 번호에 다시 맞춰 붙임
 const V47_JOINTS=['Root','Body','Armpit.L','Armpit.R','BombCarry','Head','Brow.L','Brow.R','Eye.L','Eye.R','HappyEye.L','HappyEye.R','Jaw','Tongue','MouthCorner.L','MouthCorner.R','Nose','Whisker1.L','Whisker1.R','Whisker2.L','Whisker2.R','PainEye.L','PainEye.R','Tail','UpperArm.L','Forearm.L','Hand.L','Finger1.L','Finger2.L','Finger3.L','Thumb.L','UpperArm.R','Forearm.R','Hand.R','Finger1.R','Finger2.R','Finger3.R','Thumb.R','Foot.L','Toe1.L','Toe2.L','Toe3.L','Foot.R','Toe1.R','Toe2.R','Toe3.R','HairAnchor','Helmet'];
-function outfitOn(model,src,hideHead){
+function outfitOn(model,src,hideHead,rigid){
  if(!src)return model;
  const skin=model.json.nodes.findIndex(n=>n.name==='Mole_Clay_Skin');if(skin<0)return model;
  const names=model.json.skins[model.json.nodes[skin].skin].joints.map(n=>model.json.nodes[n].name),head=names.indexOf('Head');
@@ -145,6 +145,8 @@ function outfitOn(model,src,hideHead){
  const s=JSON.parse(JSON.stringify(src.json));let bin=src.bin;const put=(arr)=>{const data=new Float32Array(arr),off=(bin.length+3)&~3,nb=new Uint8Array(off+data.byteLength);nb.set(bin);nb.set(new Uint8Array(data.buffer),off);bin=nb;const v=s.bufferViews.push({buffer:0,byteOffset:off,byteLength:data.byteLength})-1;return s.accessors.push({bufferView:v,componentType:5126,count:arr.length/4,type:'VEC4'})-1;};
   for(const m of s.meshes)for(const p of m.primitives){const P=R.accessor(src,p.attributes.POSITION),J=R.accessor(src,p.attributes.JOINTS_0),W=R.accessor(src,p.attributes.WEIGHTS_0),nv=P.length/3,NJ=new Array(nv*4),NW=new Array(nv*4);
    for(let v=0;v<nv;v++){let best=0;for(let k=1;k<4;k++)if(W[v*4+k]>W[v*4+best])best=k;const g=group(V47_JOINTS[Math.round(J[v*4+best])]),id=near(g,P[v*3],P[v*3+1],P[v*3+2]);for(let k=0;k<4;k++){NJ[v*4+k]=id>=0?BJ[id*4+k]:Math.max(0,names.indexOf('Body'));NW[v*4+k]=id>=0?BW[id*4+k]:(k?0:1);}}
+   /* V2242 C 사용자: Lv100 망토 시계 위아래로 늘어남·가장자리 찢어짐 → rigid 면 몸통 뼈 하나에 통째로(주황 조끼처럼) */
+   if(rigid){const b=Math.max(0,names.indexOf('Body'));for(let v=0;v<nv;v++)for(let k=0;k<4;k++){NJ[v*4+k]=k?0:b;NW[v*4+k]=k?0:1;}}
    p.attributes.JOINTS_0=put(NJ);p.attributes.WEIGHTS_0=put(NW);}
   s.buffers=[{byteLength:bin.length}];src={json:s,bin}; }
  return attachHead(model,src,'Costume_Worn','Costume worn',{costume:true},null,(J,primary)=>hideHead&&primary&&J===head?-1:J);
