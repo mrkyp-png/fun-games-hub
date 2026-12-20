@@ -1586,10 +1586,12 @@
           if (screenNav) screenNav.reset(outgoing);
           const mm = document.getElementById('more-menu');
           if (mm && mm !== outgoing) mm.hidden = true;
+          document.getElementById('mole-board').hidden = false; /* V2250 C 사용자: 팝업 열 때(openMore) 숨긴 게임판을 다시 켬 — 빠지면 다음 두더지 게임 판이 빈 화면 */
           if (sharedLaneControls) sharedLaneControls.setActiveNav('home');
           if (!/\/bgm-home-\d/.test(currentBgm)) playScreenBgm('home');
           refreshBoardStats();
-          return new Promise((resolve) => { const t = setTimeout(resolve, 2000); home3d.homeShown({ onFrame: () => { clearTimeout(t); resolve(); } }); });
+          /* V2250 C 사용자: 옷 바꾸고 닫으면 파란 화면 — 휴대폰은 광장 새로 띄우기가 2초 넘게 걸림 → 첫 장면까지 기다림(최대 8초) */
+          return new Promise((resolve) => { const t = setTimeout(resolve, 8000); home3d.homeShown({ onFrame: () => { clearTimeout(t); resolve(); } }); });
         }, () => { outgoing.hidden = true; });
         return;
       }
