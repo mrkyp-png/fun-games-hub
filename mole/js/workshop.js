@@ -56,7 +56,7 @@
     // v784(사용자 지정): 5팀 전부 표시(미보유 = 클라우드 컵스 등도 목록에 — 합성은 보유해야 가능)
     return MG.CostumeTeams.teams().map(function (t) {
       var portrait = MG.CostumeTeams.previewArt(t, 'worn');
-      return { id: t.id, ko: t.nameKo, en: t.nameEn, owned: MG.CostumeTeams.owns(t.id), img: portrait, done: portrait };
+      return { id: t.id, ko: t.nameKo, en: t.nameEn, owned: MG.CostumeTeams.owns(t.id), img: portrait, done: portrait, preview: t.preview };
     });
   }
   function canEnhance(kind, id) {
@@ -381,6 +381,18 @@
       glowEl.classList.toggle('has-glow', level > 0);
     }
 
+    // V2241 C 사용자: 강화 대상 코스튬 = 사진 말고 진열장(보관함)과 같은 3D 두더지, 움직임은 눈 깜빡임만
+    function showTarget3d(preview) {
+      var box = $('[data-ws-target]'), host = box.querySelector('.ws-target-3d');
+      if (host && host.dataset.preview === preview) return;
+      if (host) host.remove();
+      if (!preview || !MG.CostumeModels) return;
+      host = document.createElement('span');
+      host.className = 'ws-target-3d'; host.dataset.preview = preview; host.setAttribute('aria-hidden', 'true');
+      box.appendChild(host);
+      MG.CostumeModels.create(host, preview);
+    }
+
     function render() {
       el.querySelectorAll('[data-ws-tab]').forEach(function (b) { b.classList.toggle('is-on', b.dataset.wsTab === tab); });
       var it = cur();
@@ -390,6 +402,7 @@
       $('[data-ws-target-name]').textContent = it ? nameOf(it) : '—';
       $('[data-ws-target-lv]').textContent = '+' + lv;
       setItemImg($('[data-ws-target-img]'), $('[data-ws-target]'), it ? it.img : '', lv);
+      showTarget3d(tab === 'costume' && it ? it.preview : '');
       // 재료 칸: 재료 선택 팝업에서 고른 뒤에만 올라감(사용자 지정 v758)
       if (!it || selMat !== it.id || !mats) selMat = null;
       var matImg = $('[data-ws-mat-img]');
@@ -630,6 +643,16 @@
       el.classList.remove('is-fx', 'is-shake');
       $('[data-ws-fx]').hidden = true;
       render();
+      // V2241 C 사용자: 강화 화면 들어올 때 3D 두더지도 다른 그림과 동시에 — 화면 전환이 3D 준비(최대 3초)까지 기다림
+      var host3d = $('[data-ws-target] .ws-target-3d');
+      if (host3d) {
+        var idleReady = el._moleReady;
+        el._moleReady = Promise.all([idleReady, new Promise(function (done) {
+          var t0 = Date.now();
+          (function check() { if (!host3d.isConnected || host3d.classList.contains('shop-model-ready') || host3d.dataset.modelError || Date.now() - t0 > 3000) done(); else setTimeout(check, 50); })();
+        })]);
+        el._moleReady.catch(function () {});
+      }
     }
     return { show: show };
   }

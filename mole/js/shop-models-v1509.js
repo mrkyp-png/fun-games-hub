@@ -48,7 +48,7 @@ function reserveInit(){let unlock;const previous=initQueue;initQueue=new Promise
 function load(id){
  if(!assets.has(id)){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),wornCostumes.has(id)?15000:9000);
-  const url=costumes.has(id)||wornCostumes.has(id)?'assets/costume-preview/'+id.replace(/^double-hit/,'double-hit-vest-v2240')+'.glb':'assets/shop-models-v1509/'+paths[id]; /* V2240 C 사용자: 도복 = 광장과 같은 조끼형 도복(review/plaza-dobok-vest), 옛 도복 삭제 */
+  const url=costumes.has(id)||wornCostumes.has(id)?'assets/costume-preview/'+id.replace(/^double-hit/,'double-hit-vest-v2241')+'.glb':'assets/shop-models-v1509/'+paths[id]; /* V2240 C 사용자: 도복 = 광장과 같은 조끼형 도복(review/plaza-dobok-vest), 옛 도복 삭제 */
   assets.set(id,fetch(url,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Model '+r.status);return r.arrayBuffer();}).then(buffer=>{
    const model=parseGLB(buffer);
    return model;
@@ -222,7 +222,7 @@ async function create(host,id,index,options={}){
    const amount=options.external?view.pose.kick:progress>=0&&progress<1?(id!=='hammer'?(progress<.2?progress/.2:Math.pow((1-progress)/.8,2)):Math.sin(Math.PI*progress)):0;
    // Cannon reference: level side -> rear -> opposite side -> muzzle, one turn in 20s.
    let phase=reduced?0:elapsed*Math.PI*2/(costume?14000:20000);
-   if((options.motion==='inventory'&&worn)||outfit)phase=0; /* V2158 C 사용자: 보관함 코스튬 = 큰 두더지·보유 아이템 칸 모두 돌지 않고 제자리(큰 두더지는 눈만 깜빡). V2159 C: 보유 칸은 motion 값이 없어 outfit 만으로 판단 */
+   if((options.motion==='inventory'&&worn)||(outfit&&!options.sway))phase=0; /* V2241 C 사용자: 보관함 가운데 코스튬 3칸은 좌우 흔들림, 아래 보유 아이템 칸은 그대로 멈춤 */ /* V2158 C 사용자: 보관함 코스튬 = 큰 두더지·보유 아이템 칸 모두 돌지 않고 제자리(큰 두더지는 눈만 깜빡). V2159 C: 보유 칸은 motion 값이 없어 outfit 만으로 판단 */
    if(id==='cannon'&&!reduced&&automatic){
     const quarter=Math.floor(elapsed/5000),age=elapsed-quarter*5000;
     // Hold the exact cardinal through the 200ms recoil, then traverse the next quadrant.
@@ -235,8 +235,6 @@ async function create(host,id,index,options={}){
    // V1810 C 사용자: 상점 단독 타임 키퍼 = 회전 없이 정면, 망토가 윗부분을 축으로 좌우로 흔들림
    const keeperSway=id==='hold-time'&&costume&&!worn&&!setPiece&&!outfit;
    if(keeperSway)yaw=0;
-   /* V2212 C 사용자: 상점 연타 도장 사범(파란 도복) = 돌면 안쪽 빨간 글러브가 비쳐 보임 → 돌리지 말고 오른쪽 세트처럼 좌우로만 흔들림 */
-   if(id==='double-hit'&&costume&&!worn&&!setPiece&&!outfit)yaw=.26*Math.sin(phase*2);
    let motion=identity();
    const about=(p,r)=>multiply(multiply(translation(...p),r),translation(...p.map(v=>-v)));let capeM=null,watchM=null;if(keeperSway&&!reduced){/* 망토: 윗단 축으로 뒤로 펄럭 + 좌우 살짝, 시계: 고리 축 진자, 바늘: 회전 */const ct=[0,1.7,-.96];capeM=about(ct,multiply(rotate([1,0,0],-(.1+.1*Math.sin(elapsed/260))),rotate([0,0,1],.05*Math.sin(elapsed/410))));watchM=about([0,1.46,.97],rotate([0,0,1],.16*Math.sin(elapsed/520)));}
    if(id==='cannon')motion=options.external?multiply(rotate([0,1,0],view.pose.bodyYaw||0),translation(0,0,-radius*.23*amount)):translation(0,0,-radius*.23*amount);
@@ -259,7 +257,7 @@ async function create(host,id,index,options={}){
    if(barrelPivot){const angle=(25-view.pose.pitch)*Math.PI/180;barrelMotion=multiply(motion,multiply(multiply(translation(...barrelPivot),rotate([1,0,0],angle)),translation(...barrelPivot.map(v=>-v))));}
    if(id!=='hammer'){host.style.setProperty('--shop-shadow-scale',String(1+amount*.06));host.style.setProperty('--shop-shadow-opacity',String(.32+amount*.08));}
    const aspect=inventory?(view.aspect||120/110):view.width/Math.max(1,view.height),fov=Math.PI/5,limit=2*Math.atan(Math.tan(fov/2)*Math.min(1,aspect));
-   const distance=radius/Math.sin(limit/2)*(id==='double-hit'?.74:costume?.96:.9);
+   const distance=radius/Math.sin(limit/2)*(costume?.96:.9) /* V2241 C 사용자: 상점 도복 = 세이프 찬스처럼 360도 회전(옛 글러브 도복용 흔들림·확대 삭제) */;
    const verticalFit=setPiece?(setForeground?.56:.62):.623;
    const framed=worn||setPiece||outfit;
    const half=framed?Math.max(height*verticalFit,Math.hypot(box.high[0]-box.low[0],box.high[2]-box.low[2])*.54/aspect,outfit?1.72/aspect:0):radius*.8;
@@ -339,7 +337,7 @@ function inventoryVisible(host,near){
 }
 function createVisible(host,id,options){
  host._moleModelDefinition={id,options};
- if(options.motion!=='inventory'||!('IntersectionObserver' in root))return create(host,id,0,options);
+ if(options.motion!=='inventory'||!host.closest('#inventory-screen')||!('IntersectionObserver' in root))return create(host,id,0,options); /* V2241 C: 강화하기 화면의 진열장 두더지는 보관함 밖이라 바로 그림 */
  return new Promise(resolve=>{
   const observer=new IntersectionObserver(()=>{if(inventoryVisible(host,true))begin();},{threshold:0,rootMargin:'0px 100%'});
   const record={observer,resolve,start:begin};
@@ -448,11 +446,11 @@ function activateShop(cards){
 // V1809 C 사용자: 코스튬 아이템 크게(타임 키퍼=홀드 타임은 1.3배 더), 상한은 draw 의 칸 맞춤
 function costumeZoom(id){return id==='hold-time'?3*1.3:3;}
 // V1809 C 사용자: 몸통 기준으로 세이프 찬스와 크기 맞춤(캡처 보며 조정), 상점은 더 크게
-function costumeRel(id,shop){return shop?1:({'hold-time':.8})[id]||1;}
+function costumeRel(id,shop){return shop?1:({'hold-time':.8,'double-hit':.82,'safe-chance':.86})[id]||1;} /* V2241 C 사용자: 보관함 도복 조금 작게(칸 안 겹치게), 세이프 찬스도 조금 작게 */
 function attachInventoryOutfits(container){
  for(const host of container.querySelectorAll('[data-inv-outfit]:not([data-costume-mounted])')){
   host.dataset.costumeMounted='true';
-  create(host,host.dataset.invOutfit,0,{maxPixels:256,inventoryPiece:true,zoom:costumeZoom(host.dataset.invOutfit),rel:costumeRel(host.dataset.invOutfit,false)}).then(view=>{
+  create(host,host.dataset.invOutfit,0,{maxPixels:256,inventoryPiece:true,sway:!!host.closest('.cs-card-char'),zoom:costumeZoom(host.dataset.invOutfit),rel:costumeRel(host.dataset.invOutfit,false)}).then(view=>{
    if(!view&&host.isConnected)delete host.dataset.costumeMounted;
   });
  }
