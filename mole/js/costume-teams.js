@@ -44,11 +44,14 @@
     if (!teamById(id)) return null;
     return owns(id) ? id : null;
   }
+  function changed() { try { root.dispatchEvent(new CustomEvent('mole-costume-change')); } catch (e) {} } // 사용자(V2238 C): 착용·해제 즉시 광장 두더지 갈아입힘
   function equip(id) {
     if (!owns(id)) return false;
     localStorage.setItem(K_EQUIPPED, id);
+    changed();
     return true;
   }
+  function unequip() { localStorage.removeItem(K_EQUIPPED); changed(); } // 사용자: 착용 중을 한 번 더 누르면 미착용(기본 밀짚모자)
 
   // Preserve the existing stored level offset (+0 is stored as 1).
   function upgradeLevel(id) {
@@ -85,7 +88,7 @@
 
   var api = {
     TEAMS: TEAMS, EFFECT_TYPE: EFFECT_TYPE, BASE_EFFECT_VALUE: BASE_EFFECT_VALUE, MAX_UPGRADE_LEVEL: MAX_UPGRADE_LEVEL,
-    teams: teams, teamById: teamById, previewArt: previewArt, owns: owns, equippedId: equippedId, equip: equip,
+    teams: teams, teamById: teamById, previewArt: previewArt, owns: owns, equippedId: equippedId, equip: equip, unequip: unequip,
     upgradeLevel: upgradeLevel, enhanceLevel: enhanceLevel, setEnhanceLevel: setEnhanceLevel, effectValue: effectValue, activeEffectValue: activeEffectValue,
     EFFECTS: EFFECTS, DOUBLE_HIT_UPGRADE_STEP: DOUBLE_HIT_UPGRADE_STEP, effectInfo: effectInfo, effectLabel: effectLabel, formatEffectValue: formatEffectValue, activeEffects: activeEffects
   };

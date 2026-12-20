@@ -653,10 +653,11 @@
         var owned = MG.CostumeTeams.owns(t.id), isOn = owned && t.id === equippedId;
         var b = c.querySelector('.ks-equip');
         b.querySelector('span').textContent = !owned ? T('mole.cos.notOwned') : (isOn ? T('mole.cos.equipped') : (en ? 'Equip' : '착용'));
-        if (!owned || isOn || locked) b.classList.add('is-off');
+        if (!owned || locked) b.classList.add('is-off'); // 사용자(V2238 C): 착용 중도 눌러서 해제 가능
         c.addEventListener('click', function (e) {
           if (!owned) return; // 사용자: 미보유 팀은 눌러도 위 진열장 안 바뀜(떨어지는 연출도 없음)
           var change = costumeSelectedId !== t.id;
+          if (e.target.closest('[data-cs-equip]') && owned && isOn && !locked) { MG.CostumeTeams.unequip(); renderCostumes(); return; } // 한 번 더 누르면 미착용
           if (e.target.closest('[data-cs-equip]') && owned && !isOn && !locked) { MG.CostumeTeams.equip(t.id); costumeSelectedId = t.id; costumeDrop = change; renderCostumes(); return; }
           if (change) { costumeSelectedId = t.id; costumeDrop = true; renderCostumes(); }
         });

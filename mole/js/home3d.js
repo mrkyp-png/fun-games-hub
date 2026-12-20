@@ -894,6 +894,8 @@
         watchCanvas(canvas);
         bootRenderer(canvas, waitForNeonIsland);
       }
+      /* 사용자(V2238 C): 코스튬 착용·해제하면 광장 두더지 바로 갈아입힘 — 광장을 새로 띄움(다른 화면 중이면 돌아올 때) */
+      root.addEventListener('mole-costume-change', () => { if (!booted) return; const swap = () => { ready = false; replaceRenderer(); }; /* 새 광장 준비 전엔 그리지 않음(끊김 복구와 같게) */ if (api.renderAllowed() && !document.hidden) swap(); else pendingRestore = swap; wake(); });
       function offerRetry() {
         ui.setRetry(ko() ? '광장 다시 열기' : 'Reopen plaza', () => replaceRenderer());
         finishReturnFrame();

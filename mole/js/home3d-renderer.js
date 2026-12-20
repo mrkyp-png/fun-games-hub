@@ -1316,6 +1316,7 @@ void main(){
           const shrink = hasHat && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk';
           for (const p of mole.json.meshes[n.mesh].primitives) {
             const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink });
+            if (n.name === 'Costume_Worn') { const P = R.accessor(mole, p.attributes.POSITION); let mn = 1e9, mx = -1e9; for (let i = 1; i < P.length; i += 3) { mn = Math.min(mn, P[i]); mx = Math.max(mx, P[i]); } const top = outfitTeam && outfitTeam.preview === 'hold-time' ? Math.min(mx, 1.75) : mn + .4; let cx = 0, cz = 0, c = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < mn + .4) { cx += P[i]; cz += P[i + 2]; c++; } m.hem = new Float32Array([top, mn, c ? cx / c : 0, c ? cz / c : 0]); } /* 사용자(V2238 C): 코스튬 옷도 기본 조끼처럼 걷기·점프 때 늦게 따라 흔들림 — 망토(타임 키퍼)는 어깨 아래 전체가 휘날림, 조끼·도복은 밑단 */
             m.skipOutline = /^(Eyebrow|Eye espresso|Clay squeezed eyes|Nose red|Tongue pink|Smile interior|Cheek rose|Armpit cocoa fur)$/.test(m.matName);
             actor.push(m);
             glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {});
