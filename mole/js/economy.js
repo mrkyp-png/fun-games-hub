@@ -1,10 +1,10 @@
 (function (root) {
   'use strict';
-  var HEART_MAX = 3;                    // 무료 충전 상한 (콤보/광고로는 초과 가능)
+  var HEART_MAX = 5;                    // 무료 충전 상한 (콤보/광고로는 초과 가능) — 사용자: 자동 충전 5개까지
   var REGEN_MS = 4 * 60 * 60 * 1000;    // 생명 2개 이하일 때 4시간마다 +1, 3개 도달 시 리셋
   // 챕터 입장권: 챕터 입장 1회 = 1장 차감. 2시간마다 +1, 상한까지 자동 충전.
-  var TICKET_MAX = 10000;               // ⚠️ 개발용 값 — 출시 목표 = 10 (하루 정액)
-  var TICKET_REGEN_MS = 2 * 60 * 60 * 1000;
+  var TICKET_MAX = 10000;               // ⚠️ 시험용 값(사용자: 출시 전까지 유지) — 출시 때 5 (자동 충전 5장까지, 보유는 무제한)
+  var TICKET_REGEN_MS = 8 * 60 * 60 * 1000; // 사용자: 8시간마다 1장
   // Pre-service test credit. Set false before the public service launch.
   var PRE_RELEASE_TEST_COINS = true;
   var TEST_STARTING_COINS = 10000000;
@@ -89,7 +89,7 @@
     return Math.max(0, REGEN_MS - into);
   }
 
-  // 챕터 입장권 — 하트와 같은 리젠 로직(regen 재사용, 2시간 스텝, 상한 TICKET_MAX).
+  // 챕터 입장권 — 하트와 같은 리젠 로직(regen 재사용, 8시간 스텝, 상한 TICKET_MAX).
   function _syncTickets() {
     if (!recoverNeonSnakeRewards()) throw new Error('Neon Snake reward recovery pending');
     var now = Date.now();
@@ -108,10 +108,9 @@
     if (ls()) { ls().setItem(K.tickets, String(cur - 1)); ls().setItem(K.ticketsAt, String(at)); }
     return true;
   }
-  function addTickets(n, allowOverflow) {
+  function addTickets(n) {
     var current = _syncTickets();
-    var total = current + Math.max(0, n | 0);
-    var v = allowOverflow ? total : Math.min(Math.max(TICKET_MAX, current), total);
+    var v = current + Math.max(0, n | 0); // 사용자: 받은 티켓(상점·퀘스트·우편·선물·광고)은 최대치에서 안 잘리고 무제한으로 쌓임
     var at = (v >= TICKET_MAX) ? Date.now() : readInt(K.ticketsAt, Date.now());
     if (ls()) { ls().setItem(K.tickets, String(v)); ls().setItem(K.ticketsAt, String(at)); }
     return v;

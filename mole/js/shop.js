@@ -682,14 +682,14 @@
       var english = I18N().lang === 'en';
       var defs = [
         { kind: 'heart', rich: true, theme: 'pink', art: heroArt('solo'), name: english ? '+1 heart' : '하트 +1', desc: english ? 'Get 1 heart.' : '하트를 1개 획득합니다.', pillText: '+1',
-          btnHtml: coinOption('01') + '<b>5</b>', btnDisabled: MG.Economy.getCoins() < 5,
-          onClick: function () { if (MG.Economy.spendCoins(5)) { MG.Economy.addHearts(1); done(); } else alert(T('mole.shop.noCoin')); } },
+          btnHtml: coinOption('01') + '<b>500</b>', btnDisabled: MG.Economy.getCoins() < 500, /* 사용자: 하트 1개 500코인 */
+          onClick: function () { if (MG.Economy.spendCoins(500)) { MG.Economy.addHearts(1); done(); } else alert(T('mole.shop.noCoin')); } },
         { kind: 'heart', rich: true, theme: 'pink', art: heroArt('pile'), productClass: 'shop-card--heart-pile', name: english ? '10 hearts' : '하트 ×10', desc: english ? 'Get 10 hearts.' : '하트를 10개 획득합니다.', pillText: '×10',
-          btnHtml: coinOption('06') + '<b>40</b>', btnDisabled: MG.Economy.getCoins() < 40,
-          onClick: function () { if (MG.Economy.spendCoins(40)) { MG.Economy.addHearts(10); done(); } else alert(T('mole.shop.noCoin')); } },
+          btnHtml: coinOption('06') + '<b>4,500</b>', btnDisabled: MG.Economy.getCoins() < 4500,
+          onClick: function () { if (MG.Economy.spendCoins(4500)) { MG.Economy.addHearts(10); done(); } else alert(T('mole.shop.noCoin')); } },
         { kind: 'heart', rich: true, theme: 'pink', art: heroArt('jar'), name: english ? '30 hearts' : '하트 ×30', desc: english ? 'Get 30 hearts.' : '하트를 30개 획득합니다.', pillText: '×30',
-          btnHtml: coinOption('09') + '<b>100</b>', btnDisabled: MG.Economy.getCoins() < 100,
-          onClick: function () { if (MG.Economy.spendCoins(100)) { MG.Economy.addHearts(30); done(); } else alert(T('mole.shop.noCoin')); } },
+          btnHtml: coinOption('09') + '<b>12,000</b>', btnDisabled: MG.Economy.getCoins() < 12000,
+          onClick: function () { if (MG.Economy.spendCoins(12000)) { MG.Economy.addHearts(30); done(); } else alert(T('mole.shop.noCoin')); } },
         { kind: 'heart', rich: true, theme: 'blue', art: heroArt('ad'), name: english ? 'Watch ad: +1 heart' : '광고 보고 하트 +1', desc: english ? 'Get 1 heart after watching an ad.' : '광고 시청 후 하트 1개 획득.', pillText: '+1',
           confirmMessage: english ? 'Watch an ad to get 1 heart?' : '광고를 시청하고 하트 1개를 받으시겠습니까?',
           btnHtml: '<b>' + T('mole.shop.watchAdBtn') + '</b>', btnDisabled: false,
@@ -929,9 +929,9 @@
         else alert(T('mole.shop.noCoin'));
       }
       [
-        { count: 10, bonus: 0, cost: 10000, art: '02', coin: '01' },
-        { count: 30, bonus: 2, cost: 30000, art: '08', coin: '06' },
-        { count: 100, bonus: 10, cost: 100000, art: '11', coin: '09' }
+        { count: 10, bonus: 0, cost: 4500, art: '02', coin: '01' }, /* 사용자: 티켓 = 하트와 같은 값 */
+        { count: 30, bonus: 0, cost: 12000, art: '08', coin: '06' },
+        { count: 100, bonus: 0, cost: 35000, art: '11', coin: '09' }
       ].forEach(function (pack) {
         var total = pack.count + pack.bonus;
         var costLabel = pack.cost.toLocaleString('en-US');
