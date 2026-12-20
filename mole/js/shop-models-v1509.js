@@ -48,7 +48,7 @@ function reserveInit(){let unlock;const previous=initQueue;initQueue=new Promise
 function load(id){
  if(!assets.has(id)){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),wornCostumes.has(id)?15000:9000);
-  const url=costumes.has(id)||wornCostumes.has(id)?'assets/costume-preview/'+id.replace(/^double-hit/,'double-hit-vest-v2241')+'.glb':'assets/shop-models-v1509/'+paths[id]; /* V2240 C 사용자: 도복 = 광장과 같은 조끼형 도복(review/plaza-dobok-vest), 옛 도복 삭제 */
+  const url=costumes.has(id)||wornCostumes.has(id)?'assets/costume-preview/'+id.replace(/^double-hit/,'double-hit-vest-v2241').replace(/^hold-time/,'hold-time-v2242')+'.glb':'assets/shop-models-v1509/'+paths[id]; /* V2240 C 사용자: 도복 = 광장과 같은 조끼형 도복(review/plaza-dobok-vest), 옛 도복 삭제 */
   assets.set(id,fetch(url,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Model '+r.status);return r.arrayBuffer();}).then(buffer=>{
    const model=parseGLB(buffer);
    return model;

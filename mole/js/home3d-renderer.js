@@ -1184,6 +1184,7 @@ void main(){
         const dojo = outfitTeam && outfitTeam.preview === 'double-hit'; /* 사용자: 연타 도장 = 파마머리 + 파란 도복(상점 그림과 같은 색) */
         if (dojo) playerCostume = await load('assets/home3d/mole-plaza-dobok-vest-v2240.glb').catch(() => playerCostume); /* V2240 C 사용자: 도복 = 소매 없는 조끼형(주황 조끼처럼 몸통 고정 + 이마띠), review/plaza-dobok-vest */
         if (outfitTeam && !dojo) mole = appearance.outfitOn(mole, await appearance.wornCostume(outfitTeam.preview).catch(() => null), false);
+        if (outfitTeam && outfitTeam.preview === 'hold-time') mole = appearance.outfitOn(mole, await appearance.wornCostume('hold-time-emblem-v2242').catch(() => null), false); /* V2242 C 사용자: 타임 키퍼 망토 등판 호랑이·시계판 그림(광장만, review/timekeeper-cape) */
         if (dojo) mole = appearance.permHair(mole, await appearance.wornCostume('perm-hair-v1855').catch(() => null));
         const hasPerm = mole.json.nodes.some((n) => n.name === 'Perm_Hair'); /* 사용자(V2236 C): 장착 코스튬을 광장 두더지가 입음(기본 작업 조끼 대신) */
         const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat'), hasOutfit = mole.json.nodes.some((n) => n.name === 'Costume_Worn');
@@ -1313,6 +1314,7 @@ void main(){
           return name === 'Jaw' || /^(Brow|MouthCorner|HappyEye)\.[LR]$/.test(name)
             || (track.path === 'scale' && /^(Eye|PainEye)\.[LR]$/.test(name));
         });
+        let wornHem = null; /* V2242 C: 망토 등판 그림도 망토와 같은 휘날림 값(따로 재면 그림이 천에서 떨어짐) */
         mole.json.nodes.forEach((n, node) => { // 일반 홈 = Mole_Clay_Skin 만(Carrier/CarryBomb 렌더 금지)
           if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && n.name !== 'Costume_Worn' && n.name !== 'Perm_Hair' && !/^Glasses_/.test(n.name) && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk' && !(spiky && root.MoleGame.MoleAppearances.hairStyle(n)==='spiky')) || n.mesh === undefined) return;
           if (hasPerm && n.name !== 'Perm_Hair' && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return; /* 파마 쓰면 모히칸 숨김 */
@@ -1320,8 +1322,8 @@ void main(){
           const shrink = hasHat && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk';
           for (const p of mole.json.meshes[n.mesh].primitives) {
             const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink, hairWind: n.name === 'Perm_Hair' || (!shrink && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') });
-            if (n.name === 'Costume_Worn') { const P = R.accessor(mole, p.attributes.POSITION); let mn = 1e9, mx = -1e9; for (let i = 1; i < P.length; i += 3) { mn = Math.min(mn, P[i]); mx = Math.max(mx, P[i]); } const top = outfitTeam && outfitTeam.preview === 'hold-time' ? Math.min(mx, 1.75) : mn + .4; let cx = 0, cz = 0, c = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < mn + .4) { cx += P[i]; cz += P[i + 2]; c++; } m.hem = new Float32Array([top, mn, c ? cx / c : 0, c ? cz / c : 0]); } /* 사용자(V2238 C): 코스튬 옷도 기본 조끼처럼 걷기·점프 때 늦게 따라 흔들림 — 망토(타임 키퍼)는 어깨 아래 전체가 휘날림, 조끼·도복은 밑단 */
-            m.skipOutline = /^(Eyebrow|Eye espresso|Clay squeezed eyes|Nose red|Tongue pink|Smile interior|Cheek rose|Armpit cocoa fur)$/.test(m.matName);
+            if (n.name === 'Costume_Worn') { const P = R.accessor(mole, p.attributes.POSITION); let mn = 1e9, mx = -1e9; for (let i = 1; i < P.length; i += 3) { mn = Math.min(mn, P[i]); mx = Math.max(mx, P[i]); } const top = outfitTeam && outfitTeam.preview === 'hold-time' ? Math.min(mx, 1.75) : mn + .4; let cx = 0, cz = 0, c = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < mn + .4) { cx += P[i]; cz += P[i + 2]; c++; } m.hem = wornHem = wornHem || new Float32Array([top, mn, c ? cx / c : 0, c ? cz / c : 0]); } /* 사용자(V2238 C): 코스튬 옷도 기본 조끼처럼 걷기·점프 때 늦게 따라 흔들림 — 망토(타임 키퍼)는 어깨 아래 전체가 휘날림, 조끼·도복은 밑단 */
+            m.skipOutline = /^(Eyebrow|Eye espresso|Clay squeezed eyes|Nose red|Tongue pink|Smile interior|Cheek rose|Armpit cocoa fur|Cape emblem)$/.test(m.matName);
             actor.push(m);
             glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {});
           }
