@@ -49,6 +49,7 @@ function pose(runtime,animation,time,loop=true,face,overlay){
  if(clip){const t=loop&&clip.duration>0?time%clip.duration:Math.min(time,clip.duration);for(const tr of clip.tracks)local[tr.node][tr.path]=sample(tr,t)}
  if(overlay){const extra=runtime.animations.find(a=>a.name===overlay.animation);if(extra){const t=extra.duration>0?Math.max(0,overlay.time)%extra.duration:0;for(const tr of extra.tracks)local[tr.node][tr.path]=sample(tr,t)}}
  if(face)for(const tr of face)local[tr.node][tr.path]=sample(tr,0);
+ if(runtime.post)for(const [node,q] of runtime.post){const r=local[node].rotation;local[node].rotation=[r[3]*q[0]+r[0]*q[3]+r[1]*q[2]-r[2]*q[1],r[3]*q[1]-r[0]*q[2]+r[1]*q[3]+r[2]*q[0],r[3]*q[2]+r[0]*q[1]-r[1]*q[0]+r[2]*q[3],r[3]*q[3]-r[0]*q[0]-r[1]*q[1]-r[2]*q[2]]}/* V2239 C: 동작 위에 뼈 회전 더하기(도장 두더지 팔 내리기) */
  const worlds=new Array(local.length),visiting=new Set();
  function world(i){if(worlds[i])return worlds[i];if(visiting.has(i))throw Error('Cyclic nodes');visiting.add(i);const parent=runtime.parents[i];worlds[i]=parent<0?M.transform(local[i]):M.multiply(world(parent),M.transform(local[i]));visiting.delete(i);return worlds[i]}
  local.forEach((_,i)=>world(i));return worlds;

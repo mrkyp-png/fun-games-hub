@@ -1024,7 +1024,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2238 C</div>
+        <div id="build-tag" aria-hidden="true">V 2239 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1228,6 +1228,7 @@ function pose(runtime,animation,time,loop=true,face,overlay){
  if(clip){const t=loop&&clip.duration>0?time%clip.duration:Math.min(time,clip.duration);for(const tr of clip.tracks)local[tr.node][tr.path]=sample(tr,t)}
  if(overlay){const extra=runtime.animations.find(a=>a.name===overlay.animation);if(extra){const t=extra.duration>0?Math.max(0,overlay.time)%extra.duration:0;for(const tr of extra.tracks)local[tr.node][tr.path]=sample(tr,t)}}
  if(face)for(const tr of face)local[tr.node][tr.path]=sample(tr,0);
+ if(runtime.post)for(const [node,q] of runtime.post){const r=local[node].rotation;local[node].rotation=[r[3]*q[0]+r[0]*q[3]+r[1]*q[2]-r[2]*q[1],r[3]*q[1]-r[0]*q[2]+r[1]*q[3]+r[2]*q[0],r[3]*q[2]+r[0]*q[1]-r[1]*q[0]+r[2]*q[3],r[3]*q[3]-r[0]*q[0]-r[1]*q[1]-r[2]*q[2]]}/* V2239 C: 동작 위에 뼈 회전 더하기(도장 두더지 팔 내리기) */
  const worlds=new Array(local.length),visiting=new Set();
  function world(i){if(worlds[i])return worlds[i];if(visiting.has(i))throw Error('Cyclic nodes');visiting.add(i);const parent=runtime.parents[i];worlds[i]=parent<0?M.transform(local[i]):M.multiply(world(parent),M.transform(local[i]));visiting.delete(i);return worlds[i]}
  local.forEach((_,i)=>world(i));return worlds;
@@ -1265,7 +1266,7 @@ try {
   }
 } catch (_) {}
 </script>
-<script src="js/mole-appearances.js?v=2237-C"></script>
+<script src="js/mole-appearances.js?v=2239-C"></script>
 <script src="js/rhythm-beach-stunts.js?v=1910-G"></script>
 <script src="js/rhythm-beach-moles.js?v=2202-C"></script>
 <script src="js/rhythm-dance-beats.js?v=1910-G"></script>
@@ -1290,7 +1291,7 @@ try {
 <script src="js/home3d-state.js?v=1939-G"></script>
 <script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
 <script src="js/mole-growth.js?v=2226-C"></script>
-<script src="js/home3d-renderer.js?v=2238-C"></script>
+<script src="js/home3d-renderer.js?v=2239-C"></script>
 <script src="js/home3d-ui.js?v=2218-C"></script>
 <script src="js/home3d-signs.js?v=2209-C"></script>
 <script src="js/home3d-intro.js?v=1910-G"></script>

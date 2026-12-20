@@ -1182,7 +1182,7 @@ void main(){
         if (!outfitTeam) mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
         for (const [k, id] of [['round', 'glasses-round-v2223'], ['star', 'glasses-star-v2223'], ['square', 'suit-glasses-v1898']]) mole = appearance.glassesOn(mole, await appearance.wornCostume(id).catch(() => null), k); /* 사용자: 레벨 안경 Lv50 동그라미·Lv75 별·Lv100 각진(남녀 모두, 항상 씀) */
         const dojo = outfitTeam && outfitTeam.preview === 'double-hit'; /* 사용자: 연타 도장 = 파마머리 + 파란 도복(상점 그림과 같은 색) */
-        if (outfitTeam) mole = appearance.outfitOn(mole, await appearance.wornCostume(outfitTeam.preview).catch(() => null), false, dojo ? [[[.855, .761, .558], [.019, .049, .208]], [[.687, .584, .397], [.013, .034, .147]]] : null);
+        if (outfitTeam) mole = appearance.outfitOn(mole, await appearance.wornCostume(outfitTeam.preview).catch(() => null), false, dojo ? [[[.855, .761, .558], [.019, .049, .208]], [[.687, .584, .397], [.013, .034, .147]]] : null, dojo);
         if (dojo) mole = appearance.permHair(mole, await appearance.wornCostume('perm-hair-v1855').catch(() => null));
         const hasPerm = mole.json.nodes.some((n) => n.name === 'Perm_Hair'); /* 사용자(V2236 C): 장착 코스튬을 광장 두더지가 입음(기본 작업 조끼 대신) */
         const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat'), hasOutfit = mole.json.nodes.some((n) => n.name === 'Costume_Worn');
@@ -1289,6 +1289,13 @@ void main(){
         rig = R.prepare(mole); actor = [];
         /* V2218 C 사용자: 광장 두더지 다마고치 — 레벨에 따라 뼈 크기·길이(mole-growth.js). 10레벨 연출 때 이전 몸 → 새 몸으로 쑥 */
         growMole = (stage) => { const G = root.MoleGame.Growth; if (!G) return; const c = G.current(); G.shape(mole, rig, stage == null ? c.stage : stage, c.sex === 'f'); if (vestLift) { const rest = R.pose(rig, null, 0, false), ids = vestLift.ids; vestLift.base = (rest[ids[1]][13] + rest[ids[2]][13]) / 2 - rest[ids[0]][13]; } };
+        if (dojo) { /* 사용자(V2239 C): 도장 두더지 = 보관함처럼 팔을 몸 옆으로 내림(글러브가 날개처럼 뻗지 않게) — 위팔만 앞뒤 축으로 돌림, 모든 동작 위에 더함 */
+          const nm = mole.json.nodes.map((n) => n.name), rest = R.pose(rig, null, 0, false), post = [], DOJO_ARM = 1.05; /* 팔 아래 각도(라디안, 수평 기준) */
+          for (const side of ['L', 'R']) { const up = nm.indexOf('UpperArm.' + side), hand = nm.indexOf('Hand.' + side); if (up < 0 || hand < 0) continue;
+            const dx = rest[hand][12] - rest[up][12], dy = rest[hand][13] - rest[up][13], now = Math.atan2(-dy, Math.abs(dx)), turn = Math.max(0, DOJO_ARM - now) * (dx < 0 ? 1 : -1);
+            const w = rest[up], W = [w[2], w[6], w[10]], wl = Math.hypot(...W) || 1, s = Math.sin(turn / 2); /* 화면 앞뒤 축(z)을 위팔 자기 좌표로 */
+            post.push([up, [W[0] / wl * s, W[1] / wl * s, W[2] / wl * s, Math.cos(turn / 2)]]); }
+          rig.post = post; }
         arcadeRig = R.prepare({ json: JSON.parse(JSON.stringify(mole.json)), bin: mole.bin }); /* 사용자: 두더지 게임기 안 두더지 크기는 기존 그대로 — 성장 안 한 원래 뼈로 따로 */
         growMole();
         if (!root.__moleGrowHooked) { root.__moleGrowHooked = true;
