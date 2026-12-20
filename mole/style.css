@@ -8429,6 +8429,7 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 .cs-hero { transform-origin: 50% 100%; }
 .ks-case.is-drop .cs-ceil { animation: cs-ceil 1.2s ease both; }
 .ks-case.is-drop .cs-hero { animation: cs-drop 1.2s both; }
+.ks-case.is-drop-wait .cs-hero, .ks-case.is-drop-wait > .enh-lv { visibility: hidden; } /* V2248 C 사용자: 3D 두더지 준비될 때까지 비워 두고, 준비되면 떨어짐(inventory-screen.js) */
 /* 사용자: 무기처럼 위아래 둥실은 없음 — 그림자는 낙하·착지·튐에 맞춰 커졌다 작아짐 */
 .cs-stage .ks-case::after { animation: none; z-index: 1; }
 .cs-stage .ks-case.is-drop::after { animation: cs-shadow 1.2s both; }

@@ -14,7 +14,7 @@
   const ROUND_TARGETS = { 2: [3, 4], 3: [3, 4], 4: [3, 5], 5: [4, 5], 6: [3, 5], 7: [4, 5], 8: [4, 6] }; // V1716 C: 아마추어 9칸에 맞춤 // V1711 C 사용자: 아마추어도 증가(노말·프로보다는 1마리쯤 적게)
   // V1710 C 사용자: 60초로 줄어든 만큼 노말·프로는 더 많이(루즈하지 않게). 아마추어는 위 표 그대로(아이들 수준)
   const ROUND_TARGETS_HARD = { 2: [5, 7], 3: [6, 7], 4: [6, 8], 5: [7, 8], 6: [6, 8], 7: [7, 9], 8: [8, 9] };
-  function roundTargets(ch, elapsed) { const tb = currentLight() === 'easy' ? ROUND_TARGETS : ROUND_TARGETS_HARD; const t = tb[ch] || tb[2]; return Math.round(MG.interpolate(t, elapsed, ROUND_SECONDS_LONG)) + (currentLight() === 'legend' ? 1 : 0); } // V1716 C: 프로 +1
+  function roundTargets(ch, elapsed) { const tb = currentLight() === 'easy' ? ROUND_TARGETS : ROUND_TARGETS_HARD; const t = tb[ch] || tb[2]; return Math.round(MG.interpolate(t, elapsed, ROUND_SECONDS_LONG)) + 1 /* V2248 C 사용자: 동시에 올라오는 칠 두더지 전 난이도 +1 */ + (currentLight() === 'legend' ? 1 : 0); } // V1716 C: 프로 +1
   // 난이도 10단계 키프레임은 원래 140초짜리 커브(§4) — 실플레이 100초를 앞 40초는 건너뛰고
   // 그 뒤 100초(40~140초 구간)만 쓴다(사용자: "너무 쉬워서 앞부분 40초는 빼도 될듯" → "총 100초
   // 유지, 난이도 커브만 앞당김"). 라운드 t=0 이 커브의 40초 지점에 대응.
@@ -23,7 +23,7 @@
   function roundSeconds() { return currentChapter() === 1 ? ROUND1_SECONDS : ROUND_SECONDS_LONG; }
   // v949(사용자 지정): 노말·프로 1라운드 = 16구멍 몸풀기(업그레이드 무기 사용 가능). 아마추어 1라운드만 9구멍 연습판.
   // 끝값 = 2라운드 시작값(두더지 약 5마리·머무는 시간)에 이어지게. 프로는 2~8라운드 머무는 시간 ×0.98(v950).
-  const PRO_POP_MULT = 1.5; const AMATEUR_POP_MULT = 2; const NORMAL_POP_MULT = 1.7; // V1716 C 사용자: 머무는 시간 아마추어 2배·노말 1.7배·프로 1.5배 // v950(사용자 지정): 프로 2라운드 시작 머무는 시간 = 2.2초(아마추어·노말 2.24초)
+  const PRO_POP_MULT = 1.275; const AMATEUR_POP_MULT = 1.7 /* V2248 C 사용자: 뿅망치로 아마추어 100% 클리어 → 머무는 시간 85%(2 → 1.7) */; const NORMAL_POP_MULT = 1.445; /* V2248 C 사용자: 노말·프로도 한 단계(85%) — 노말 1.7 → 1.445, 프로 1.5 → 1.275 */ // V1716 C 사용자: 머무는 시간 아마추어 2배·노말 1.7배·프로 1.5배 // v950(사용자 지정): 프로 2라운드 시작 머무는 시간 = 2.2초(아마추어·노말 2.24초)
   const WARMUP = {
     mid: { moles: [3, 5], pop: [2.5, 2.3], multiHitAt: 20, animalsAt: 40 },
     legend: { moles: [4, 5], pop: [2.4, 2.2], multiHitAt: 0, animalsAt: 30 }
@@ -1580,8 +1580,9 @@
     const id = screenNav?.current() || 'more-menu';
     const outgoing = document.getElementById(id);
     if (outgoing && !outgoing.hidden) {
+      /* V2248 C 사용자: 보관함에서 옷 바꾸고 닫을 때 하늘색 화면 — 광장을 새로 띄우는 중에 대각선 전환이 먼저 펼쳐짐 → 광장 첫 장면 뒤에 펼침(네온 복귀와 같게, 최대 2초) */
       window.FGH.revealWithWipe(outgoing,
-        () => showStartScreenNow({ ...opts, outgoing }),
+        () => new Promise((resolve) => { const t = setTimeout(resolve, 2000); showStartScreenNow({ ...opts, outgoing, onFrame: () => { clearTimeout(t); resolve(); } }); }),
         () => { outgoing.hidden = true; });
       return;
     }
@@ -1657,7 +1658,8 @@
     refreshChapterNav();
     refreshBoardStats();
     maybeShowStartCoach();
-    home3d?.homeShown({ returnToArcade: opts?.returnToArcade });
+    if (home3d) home3d.homeShown({ returnToArcade: opts?.returnToArcade, onFrame: opts?.onFrame });
+    else opts?.onFrame?.();
   }
 
   // 라운드 표시(홈화면, 2026-09-27) — 원 8개(현재 라이트의 A/N/P 접두사 + 라운드번호),
@@ -1823,7 +1825,7 @@
     const reverseTarget = ch === 6 && !amateur;              // 라운드6(구챕터8): 동물이 타겟, 두더지가 방해물
     const dualTarget = ch === 8;                 // 라운드8(구챕터10): 두더지+동물 둘 다 타겟
     const config = {
-      maxConcurrentMoles: isSmallBoardChapter() ? MG.SMALL_CHAPTER_MOLES[0]
+      maxConcurrentMoles: isSmallBoardChapter() ? MG.SMALL_CHAPTER_MOLES[0] + 1 /* V2248 C 사용자: 동시 +1(아마추어 1라운드도) */
         : (reverseTarget ? Math.round(MG.interpolate(MG.MAX_CONCURRENT_ANIMALS, DIFFICULTY_CURVE_OFFSET, DIFFICULTY_CURVE_SECONDS)) : roundTargets(ch, 0)),
       maxConcurrentAnimals: isSmallBoardChapter() ? 0
         : (reverseTarget ? roundTargets(ch, 0) : Math.round(MG.interpolate(MG.MAX_CONCURRENT_ANIMALS, DIFFICULTY_CURVE_OFFSET, DIFFICULTY_CURVE_SECONDS))),
@@ -2261,7 +2263,7 @@
     const elapsed = roundSeconds() - state.timeRemaining;
     if (isWarmupRound()) {
       const wu = WARMUP[currentLight()];
-      cfg.maxConcurrentMoles = Math.round(MG.interpolate(wu.moles, elapsed, ROUND1_SECONDS));
+      cfg.maxConcurrentMoles = Math.round(MG.interpolate(wu.moles, elapsed, ROUND1_SECONDS)) + 1; /* V2248 C 사용자: 동시 +1(노말·프로 1라운드도) */
       cfg.popDuration = MG.interpolate(wu.pop, elapsed, ROUND1_SECONDS) * popMult();
       cfg.multiHit = elapsed >= wu.multiHitAt;
       cfg.obstacles = elapsed >= wu.animalsAt;
@@ -2269,7 +2271,7 @@
     } else if (isSmallBoardChapter()) {
       // 라운드1(구 챕터1~2~3 병합) — 60초, 3구간(각 20초) 연속. 두더지 수만 전 구간에서
       // 연속 보간, 다타·동물은 시간 임계값에서 켜진다(자막 없이).
-      cfg.maxConcurrentMoles = Math.round(MG.interpolate(MG.SMALL_CHAPTER_MOLES, elapsed, ROUND1_SECONDS));
+      cfg.maxConcurrentMoles = Math.round(MG.interpolate(MG.SMALL_CHAPTER_MOLES, elapsed, ROUND1_SECONDS)) + 1; /* V2248 C 사용자: 동시 +1 */
       cfg.multiHit = elapsed >= 20;
       cfg.obstacles = elapsed >= 40;
       cfg.maxConcurrentAnimals = 0; // V1710 C 사용자: 아마추어(9구멍 1라운드) = 색깔 두더지 없음

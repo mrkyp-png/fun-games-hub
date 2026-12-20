@@ -26,6 +26,7 @@
   // 여러 번 때리려면 화면에 더 오래 떠 있어야 후반 레벨에서도 잡을 수 있다.
   const DURATION_MULT = { 1: 1, 2: 1.7, 3: 2.4, 4: 3.1 };
   const STAY_MULT = { thief: 0.75, phone: 1.4 }; // V1710 C 사용자: 나쁜 두더지 성격 — 도둑은 빨리 도망, 휴대폰은 폰에 빠져 오래 머묾
+  const NON_TARGET_STAY = 0.6; // V2248 C 사용자: 치면 안 되는 것 머무는 시간 배수
   const GOLDEN_CHANCE = 0.03; // V1710 C 사용자: 황금 두더지 확률
   const GOOD_CHANCE = 0.1;    // V1712 C 사용자: 일반 두더지(때리면 안 됨) 확률 — 1방짜리 두더지 중
   const BEHAVIORS = ['drink', 'smoke', 'phone', 'thief'];
@@ -213,6 +214,8 @@
           pop.remaining = config.popDuration * (DURATION_MULT[pop.originalDurationHits ?? pop.hitsRequired] || 1) * (isTarget(pop) && STAY_MULT[pop.behavior] || 1); pop.life = pop.remaining;
         }
       }
+      // V2248 C 사용자: 후반 라운드 속도감 — 폭탄 든 두더지·착한 두더지만 빨리 들어감(비율 그대로, 빈 자리에 칠 두더지가 더 자주). 색깔 두더지(코드 이름 animal)는 그대로
+      if (type === 'mole' && (pop.bombKind || pop.good)) { pop.remaining *= NON_TARGET_STAY; pop.life = pop.remaining; }
       pop.sinkIn = 0; // > 0 이면: 최종 타격을 맞았고 이 시간 뒤에 침몰(dying) 시작
       pop.killed = false; // 실제로 타격당해 처치됐는가 (시간초과로 내려간 것과 구분 — 저글 오발 방지)
       pop.juggled = false; // 저글 보너스 1회용

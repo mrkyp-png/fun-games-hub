@@ -628,7 +628,7 @@
       }).join('');
       body.innerHTML = '<div class="ks-mount"><div class="ks-stage cs-stage">' +
         '<div class="ks-name"></div>' +
-        '<div class="ks-case' + (costumeDrop ? ' is-drop' : '') + '"><div class="cs-ceil"></div><div class="cs-clip"><div class="cs-hero"><span class="cs-hero-img" data-team="' + sel.id + '" data-costume-label="' + (en ? sel.nameEn : sel.nameKo) + ' 3D"></span></div></div></div>' +
+        '<div class="ks-case' + (costumeDrop ? ' is-drop-wait' : '') + '"><div class="cs-ceil"></div><div class="cs-clip"><div class="cs-hero"><span class="cs-hero-img" data-team="' + sel.id + '" data-costume-label="' + (en ? sel.nameEn : sel.nameKo) + ' 3D"></span></div></div></div>' +
         '<div class="ks-slotpanel cs-info"><div class="ks-slot-pill"><span class="cs-team"></span></div>' +
           '<div class="cs-effect">' + costumeEffectIcon(sel.id) + '<span class="cs-effect-txt"></span></div>' +
           '<div class="cs-acquire"></div></div>' +
@@ -667,8 +667,14 @@
         ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { b.addEventListener(ev, function () { b.classList.remove('is-down'); }); });
       });
       fitSkillStage();
+      var drop = costumeDrop;
       costumeDrop = false;
-      MG.CostumeModels?.create(stage.querySelector('.cs-hero-img'), sel.preview);
+      var heroReady = MG.CostumeModels?.create(stage.querySelector('.cs-hero-img'), sel.preview);
+      /* V2248 C 사용자: 처음 보는 코스튬은 떨어지는 연출이 빈 진열장으로 끝나고 두더지가 한참 뒤 나타남 → 3D 준비된 뒤 떨어짐(최대 3초) */
+      if (drop) {
+        var startDrop = function () { var c = stage.querySelector('.ks-case'); if (c && c.classList.contains('is-drop-wait')) { c.classList.remove('is-drop-wait'); void c.offsetWidth; c.classList.add('is-drop'); } };
+        Promise.resolve(heroReady).then(startDrop, startDrop); setTimeout(startDrop, 3000);
+      }
       MG.CostumeModels?.attachOutfits(stage);
       renderOwnedGrid();
     }

@@ -200,8 +200,7 @@
     function targetFor(pop) {
       if (pop.dying) return GONE_DEPTH;
       if (pop.type === 'mole') return 0; // V1541 C: 다타 두더지도 제자리(빼꼼 단계 없음)
-      // 동물 다타(챕터8 전용, 사용자 지정) — hitsRequired>1 일 때만 두더지처럼 빠끔 단계를 밟는다.
-      if (pop.type === 'animal' && pop.hitsRequired > 1) return MS.animalRestingDepth(pop.hitsRequired, pop.hitsTaken);
+      // V2248 C 사용자: '6라운드 덜 올라오는 두더지' — 다타 색깔 두더지(동물)가 맞을 때마다 빼꼼으로 내려가 덜 올라온 채로 남음 → 두더지처럼 제자리
       return 0;
     }
 
