@@ -382,8 +382,9 @@
     }
 
     // V2241 C 사용자: 강화 대상 코스튬 = 사진 말고 진열장(보관함)과 같은 3D 두더지, 움직임은 눈 깜빡임만
-    function showTarget3d(preview) {
-      var box = $('[data-ws-target]'), host = box.querySelector('.ws-target-3d');
+    // V2245 C 사용자: 강화 재료 칸도 사진 말고 3D 두더지(box = 대상 칸 또는 재료 칸)
+    function showTarget3d(preview, box) {
+      box = box || $('[data-ws-target]'); var host = box.querySelector('.ws-target-3d');
       if (host && host.dataset.preview === preview) return;
       if (host) host.remove();
       if (!preview || !MG.CostumeModels) return;
@@ -408,6 +409,7 @@
       var matImg = $('[data-ws-mat-img]');
       matImg.hidden = !(it && selMat && mats > 0);
       if (matImg.hidden) matImg.removeAttribute('src'); else matImg.src = it.img;
+      showTarget3d(tab === 'costume' && !matImg.hidden ? it.preview : '', $('[data-ws-mat]'));
       $('[data-ws-mat]').classList.toggle('is-empty', !mats);
       $('[data-ws-mat]').classList.toggle('is-unsel', !selMat);
       $('[data-ws-mat-lv]').textContent = ''; // 재료는 +0 표기 안 함(사용자 지정 v758)
