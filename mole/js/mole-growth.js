@@ -33,7 +33,11 @@
   }
   function login() { newDay(); if (st.loginDay === st.day) return 0; st.loginDay = st.day; return add(100, 'login'); }
   function gamePlayed(kind) { newDay(); let a = 30; if (kind && !st.played.includes(kind)) { st.played.push(kind); a += 50; } return add(a, 'game'); }
-  function watchAd() { const A = MG.Ads; if (!A || !A.rewarded) return Promise.resolve(0); return A.rewarded().then((ok) => (ok ? add(150, 'ad') : 0)); }
+  /* V2243 C 사용자: 출시 전 시험용 — 광고 보기 한 번 = 10레벨 오름(광고 없이), 초기화 = Lv1. 출시 때 PRE_RELEASE = false */
+  const PRE_RELEASE = true;
+  function testLevels(n) { newDay(); let a = -st.exp; for (let l = st.lv; l < Math.min(MAX, st.lv + n); l++) a += need(l); return add(Math.max(0, a) / (st.boost ? 2 : 1), 'ad'); }
+  function testReset() { st.lv = 1; st.exp = 0; st.pending = 0; st.boost = false; save(); root.dispatchEvent(new CustomEvent('mole-growth', { detail: { from: 1, to: 1, gain: 0, why: 'reset' } })); }
+  function watchAd() { if (PRE_RELEASE) return Promise.resolve(testLevels(10)); const A = MG.Ads; if (!A || !A.rewarded) return Promise.resolve(0); return A.rewarded().then((ok) => (ok ? add(150, 'ad') : 0)); }
   /* 출시(TWA) 때 구글 결제 성공 뒤 부를 자리 */
   function purchased() { st.boost = true; save(); return add(10000, 'buy'); }
   function testOverride() { const q = new URLSearchParams(root.location.search), g = +q.get('growth'); return g ? { stage: g, sex: q.get('sex') === 'f' ? 'f' : 'm' } : null; }
@@ -116,6 +120,7 @@
 .mg-btn:active:not(:disabled)::after{background-color:rgba(235,255,235,.18);box-shadow:inset 0 0 8px rgba(218,255,218,.9),inset 0 0 18px rgba(110,233,148,.38)}
 .mg-btn small{font-size:12px}
 .mg-btn:disabled{opacity:.5}
+.mg-reset{position:absolute;left:8px;bottom:2px;z-index:2;padding:0 4px;border:1px solid #d9b98a;border-radius:5px;background:#fffaf0;color:#a07a4a;font:700 8px/12px sans-serif;opacity:.75}
 .mg-fx{position:absolute;inset:0;z-index:30;pointer-events:none;overflow:hidden}
 .mg-rays{position:absolute;left:50%;top:46%;width:700px;height:700px;margin:-350px 0 0 -350px;background:repeating-conic-gradient(rgba(255,240,150,.55) 0 8deg,rgba(255,240,150,0) 8deg 20deg);-webkit-mask:radial-gradient(circle,#000 10%,transparent 60%);mask:radial-gradient(circle,#000 10%,transparent 60%);animation:mgSpin 6s linear infinite}
 .mg-glow{position:absolute;left:50%;top:46%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,220,.45),rgba(255,230,120,.2) 45%,transparent 70%)}
@@ -156,6 +161,7 @@
     const loginRow = el('div', 'mg-row', win); el('div', 'mg-row', win, '<span>게임 한 판</span><b>+30</b>'); el('div', 'mg-row', win, '<span>오늘 처음 하는 게임</span><b>+50</b>'); el('div', 'mg-row', win, '<span>광고 보기</span><b>+150</b>');
     const btns = el('div', 'mg-btns', win), adBtn = el('button', 'mg-btn ad', btns, '광고 보기<small>경험치 +150</small>'), payBtn = el('button', 'mg-btn pay', btns, '₩10,000<small>+10,000 · 영구 2배</small>'); adBtn.type = payBtn.type = 'button';
     payBtn.disabled = true; /* 출시(TWA) 때 구글 결제 연결 */
+    if (PRE_RELEASE) { const rs = el('button', 'mg-reset', win, '초기화'); rs.type = 'button'; rs.addEventListener('click', testReset); } /* V2243 C 사용자: 출시 전 시험용 초기화(아주 작게, 기본 UI 그대로) */
     const fx = el('div', 'mg-fx', wrap); fx.hidden = true;
     photo.alt = ''; ui = { wrap, badge, num, fill, txt, x2, pop, fLv, photo, live, frame, stageEl, next, wfill, nums, boost, stepEls, loginRow, adBtn, fx, giftRows };
     /* 사용자: 선물 무기도 상점 애니메이션(팡팡 캐논·골드 묠니르 = 상점 3D, 돌주먹 = 상점 글러브 맞부딪힘) — 창 열 때만 3D 켜고 닫으면 끔 */
