@@ -1580,6 +1580,19 @@
     const id = screenNav?.current() || 'more-menu';
     const outgoing = document.getElementById(id);
     if (outgoing && !outgoing.hidden) {
+      /* V2249 C 사용자: 광장 위 팝업(보관함·설정·상점)을 닫을 땐 리듬팡처럼 가벼운 길 — 처음 화면 전체를 새로 세우지 않고 광장만 다시 보이게(네온 복귀와 같은 방식) */
+      if (['inventory-screen', 'settings-screen', 'shop-screen'].includes(id) && !state && !gameStarting && !moleEntry && home3d && document.getElementById('game-screen').classList.contains('is-start')) {
+        window.FGH.revealWithWipe(outgoing, () => {
+          if (screenNav) screenNav.reset(outgoing);
+          const mm = document.getElementById('more-menu');
+          if (mm && mm !== outgoing) mm.hidden = true;
+          if (sharedLaneControls) sharedLaneControls.setActiveNav('home');
+          if (!/\/bgm-home-\d/.test(currentBgm)) playScreenBgm('home');
+          refreshBoardStats();
+          return new Promise((resolve) => { const t = setTimeout(resolve, 2000); home3d.homeShown({ onFrame: () => { clearTimeout(t); resolve(); } }); });
+        }, () => { outgoing.hidden = true; });
+        return;
+      }
       /* V2248 C 사용자: 보관함에서 옷 바꾸고 닫을 때 하늘색 화면 — 광장을 새로 띄우는 중에 대각선 전환이 먼저 펼쳐짐 → 광장 첫 장면 뒤에 펼침(네온 복귀와 같게, 최대 2초) */
       window.FGH.revealWithWipe(outgoing,
         () => new Promise((resolve) => { const t = setTimeout(resolve, 2000); showStartScreenNow({ ...opts, outgoing, onFrame: () => { clearTimeout(t); resolve(); } }); }),
@@ -2488,9 +2501,7 @@
   }
   function currentScoreMult() {
     const m = SCORE_MULT[currentDifficulty()] || SCORE_MULT.easy;
-    const base = isFever() ? m.fever : m.base;
-    const attackBonus = MG.Workshop ? MG.Workshop.weaponAttackBonus(state.weapon) : 0;
-    return base * (1 + attackBonus);
+    return isFever() ? m.fever : m.base; /* V2249 C 사용자: 무기 강화 단계당 두더지팡 점수 +1% 없앰(오더 없이 들어간 효과) — 강화는 발동 확률 +1%만 */
   }
   function updateFeverHud() {
     const b = document.getElementById('fever-badge');
@@ -3660,7 +3671,7 @@
     rafId = requestAnimationFrame(orderLoop);
   }
   // 보스의 타격은 제시어 판정만 거친다. 무기 고유 스킬은 일반판의 타격 경로에서만 발동한다.
-  // 사용자: 타임 키퍼 코스튬 = 보스 제한시간 (초×100)% 늘어남(0.1초 → +10%)
+  // 사용자: 타임 키퍼 코스튬 = 보스 제한시간 (초×100)% 늘어남(0.05초 → +5%)
   function orderSeconds() { return Math.round(MG.OrderGame.CONFIG.roundSeconds * (1 + Math.min(0.5, MG.CostumeTeams.activeEffects().holdTime || 0))); }
   function orderHandleCell(regionId) {
     if (!state || state.ended || state.introActive || state.paused) return false;

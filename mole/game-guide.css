@@ -5,7 +5,7 @@
 .mole-guide-details {min-height:0;overflow-y:auto;overscroll-behavior:contain;}
 .mole-guide-weapon {margin:10px 0 4px;padding:9px 11px;border:2px solid #af712a;border-radius:10px;background:#fff0c3;color:#4b2b13;text-align:left;font:14px/1.5 system-ui,sans-serif;word-break:keep-all;}
 .mole-guide-weapon strong {font-weight:900;color:#752908;}
-.mole-guide-card h2 {margin:0 0 8px;font-size:clamp(21px,6vw,30px);}
+.mole-guide-card h2 {margin:-3px 0 8px; /* V2249 C 사용자: 위 여백이 아래(이해했어요 버튼 밑)보다 조금 넓음 → 맞춤 */font-size:clamp(21px,6vw,30px);}
 .mole-guide-description {margin:8px 0;font-size:17px;line-height:1.4;word-break:keep-all;}
 .mole-guide-clear {display:grid;justify-items:center;gap:4px;margin:8px 0 12px;padding:8px 10px;border:2px solid #b75b17;border-radius:12px;background:#ffedb3;color:#752908;word-break:keep-all;}
 .mole-guide-clear-label {padding:2px 9px;border-radius:20px;background:#873a11;color:#fff7de;font-size:clamp(12px,3.6vw,15px);font-weight:700;line-height:1.2;}

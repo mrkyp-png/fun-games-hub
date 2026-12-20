@@ -399,7 +399,7 @@
 #game-screen.gs-open-settings-screen #home3d .h3-close{bottom:auto;top:calc(50% + var(--sqh) / 2 + 18px)}
 #game-screen:is(.gs-open-inventory-screen,.gs-open-score-screen,.gs-open-daily-screen,.gs-open-quest-screen,.gs-open-shop-screen,.gs-open-rhythm-screen) #home3d .h3-close{display:none}
 /* V1637 C 사용자: 전체화면이 아닌 창(설정) = 메일함 팝업처럼 뒤 광장 어둡게 + 흐리게 */
-#game-screen:is(.gs-open-settings-screen,.gs-open-inventory-screen,.gs-open-shop-screen) #home3d .h3-canvas{filter:brightness(.58) saturate(.85) blur(3px)} /* V1733 C: 상점도 */
+#game-screen:is(.gs-open-settings-screen,.gs-open-inventory-screen,.gs-open-shop-screen) #home3d :is(.h3-canvas,.mg-badge){filter:brightness(.58) saturate(.85) blur(3px)} /* V1733 C: 상점도 / V2249 C 사용자: 레벨 창도 같이 흐리게 */
 
 /* V1653 C 사용자: 광장 글자 둥근 글씨체(캔버스용) — 한국어 Cafe24 써라운드, 영어·일본어 Mochiy Pop One(OFL) */
 @font-face { font-family: 'Cafe24Ssurround'; src: url('assets/fonts/Cafe24Ssurround.woff') format('woff'); font-display: swap; }

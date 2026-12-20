@@ -70,10 +70,21 @@
   {id:'goldhammer',name:['골드 묠니르','Gold Mjolnir'],lines:()=>[['mole',t('지진 발동(범위 타격) '+pct(.15+weaponBonus('goldhammer')),pct(.15+weaponBonus('goldhammer'))+' chance to quake nearby moles')]]},
   {id:'alipunch',name:['돌주먹','Stone Fist'],lines:()=>[['mole',t('처치 시 무적 5초 '+pct(.2+weaponBonus('alipunch')),'Defeat: '+pct(.2+weaponBonus('alipunch'))+' chance of 5s invincibility')],['snake',t('장애물 파괴 · 무적 10초 '+pct(.2+weaponBonus('alipunch')),'Smash rocks/fireballs, '+pct(.2+weaponBonus('alipunch'))+' chance of 10s invincibility')]]}
  ];
+ /* V2249 C 사용자: 보관함 설명 창에도 리듬팡·팡팡캐논·네온 스네이크 적용 내용 — 스킬 게임별 효과(각 게임 코드 값 기준, 네온 스네이크는 돌주먹만 스킬 칸 있음) */
+ const SKILL_TEXT={
+  shield:{mole:['폭탄 오타격 페널티 1회 방어','Blocks one bomb-hit penalty'],rhythm:['MISS 1회 콤보 유지','Keeps combo on one MISS'],cannon:['첫 피격 방어 + 1초 보호막','Blocks the first hit + 1s bubble'],snake:['공격 1회 방어 (돌주먹 장착 시)','Blocks one hit (Stone Fist only)']},
+  targeting:{mole:['타격 대상 1회 자동 타격','Auto-hits one target'],rhythm:['가장 가까운 노트 1개 PERFECT','Nearest note hit as PERFECT'],cannon:['즉시 집중 사격','Instant focused burst'],snake:['돌주먹 1회 발사 (돌주먹 장착 시)','Launches one Stone Fist (Stone Fist only)']},
+  ai:{mole:['10초 자동 타격','10s auto-hit'],rhythm:['10초 자동 연주','10s auto-play'],cannon:['10초 자동 사격','10s auto-fire'],snake:['20초 자동 조작 (돌주먹 장착 시)','20s auto-play (Stone Fist only)']}
+ };
+ function gameLines(kind,id){
+  if(kind==='skill'){const s=SKILL_TEXT[id]||{};return Object.keys(GAME_NAME).filter(g=>s[g]).map(g=>[t(...GAME_NAME[g]),t(...s[g])]);}
+  if(kind==='costume'){const info=MG.CostumeTeams.effectInfo(id);if(!info)return[];const txt=COSTUME_TEXT[info.type](info.value);return Object.keys(GAME_NAME).map(g=>[t(...GAME_NAME[g]),txt[g]]);}
+  const w=WEAPONS.find(x=>x.id===id);return w?w.lines().filter(([g])=>GAME_NAME[g]).map(([g,x])=>[t(...GAME_NAME[g]),x]):[];
+ }
  function showEffects(kind){
   const CT=MG.CostumeTeams,items=[];
   if(kind==='costume'){const on=CT.equippedId();CT.teams().forEach(team=>{const info=CT.effectInfo(team.id),txt=COSTUME_TEXT[info.type](info.value);const up=info.step?[['up',t('단계당 '+(info.unit==='seconds'?sec(info.step):'+'+pct(info.step))+' · 현재 '+info.level+'/'+CT.MAX_UPGRADE_LEVEL+'단계','Per level '+(info.unit==='seconds'?sec(info.step):'+'+pct(info.step))+' · Lv '+info.level+'/'+CT.MAX_UPGRADE_LEVEL)]]:[['up',t('강화 보너스 없음','No enhancement bonus')]];items.push({name:t(team.nameKo,team.nameEn),outfit:team.preview,on:team.id===on,lines:Object.keys(GAME_NAME).map(g=>[g,txt[g]]).concat(up)});});}
-  else{const on=MG.ItemInventory&&MG.ItemInventory.equippedWeapon?MG.ItemInventory.equippedWeapon():'hammer';WEAPONS.forEach(w=>{const lv=MG.Workshop&&MG.Workshop.weaponLevel&&w.id!=='hammer'?MG.Workshop.weaponLevel(w.id):0;/* 강화(제작소) = 단계당 발동 확률 +1% · 두더지팡 점수 +1%, 최대 5단계. 뿅망치는 강화 없음 */items.push({name:t(...w.name),weapon:w.id,on:w.id===on,lines:w.lines().concat(w.id==='hammer'?[['up',t('강화 불가','Cannot be enhanced')]]:[['up',t('단계당 확률 +1% · 현재 '+lv+'/5단계','Per level chance +1% · Lv '+lv+'/5')],['up2',t('단계당 두더지팡 점수 +1%','Per level Mole Pang score +1%')]])});});}
+  else{const on=MG.ItemInventory&&MG.ItemInventory.equippedWeapon?MG.ItemInventory.equippedWeapon():'hammer';WEAPONS.forEach(w=>{const lv=MG.Workshop&&MG.Workshop.weaponLevel&&w.id!=='hammer'?MG.Workshop.weaponLevel(w.id):0;/* 강화(제작소) = 단계당 발동 확률 +1%, 최대 5단계(V2249 C 사용자: 점수 +1% 없앰). 뿅망치는 강화 없음 */items.push({name:t(...w.name),weapon:w.id,on:w.id===on,lines:w.lines().concat(w.id==='hammer'?[['up',t('강화 불가','Cannot be enhanced')]]:[['up',t('단계당 확률 +1% · 현재 '+lv+'/5단계','Per level chance +1% · Lv '+lv+'/5')]])});});}
   const overlay=document.createElement('div');overlay.className='mole-guide-overlay mole-effect-overlay';overlay.setAttribute('role','dialog');overlay.tabIndex=-1;
   const card=document.createElement('div');card.className='mole-guide-card mole-effect-card';const h=document.createElement('h2');h.textContent=kind==='costume'?t('코스튬 효과','Costume effects'):t('무기 효과','Weapon effects');card.appendChild(h);
   const list=document.createElement('ul');list.className='mole-effect-list';
@@ -124,5 +135,5 @@
  }
  /* V2208 C 사용자: 리듬팡(비치·네온)·네온 스네이크 첫 진입 설명 = 두더지팡 규칙 창과 같은 틀(다시 보지 않기는 게임마다 따로) */
  function showInfo({skipKey,title,clearCondition,notes,onDone}){return panel({skipKey,title,clearCondition,notes,sections:[],onDone});}
- MG.GameGuide={modeFor,shouldShow,showRules,showMission,close,samplesFor,showBossRules,BOSS_KEY,showInfo,showEffects};
+ MG.GameGuide={modeFor,shouldShow,showRules,showMission,close,samplesFor,showBossRules,BOSS_KEY,showInfo,showEffects,gameLines};
 })(window);

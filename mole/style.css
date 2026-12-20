@@ -8230,6 +8230,11 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 .inv-guide-sections section { margin: 0 0 12px; padding: 12px; border: 1px solid #e4d1aa; border-radius: 14px; background: #fffcf4; }
 .inv-guide-sections h3 { margin: 0 0 6px; font-size: 19px; color: #1879bd; }
 .inv-guide-sections .inv-guide-effect { margin-bottom: 0; color: #173d66; }
+/* V2249 C 사용자: 게임별 효과 줄(두더지팡·보스·리듬팡·팡팡캐논·네온 스네이크) */
+.inv-guide-games { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px dashed #e4d1aa; }
+.inv-guide-games li { display: flex; justify-content: space-between; gap: 10px; margin: 2px 0; font-size: 15px; line-height: 1.45; }
+.inv-guide-games span { flex: 0 0 auto; color: #1879bd; font-weight: 700; }
+.inv-guide-games b { min-width: 0; text-align: right; color: #173d66; font-weight: 700; }
 .inv-guide-close:focus-visible { outline: 3px solid #143d70; outline-offset: 2px; border-radius: 20px; }
 #inventory-screen > .inv-weapon-guide { position: fixed; inset: 0; margin: auto; z-index: 100; }
 

@@ -13,11 +13,11 @@
   ];
 
   var EFFECT_TYPE = 'HOLD_TIME';
-  var BASE_EFFECT_VALUE = 0.1;
+  var BASE_EFFECT_VALUE = 0.05;
   var MAX_UPGRADE_LEVEL = 5;
   var DOUBLE_HIT_UPGRADE_STEP = 0.01; // 사용자(V2236 C): 연타 도장 사범도 강화하면 증가 — 단계당 +1%(세이프 찬스와 같음)
   var EFFECTS = {
-    HOLD_TIME: { key: 'mole.cos.holdTime', base: BASE_EFFECT_VALUE, step: 0.05, unit: 'seconds' },
+    HOLD_TIME: { key: 'mole.cos.holdTime', base: BASE_EFFECT_VALUE, step: 0.02, unit: 'seconds' }, // V2249 C 사용자: 타임 키퍼 과함 → 전체 절반(기본 0.1→0.05, 단계 0.05→0.02, 최대 0.35→0.15)
     SAFE_CHANCE: { key: 'mole.cos.safeChance', base: 0.1, step: 0.01, unit: 'percent' },
     DOUBLE_HIT: { key: 'mole.cos.doubleHit', base: 0.1, step: DOUBLE_HIT_UPGRADE_STEP, unit: 'percent' }
   };

@@ -493,11 +493,21 @@
         }
         section.append(heading, meaning, effect); sections.appendChild(section);
       });
+      var wGames = gameLinesList('weapon', w.id); // V2249 C 사용자: 게임별 효과(리듬팡·팡팡캐논·네온 스네이크 포함)
+      if (wGames) { var gs = document.createElement('section'), gh = document.createElement('h3'); gh.textContent = en ? 'Effect by game' : '게임별 효과'; gs.append(gh, wGames); sections.appendChild(gs); }
       function finish() { trigger.setAttribute('aria-expanded', 'false'); if (weaponHelp === dialog) weaponHelp = null; dialog.remove(); if (trigger.isConnected) trigger.focus(); }
       dialog.addEventListener('close', finish, {once:true});
       close.addEventListener('click', function () { dialog.close(); });
       dialog.addEventListener('click', function (event) { if (event.target === dialog) { var r=dialog.getBoundingClientRect(); if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom) dialog.close(); } });
       el.appendChild(dialog); weaponHelp = dialog; trigger.setAttribute('aria-expanded','true'); dialog.showModal(); close.focus();
+    }
+    // V2249 C 사용자: 두더지팡 외 리듬팡·팡팡캐논·네온 스네이크에도 적용되는 효과 = 설명 창에 게임별 줄(게임설명서 효과 창과 같은 문구)
+    function gameLinesList(kind, id) {
+      var lines = MG.GameGuide && MG.GameGuide.gameLines ? MG.GameGuide.gameLines(kind, id) : [];
+      if (!lines.length) return null;
+      var ul = document.createElement('ul'); ul.className = 'inv-guide-games';
+      lines.forEach(function (l) { var li = document.createElement('li'), s = document.createElement('span'), b = document.createElement('b'); s.textContent = l[0]; b.textContent = l[1]; li.append(s, b); ul.appendChild(li); });
+      return ul;
     }
     function addEffectGuide(stage, kind) {
       stage.querySelector('.ks-slot-pill').classList.add('ws-action-frame', 'inv-title-frame');
@@ -516,15 +526,17 @@
       dialog.querySelector('h2').textContent = T('mole.guide.' + kind + 'Title');
       dialog.querySelector('.inv-guide-intro').textContent = T('mole.guide.' + kind + 'Intro');
       var rows = kind === 'skill' ? MG.Skills.SKILLS.map(function (sk) {
-        return [I18N.lang === 'en' ? sk.nameEn : sk.nameKo, T('mole.guide.' + sk.id), I18N.lang === 'en' ? sk.descEn : sk.descKo];
+        return [I18N.lang === 'en' ? sk.nameEn : sk.nameKo, T('mole.guide.' + sk.id), I18N.lang === 'en' ? sk.descEn : sk.descKo, sk.id];
       }) : MG.CostumeTeams.teams().map(function (team) {
         var CT = MG.CostumeTeams;
-        return [(I18N.lang === 'en' ? team.nameEn : team.nameKo) + ' · ' + CT.effectLabel(team.id), T('mole.guide.' + team.id), T('mole.guide.current') + ' +' + CT.enhanceLevel(team.id) + ' · ' + CT.formatEffectValue(team.id)];
+        return [(I18N.lang === 'en' ? team.nameEn : team.nameKo) + ' · ' + CT.effectLabel(team.id), T('mole.guide.' + team.id), T('mole.guide.current') + ' +' + CT.enhanceLevel(team.id) + ' · ' + CT.formatEffectValue(team.id), team.id];
       });
       rows.forEach(function (row) {
         var section = document.createElement('section'), title = document.createElement('h3'), text = document.createElement('p'), effect = document.createElement('p');
         title.textContent = row[0]; text.textContent = row[1]; effect.textContent = row[2]; effect.className = 'inv-guide-effect';
-        section.append(title, text, effect); dialog.querySelector('.inv-guide-sections').appendChild(section);
+        section.append(title, text, effect);
+        var games = gameLinesList(kind, row[3]); if (games) section.appendChild(games); // V2249 C 사용자: 게임별 효과
+        dialog.querySelector('.inv-guide-sections').appendChild(section);
       });
       var close = dialog.querySelector('button'); close.textContent = I18N.lang === 'en' ? 'Close' : '닫기';
       close.addEventListener('click', function () { dialog.close(); });
