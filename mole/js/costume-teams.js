@@ -15,7 +15,7 @@
   var EFFECT_TYPE = 'HOLD_TIME';
   var BASE_EFFECT_VALUE = 0.1;
   var MAX_UPGRADE_LEVEL = 5;
-  var DOUBLE_HIT_UPGRADE_STEP = null; // Unconfirmed: no enhancement bonus until explicitly configured.
+  var DOUBLE_HIT_UPGRADE_STEP = 0.01; // 사용자(V2236 C): 연타 도장 사범도 강화하면 증가 — 단계당 +1%(세이프 찬스와 같음)
   var EFFECTS = {
     HOLD_TIME: { key: 'mole.cos.holdTime', base: BASE_EFFECT_VALUE, step: 0.05, unit: 'seconds' },
     SAFE_CHANCE: { key: 'mole.cos.safeChance', base: 0.1, step: 0.01, unit: 'percent' },

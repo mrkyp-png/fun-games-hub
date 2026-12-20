@@ -1,4 +1,4 @@
-﻿(function(root){'use strict';const MG=root.MoleGame,KEY='mole.gameRules.skip.v2';let current=null;
+(function(root){'use strict';const MG=root.MoleGame,KEY='mole.gameRules.skip.v2';let current=null;
  const ko=()=>root.FGH.I18N.lang==='ko',t=(a,b)=>ko()?a:b;
  const names={smoke:['방귀 두더지','Farting mole'],thief:['도둑 두더지','Thief mole'],drink:['콜라 두더지','Cola mole'],phone:['게임 두더지','Gaming mole']};
  const weaponNotes={
@@ -55,6 +55,38 @@
   else{gallery.remove();status.remove();fit();button.focus({preventScroll:true});}
   return entry;
  }
+ /* 사용자(V2236 C): 설정 > 게임설명서의 '코스튬 효과'·'무기 효과' 창 — 그림 + 게임별 효과(값은 강화 반영 현재값). 보스·리듬팡엔 무기 효과 없음 */
+ const pct=v=>Math.round(v*100)+'%',sec=v=>'+'+(Math.round(v*100)/100)+t('초','s');
+ const GAME_NAME={mole:['두더지팡','Mole Pang'],boss:['보스','Boss'],rhythm:['리듬팡','Rhythm Pang'],cannon:['팡팡캐논','Pang Cannon'],snake:['네온 스네이크','Neon Snake']};
+ const COSTUME_TEXT={
+  HOLD_TIME:v=>({mole:t('두더지 체류 시간 '+sec(v),'Moles stay '+sec(v)+' longer'),boss:t('제한시간 +'+pct(v),'Time limit +'+pct(v)),rhythm:t('판정 범위 +'+Math.round(v*100)+'ms','PERFECT/GREAT window +'+Math.round(v*100)+'ms'),cannon:t('적 투사체 속도 -'+pct(v),'Enemy weapons '+pct(v)+' slower'),snake:t('게임 속도 -'+pct(v),'Game '+pct(v)+' slower')}),
+  SAFE_CHANCE:v=>({mole:t('폭탄 피격 시 하트 보호 '+pct(v),'Bomb hit: '+pct(v)+' chance to keep hearts'),boss:t('실수 무효 '+pct(v),'Mistakes forgiven '+pct(v)),rhythm:t('MISS 시 콤보 보호 '+pct(v),'MISS keeps combo '+pct(v)),cannon:t('피격 시 하트 보호 '+pct(v),'Hit: '+pct(v)+' chance to keep hearts'),snake:t('충돌 시 꼬리 보호 '+pct(v),'Wall/fireball: '+pct(v)+' chance to keep tail')}),
+  DOUBLE_HIT:v=>({mole:t('더블 타격 '+pct(v),pct(v)+' chance to hit twice'),boss:t('정답 점수 2배 '+pct(v),'Clue score x2 at '+pct(v)),rhythm:t('노트 점수 2배 '+pct(v),'Note score x2 at '+pct(v)),cannon:t('막은 점수 2배 '+pct(v),'Block score x2 at '+pct(v)),snake:t('별사탕 점수 2배 '+pct(v),'Candy score x2 at '+pct(v))})
+ };
+ function weaponBonus(id){return MG.Workshop&&MG.Workshop.weaponChanceBonus?MG.Workshop.weaponChanceBonus(id)||0:0;}
+ const WEAPONS=[
+  {id:'hammer',name:['뿅망치','Mallet'],lines:()=>[[null,t('기본 무기 · 특수 효과 없음','Basic weapon with no special effect.')]]},
+  {id:'cannon',name:['팡팡 캐논','Pang Pang Cannon'],lines:()=>[['mole',t('연사 발동 '+pct(.10+weaponBonus('cannon')),'Multi-hit mole: '+pct(.10+weaponBonus('cannon'))+' auto-burst')],['cannon',t('명중 시 추가 타격 '+pct(.10+weaponBonus('cannon')),'Boat hit: '+pct(.10+weaponBonus('cannon'))+' extra strike')]]},
+  {id:'goldhammer',name:['골드 묠니르','Gold Mjolnir'],lines:()=>[['mole',t('지진 발동(범위 타격) '+pct(.15+weaponBonus('goldhammer')),pct(.15+weaponBonus('goldhammer'))+' chance to quake nearby moles')]]},
+  {id:'alipunch',name:['돌주먹','Stone Fist'],lines:()=>[['mole',t('처치 시 무적 5초 '+pct(.2+weaponBonus('alipunch')),'Defeat: '+pct(.2+weaponBonus('alipunch'))+' chance of 5s invincibility')],['snake',t('장애물 파괴 · 무적 10초 '+pct(.2+weaponBonus('alipunch')),'Smash rocks/fireballs, '+pct(.2+weaponBonus('alipunch'))+' chance of 10s invincibility')]]}
+ ];
+ function showEffects(kind){
+  const CT=MG.CostumeTeams,items=[];
+  if(kind==='costume'){const on=CT.equippedId();CT.teams().forEach(team=>{const info=CT.effectInfo(team.id),txt=COSTUME_TEXT[info.type](info.value);const up=info.step?[['up',t('단계당 '+(info.unit==='seconds'?sec(info.step):'+'+pct(info.step))+' · 현재 '+info.level+'/'+CT.MAX_UPGRADE_LEVEL+'단계','Per level '+(info.unit==='seconds'?sec(info.step):'+'+pct(info.step))+' · Lv '+info.level+'/'+CT.MAX_UPGRADE_LEVEL)]]:[['up',t('강화 보너스 없음','No enhancement bonus')]];items.push({name:t(team.nameKo,team.nameEn),outfit:team.preview,on:team.id===on,lines:Object.keys(GAME_NAME).map(g=>[g,txt[g]]).concat(up)});});}
+  else{const on=MG.ItemInventory&&MG.ItemInventory.equippedWeapon?MG.ItemInventory.equippedWeapon():'hammer';WEAPONS.forEach(w=>{const lv=MG.Workshop&&MG.Workshop.weaponLevel&&w.id!=='hammer'?MG.Workshop.weaponLevel(w.id):0;/* 강화(제작소) = 단계당 발동 확률 +1% · 두더지팡 점수 +1%, 최대 5단계. 뿅망치는 강화 없음 */items.push({name:t(...w.name),weapon:w.id,on:w.id===on,lines:w.lines().concat(w.id==='hammer'?[['up',t('강화 불가','Cannot be enhanced')]]:[['up',t('단계당 확률 +1% · 현재 '+lv+'/5단계','Per level chance +1% · Lv '+lv+'/5')],['up2',t('단계당 두더지팡 점수 +1%','Per level Mole Pang score +1%')]])});});}
+  const overlay=document.createElement('div');overlay.className='mole-guide-overlay mole-effect-overlay';overlay.setAttribute('role','dialog');overlay.tabIndex=-1;
+  const card=document.createElement('div');card.className='mole-guide-card mole-effect-card';const h=document.createElement('h2');h.textContent=kind==='costume'?t('코스튬 효과','Costume effects'):t('무기 효과','Weapon effects');card.appendChild(h);
+  const list=document.createElement('ul');list.className='mole-effect-list';
+  items.forEach(r=>{const li=document.createElement('li');if(r.on)li.className='is-on';const img=document.createElement('span');img.className='mole-effect-img';if(r.outfit)img.dataset.invOutfit=r.outfit;li.appendChild(img);const body=document.createElement('div');body.className='mole-effect-body';const b=document.createElement('strong');b.textContent=r.name;body.appendChild(b);if(r.on){const tag=document.createElement('em');tag.textContent=t('장착 중','Equipped');body.appendChild(tag);}
+   const ul=document.createElement('ul');ul.className='mole-effect-games';r.lines.forEach(([g,text])=>{const row=document.createElement('li');if(!g)row.className='is-all';if(g==='up'||g==='up2')row.className='is-up'+(g==='up'?' is-up-first':'');if(g){const s=document.createElement('span');s.textContent=g==='up'?t('강화','Enhance'):g==='up2'?'':t(...GAME_NAME[g]);row.appendChild(s);}const v=document.createElement('b');v.textContent=text;row.appendChild(v);ul.appendChild(row);});li.appendChild(body);li.appendChild(ul);list.appendChild(li);});
+  card.appendChild(list);
+  const note=document.createElement('p');note.className='mole-effect-note';note.textContent=kind==='costume'?t('아이템 보관함에서 장착한 코스튬 1벌의 효과만 적용돼요. 강화하면 수치가 올라가요.','Only the equipped costume applies. Enhancing raises the value.'):t('아이템 보관함에서 장착한 무기의 효과가 적용돼요.','The equipped weapon applies.');card.appendChild(note);
+  const btn=document.createElement('button');btn.type='button';btn.className='mole-guide-confirm ws-action-frame';btn.textContent=t('닫기','Close');card.appendChild(btn);
+  overlay.appendChild(card);document.body.appendChild(overlay);
+  /* 사용자: 그림 = 상점·보관함과 같은 3D 모델 */
+  if(kind==='costume'){if(MG.CostumeModels)MG.CostumeModels.attachOutfits(list);}else if(MG.WeaponModels)list.querySelectorAll('.mole-effect-img').forEach((host,i)=>MG.WeaponModels.create(host,items[i].weapon,{static:true,maxPixels:256,hiDpr:true}));
+  const close=()=>overlay.remove();btn.addEventListener('click',close);overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}});btn.focus({preventScroll:true});
+ }
  function showRules(options={}){
   const light=options.light||'easy',mode=light==='easy'?'prankster':options.mode||'prankster',difficulty=light==='easy'?t('아마추어','Amateur'):light==='legend'?t('프로','Pro'):t('노말','Normal');
   const notes=[t('두더지는 대머리, 모히칸, 한 가닥, 파마, 가시머리의 다섯 가지 헤어스타일로 등장해요. 헤어스타일이 달라도 행동을 보고 구분하세요.','Moles appear with five hairstyles: bald, mohawk, a single strand, curls, or spikes. Identify them by their actions, whatever their hairstyle.')];
@@ -92,5 +124,5 @@
  }
  /* V2208 C 사용자: 리듬팡(비치·네온)·네온 스네이크 첫 진입 설명 = 두더지팡 규칙 창과 같은 틀(다시 보지 않기는 게임마다 따로) */
  function showInfo({skipKey,title,clearCondition,notes,onDone}){return panel({skipKey,title,clearCondition,notes,sections:[],onDone});}
- MG.GameGuide={modeFor,shouldShow,showRules,showMission,close,samplesFor,showBossRules,BOSS_KEY,showInfo};
+ MG.GameGuide={modeFor,shouldShow,showRules,showMission,close,samplesFor,showBossRules,BOSS_KEY,showInfo,showEffects};
 })(window);

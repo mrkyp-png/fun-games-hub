@@ -22,6 +22,8 @@
   const x=Math.floor(a.width/2),y=Math.floor(a.height/2);
   const s={playId,arenaId:id,state:'countdown',body:[{x,y}],facing:['right'],direction:'right',queued:null,startReserved:false,initialCountdown:true,score:0,foods:[],collected:0,loot:{coin:0,heart:0,ticket:0},pendingGrowth:0,choiceShown:false,perfectChallenge:false,finalResult:null,settlementComplete:false,tick:0,eventSerial:0,events:[]};
   s.combo=0;s.rocks=[];s.weapons=[];s.weaponTicks=0;s.targetsEnabled=false;s.shield=false;s.invincible=false;
+  /* 사용자: 장착 코스튬 효과(타임 키퍼 = 속도 느리게, 세이프 찬스 = 꼬리 안 잃을 확률, 연타 도장 사범 = 먹이 점수 2배 확률) */
+  s.cos=root&&root.MoleGame&&root.MoleGame.CostumeTeams?root.MoleGame.CostumeTeams.activeEffects():{};
   const cells=emptyCells(s);
   for(let i=0;i<a.candyGoal;i++){
    const [cell]=cells.splice(randomIndex(cells,random),1);
@@ -118,6 +120,7 @@
     const index=s.body.indexOf(tail);
     // 사용자: 실드는 선두 두더지만 지킴(뒤 두더지는 실드가 있어도 맞음). 무적은 몸 전체
     if(s.invincible)event(s,'invincibleBlock',tail);
+    else if(index>0&&s.cos.safeChance&&Math.random()<s.cos.safeChance)event(s,'invincibleBlock',tail);
     else if(index>0){s.body.pop();s.facing.pop();event(s,'tailHit',{index,x:tail.x,y:tail.y});}
     return false;}}
    // V2040 C 사용자: 앞에서 마주 오는 공격물은 타격 중(s.guarding: 버튼 누름·회전·AI)이면 두더지 코앞에서 부서짐
@@ -226,7 +229,7 @@
    if(advanceWeapons(s,s.body[0])){finish(s,s.perfectChallenge?'stageClear':'gameOver');s.state='collisionAnimation';return false;}
    if(stuck(s,a))return false;
    if(!s.invincible&&!s.wallBumped){
-    s.wallBumped=true;const lost=s.body.length>1?s.body.pop():null;if(lost)s.facing.pop();
+    s.wallBumped=true;const safe=s.cos.safeChance&&Math.random()<s.cos.safeChance,lost=!safe&&s.body.length>1?s.body.pop():null;if(lost)s.facing.pop();
     event(s,'wallBump',{x:s.body[0].x,y:s.body[0].y,lost:!!lost,tail:lost});
    }
    return false;
@@ -247,7 +250,7 @@
     s.facing=[s.direction,s.direction,...oldFacing].slice(0,s.body.length);
     s.wallBumped=false;s.stuckMs=0;s.tick++;const jumpPoints=(overRock?0:1)+jumpersOver(s);s.score+=jumpPoints;event(s,'selfJump',{x:over.x,y:over.y,points:jumpPoints});
     if(land){
-     const points=land.kind==='golden'?50:10,prize=s.arenaId===0&&!s.boss?(land.kind==='golden'?goldenPrize(random):'coin'):null;
+     const points=(land.kind==='golden'?50:10)*(s.cos.doubleHitChance&&Math.random()<s.cos.doubleHitChance?2:1),prize=s.arenaId===0&&!s.boss?(land.kind==='golden'?goldenPrize(random):'coin'):null;
      if(prize)s.loot[prize]++;
      s.combo++;s.score+=points;s.collected++;s.foods.splice(landIndex,1);event(s,'eat',{kind:land.kind,points,prize,x:over.x,y:over.y});
      s.pendingGrowth=Math.min(a.total-s.body.length,s.pendingGrowth+landGain);
@@ -268,7 +271,7 @@
   s.facing=s.body.map((p,i)=>{const oldIndex=Math.min(i,before.length-1),old=before[oldIndex];const dx=p.x-old.x,dy=p.y-old.y;return dx>0?'right':dx<0?'left':dy>0?'down':dy<0?'up':s.facing[oldIndex]||s.direction;});
   s.tick++;{const n=jumpersOver(s);if(n){s.score+=n;const p=jumperCell(s);event(s,'jumpScore',{x:p.x,y:p.y,points:n});}}
   if(food){
-   const points=food.kind==='golden'?50:10;
+   const points=(food.kind==='golden'?50:10)*(s.cos.doubleHitChance&&Math.random()<s.cos.doubleHitChance?2:1);
    if(prize)s.loot[prize]++;
    s.combo++;
    s.score+=points;s.collected++;s.foods.splice(foodIndex,1);event(s,'eat',{kind:food.kind,points,prize,x:next.x,y:next.y});

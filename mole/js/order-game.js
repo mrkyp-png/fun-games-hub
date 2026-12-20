@@ -159,20 +159,22 @@
       }
     }
     // 버튼 입력 1번 = 판정 1번. 실드로 막은 폭탄 오타격은 제시어 진행을 유지한다.
-    function press(regionId, { shield = false } = {}) {
+    function press(regionId, { shield = false, safe = false, double = false } = {}) { // safe·double = 코스튬 효과(확률은 game.js 에서 굴림)
       const h = holes.find((x) => x.p.regionId === regionId);
       if (!h || phase !== 'play' || lives <= 0 || !canHit(h)) return { kind: 'ignored' };
       const pop = h.pop, out = { popId: pop.id, x: pop.x, y: pop.y, regionId };
       pop.hitAt = time; pop.killed = true; pop.hitsTaken = 1; h.keepGood = !!pop.traits.good; // 맞은 표정은 망치 닿는 때에 맞춰 pop-elements 가 처리, 내려가기는 impact() 부터
+      if (pop.traits.good && safe) { out.kind = 'safe'; return out; }
       if (pop.traits.good) { lives -= 1; stats.goodHits += 1; out.kind = 'good'; out.lives = lives; return out; } // 진행도 유지
       if (matches(pop.traits, clues[progress])) {
-        const c = clues[progress]; progress += 1; stats.hits += 1; stats.score += c.points; out.kind = 'correct'; out.points = c.points;
+        const c = clues[progress], pts = c.points * (double ? 2 : 1); progress += 1; stats.hits += 1; stats.score += pts; out.kind = 'correct'; out.points = pts; out.doubled = double;
         if (progress >= clues.length) { // 미션 성공: 보너스 1번만, 이후 재배치 끝날 때까지 입력 무시
           out.missionDone = true; out.bonus = clues.length * CONFIG.score.missionPerClue; stats.score += out.bonus; stats.missions += 1; phase = 'clearing'; pending = { popId: pop.id };
         } else repair();
         return out;
       }
       if (shield && pop.traits.beh === 'bomb') { out.kind = 'blocked'; repair(); return out; }
+      if (safe) { out.kind = 'safe'; repair(); return out; } // 순서 틀려도 진행 유지
       progress = 0; stats.wrong += 1; out.kind = 'wrong'; repair();
       return out;
     }

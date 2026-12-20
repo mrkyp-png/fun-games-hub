@@ -110,7 +110,7 @@ function strikeLightning(gl,keep){
  };
 }
 /* 사용자: 광장 레벨 창(.mg-pop) 선물 무기도 상점처럼 움직임 */
-function drawable(v){const screen=v.host.closest('#shop-screen,#inventory-screen,#workshop-screen,#game-screen,.mg-pop');return v.host.isConnected&&v.inView&&!v.host.closest('.shop-pane-staged')&&!document.hidden&&screen&&!screen.hidden&&(!activeScreen||screen.id===activeScreen||screen.classList.contains('mg-pop'))&&v.host.classList.contains('shop-model-ready');}
+function drawable(v){const screen=v.host.closest('#shop-screen,#inventory-screen,#workshop-screen,#game-screen,.mg-pop,.mole-effect-overlay');/* V2236 C: 게임설명서 효과 창 3D */return v.host.isConnected&&v.inView&&!v.host.closest('.shop-pane-staged')&&!document.hidden&&screen&&!screen.hidden&&(!activeScreen||screen.id===activeScreen||screen.classList.contains('mg-pop')||screen.classList.contains('mole-effect-overlay'))&&v.host.classList.contains('shop-model-ready');}
 function tick(time){frameId=0;lastTick=time;for(const v of [...views]){if(!v.host.isConnected){v.dispose();continue;}if(!v.animated||!drawable(v)){v.lastSeen=time;continue;}if(time-v.lastFrame<1000/24)continue;v.elapsed+=Math.max(0,time-v.lastSeen);v.lastSeen=time;v.lastFrame=time;v.draw(time);}if([...views].some(v=>v.animated&&drawable(v)))frameId=requestAnimationFrame(tick);else lastTick=0;}
 document.addEventListener('visibilitychange',()=>{const now=performance.now();for(const v of views)v.lastSeen=now;if(!document.hidden)start();});
 function start(){if(!frameId&&[...views].some(v=>v.animated&&drawable(v)))frameId=requestAnimationFrame(tick);}

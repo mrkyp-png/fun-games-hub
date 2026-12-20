@@ -608,7 +608,7 @@
         // v832: 반짝이 조각 40개 미리 생성(깜빡임 방지 — 게임 중 DOM 생성 금지 원칙)
         sparks = []; for (var si = 0; si < 40; si++) { var sk = document.createElement('span'); sk.className = 'rp-spark'; wlayer.appendChild(sk); sparks.push(sk); }
         notes.forEach(function (n) { n.pts = routeOf(n); n.len = pathLen(n.pts); n.spawnTime = n.targetTime - DIFFS[diff].travel; n.state = 'wait'; });
-        st = { notes: notes, score: 0, combo: 0, maxCombo: 0, hp: CONFIG.hpMax, cnt: { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 },
+        st = { notes: notes, score: 0, combo: 0, maxCombo: 0, hp: CONFIG.hpMax, cnt: { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 }, cos: (MG.CostumeTeams && MG.CostumeTeams.activeEffects()) || {}, /* 사용자: 장착 코스튬 효과 */
           moles: [0, 1, 2, 3].map(function () { return { jumpAt: -9, hurtAt: -9 }; }), over: false, paused: false, practice: practice, songId: selectedASong.id, renderQueue:notes.slice().sort(function(a,b){return a.spawnTime-b.spawnTime;}), spawnCursor:0, activeNotes:[], doneCount:0 };
         moleFrame = [-1, -1, -1, -1]; for (var i = 0; i < 4; i++) setMoleFrame(i, 0);
         // 3·2·1·JUMP 음성이 끝난 뒤 음악과 실제 플레이 시계를 시작한다.
@@ -688,7 +688,8 @@
         var d = Math.abs(apexT - n.targetTime);
         if (!best || d < best.d) best = { n: n, d: d };
       });
-      var J = DIFFS[diff].judge;
+      // 사용자: 타임 키퍼 코스튬 = PERFECT·GREAT 판정 범위 +(초×100)ms(GOOD 범위는 그대로)
+      var J0 = DIFFS[diff].judge, cosMs = (st.cos.holdTime || 0) * 100, J = { perfectMs: Math.min(J0.greatMs, J0.perfectMs + cosMs), greatMs: Math.min(J0.goodMs, J0.greatMs + cosMs), goodMs: J0.goodMs };
       // V1859 C 사용자: 비치볼 = 상대 무기 — 그 칸에 더 가까운 비치볼이 있으면 볼을 맞힘(점수 2배, 판정·콤보는 무기와 같음)
       var bd = beachExtras ? beachExtras.ballDue(lane, t) : null; // V1875 C 사용자: 볼은 아래→위, 과녁 안에서 누르면 정타 — 점프 시간 빼고 누른 순간으로 판정
       if (bd && bd.d * 1000 <= J.goodMs && (!best || bd.d < best.d)) { var bms = bd.d * 1000, bg = bms <= J.perfectMs ? 'PERFECT' : bms <= J.greatMs ? 'GREAT' : 'GOOD'; beachExtras.ballHit(bd, t, bg); st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo); st.score += 2 * sharedRules.points(bg, st.combo, diff); showJudge(lane, bg, bg.toLowerCase()); beachExtras.sand(lane, bg, L); /* V1868 C 사용자: 볼 맞히면 PANG·판정 글자(PERFECT 등) 띄우고 날아감 — 무기 맞힐 때와 같은 연출 */ var bdDelay = 0; setTimeout(function () { if (!st || st.over) return; pang(lane, L.laneX[lane], L.targetY); burst(L.laneX[lane], L.targetY, bg === 'PERFECT' ? 10 : bg === 'GREAT' ? 7 : 5); var word = perfectWords[lane], geometry = hitGeometry.buttons[lane]; if (word && geometry) { word.textContent = bg; word.dataset.grade = bg; word.style.left = geometry.x + 'px'; word.style.top = geometry.y + 'px'; word.style.setProperty('--rp-grade-rise', geometry.rise + 'px'); replay(word, 'is-on'); } }, bdDelay); hud(); sfx('hit'); comboFx(); return; }
@@ -709,6 +710,7 @@
       var g = n.press.grade; st.cnt[g]++; st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo);
       MG.RhythmBeachStunts.cue(st.moles[lane],st.combo,n.hitAt,7*CONFIG.jumpFrameMs/1000);
       st.score += sharedRules.points(g, st.combo, diff); if (beachExtras) beachExtras.hit(lane, g, n, L);
+      if (st.cos.doubleHitChance && Math.random() < st.cos.doubleHitChance) { st.score += sharedRules.points(g, st.combo, diff); skillToast('DOUBLE!'); } // 사용자: 연타 도장 사범 코스튬 = 확률로 점수 2배
       n.vx = (Math.random() < 0.5 ? -1 : 1) * (L.laneW * (1.5 + Math.random())); n.vy = -L.H * 1.1; n.bx = n.cx; n.by = n.cy;
       n.perfectFlight = null;
       if(g==='PERFECT'){
@@ -736,6 +738,8 @@
       st.moles.forEach(function (mm) { if (mm && mm.beachStunt && mm.beachStunt.fromJump) mm.beachStunt = null; });
       // V1813 C 사용자: 실드 = 실패 1회 콤보 유지
       if (st.shieldArmed) { st.shieldArmed = false; st.cnt.MISS++; syncSkills(); st.moles[lane].hurtAt = now(); skillToast('🛡 SHIELD! COMBO KEEP'); hud(); return; }
+      // 사용자: 세이프 찬스 코스튬 = 확률로 MISS 가 나도 콤보 유지
+      if (st.cos.safeChance && Math.random() < st.cos.safeChance) { st.cnt.MISS++; st.moles[lane].hurtAt = now(); skillToast('🍀 SAFE! COMBO KEEP'); hud(); return; }
       st.cnt.MISS++; st.combo = 0; updateACombo(0,false); st.hp = Math.max(0, st.hp - 1);
       st.moles[lane].hurtAt = now(); st.moles[lane].beachStunt=null;
       showJudge(lane, 'MISS', 'miss'); hud();

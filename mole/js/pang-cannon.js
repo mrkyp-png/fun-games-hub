@@ -893,7 +893,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    const next=MG.PangCannonCore.create({
     heartBalance:MG.Economy,
     cannonEnhancementLevel:MG.Workshop?.levelOf?.('weapon','cannon')||0,
-    cannonBurstChance:.10+(MG.Workshop?.weaponChanceBonus?.('cannon')||0),
+    cannonBurstChance:.10+(MG.Workshop?.weaponChanceBonus?.('cannon')||0),costumeEffects:MG.CostumeTeams?.activeEffects?.()||{}, /* 사용자: 장착 코스튬 효과를 팡팡캐논에도 */
     cannonStart:viewer.cannonStart(),
     cannonTravel:viewer.cannonTravel,
     foregroundScale:viewer.foregroundScale,

@@ -1174,12 +1174,18 @@ void main(){
           playerCostumeUrl ? load(playerCostumeUrl).catch(() => null) : null,
         ]);
         const appearance = root.MoleGame.MoleAppearances;
-        mole = await appearance.prepare(mole, ['mohawk']);
+        const CT = root.MoleGame.CostumeTeams, outfitTeam = CT && CT.equippedId() ? CT.teamById(CT.equippedId()) : null; /* 사용자(V2236 C): 코스튬 착용 시 밀짚모자는 벗김 */
+        const spiky = outfitTeam && outfitTeam.preview === 'safe-chance'; /* 사용자: 세이프 찬스 = 가시머리 */
+        mole = await appearance.prepare(mole, spiky ? ['mohawk', 'spiky'] : ['mohawk']);
         if (!active()) throw Error('Plaza renderer unavailable');
         mole = appearance.paint(mole, 'mohawk');
-        mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
+        if (!outfitTeam) mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
         for (const [k, id] of [['round', 'glasses-round-v2223'], ['star', 'glasses-star-v2223'], ['square', 'suit-glasses-v1898']]) mole = appearance.glassesOn(mole, await appearance.wornCostume(id).catch(() => null), k); /* 사용자: 레벨 안경 Lv50 동그라미·Lv75 별·Lv100 각진(남녀 모두, 항상 씀) */
-        const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat');
+        const dojo = outfitTeam && outfitTeam.preview === 'double-hit'; /* 사용자: 연타 도장 = 파마머리 + 파란 도복(상점 그림과 같은 색) */
+        if (outfitTeam) mole = appearance.outfitOn(mole, await appearance.wornCostume(outfitTeam.preview).catch(() => null), false, dojo ? [[[.855, .761, .558], [.019, .049, .208]], [[.687, .584, .397], [.013, .034, .147]]] : null);
+        if (dojo) mole = appearance.permHair(mole, await appearance.wornCostume('perm-hair-v1855').catch(() => null));
+        const hasPerm = mole.json.nodes.some((n) => n.name === 'Perm_Hair'); /* 사용자(V2236 C): 장착 코스튬을 광장 두더지가 입음(기본 작업 조끼 대신) */
+        const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat'), hasOutfit = mole.json.nodes.some((n) => n.name === 'Costume_Worn');
         /* 고정 소품(Tripo, 그림 질감): [{url, world}] — 디스코 팡팡 상판·받침 */
         for (const pr of propList || []) {
           const loaded = load(pr.url).then((mdl) => {
@@ -1304,7 +1310,9 @@ void main(){
             || (track.path === 'scale' && /^(Eye|PainEye)\.[LR]$/.test(name));
         });
         mole.json.nodes.forEach((n, node) => { // 일반 홈 = Mole_Clay_Skin 만(Carrier/CarryBomb 렌더 금지)
-          if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && !/^Glasses_/.test(n.name) && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk') || n.mesh === undefined) return;
+          if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && n.name !== 'Costume_Worn' && n.name !== 'Perm_Hair' && !/^Glasses_/.test(n.name) && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk' && !(spiky && root.MoleGame.MoleAppearances.hairStyle(n)==='spiky')) || n.mesh === undefined) return;
+          if (hasPerm && n.name !== 'Perm_Hair' && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return; /* 파마 쓰면 모히칸 숨김 */
+          if (spiky && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return; /* 가시머리 쓰면 모히칸 숨김 */
           const shrink = hasHat && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk';
           for (const p of mole.json.meshes[n.mesh].primitives) {
             const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink });
@@ -1315,7 +1323,7 @@ void main(){
         });
         for (const m of actor) { m.armpit = m.matName === 'Armpit cocoa fur'; m.glasses = /^Glasses (\w+)$/.exec(m.matName || '')?.[1] || null; } /* V2218 C 사용자: 겨드랑이털은 Lv50부터 */
         if (!actor.length) throw Error('Mole skin missing');
-        for (const { joint, primitive } of root.MoleGame.MoleAppearances.costumeParts(mole, playerCostume)) {
+        for (const { joint, primitive } of hasOutfit ? [] : root.MoleGame.MoleAppearances.costumeParts(mole, playerCostume)) {
           if (hasHat && mole.json.nodes[joint].name === 'Head') continue;
           actor.push(Object.assign(mesh(playerCostume, primitive), { node: joint, vest: mole.json.nodes[joint].name === 'Body' })); if (mole.json.nodes[joint].name === 'Body') { const P = R.accessor(playerCostume, primitive.attributes.POSITION); let mn = 1e9; for (let i = 1; i < P.length; i += 3) mn = Math.min(mn, P[i]); let cx = 0, cz = 0, c = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < mn + .4) { cx += P[i]; cz += P[i + 2]; c++; } actor[actor.length - 1].hem = new Float32Array([mn + .4, mn, c ? cx / c : 0, c ? cz / c : 0]); } /* V1860 C: 밑단 = 가장 낮은 점부터 위로 0.4 */
         }

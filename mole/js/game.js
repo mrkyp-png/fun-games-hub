@@ -3551,9 +3551,9 @@
     });
     const { laneHammer, goldCloneOpts } = createRoundWeapons(weapon, spawnPoints);
     state = {
-      order, orderMissionsShown: 0, scheduler: order, config: {}, costumeStats: { safeRolls: 0, safeProcs: 0, doubleRolls: 0, doubleProcs: 0, doubleHits: 0 },
+      order, orderMissionsShown: 0, scheduler: order, config: { costumeEffects: MG.CostumeTeams.activeEffects() }, costumeStats: { safeRolls: 0, safeProcs: 0, doubleRolls: 0, doubleProcs: 0, doubleHits: 0 },
       regions, spawnPoints, holeLayer, laneHammer, weapon, goldCloneOpts, rng,
-      timeRemaining: MG.OrderGame.CONFIG.roundSeconds, mission: null, rushOn: false, aliClones: [], hitstopUntil: 0, quakeFxUntil: 0, alipunchInvincibleUntil: 0,
+      timeRemaining: orderSeconds(), mission: null, rushOn: false, aliClones: [], hitstopUntil: 0, quakeFxUntil: 0, alipunchInvincibleUntil: 0,
       ended: false, paused: false, introActive: true,
       feverEventActive: false, pausedByFever: false, feverEventUntil: 0, feverTransitioning: false, feverResultShown: false
     };
@@ -3607,7 +3607,7 @@
     const o = state.order, m = o.mission();
     const light = bossLight || 'easy';
     const finalBoss = o.round === MG.OrderGame.MAX_ROUND;
-    MG.HUD.update({ round: bossStageNumber(o.round, light), light, finalBoss, lives: o.lives(), timeRemaining: state.timeRemaining, timeTotal: MG.OrderGame.CONFIG.roundSeconds, combo: 0, score: o.stats.score, modeLabel: finalBoss ? (orderLang() === 'ko' ? '최종 보스' : 'Final Boss') : (orderLang() === 'ko' ? '보스전' : 'Boss') });
+    MG.HUD.update({ round: bossStageNumber(o.round, light), light, finalBoss, lives: o.lives(), timeRemaining: state.timeRemaining, timeTotal: orderSeconds(), combo: 0, score: o.stats.score, modeLabel: finalBoss ? (orderLang() === 'ko' ? '최종 보스' : 'Final Boss') : (orderLang() === 'ko' ? '보스전' : 'Boss') });
     applyButtonRowColors(GRID_SIZE); // 버튼 재생성 후에도 일반 게임의 줄 색 유지.
     const sv = document.getElementById('order-score-val'), txt = o.stats.missions + ' / ' + o.missionGoal;
     if (sv && sv.textContent !== txt) sv.textContent = txt;
@@ -3658,9 +3658,12 @@
     rafId = requestAnimationFrame(orderLoop);
   }
   // 보스의 타격은 제시어 판정만 거친다. 무기 고유 스킬은 일반판의 타격 경로에서만 발동한다.
+  // 사용자: 타임 키퍼 코스튬 = 보스 제한시간 (초×100)% 늘어남(0.1초 → +10%)
+  function orderSeconds() { return Math.round(MG.OrderGame.CONFIG.roundSeconds * (1 + Math.min(0.5, MG.CostumeTeams.activeEffects().holdTime || 0))); }
   function orderHandleCell(regionId) {
     if (!state || state.ended || state.introActive || state.paused) return false;
-    const st = state, o = st.order, r = o.press(regionId, { shield: run.shield === 'skill' });
+    const cos = state.config.costumeEffects || {}; // 사용자: 세이프 찬스 = 실수(순서 틀림·착한 두더지)를 확률로 없던 일로, 연타 도장 사범 = 정답 점수 2배 확률
+    const st = state, o = st.order, r = o.press(regionId, { shield: run.shield === 'skill', safe: !!cos.safeChance && st.rng.next() < cos.safeChance, double: !!cos.doubleHitChance && st.rng.next() < cos.doubleHitChance });
     if (r.kind === 'ignored') return false;
     const board = document.getElementById('mole-board'), cell = board.querySelector('.checkerboard-cell[data-region="' + regionId + '"]');
     if (r.kind === 'blocked') { run.shield = false; updateShieldHud(); }
@@ -3673,6 +3676,8 @@
       MG.HitFx.punch();
       if (r.kind === 'wrong' || r.kind === 'good') MG.HitFx.crowFly(board); // 사용자: 보스에서도 실패 타격(순서 틀림·폭탄·착한 두더지) = 까마귀
       if (r.kind === 'wrong') funTextAt(board, r.x, r.y - 0.08, '✖');
+      else if (r.kind === 'safe') funTextAt(board, r.x, r.y - 0.1, 'SAFE!');
+      else if (r.kind === 'correct' && r.doubled) funTextAt(board, r.x, r.y - 0.1, 'DOUBLE!');
       else if (r.kind === 'good') { setRunLives(o.lives()); funTextAt(board, r.x, r.y - 0.1, '💢'); flashHud('hud-hearts'); } // 잃은 하트는 공유 하트에서도 빠짐(일반 라운드와 같게)
       syncPops();
       orderHud();
@@ -4136,7 +4141,8 @@
 
   // 더보기 메뉴 + 하위 화면 모듈 인스턴스 생성·배선.
   function wireMoreMenu() {
-    const rulesButton = document.getElementById('open-game-rules');
+    document.querySelectorAll('#help-screen [data-effects]').forEach((b) => b.addEventListener('click', () => MG.GameGuide.showEffects(b.dataset.effects))); // 사용자(V2236 C): 게임설명서의 코스튬·무기 효과 창
+  const rulesButton = document.getElementById('open-game-rules');
     const rulesButtonText = () => { if(rulesButton)rulesButton.textContent=I18N.lang==='ko'?'움직이는 두더지 규칙 다시 보기':'Watch the animated mole rules'; };
     rulesButtonText(); I18N.onChange(rulesButtonText);
     if(rulesButton)rulesButton.addEventListener('click',()=>{

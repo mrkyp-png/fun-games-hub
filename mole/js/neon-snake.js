@@ -633,7 +633,7 @@
     if(hasFists&&arrived&&(hitPointer!==null||aiRemaining>0||state.invincible)&&(!strike||clock-strike.at>=strikeDuration)&&C.punch(state))events();
     accum+=dt;
     if(motion)motion.elapsed+=dt;
-    const step=C.ARENAS[state.arenaId].stepMs/1000;
+    const step=C.ARENAS[state.arenaId].stepMs/1000*(1+Math.min(.5,state.cos?.holdTime||0)); /* 사용자: 타임 키퍼 코스튬 = 게임 속도 (초×100)% 느리게 */
     while(accum>=step&&state.state==='playing'){
      accum-=step;
      if(aiRemaining>0&&!state.queued){const direction=C.autoDirection(state);if(direction)C.reserve(state,direction);}

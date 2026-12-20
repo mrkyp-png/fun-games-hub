@@ -10,7 +10,7 @@
   // V2068 C 사용자: 늦게 눌러도 인정 — 박자 뒤(늦게 누름) GOOD 범위만 1.5배(PERFECT·GREAT·일찍 누름은 그대로). 두더지도 그만큼 늦게 사라짐(MISS 처리 시점 = lateMs)
   const LATE=1.5, EARLY_MS=600 /* = rhythm-b-dancers.js LEAD(두더지 나타나는 시점) — 같이 바꿀 것 */;
   const diffs=Object.fromEntries(Object.entries(opts.rules.diffs).map(([key,value])=>[key,{...value,judge:{...value.judge,greatMs:value.judge.greatMs*121/100*WIDE,goodMs:value.judge.goodMs*121/100*WIDE,lateMs:value.judge.goodMs*121/100*WIDE*LATE}}]));
-  const rules={...opts.rules,diffs,grade(ms,difficulty,late){const J=diffs[difficulty].judge;return ms<=J.perfectMs?'PERFECT':ms<=J.greatMs?'GREAT':ms<=(late?J.lateMs:Math.max(J.lateMs,EARLY_MS))?'GOOD':null;}}; /* V2069 C 사용자: 일찍 누르면 안 먹힘 → 두더지가 보이는 동안(박자 0.6초 전부터) 언제 눌러도 GOOD 이상 */
+  const rules={...opts.rules,diffs,grade(ms,difficulty,late){const J=diffs[difficulty].judge,b=state&&state.cos?(state.cos.holdTime||0)*100:0;/* 사용자: 타임 키퍼 코스튬 = PERFECT·GREAT 범위 +(초×100)ms */return ms<=Math.min(J.greatMs,J.perfectMs+b)?'PERFECT':ms<=Math.min(J.goodMs,J.greatMs+b)?'GREAT':ms<=(late?J.lateMs:Math.max(J.lateMs,EARLY_MS))?'GOOD':null;}}; /* V2069 C 사용자: 일찍 누르면 안 먹힘 → 두더지가 보이는 동안(박자 0.6초 전부터) 언제 눌러도 GOOD 이상 */
   const reducedMotion=root.matchMedia('(prefers-reduced-motion: reduce)'),shadeSteps=[.9,.58,0];
   let boardWidth=board.clientWidth;new ResizeObserver(()=>{boardWidth=board.clientWidth;}).observe(board);
   let state=null, context=null, sources=[], melodyGain=null, frame=0, generation=0;
@@ -309,6 +309,7 @@
    if(!state||state.ended)return;
    if(!note||note.state!=='pending')return;
    note.state='miss';{const dz=dancersOn();if(dz)dz.miss(note,time());}releaseNoteVisual(note);darkenLane(note.lane);if(opts.onNoteEnd)opts.onNoteEnd(note.lane);
+   if(state.cos.safeChance&&Math.random()<state.cos.safeChance){state.cnt.MISS++;if(note.hold>0)state.cnt.MISS++;muteMelody(false);label('SAFE!','GOOD');updateHud();showTiming('MISS');return;} /* 사용자: 세이프 찬스 코스튬 = 확률로 MISS 에도 콤보·피버 발판 유지 */
    state.cnt.MISS++;if(note.hold>0)state.cnt.MISS++;/* V1885 C: 롱노트 머리를 놓치면 끝도 MISS */state.combo=0;feverMiss(time());muteMelody(false);label('MISS','MISS');updateHud();
    showTiming('MISS');
   }
@@ -324,7 +325,7 @@
    // Like A: an existing future note outside the input window remains pending until its deadline.
    const grade=rules.grade(delta*1000,state.diff,t>best.targetTime);if(!grade)return false;
    best.state='hit';hitSound(best,grade);successEffect(best,t,grade);if(best.hold>0){best.holdUntil=best.targetTime+best.hold;best.holdGrade=grade;state.holds.push(best);const dz=dancersOn();if(dz&&dz.hold)dz.hold(best,best.holdUntil);} /* V1885 C 사용자: 롱노트 — 누른 채로 끝까지(끝 판정은 holdEnd) */darkenLane(best.lane);state.cnt[grade]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);
-   state.score+=rules.points(grade,state.combo,state.diff)*scoreMul(grade,t);if(DANCE_MODE){const m=scoreMul(grade,t);if(m>1)showMult(lane,m);} /* V2091 C 사용자: 배수 있으면 두더지 위 표기(피버 GREAT·GOOD ×2 포함) */if(grade==='PERFECT')feverPerfect(lane,t);muteMelody(true);label(grade,grade);updateHud();
+   state.score+=rules.points(grade,state.combo,state.diff)*scoreMul(grade,t);if(DANCE_MODE){const m=scoreMul(grade,t);if(m>1)showMult(lane,m);} /* V2091 C 사용자: 배수 있으면 두더지 위 표기(피버 GREAT·GOOD ×2 포함) */if(grade==='PERFECT')feverPerfect(lane,t);muteMelody(true);label(grade,grade);if(state.cos.doubleHitChance&&Math.random()<state.cos.doubleHitChance){state.score+=rules.points(grade,state.combo,state.diff)*scoreMul(grade,t);label('DOUBLE!',grade);} /* 사용자: 연타 도장 사범 코스튬 = 확률로 점수 2배 */updateHud();
    showTiming(grade,(t-best.targetTime)*1000);
    showPowerWord('perfect-'+lane,'PANG!',timingColors[grade]); /* V2070 C 사용자: 아래 버튼 글자 = PANG!(모든 등급), 색 = 판정판(JUDGEMENT) 등급 색 */
    vibrate(160);
@@ -379,7 +380,7 @@
   }
   async function start(diff,options){
    stop();dancersOn((options&&options.outfit)||'base');/* V1827 C 사용자: 시작할 때 예전 원이 잠깐 보이던 것 — 새 방식 표시를 시작 즉시 켬 */const token=generation;error.hidden=true;label('LOADING');startShade.hidden=false;startShade.style.opacity='.9';
-   state={diff,practice:!!(options&&options.practice),notes:[],score:0,combo:0,maxCombo:0,cnt:{PERFECT:0,GREAT:0,GOOD:0,MISS:0},holds:[],paused:false,ended:false,loading:true,t0:Infinity,lat:0,count:null,startPhase:-1,renderCursor:0,renderOrdered:true,pressCursors:Array(9).fill(0),laserCursors:Array(9).fill(0),activeVisualsByLane:Array(9).fill(0)};updateHud();
+   state={cos:(MG.CostumeTeams&&MG.CostumeTeams.activeEffects())||{},diff,practice:!!(options&&options.practice),notes:[],score:0,combo:0,maxCombo:0,cnt:{PERFECT:0,GREAT:0,GOOD:0,MISS:0},holds:[],paused:false,ended:false,loading:true,t0:Infinity,lat:0,count:null,startPhase:-1,renderCursor:0,renderOrdered:true,pressCursors:Array(9).fill(0),laserCursors:Array(9).fill(0),activeVisualsByLane:Array(9).fill(0)};updateHud();
    try{
     const dz0=dancersOn();/* V2112 C 사용자: 6번 곡 첫 두더지 때 느려짐 — 두더지 3D 가 다 준비되기 전에 곡이 시작돼, 첫 두더지가 나오는 순간 준비·그림 만들기가 몰렸음 → 준비될 때까지 LOADING 에서 기다림 */
     const [data]=await Promise.all([opts.loadSong(),opts.prepareAssets?opts.prepareAssets():Promise.resolve(),dz0&&dz0.loading?dz0.loading:Promise.resolve()]);if(token!==generation)return false;
