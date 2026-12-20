@@ -48,18 +48,9 @@ function reserveInit(){let unlock;const previous=initQueue;initQueue=new Promise
 function load(id){
  if(!assets.has(id)){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),wornCostumes.has(id)?15000:9000);
-  const url=costumes.has(id)||wornCostumes.has(id)?'assets/costume-preview/'+id+'.glb':'assets/shop-models-v1509/'+paths[id];
+  const url=costumes.has(id)||wornCostumes.has(id)?'assets/costume-preview/'+id.replace(/^double-hit/,'double-hit-vest-v2240')+'.glb':'assets/shop-models-v1509/'+paths[id]; /* V2240 C 사용자: 도복 = 광장과 같은 조끼형 도복(review/plaza-dobok-vest), 옛 도복 삭제 */
   assets.set(id,fetch(url,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Model '+r.status);return r.arrayBuffer();}).then(buffer=>{
    const model=parseGLB(buffer);
-   if(id==='double-hit'||id==='double-hit-worn'){
-    for(const material of model.json.materials){
-     if(material.name==='Dojo | unbleached canvas')material.pbrMetallicRoughness.baseColorFactor=[.019,.049,.208,1];
-     else if(material.name==='Dojo | folded canvas edge')material.pbrMetallicRoughness.baseColorFactor=[.013,.034,.147,1];
-    }
-    /* V2212 C 사용자: 상점·세트 도복 = 글러브가 옷에 조금 파묻혀 보임 → 글러브(가죽·소매끝)만 바깥(좌우)·앞으로 살짝 꺼냄 */
-    if(id==='double-hit')for(const mesh of model.json.meshes)for(const p of mesh.primitives){const name=model.json.materials[p.material]?.name;if(name!=='Dojo | vermilion glove leather'&&name!=='Dojo | glove cuff')continue;
-     const pos=accessor(model,p.attributes.POSITION);for(let i=0;i<pos.length;i+=3){pos[i]+=Math.sign(pos[i])*.07;pos[i+2]+=.08;}}
-   }
    return model;
   }).catch(e=>{assets.delete(id);throw e;}).finally(()=>clearTimeout(timer)));
  }

@@ -25,7 +25,7 @@
   function teams() { return TEAMS.slice(); }
   function teamById(id) { return TEAMS.filter(function (t) { return t.id === id; })[0] || null; }
   function previewArt(team, view) {
-    var preview = team.preview === 'double-hit' ? 'double-hit-blue' : team.preview;
+    var preview = team.preview === 'double-hit' ? 'double-hit-vest-v2240' : team.preview; // V2240 C 사용자: 조끼형 도복(옛 도복 그림 삭제)
     return 'assets/costume-preview/' + preview + '-' + view + '.png';
   }
 
