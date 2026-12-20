@@ -82,9 +82,9 @@
   // 살수도 있고, 현금으로도 살수 있다고"(두 가지 결제 수단 공존).
   var WEAPONS = [
     { id: 'hammer', name: '뿅망치', nameEn: 'Mallet', thumb: 'assets/inventory/ui-v1379/approved-mallet-redend-v1405.webp', price: null, coinPrice: null },
-    { id: 'cannon', name: '팡팡 캐논', nameEn: 'Pang Pang Cannon', thumb: 'assets/weapons/cannon-a1-nol-v1392.png', price: 10000, coinPrice: 100000 },
-    { id: 'goldhammer', name: '골드 묠니르', nameEn: 'Gold Mjolnir', thumb: 'assets/weapons/goldpaw-v1382.webp', price: 50000, coinPrice: 500000 },
-    { id: 'alipunch', name: '돌주먹', nameEn: 'Stone Fist', thumb: 'assets/weapons/kingpunch-ingame-idle-v2118.webp', price: 100000, coinPrice: 1000000 }
+    { id: 'cannon', name: '팡팡 캐논', nameEn: 'Pang Pang Cannon', thumb: 'assets/weapons/cannon-a1-nol-v1392.png', price: 10000, coinPrice: 60000 },
+    { id: 'goldhammer', name: '골드 묠니르', nameEn: 'Gold Mjolnir', thumb: 'assets/weapons/goldpaw-v1382.webp', price: 50000, coinPrice: 200000 },
+    { id: 'alipunch', name: '돌주먹', nameEn: 'Stone Fist', thumb: 'assets/weapons/kingpunch-ingame-idle-v2118.webp', price: 100000, coinPrice: 400000 }
   ];
 
   function create(opts) {
@@ -812,10 +812,10 @@
           return '<span>' + descriptions[id][english ? 'setEn' : 'setKo'] + '</span>';
         }).join('') + '</span></p></div>';
       renderPendingProducts([
-        { sku: 'skill.shield', nameKo: '실드 묶음', nameEn: 'Shield pack', art: skillArt('shield'), coinPrice: 10000 },
-        { sku: 'skill.targeting', nameKo: '타겟팅 묶음', nameEn: 'Targeting pack', art: skillArt('targeting'), coinPrice: 50000 },
-        { sku: 'skill.ai', nameKo: 'AI 묶음', nameEn: 'AI pack', art: skillArt('ai'), coinPrice: 100000 },
-        { sku: 'skill.set', nameKo: '스킬 세트', nameEn: 'Skill set', art: allSkills, coinPrice: 150000 }
+        { sku: 'skill.shield', nameKo: '실드 묶음', nameEn: 'Shield pack', art: skillArt('shield'), coinPrice: 5000 },
+        { sku: 'skill.targeting', nameKo: '타겟팅 묶음', nameEn: 'Targeting pack', art: skillArt('targeting'), coinPrice: 15000 },
+        { sku: 'skill.ai', nameKo: 'AI 묶음', nameEn: 'AI pack', art: skillArt('ai'), coinPrice: 30000 },
+        { sku: 'skill.set', nameKo: '스킬 세트', nameEn: 'Skill set', art: allSkills, coinPrice: 45000 }
       ], 'shop-card--skill' + (english ? ' shop-card--skill-en' : ''), { hideCoinLabel: true, onPreview: showProductPurchase });
       requestAnimationFrame(fitSkillCaptions);
     }
@@ -880,37 +880,48 @@
       var bulkArt = '<div class="shop-coin-bulk-art">' +
         '<img class="shop-coin-bulk-pile" src="' + CURRENCY_ART + 'coin-option-09-bright20.png" alt="">' +
         '<div class="shop-coin-bulk-details"><b class="shop-coin-bulk-summary">' +
-        (english ? '6,250,000 coins<br>20% off + 1 weapon' : '6,250,000 코인<br>20% 할인 + 무기 1종') +
+        (english ? '2,700,000 coins<br>+30% bonus + 1 weapon' : '2,700,000 코인<br>30% 보너스 + 무기 1종') +
         '</b><div class="shop-coin-bulk-rewards">' + bulkRounds + '</div><div class="shop-coin-bulk-choice">' +
         '<b class="shop-coin-bulk-choice-title">' +
         (english ? 'Weapon selection available from 4th purchase' : '4회차부터 무기 선택 가능') +
         '</b></div></div></div>';
-      cardsEl.appendChild(heartCard({
-        theme: 'pink', productClass: 'shop-card--sale shop-card--coin-small',
-        art: '<div class="shop-coin-small-art"><img src="' + CURRENCY_ART + 'coin-option-01-bright20.png" alt=""><b>' +
-          (english ? '500,000 coins' : '500,000 코인') + '</b></div>',
-        name: english ? 'Starter pack' : '스타터 팩', pillText: '500,000',
-        btnHtml: '<b>₩&nbsp;10,000</b>', btnDisabled: true,
-        disabledReason: english ? 'Cash payments coming soon' : '원화 결제 준비 중',
-        confirmMessage: english ? 'Purchase the Starter Pack for ₩10,000?' : '스타터 팩을 10,000원에 구매하시겠습니까?',
-        onClick: function () {}
-      }));
-      cardsEl.appendChild(heartCard({
-        theme: 'blue', productClass: 'shop-card--coin-ad', art: coinAdArt(),
-        name: english ? 'Ad · 100 coins' : '광고 · 100 코인', pillText: '100',
-        btnHtml: '<b>' + T('mole.shop.watchAdBtn') + '</b>',
-        btnDisabled: false,
-        confirmMessage: english ? 'Watch an ad to get 100 coins?' : '광고를 시청하고 100 코인을 받으시겠습니까?',
-        onClick: function () {
-          MG.Ads.rewarded().then(function (ok) { if (ok) { MG.Economy.addCoins(100); done(); } });
-        }
-      }));
+      // 사용자: 현금 팩 가격 사다리(V2235 C) — 첫 결제 소액부터, 많이 살수록 보너스 큼(기준 1원 ≈ 17코인)
+      [
+        { won: 1200, coins: 20000, img: '01', ko: '스타터 팩', en: 'Starter pack', tagKo: '첫 결제 2배', tagEn: 'First buy x2' }, /* 사용자: 스타터 팩만 이름, 나머지는 코인 개수가 제목 */
+        { won: 5900, coins: 100000, img: '09' }, /* 사용자: 스타터 팩 외엔 리저브 팩 코인 그림 */,
+        { won: 12000, coins: 220000, img: '09', tagKo: '+10% 보너스', tagEn: '+10% bonus' },
+        { won: 33000, coins: 650000, img: '09', tagKo: '+15% 보너스', tagEn: '+15% bonus' },
+        { won: 59000, coins: 1250000, img: '09', tagKo: '+20% 보너스', tagEn: '+20% bonus' }
+      ].forEach(function (pack, i) {
+        var coinsLabel = pack.coins.toLocaleString('en-US'), wonLabel = pack.won.toLocaleString('en-US'), coinsText = coinsLabel + (english ? ' coins' : ' 코인'), name = pack.ko ? (english ? pack.en : pack.ko) : coinsText;
+        cardsEl.appendChild(heartCard({
+          theme: 'pink', productClass: 'shop-card--sale shop-card--coin-small',
+          art: '<div class="shop-coin-small-art"><img src="' + CURRENCY_ART + 'coin-option-' + pack.img + '-bright20.png" alt="">' +
+            (pack.ko ? '<b>' + coinsText + '</b>' : '') + (pack.tagKo ? '<b class="shop-coin-pack-tag">' + (english ? pack.tagEn : pack.tagKo) + '</b>' : '') + '</div>',
+          name: name, pillText: coinsLabel,
+          btnHtml: '<b>₩&nbsp;' + wonLabel + '</b>', btnDisabled: true,
+          disabledReason: english ? 'Cash payments coming soon' : '원화 결제 준비 중',
+          confirmMessage: english ? 'Purchase ' + name + ' for ₩' + wonLabel + '?' : name + (pack.ko ? '을 ' : '를 ') + wonLabel + '원에 구매하시겠습니까?',
+          onClick: function () {}
+        }));
+        // 사용자: 광고 카드는 스타터 팩 바로 오른쪽
+        if (i === 0) cardsEl.appendChild(heartCard({
+          theme: 'blue', productClass: 'shop-card--coin-ad', art: coinAdArt(),
+          name: english ? 'Ad · 100 coins' : '광고 · 100 코인', pillText: '100',
+          btnHtml: '<b>' + T('mole.shop.watchAdBtn') + '</b>',
+          btnDisabled: false,
+          confirmMessage: english ? 'Watch an ad to get 100 coins?' : '광고를 시청하고 100 코인을 받으시겠습니까?',
+          onClick: function () {
+            MG.Ads.rewarded().then(function (ok) { if (ok) { MG.Economy.addCoins(100); done(); } });
+          }
+        }));
+      });
       var bulkCard = heartCard({
         theme: 'pink', productClass: 'shop-card--sale shop-card--coin-bulk', art: bulkArt,
-        name: english ? 'Reserve pack' : '리저브 팩', pillText: '6,250,000',
-        btnHtml: '<del>₩&nbsp;125,000</del><b>₩&nbsp;100,000</b>', btnDisabled: true,
+        name: english ? 'Reserve pack' : '리저브 팩', pillText: '2,700,000',
+        btnHtml: '<b>₩&nbsp;119,000</b>', btnDisabled: true,
         disabledReason: english ? 'Cash payments coming soon' : '원화 결제 준비 중',
-        confirmMessage: english ? 'Purchase the Reserve Pack for ₩100,000?' : '리저브 팩을 100,000원에 구매하시겠습니까?',
+        confirmMessage: english ? 'Purchase the Reserve Pack for ₩119,000?' : '리저브 팩을 119,000원에 구매하시겠습니까?',
         onClick: function () { showCoinWeaponSelection(bulkCard, english); }
       });
       cardsEl.appendChild(bulkCard);

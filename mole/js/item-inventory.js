@@ -6,17 +6,17 @@
   var SKILLS = ['shield', 'targeting', 'ai'];
   var VERSION = 'mole.items.connected.v1', JOURNAL = 'mole.items.pending.v1';
   var CATALOG = {
-    'weapon.cannon': { price: 100000, kind: 'weapon', grants: { cannon: 1 } },
-    'weapon.goldhammer': { price: 500000, kind: 'weapon', grants: { goldhammer: 1 } },
-    'weapon.alipunch': { price: 1000000, kind: 'weapon', grants: { alipunch: 1 } },
-    'costume.blue_bears': { price: 100000, kind: 'costume', grants: { blue_bears: 1 } },
-    'costume.mount_stars': { price: 100000, kind: 'costume', grants: { mount_stars: 1 } },
-    'costume.cloud_cups': { price: 100000, kind: 'costume', grants: { cloud_cups: 1 } },
-    'costume.set': { price: 250000, kind: 'costume', grants: { blue_bears: 1, mount_stars: 1, cloud_cups: 1 } },
-    'skill.shield': { price: 10000, kind: 'skill', grants: { shield: 10 } },
-    'skill.targeting': { price: 50000, kind: 'skill', grants: { targeting: 30 } },
-    'skill.ai': { price: 100000, kind: 'skill', grants: { ai: 10 } },
-    'skill.set': { price: 150000, kind: 'skill', grants: { shield: 15, targeting: 35, ai: 12 } }
+    'weapon.cannon': { price: 60000, /* 사용자: 상점 가격 사다리(V2235 C) */ kind: 'weapon', grants: { cannon: 1 } },
+    'weapon.goldhammer': { price: 200000, kind: 'weapon', grants: { goldhammer: 1 } },
+    'weapon.alipunch': { price: 400000, kind: 'weapon', grants: { alipunch: 1 } },
+    'costume.blue_bears': { price: 50000, kind: 'costume', grants: { blue_bears: 1 } },
+    'costume.mount_stars': { price: 50000, kind: 'costume', grants: { mount_stars: 1 } },
+    'costume.cloud_cups': { price: 50000, kind: 'costume', grants: { cloud_cups: 1 } },
+    'costume.set': { price: 120000, kind: 'costume', grants: { blue_bears: 1, mount_stars: 1, cloud_cups: 1 } },
+    'skill.shield': { price: 5000, kind: 'skill', grants: { shield: 10 } },
+    'skill.targeting': { price: 15000, kind: 'skill', grants: { targeting: 30 } },
+    'skill.ai': { price: 30000, kind: 'skill', grants: { ai: 10 } },
+    'skill.set': { price: 45000, kind: 'skill', grants: { shield: 15, targeting: 35, ai: 12 } }
   };
   function store() { return root.localStorage; }
   function read(key) { return store().getItem(key); }

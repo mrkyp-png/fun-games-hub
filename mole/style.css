@@ -10476,3 +10476,9 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 .fever-embers i { position: absolute; bottom: -12px; border-radius: 50%; background: radial-gradient(circle, #fff6c8 0, #ffb52e 40%, #ff5a1a 75%, rgba(255,60,0,0) 100%); box-shadow: 0 0 6px 2px rgba(255,120,30,.75); animation-name: fever-ember-rise, fever-ember-flicker; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
 @keyframes fever-ember-rise { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 50% { transform: translate(var(--ex), -55vh); } 85% { opacity: .8; } 100% { transform: translate(calc(var(--ex) * -.4), -112vh); opacity: 0; } }
 @keyframes fever-ember-flicker { from { filter: brightness(1); } to { filter: brightness(1.6); } }
+/* 사용자: 현금 팩 보너스 표시(V2235 C) — 코인 그림 오른쪽 위 스티커 */
+#shop-screen .shop-coin-small-art>b.shop-coin-pack-tag { position:absolute!important; right:4%!important; top:24%!important; transform:rotate(10deg)!important; padding:.9cqw 1.6cqw!important; border-radius:2cqw!important; background:#e8365f!important; color:#fff!important; font:900 2.9cqw/1 'Jua',sans-serif!important; box-shadow:0 .5cqw 0 #a81f3e!important; }
+/* 사용자: 코인 탭 = 카드 크기는 원래 그대로(한 화면 2줄), 넘치는 카드는 아래로 스크롤(V2235 C). 리저브 팩 크기·모양 변경 금지 */
+#shop-screen>.shop-cards-box[data-pane="coin"] .shop-cards { grid-template-rows:none!important; grid-auto-rows:calc((100% - 1.8cqw) / 2)!important; overflow-y:auto!important; overflow-x:hidden!important; touch-action:pan-y!important; overscroll-behavior:contain!important; scroll-snap-type:y mandatory!important; }
+#shop-screen>.shop-cards-box[data-pane="coin"] .shop-card { scroll-snap-align:start!important; scroll-snap-stop:always!important; } /* 사용자: 스크롤해도 카드 위가 잘리지 않게 한 줄씩 딱 맞춰 멈춤 */
+#shop-screen>.shop-cards-box[data-pane="coin"] .shop-card--coin-small .shop-card-name { font-size:4.2cqw!important; }
