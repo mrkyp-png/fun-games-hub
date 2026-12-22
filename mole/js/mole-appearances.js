@@ -5,11 +5,11 @@ const styles=['mohawk','spiky','curly','forelock'],names={mohawk:'Mohawk',spiky:
 const hex={mohawk:['#D8BE98','#733B50'],spiky:['#DCA88E','#35465F'],curly:['#B9AA99','#985B3E'],forelock:['#DFCD98','#356B65']};
 function linear(s){return [1,3,5].map(i=>{const v=parseInt(s.slice(i,i+2),16)/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)}).concat(1)}
 const palettes=Object.fromEntries(styles.map(id=>[id,{body:linear(hex[id][0]),hair:linear(hex[id][1])}])),loads=new Map();
-function load(id){if(!loads.has(id))loads.set(id,fetch('assets/characters-v1689/hair-'+id+'.glb').then(r=>{if(!r.ok)throw Error('Hair model '+r.status);return r.arrayBuffer()}).then(R.parseGLB).catch(e=>{loads.delete(id);throw e}));return loads.get(id)}
+function load(id,lite){const url=lite&&lite[id]||'assets/characters-v1689/hair-'+id+'.glb';if(!loads.has(url))loads.set(url,fetch(url).then(r=>{if(!r.ok)throw Error('Hair model '+r.status);return r.arrayBuffer()}).then(R.parseGLB).catch(e=>{loads.delete(url);throw e}));return loads.get(url)} /* V2252 C 사용자: fps — lite = 머리별 가벼운 사본 주소(팡팡캐논 배 위 선원만) */
 function random(random=Math.random){return styles[Math.min(3,Math.max(0,Math.floor(random()*4)))]}
 function hairStyle(node){return node?.extras?.appearanceStyle||null}
-async function prepare(model,ids=styles){
- const hairs=await Promise.all(ids.map(load)),g=JSON.parse(JSON.stringify(model.json));let bin=new Uint8Array(model.bin);const runtime=R.prepare({json:g,bin}),worlds=R.pose(runtime,null,0,false),head=g.nodes.findIndex(n=>n.name==='Head');
+async function prepare(model,ids=styles,lite=null){
+ const hairs=await Promise.all(ids.map(id=>load(id,lite))),g=JSON.parse(JSON.stringify(model.json));let bin=new Uint8Array(model.bin);const runtime=R.prepare({json:g,bin}),worlds=R.pose(runtime,null,0,false),head=g.nodes.findIndex(n=>n.name==='Head');
  if(head<0)throw Error('Appearance requires Head joint');const bindInverse=Array.from(R.inverse(worlds[head]));
  for(let h=0;h<hairs.length;h++){
   const source=hairs[h],s=source.json,bo=bin.length,ao=g.accessors.length,vo=g.bufferViews.length,mo=g.meshes.length,ma=g.materials.length,no=g.nodes.length,so=g.skins.length;

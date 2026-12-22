@@ -17,7 +17,8 @@
   function single(button,fn){listen(button,'pointerdown',e=>{e.preventDefault();if(!enabled||button.disabled||held.has(e.pointerId))return;held.add(e.pointerId);button.setPointerCapture?.(e.pointerId);fn();});for(const type of ['pointerup','pointercancel','lostpointercapture'])listen(button,type,e=>held.delete(e.pointerId));}
   for(const b of buttons)single(b,()=>options.onSkill?.(b.dataset.skill));
   function place(el,p){el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.width=p.w+'px';el.style.height=p.h+'px';}
-  function resize(){const rect=host.getBoundingClientRect(),style=root.getComputedStyle?.(host),safe=side=>parseFloat(style?.getPropertyValue('--ppc-safe-'+side))||0,d=layout(rect.width||800,rect.height||450,{left:safe('left'),right:safe('right'),bottom:safe('bottom')});place(move.el,d.move);place(aimStick.el,d.aim);buttons.forEach((el,i)=>place(el,d.skills[i]));paint(move);paint(aimStick);}
+  let hostW=800,hostH=450; /* V2252 C 사용자: fps — 화면 크기는 바뀔 때만 읽음(매 프레임 읽기 없앰) */
+  function resize(){const rect=host.getBoundingClientRect();hostW=Math.max(1,rect.width||800);hostH=Math.max(1,rect.height||450);const style=root.getComputedStyle?.(host),safe=side=>parseFloat(style?.getPropertyValue('--ppc-safe-'+side))||0,d=layout(rect.width||800,rect.height||450,{left:safe('left'),right:safe('right'),bottom:safe('bottom')});place(move.el,d.move);place(aimStick.el,d.aim);buttons.forEach((el,i)=>place(el,d.skills[i]));paint(move);paint(aimStick);}
   listen(root,'resize',resize);const observer=root.ResizeObserver?new root.ResizeObserver(resize):null;observer?.observe(host);resize();
   listen(root,'blur',()=>{reset();options.onBlur?.();});listen(document,'visibilitychange',()=>{if(document.hidden){reset();options.onBlur?.();}});
   function curve(x,y,dead,exponent){
@@ -27,7 +28,7 @@
   }
   function update(dt){
    if(!enabled||disposed)return{...aim};
-   const rect=host.getBoundingClientRect(),width=Math.max(1,rect.width||800),height=Math.max(1,rect.height||450);
+   const width=hostW,height=hostH;
    const aimGain=curve(aimStick.x,aimStick.y,.055,1.1);
    if(aimGain){
     const step=Math.min(width,height)*.85*Math.max(0,dt)*aimGain;
