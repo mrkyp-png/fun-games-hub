@@ -64,7 +64,8 @@
     /* 사용자: Lv50부터 남자 = 상체 큰 체형(어깨 넓게·허리 날씬하게), Lv100에서 최대 */
     /* 사용자: 더 근육질로 과하게 → 가슴 넓게(몸통 가로), 팔 굵게, 허리는 더 가늘게(머리는 원래 폭 유지) */
     if (!female && stage > 5) { const m = (stage - 5) / 5, cx = lerp(1, 1.1, m), cz = lerp(1, 1.06, m); grow('Body', [cx, 1, cz]); grow('Head', [1 / cx, 1, 1 / cz]); /* 사용자: Lv100 너무 과함 → 줄임, 팔뚝 얇게. V2246 C 사용자: 허리가 쑥 들어가 여자 몸매 같음 → 허리 줄이기(Waist) 없앰, 허리도 가슴과 같이 */
-      for (const s of ['L', 'R']) { move('UpperArm.' + s, (p) => [p[0] * lerp(1, 1.08, m), p[1], p[2]]); move('Armpit.' + s, (p) => [p[0] * lerp(1, 1.08, m), p[1], p[2]]); grow('UpperArm.' + s, [lerp(1, 1.1, m), lerp(1, 1.05, m), lerp(1, 1.1, m)]); } }
+      /* V2251 C 사용자: 팔 굵기 조금 줄임(굵기 1.1 → 1.04, 길이 1.05 그대로) */
+      for (const s of ['L', 'R']) { move('UpperArm.' + s, (p) => [p[0] * lerp(1, 1.08, m), p[1], p[2]]); move('Armpit.' + s, (p) => [p[0] * lerp(1, 1.08, m), p[1], p[2]]); grow('UpperArm.' + s, [lerp(1, 1.04, m), lerp(1, 1.05, m), lerp(1, 1.04, m)]); } }
     if (female) { const f = Math.min(1, (stage - 1) / 4); for (const s of ['L', 'R']) { move('UpperArm.' + s, (p) => [p[0] * lerp(1, .9, f), p[1], p[2]]); grow('UpperArm.' + s, lerp(1, .9, f)); grow('Hand.' + s, lerp(1, .92, f)); grow('Foot.' + s, .88); move('Thigh.' + s, (p) => [p[0] * 1.12, p[1], p[2]]); } grow('Head', 1.06); grow('Waist', [.8, 1, .8]); if (stage > 5) grow('Root', lerp(1, .95, (stage - 5) / 5)); }
   }
 
