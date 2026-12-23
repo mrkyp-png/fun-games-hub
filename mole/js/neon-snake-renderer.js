@@ -507,7 +507,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     else if(i===0&&eating&&progress>=.8)pose=eatPose;
     const bounce=happy?Math.sin(time*9+i*.4)*.035:i===fx.tailJoin?.index?joinBounce:0;
     const size=i===0?characterScale:characterScale*.91;
-    const instance=[x-centerX,z-centerZ,heading,size,.004+bounce+jump];if(i===0)instance.push(0,0,0,...VEST[arena.id%VEST.length]);
+    const instance=[x-centerX,z-centerZ,heading,size,.004+bounce+jump];if(i===0){instance.push(0,0,0,...VEST[arena.id%VEST.length]);if(fx.recoil){instance[0]-=Math.sin(heading)*.17*fx.recoil;instance[1]-=Math.cos(heading)*.17*fx.recoil;}/* V2262 C: 돌주먹을 쏘면 뒤로 살짝 밀림 */}
     if(looks&&i>0){
      looks[i]??=[...hairColors[Math.floor(Math.random()*hairColors.length)],...clothingColors[Math.floor(Math.random()*clothingColors.length)]];
      instance.push(...looks[i]);
@@ -577,14 +577,14 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
      for(let arm=0;arm<2;arm++){
       // V2027 C 사용자: 팔 회전 속도 3배(20 → 60rad/s) — 한 번 누르면(0.94초) 9바퀴
       // V2028 C 사용자: 좌우 팔 같은 타이밍으로 회전(전에는 반 바퀴 어긋남)
-      const punch=fx.punch,phase=punch?(arm===punch.side?-1.25:0):fx.spin*SPIN_SPEED;
+      const punch=fx.punch,pull=punch&&arm===punch.side&&punch.pull||0,phase=punch?(arm===punch.side?pull?1.05:-1.25:0):fx.spin*SPIN_SPEED;
       const jab=punch&&arm===punch.side?Math.sin(Math.PI*Math.min(1,punch.progress)):0;
-      const blend=punch?jab:Math.min(1,fx.spin/.075);
+      const blend=punch?pull||jab:Math.min(1,fx.spin/.075);
       gl.uniform2fv(shoulders[arm],pose.pivots[arm]);
       const w=pose.wrists?.[arm],k=punch||!w?0:SPIN_REACH;
       const dy=w?w[13]-pose.pivots[arm][0]:0,dz=w?w[14]-pose.pivots[arm][1]:0;
       gl.uniform3f(reaches[arm],dy*k,dz*k,k?Math.sign(w[12])*Math.hypot(dy,dz)*SPIN_SIDE:0);
-      gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),.21*jab,blend);
+      gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),.21*jab-.1*pull,blend);
      }
     }
     const hatFly=pose.hatCenter?hatFlight(time):0;
@@ -606,7 +606,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
      for(const [arm,wrist] of pose.wrists.entries()){gl.uniform1f(fistSide,arm===0?-1:1);gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);}
      // V2033 C 사용자: 주먹도 실드 테두리 빛으로 감쌈(몸과 같은 방식)
      // V2036 C: 주먹을 뻗거나 돌릴 때도 주먹에 하늘색 에너지 빛이 모임(볼트론 펀치)
-     const charge=fx.punch?Math.sin(Math.PI*Math.min(1,fx.punch.progress)):fx.spin!=null?Math.min(1,fx.spin/.15)*.8:0;
+     const charge=fx.punch?.pull?fx.punch.pull:fx.punch?Math.sin(Math.PI*Math.min(1,fx.punch.progress)):fx.spin!=null?Math.min(1,fx.spin/.15)*.8:0;
      const fistGlow=shield||(charge>0&&!reduceMotion?.matches?[[.035,.65*charge],[.07,.3*charge],[.1,.14*charge]]:null);
      if(fistGlow){const shield=fistGlow;
       gl.uniform1i(hullUniform,true);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);

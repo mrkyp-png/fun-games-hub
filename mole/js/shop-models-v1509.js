@@ -410,10 +410,14 @@ function attach(cards,weapons,onFrame,retain){
  return Promise.all(jobs);
 }
 // 원본 그림의 동작은 유지하며 상점 재질과 조명을 공유한다.
+// V2262 C 사용자: 무기 → 스킬로 바꾸면 옛 사진(좌우 반대)이 먼저 보였다가 3D 로 바뀜 → 한 번 찍은 3D 주먹 그림을 바로 씀
+let gloveShot=null;
+function showGloveShot(host){const img=gloveShot.img.cloneNode();host.querySelectorAll('.shop-model-snapshot').forEach(e=>e.remove());host.appendChild(img);host.classList.add('shop-model-ready');return img;}
 function attachGloves(container){
  const yaw = 155 * Math.PI / 180;
  const jobs=[];for(const host of container.querySelectorAll('.king-glove:not([data-glove-mounted])')){
-  host.dataset.gloveMounted='true';jobs.push(create(host,'alipunch',0,{manual:true,static:true,yaw,maxPixels:1024,hiDpr:true}) /* V1808 C 사용자: 돌주먹 고해상도(⑥) */.then(view=>{
+  host.dataset.gloveMounted='true';if(gloveShot&&host.closest('#inventory-screen')){showGloveShot(host);if(gloveShot.width>=host.clientWidth*Math.min(2,root.devicePixelRatio||1)*.9){host.dispatchEvent(new Event('king-glove-ready',{bubbles:true}));continue;}}
+  jobs.push(create(host,'alipunch',0,{manual:true,static:true,yaw,maxPixels:1024,hiDpr:true}) /* V1808 C 사용자: 돌주먹 고해상도(⑥) */.then(view=>{
    if(!view||!host.isConnected)return;
    view.pose.cameraPitch=0;
    // 표면은 상점 셰이더로 한 번 렌더한다. 움직임은 기존 CSS가 맡아 GPU를 계속 점유하지 않는다.
@@ -423,7 +427,7 @@ function attachGloves(container){
     view.draw(performance.now());const canvas=host.querySelector('canvas');if(!canvas)return;
     const snapshot=document.createElement('img');snapshot.alt='';snapshot.className='shop-model-canvas shop-model-snapshot';
     snapshot.onload=()=>host.dispatchEvent(new Event('king-glove-ready',{bubbles:true}));
-    snapshot.src=canvas.toDataURL('image/png');captured=true;view.dispose();host.appendChild(snapshot);host.classList.add('shop-model-ready');
+    snapshot.src=canvas.toDataURL('image/png');captured=true;const width=canvas.width;view.dispose();host.querySelectorAll('.shop-model-snapshot').forEach(e=>e.remove());host.appendChild(snapshot);host.classList.add('shop-model-ready');if(host.closest('#inventory-screen')&&(!gloveShot||width>gloveShot.width))gloveShot={img:snapshot,width};
    };view.resize();
   }));
  }return jobs;

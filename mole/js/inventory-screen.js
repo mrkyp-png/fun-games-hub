@@ -163,9 +163,16 @@
         }
         if (active === 'weapon' && item.id === 'hammer' && MG.WeaponModels) {
           // V1809 C 사용자: 보유 칸 뿅망치도 3D(멈춘 모습, 한 번 만든 3D 재사용)
+          // V2262 C 사용자: 다른 탭에 다녀오면 뿅망치가 안 나옴(화면에서 빠질 때 3D 가 지워짐) → 다 그려지면 그림으로 떠서 계속 씀
           if (!hammerCell) {
-            hammerCell = document.createElement('span');
-            MG.WeaponModels.create(hammerCell, 'hammer', { static: true, maxPixels: 512, hiDpr: true });
+            var hammerHost = hammerCell = document.createElement('span');
+            MG.WeaponModels.create(hammerHost, 'hammer', { static: true, maxPixels: 512, hiDpr: true }).then(function (view) {
+              var canvas = hammerHost.querySelector('canvas');
+              if (!view || !canvas || !hammerHost.clientWidth) { if (hammerCell === hammerHost) { hammerCell = null; ownedGridKey = ''; } return; }
+              view.resize(); view.draw(performance.now());
+              var shot = document.createElement('img'); shot.alt = ''; shot.className = canvas.className; shot.style.cssText = canvas.style.cssText; shot.src = canvas.toDataURL('image/png');
+              view.dispose(); hammerHost.replaceChildren(shot); hammerHost.classList.add('shop-model-ready');
+            });
           }
           hammerCell.className = 'inventory-hammer-model';
           art = hammerCell;
@@ -792,6 +799,7 @@
         b.addEventListener('click', function () {
           // 사용자: 무기↔스킬 탭은 같은 무기로 세트 — 그 사이 전환은 보던 무기(pageIdx) 유지
           var keepWeapon = (active === 'weapon' || active === 'skill') && (t.id === 'weapon' || t.id === 'skill');
+          if (t.id === 'costume' && active !== 'costume') costumeDrop = true; // V2262 C 사용자: 코스튬 탭으로 오면 두더지가 바로 위에서 떨어짐
           active = t.id; if (!keepWeapon) pageIdx = equippedIdx(); activePage = 0; passivePage = 0;
           paint();
           tabsEl.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
@@ -998,6 +1006,8 @@
     return { show: function () {
       active = 'weapon'; pageIdx = equippedIdx(); costumeSelectedId = null; activePage = 0; passivePage = 0;
       paint();
+      var firstCostume = MG.CostumeTeams.teamById(MG.CostumeTeams.equippedId()) || MG.CostumeTeams.teams()[0]; // V2262 C: 코스튬 두더지 3D 를 미리 받아 둠
+      MG.WeaponModels?.loadModel?.(firstCostume.preview + '-worn')?.catch?.(function () {});
     }, refresh: paint };
   }
 

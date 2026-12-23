@@ -77,15 +77,21 @@
  function targetForShot(s){
   if(s.state!=='playing'||s.finalResult)return null;
   if(s.boss){const rb=s.boss.rival.body;return rb.length>1?{...copy(rb[rb.length-1]),rivalTail:true}:null;}
-  const head=s.body[0],list=s.weapons.length?s.weapons:s.rocks;
+  const free=l=>l.filter(o=>!o.aimed),head=s.body[0],list=[free(s.weapons),free(s.rocks),s.rocks].find(l=>l.length)||[];/* 이미 주먹이 날아가는 표적은 나중 순서 */
   return list.reduce((nearest,target)=>!nearest||Math.abs(target.x-head.x)+Math.abs(target.y-head.y)<Math.abs(nearest.x-head.x)+Math.abs(nearest.y-head.y)?target:nearest,null);
+ }
+ // V2262 C 사용자: 누르는 순간 돌이 먼저 깨지고 주먹은 나중에 도착 → 쏘기(aimFist)와 명중(launchFist)을 나눔. 겨눈 불덩이는 맞을 때까지 그 자리에 멈춤
+ function aimFist(s,target){
+  if(s.state!=='playing'||s.finalResult||!target)return false;
+  if(!target.rivalTail)target.aimed=true;
+  event(s,'fistShot',{target,x:target.x,y:target.y,direction:target.direction,origin:copy(s.body[0])});return true;
  }
  function launchFist(s,target){
   if(s.state!=='playing'||s.finalResult||!target)return false;
-  if(target.rivalTail){const r=s.boss.rival;event(s,'fistShot',{x:target.x,y:target.y,origin:copy(s.body[0])});if(r.body.length>1){r.body.pop();r.facing.pop();event(s,'bossTailCut',{by:'me',x:target.x,y:target.y});}return true;}
+  if(target.rivalTail){const r=s.boss?.rival;if(!r||r.body.length<2)return false;const at=r.body.pop();r.facing.pop();event(s,'bossTailCut',{by:'me',x:at.x,y:at.y});return true;}
   const list=s.weapons.includes(target)?s.weapons:s.rocks,index=list.indexOf(target);
   if(index<0)return false;
-  event(s,'fistShot',{x:target.x,y:target.y,direction:target.direction,origin:copy(s.body[0])});
+  target.aimed=false;
   if(list===s.rocks){if(hitRock(s,target,{shot:true}))event(s,'rockBreak',{x:target.x,y:target.y,rock:true,shot:true,maxHp:target.maxHp??1});return true;}
   list.splice(index,1);s.score+=FIREBALL_POINTS;return true;
  }
@@ -105,7 +111,7 @@
   s.weapons=s.weapons.filter(weapon=>{
    const v=DIR[weapon.direction],next={x:weapon.x+v.x,y:weapon.y+v.y};
    // V2055 C 사용자: 날아오다 한 번 뚝 끊김 → 이번 걸음에 실제로 움직였는지 기록(그리기는 움직인 걸음만 미끄러지게)
-   weapon.moved=false;
+   weapon.moved=false;if(weapon.aimed)return true;/* V2262 C: 돌주먹이 날아오는 중 */
    const waiting=weapon.wait>0;
    if(waiting)weapon.wait--;
    // V2039 C 사용자: 폭탄이 몸을 지나가도 안 죽고 떨어진 곳에서 죽음 → 선두뿐 아니라 몸 어느 칸이든 실제로 닿은 칸에서 맞음(그 칸에서 펑)
@@ -546,6 +552,6 @@
  function rewardCoins(score,result,loot){return (loot?loot.coin:Math.floor(score/10))*({gameOver:1,stageClear:2,perfectClear:5,forfeit:0}[result]);}
  function coins(s,result=s.finalResult){return result?rewardCoins(s.score,result,s.arenaId===0?s.loot:null):0;}
  function finalScore(s){return s.score+(s.boss?.groundTailBonus??0)+Math.max(0,s.body.length-1)*10;}
- const api={BOSSES,ARENAS,DIR,opposite,createState,placeTargets,punch,targetForShot,launchFist,autoDirection,reserve,startSafe,emptyCells,go,tick,canJump,STUCK_LIMIT,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
+ const api={BOSSES,ARENAS,DIR,opposite,createState,placeTargets,punch,targetForShot,aimFist,launchFist,autoDirection,reserve,startSafe,emptyCells,go,tick,canJump,STUCK_LIMIT,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;root.MoleGame=root.MoleGame||{};root.MoleGame.NeonSnakeCore=api;
 })(typeof window!=='undefined'?window:globalThis);

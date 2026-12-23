@@ -29,7 +29,7 @@
   const NEON_SKILL_ART={shield:'assets/neon-snake-pad-v1/skill-shield.webp',targeting:'assets/neon-snake-pad-v1/skill-targeting.webp',ai:'assets/neon-snake-pad-v1/skill-ai.webp'};
   const invincibleCount=document.createElement('div');invincibleCount.className='invincible-countdown ns-invincible-count';invincibleCount.hidden=true;invincibleCount.setAttribute('aria-hidden','true');
   let activeSkills=[],aiRemaining=0,fistFlights=[],heroCircle=null;const HERO_CIRCLE={shield:{color:[.35,.85,1],emblem:1},targeting:{color:[1,.5,.16],emblem:2},ai:{color:[.15,1,.82],emblem:3}};
-  const rockNodes=new Map(),strikeDuration=.22,swingDuration=.11/* V2208 C 사용자: 주먹 휘두르는 동작만 2배 빠르게(펀치 간격·바위 뒤 멈춤은 그대로 .22) */,skillButtons=[],FIST_FLIGHT=.42,FIST_ROLLS=2;let shotSide=1;
+  const rockNodes=new Map(),strikeDuration=.22,swingDuration=.11/* V2208 C 사용자: 주먹 휘두르는 동작만 2배 빠르게(펀치 간격·바위 뒤 멈춤은 그대로 .22) */,skillButtons=[],FIST_FLIGHT=.42,FIST_ROLLS=2,FIST_WIND=.17;let shotSide=1,fistPose=null,fistSmashes=[];
   let shieldOnAt=null;
   const reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
@@ -220,6 +220,8 @@
    const out={x:start.x+f.x*.5,y:start.y+f.y*.5},turn={x:f.x?out.x:target.x,y:f.y?out.y:target.y};
    return [start,out,turn,target];
   }
+  // 지금 겨눈 자리: 돌은 그대로, 보스 꼬리는 걷는 자리를 따라감
+  function fistAim(e,progress){if(!e.target.rivalTail)return e.target;const b=state.boss?.rival?.body,n=b?.[b.length-1];if(!n)return e;const o=motion?.rivalPrevious?.body,p=o?.[b.length-1]??n,k=Math.abs(p.x-n.x)+Math.abs(p.y-n.y)<=2?progress:1;return {x:p.x+(n.x-p.x)*k,y:p.y+(n.y-p.y)*k};}
   function fistFlightTime(origin,f,side,target){const p=fistPath(origin,f,side,target);let L=0;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return Math.min(.9,.25+L*.07);}
   function asStoneFist(fn){const prev=MG.roundWeapon;MG.roundWeapon='alipunch';try{fn();}finally{MG.roundWeapon=prev;}}
   function stoneFistSound(){if(MG.HitFx?.punch)asStoneFist(()=>MG.HitFx.punch());}
@@ -294,7 +296,7 @@
    if(HERO_CIRCLE[id])heroCircle={id,start:clock};
   if(id==='shield')state.shield=true;
    else if(id==='ai')aiRemaining=20;
-   else C.launchFist(state,target);
+   else C.aimFist(state,target);
    fx('direction');events();
   }
   function drawMinimap(arena,head,camera){
@@ -401,7 +403,7 @@
    keypadStats.score.textContent=keypadStats.combo.textContent='0';
    clearPickupFx();resetAttack();activeSkills=[];aiRemaining=0;updateSkills();
   }
-  function clearPickupFx(){skillShots=[];gustPlan=null;warpAt=-9;stuckNode?.remove();stuckNode=null;stuckShown=0;foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el,trail})=>{el.remove();trail?.remove();});fistFlights=[];shieldOnAt=null;}
+  function clearPickupFx(){skillShots=[];gustPlan=null;warpAt=-9;stuckNode?.remove();stuckNode=null;stuckShown=0;foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el,trail})=>{el.remove();trail?.remove();});fistFlights=[];fistPose=null;fistSmashes=[];shieldOnAt=null;}
   async function claimEntryHeart(){
    if(!MG.PangCannon.rewardedAdAvailable(adProvider))return;
    try{
@@ -525,8 +527,10 @@
   function heroItems(progress){
    const list=[],h=state.body[0],old=motion?.previousBody?.[0]??h,at={x:old.x+(h.x-old.x)*progress,y:old.y+(h.y-old.y)*progress},put=(key,id,prog,size)=>list.push({key,kind:'charge',...at,color:HERO_CIRCLE[id].color,round:HERO_CIRCLE[id].emblem,prog,dir:[size,0]});
    if(state.finalResult)return list;
+   for(const f of fistFlights){const at=fistAim(f.event,progress);list.push({key:f.key,kind:'charge',x:at.x,y:at.y,color:[1,.12,-.6],round:2,prog:1,dir:[.72,0],low:true});}/* V2262 C: 맞힐 곳에 조준 고리 */
+   fistSmashes=fistSmashes.filter(o=>clock-o.start<1.15);list.push(...fistSmashes);
    if(aiRemaining>0)put('hero-ai','ai',aiRemaining<3?.35+.3*(Math.sin(clock*14)>0):.6,.92);/* 끝나기 3초 전부터 깜빡임 */
-   if(heroCircle){const age=clock-heroCircle.start;if(age<0||age>1.1)heroCircle=null;else if(heroCircle.id!=='ai')put('hero-'+heroCircle.id+heroCircle.start,heroCircle.id,Math.min(1,.4+age*1.2),1.08);if(heroCircle&&age<.75)list.push({key:'hero-burst'+heroCircle.start,kind:'cast',...at,color:HERO_CIRCLE[heroCircle.id].color});}
+   if(heroCircle){const age=clock-heroCircle.start;if(age<0||age>1.1)heroCircle=null;else if(heroCircle.id!=='ai')put('hero-'+heroCircle.id+heroCircle.start,heroCircle.id,Math.min(1,.4+age*1.2)*(heroCircle.id==='targeting'?.6:1),1.08);if(heroCircle&&age<.75)list.push({key:'hero-burst'+heroCircle.start,kind:'cast',...at,color:HERO_CIRCLE[heroCircle.id].color.map(v=>heroCircle.id==='targeting'?v*.35:v)});}/* 타겟팅은 주먹이 보이게 빛을 약하게 */
    return list;
   }
   function skillItems(arena,progress){
@@ -639,7 +643,8 @@
      el.className='ns-fist-shot';el.setAttribute('aria-hidden','true');
      trail.className='ns-fx ns-fist-trail';trail.alt='';trail.src='assets/fx-v1/fire-trail.webp';
      shotSide=-shotSide;const face=C.DIR[e.face||state.direction];
-     fieldFx.append(trail,el);fistFlights.push({el,trail,start:clock,event:e,face,side:shotSide,dur:fistFlightTime(e.origin,face,shotSide,{x:e.x,y:e.y})});
+     // V2262 C: 팔을 당기는 동안(FIST_WIND)은 주먹이 안 보이고, 끝나는 순간의 두더지 자리에서 나감
+     el.hidden=trail.hidden=true;fieldFx.append(trail,el);fistPose={at:clock,side:shotSide>0?0:1};fistFlights.push({el,trail,start:clock+FIST_WIND,event:{...e},face,side:shotSide,dur:0,key:'aim'+e.serial});
      continue;
     }
     // V2164 C 사용자: 보스 대결 효과
@@ -742,19 +747,23 @@
     updateStuck(arena);
     // V2032 C: 실드는 3D 판에서 그림(켜진 뒤 지난 시간만 넘김)
     if(state.shield&&!state.finalResult)shieldOnAt??=clock;else shieldOnAt=null;
-    fistFlights=fistFlights.filter(({el,trail,start,event,face,side,dur})=>{
-     const raw=(clock-start)/(dur||FIST_FLIGHT);
-     const {origin,x,y}=event;
+    fistFlights=fistFlights.filter(flight=>{
+     const {el,trail,start,event,side}=flight;if(clock<start)return true;
+     if(!flight.dur){const h=state.body[0],o=motion?.previousBody?.[0]??h;event.origin={x:o.x+(h.x-o.x)*progress,y:o.y+(h.y-o.y)*progress};flight.face=C.DIR[state.direction];const at=fistAim(event,progress);event.x=at.x;event.y=at.y;flight.dur=fistFlightTime(event.origin,flight.face,side,event);el.hidden=trail.hidden=false;stoneFistSound();}
+     const {face,dur}=flight,raw=(clock-start)/dur,{origin,x,y}=event;
      if(raw>=1){
       el.remove();trail?.remove();
-      impactAt(x,y,event.direction?'#ff8a2a':'#5ff3ff');stoneFistSound();if(event.direction)scoreFloat(x,y,10,'fire');/* 사용자: 위에서 내리는 빛기둥은 돌주먹과 안 어울림 → 뺌 */
-      if(!reduceMotion?.matches)burstCandy({...event,type:'rockBreak'});Settings.vibrate([22,45,35]);return false;
+      // V2262 C: 돌·불덩이·보스 꼬리는 지금(닿는 순간) 깨짐. 날아가는 사이 이미 없어졌으면 충격만
+      const at=fistAim(event,progress),hit=C.launchFist(state,event.target);impactAt(at.x,at.y,event.direction?'#ff8a2a':'#5ff3ff');
+      if(!reduceMotion?.matches)fistSmashes.push({key:'smash'+event.serial,kind:'smash',x:at.x,y:at.y,color:event.direction?[1,.5,.15]:[.45,.85,1],start:clock});
+      if(event.direction&&hit)scoreFloat(x,y,10,'fire');
+      if(hit)events();if(!hit||event.direction||event.target.rivalTail){stoneFistSound();Settings.vibrate([22,45,35]);if(!reduceMotion?.matches)burstCandy({...event,x:at.x,y:at.y,type:'rockBreak'});}return false;
      }
      // V2038 C 사용자: 두더지 정면(바라보는 쪽 반 칸 앞)에서 발사, 목표까지 직선(점점 빨라짐, 가운데에서 1.25배)
      // V2039 C 사용자: 직선 운동 = 두더지 정면으로 발사 → 목표 줄에 닿으면 90°씩 꺾어 맞춤(가로·세로로만). 주먹 머리·꼬리도 꺾임
-     const travel=raw*raw,path=fistPath(origin,face||{x:0,y:-1},side||1,{x,y}),total=path.reduce((s,p,i)=>i?s+Math.hypot(p.x-path[i-1].x,p.y-path[i-1].y):0,0);
+     const travel=Math.pow(raw,1.4),path=fistPath(origin,face||{x:0,y:-1},side||1,{x,y}),total=path.reduce((s,p,i)=>i?s+Math.hypot(p.x-path[i-1].x,p.y-path[i-1].y):0,0);
      let left=travel*total,i=1;while(i<path.length-1&&left>Math.hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y)){left-=Math.hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y);i++;}
-     const a=path[i-1],b=path[i],seg=Math.hypot(b.x-a.x,b.y-a.y)||1,cur={x:a.x+(b.x-a.x)*Math.min(1,left/seg),y:a.y+(b.y-a.y)*Math.min(1,left/seg)};
+     const a=path[i-1],b=path[i],seg=Math.hypot(b.x-a.x,b.y-a.y)||1,aim=fistAim(event,progress),cur={x:a.x+(b.x-a.x)*Math.min(1,left/seg)+(aim.x-x)*travel,y:a.y+(b.y-a.y)*Math.min(1,left/seg)+(aim.y-y)*travel};/* 보스 꼬리는 움직이므로 따라가며 맞음 */
      const [cx,cy]=MG.NeonSnakeRenderer.projectCell(cur.x,cur.y,arena,camera),[ex,ey]=MG.NeonSnakeRenderer.projectCell(cur.x+(b.x-a.x)/seg,cur.y+(b.y-a.y)/seg,arena,camera);
      const angle=Math.atan2(ey-cy,ex-cx)*180/Math.PI,frame=Math.floor(raw*FIST_ROLLS*12)%12;
      for(const node of [el,trail]){if(!node)continue;node.style.left=cx*100+'%';node.style.top=cy*100+'%';}
@@ -766,7 +775,7 @@
     for(const item of foodFloats)positionAtCell(item.el,item.x,item.y,arena,camera);
     const punch=state.state==='playing'&&strike&&clock-strike.at<swingDuration
      ?{progress:(clock-strike.at)/swingDuration,side:strike.side,direction:strike.direction}
-     :null;
+     :null,shotAge=fistPose&&state.state==='playing'?clock-fistPose.at:9,shotPose=shotAge<FIST_WIND?{side:fistPose.side,progress:0,pull:Math.sin(Math.PI/2*Math.min(1,shotAge/(FIST_WIND*.7)))}:shotAge<FIST_WIND+.24?{side:fistPose.side,progress:(shotAge-FIST_WIND)/.24}:null,recoil=shotPose&&!shotPose.pull&&!reduceMotion?.matches?Math.sin(Math.PI*Math.pow(shotPose.progress,.6)):0;
     // V2031 C 사용자: AI 중에는 앞 2칸에 방해물(돌·공격물)이 있을 때만 팔 회전(한 번 0.94초=9바퀴, 계속 있으면 이어서)
     if(state.state==='playing'&&(aiRemaining>0||state.invincible)){
      const v=C.DIR[state.queued||state.direction],h=state.body[0],ahead=[1,2].map(k=>({x:h.x+v.x*k,y:h.y+v.y*k}));
@@ -774,7 +783,7 @@
     }
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
     // V2036 C 사용자: 4~5타 바위를 칠 때 회전이 안 보임 → 팔이 도는 중에는 뻗기 대신 회전을 보여 줌(번쩍·소리·흔들림은 그대로)
-    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,rivalPrevious:motion?.rivalPrevious,progress,camera,skills:skillItems(arena,progress),warp:warpLook(arena,progress),walking:state.state==='playing'&&!!motion});
+    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:shotPose||(spin!=null?null:punch),spin:shotPose?null:spin,recoil,golden:!!state.invincible&&!state.finalResult,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,rivalPrevious:motion?.rivalPrevious,progress,camera,skills:skillItems(arena,progress),warp:warpLook(arena,progress),walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}
