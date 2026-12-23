@@ -227,6 +227,7 @@
   width:calc(100% / 7 * 1.4);aspect-ratio:1;background:url('assets/neon-snake-fist-roll-v1/strip.webp') 0 0/1200% 100% no-repeat;
   filter:hue-rotate(170deg) saturate(.5) brightness(1.75) drop-shadow(0 0 5px #4fbfff); /* V2261 C: 새 바위 돌주먹(회색 돌+푸른 틈)과 같은 색 */
 }
+.ns-score-float.is-guard{color:#8df1ff;font-size:clamp(17px,5.4vw,27px)}
 .ns-fist-shot[hidden],.ns-fist-trail[hidden]{display:none}
 .ns-fist-trail{z-index:2;width:calc(100% / 7 * 3.1);aspect-ratio:1024/196;transform-origin:100% 50%;transform:translate(-100%,-50%) rotate(var(--rot,0deg)) scaleX(var(--len,1))}
 /* V2032 C: 실드는 3D 판(neon-snake-renderer.js drawShield)에서 그림 — 카메라 쪽 두더지가 실드 앞에 보이게 */

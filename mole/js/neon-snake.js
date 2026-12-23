@@ -47,9 +47,19 @@
   const miniContext=minimap.getContext?.('2d');
   topBar.appendChild(minimap);
   const unsub=Settings.onChange(syncMusic);
-  function unlockAudio(){if(!Settings.get('sound'))return;try{audioContext=audioContext||new(root.AudioContext||root.webkitAudioContext)();audioContext.resume().catch(()=>{});}catch(e){/* Audio is optional. */}}
-  function fx(type){const patterns={direction:8,eat:15,golden:30,collision:[22,45,35],perfect:[35,65,35],unlock:25};Settings.vibrate(patterns[type]||12);if(!Settings.get('sound'))return;try{audioContext=audioContext||new(root.AudioContext||root.webkitAudioContext)();audioContext.resume().catch(()=>{});const osc=audioContext.createOscillator(),gain=audioContext.createGain(),now=audioContext.currentTime,f={direction:460,eat:650,golden:990,collision:130,perfect:1150,unlock:880}[type]||600;osc.frequency.setValueAtTime(f,now);osc.frequency.exponentialRampToValueAtTime(type==='collision'?65:f*1.35,now+.09);gain.gain.setValueAtTime(.05,now);gain.gain.exponentialRampToValueAtTime(.001,now+.13);osc.connect(gain);gain.connect(audioContext.destination);osc.start(now);osc.stop(now+.14);}catch(e){/* Audio unavailable; rules continue. */}}
-  const input=MG.NeonSnakeInput.create(direction=>{if(state&&C.reserve(state,direction)){fx('direction');updatePlayUi();}}),down=new Set();
+  function unlockAudio(){if(!Settings.get('sound'))return;try{audioContext=audioContext||new(root.AudioContext||root.webkitAudioContext)();audioContext.resume().catch(()=>{});sfxLoad();}catch(e){/* Audio is optional. */}}
+  // V2264 C 사용자: 효과음이 부족함 → 별·점프·스킬·보스 필살기마다 전용 소리(직접 합성 review/make-snake-sfx-all.py, 한 파일에서 [시작,길이]로 잘라 씀)
+  const SFX={eat:[0.05,0.32],gold:[0.45,0.75],jump:[1.28,0.3],turn:[1.66,0.07],bump:[1.81,0.24],hurt:[2.13,0.42],steal:[2.63,0.42],shieldOn:[3.13,0.85],shieldBlock:[4.06,1.05],charge:[5.19,0.22],launch:[5.49,0.6],aiOn:[6.17,0.7],aiOff:[6.95,0.45],power:[7.48,1.05],deflect:[8.61,0.4],bossIn:[9.09,1.5],warn:[10.67,0.95],fire:[11.7,1.0],gust:[12.78,1.05],bolt:[13.91,1.15],poison:[15.14,0.85],ice:[16.07,1.0],water:[17.15,1.05],shadow:[18.28,0.85],slip:[19.21,0.5],stun:[19.79,0.95],yuck:[20.82,0.5],whirl:[21.4,0.62]};
+  let whirlAt=-9,sfxBuffer=null,sfxWait=null,eatChain=0,eatAt=-9;const sfxLast={};
+  function sfxLoad(){if(!sfxWait&&audioContext)sfxWait=fetch('audio/snake-sfx-v2264.mp3').then(r=>{if(!r.ok)throw Error('Snake sound '+r.status);return r.arrayBuffer();}).then(b=>audioContext.decodeAudioData(b)).then(b=>{sfxBuffer=b;}).catch(()=>{sfxWait=null;});}
+  function playSfx(name,volume=.7,rate=1){
+   if(!Settings.get('sound')||document.hidden)return;unlockAudio();const ctx=audioContext,cut=SFX[name];if(!ctx||!cut)return;if(!sfxBuffer){sfxLoad();return;}
+   const now=ctx.currentTime;if(now-(sfxLast[name]??-9)<(name==='eat'||name==='turn'?.04:.12))return;sfxLast[name]=now;
+   const source=ctx.createBufferSource(),gain=ctx.createGain();gain.gain.value=volume;source.buffer=sfxBuffer;source.playbackRate.value=rate;source.connect(gain);gain.connect(ctx.destination);source.start(0,cut[0],cut[1]);
+  }
+  // 별을 이어 먹으면 음이 도·레·미·솔·라·도로 올라감
+  function eatSound(){eatChain=clock-eatAt<2.2?eatChain+1:0;eatAt=clock;playSfx('eat',.62,Math.pow(2,[0,2,4,7,9,12][Math.min(5,eatChain)]/12));}
+  const input=MG.NeonSnakeInput.create(direction=>{if(state&&C.reserve(state,direction)){Settings.vibrate(8);playSfx('turn',.5);updatePlayUi();}}),down=new Set();
   function bindDirection(button,direction){
    button.dataset.direction=direction;button.setAttribute('aria-label',direction);
    button.addEventListener('pointerdown',e=>{
@@ -220,7 +230,10 @@
    const out={x:start.x+f.x*.5,y:start.y+f.y*.5},turn={x:f.x?out.x:target.x,y:f.y?out.y:target.y};
    return [start,out,turn,target];
   }
-  // 지금 겨눈 자리: 돌은 그대로, 보스 꼬리는 걷는 자리를 따라감
+  // V2264 C 사용자: 대각선 금지, 무조건 직선으로 가다 90도로만 꺾임 — 보스 꼬리는 몸이 지나갈 칸이 정해져 있으므로 도착할 때의 칸을 미리 겨눔
+  function shotCell(e,seconds){if(!e.target.rivalTail)return e.target;const r=state.boss?.rival,n=r?.body.length||0;if(n<2)return {x:e.x,y:e.y};const moves=r.stun>0?0:Math.max(0,Math.floor((r.acc||0)+seconds*1000/C.ARENAS[state.arenaId].stepMs*C.BOSSES[state.boss.id].speed)-(r.pending||0));return r.body[Math.max(1,n-1-moves)];}
+  const cleanPath=p=>{const o=p.filter((q,i)=>!i||Math.hypot(q.x-p[i-1].x,q.y-p[i-1].y)>.001);return o.length>1?o:[p[0],{x:p[0].x+.001,y:p[0].y}];},pathLength=p=>p.reduce((s,q,i)=>i?s+Math.hypot(q.x-p[i-1].x,q.y-p[i-1].y):0,0);
+  // 지금 겨눈 자리(조준 고리): 돌은 그대로, 보스 꼬리는 걷는 자리를 따라감
   function fistAim(e,progress){if(!e.target.rivalTail)return e.target;const b=state.boss?.rival?.body,n=b?.[b.length-1];if(!n)return e;const o=motion?.rivalPrevious?.body,p=o?.[b.length-1]??n,k=Math.abs(p.x-n.x)+Math.abs(p.y-n.y)<=2?progress:1;return {x:p.x+(n.x-p.x)*k,y:p.y+(n.y-p.y)*k};}
   function fistFlightTime(origin,f,side,target){const p=fistPath(origin,f,side,target);let L=0;for(let i=1;i<p.length;i++)L+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return Math.min(.9,.25+L*.07);}
   function asStoneFist(fn){const prev=MG.roundWeapon;MG.roundWeapon='alipunch';try{fn();}finally{MG.roundWeapon=prev;}}
@@ -253,6 +266,7 @@
    const el=document.createElement('span');el.className='ns-float ns-score-float is-'+kind;el.textContent='+'+points;el.setAttribute('aria-hidden','true');
    fieldFx.appendChild(el);foodFloats.push({el,start:clock,x,y,dur:.9});
   }
+  function wordFloat(x,y,text){const el=document.createElement('span');el.className='ns-float ns-score-float is-guard';el.textContent=text;el.setAttribute('aria-hidden','true');fieldFx.appendChild(el);foodFloats.push({el,start:clock,x,y:y-.75,dur:1});}
   // V2035 C 사용자: 바위가 부서지면 연기(기존 제작소 연기 그림)가 피어오르며 사라짐
   function rockSmoke(e){
    const arena=C.ARENAS[state.arenaId];
@@ -297,7 +311,7 @@
   if(id==='shield')state.shield=true;
    else if(id==='ai')aiRemaining=20;
    else C.aimFist(state,target);
-   fx('direction');events();
+   Settings.vibrate(12);playSfx({shield:'shieldOn',ai:'aiOn'}[id]||'charge',.7);events();
   }
   function drawMinimap(arena,head,camera){
    if(minimap.hidden)return;
@@ -487,6 +501,7 @@
    show(t('보스 대결','BOSS BATTLE')+' · '+t(boss.ko,boss.en),'',[[t('대결 시작','Start battle'),()=>{try{localStorage.setItem(BOSS_RULES_KEY,check.checked?'1':'0');}catch(e){}go();}],[t('광장 복귀','Back to plaza'),()=>finishGoal(),true]],box);
   }
   function bossIntro(){
+   playSfx('bossIn',.85);
    const boss=C.BOSSES[state.arenaId],el=document.createElement('div');
    el.className='ns-boss-intro'+(state.arenaId===7?' is-king':'');el.style.setProperty('--boss',boss.color);
    /* V2261 C 사용자: '두더지 VS 두더지' 대신 '(보스 이름) 보스 등장!' */el.innerHTML='<span></span><b></b>';el.querySelector('span').textContent=t(boss.ko,boss.en);el.querySelector('b').textContent=t('보스 등장!','BOSS APPEARS!');
@@ -530,6 +545,8 @@
    for(const f of fistFlights){const at=fistAim(f.event,progress);list.push({key:f.key,kind:'charge',x:at.x,y:at.y,color:[1,.12,-.6],round:2,prog:1,dir:[.72,0],low:true});}/* V2262 C: 맞힐 곳에 조준 고리 */
    fistSmashes=fistSmashes.filter(o=>clock-o.start<1.15);list.push(...fistSmashes);
    if(aiRemaining>0)put('hero-ai','ai',aiRemaining<3?.35+.3*(Math.sin(clock*14)>0):.6,.92);/* 끝나기 3초 전부터 깜빡임 */
+   if(state.shield&&heroCircle?.id!=='shield')put('hero-shield','shield',.5,.74);/* V2264 C: 실드가 남아 있는 동안 발밑에 작은 육각 마법진 */
+   if(state.state==='playing'&&(hitPointer!==null||clock<aiSpinUntil)){if(clock-whirlAt>.5||clock<whirlAt){whirlAt=clock;playSfx('whirl',.6);}list.push({key:'whirl',kind:'whirl',...at,color:state.invincible?[1,.78,.2]:[.45,.88,1],dir:[C.DIR[state.direction].x,C.DIR[state.direction].y]});}/* 주먹 회전 바람 */
    if(heroCircle){const age=clock-heroCircle.start;if(age<0||age>1.1)heroCircle=null;else if(heroCircle.id!=='ai')put('hero-'+heroCircle.id+heroCircle.start,heroCircle.id,Math.min(1,.4+age*1.2)*(heroCircle.id==='targeting'?.6:1),1.08);if(heroCircle&&age<.75)list.push({key:'hero-burst'+heroCircle.start,kind:'cast',...at,color:HERO_CIRCLE[heroCircle.id].color.map(v=>heroCircle.id==='targeting'?v*.35:v)});}/* 타겟팅은 주먹이 보이게 빛을 약하게 */
    return list;
   }
@@ -564,8 +581,9 @@
    if(bossWarnMark){bossWarnMark.hidden=!warn;if(warn){bossWarnMark.style.setProperty('--boss',C.BOSSES[b.id].color);positionAtCell(bossWarnMark,b.rival.body[0].x,b.rival.body[0].y,arena,camera);}}
   }
   function bossSkillFx(e){
+   if(!e.fail)playSfx(e.kind,.85);
    if(!e.fail){const at=e.from||e;addShot({kind:'cast',x:at.x,y:at.y,color:hexRgb(C.BOSSES[state.boss.id].color),dur:.75});if(!reduceMotion?.matches)fieldShake();}
-   if(e.kind==='bolt'){bossFlash();stoneFistSound();Settings.vibrate([30,30,30]);const h=state.body[0];for(const p of e.cells||[]){const delay=.022*(Math.abs(p.x-h.x)+Math.abs(p.y-h.y));addShot({kind:'bolt',x:p.x,y:p.y,color:WARN_COLOR.bolt,delay,dur:.62+delay,low:(p.x+p.y)%3!==0});/* 여섯 줄이라 줄기는 세 칸마다, 나머지는 바닥 섬광만(휴대폰 부담) */}}
+   if(e.kind==='bolt'){bossFlash();Settings.vibrate([30,30,30]);const h=state.body[0];for(const p of e.cells||[]){const delay=.022*(Math.abs(p.x-h.x)+Math.abs(p.y-h.y));addShot({kind:'bolt',x:p.x,y:p.y,color:WARN_COLOR.bolt,delay,dur:.62+delay,low:(p.x+p.y)%3!==0});/* 여섯 줄이라 줄기는 세 칸마다, 나머지는 바닥 섬광만(휴대폰 부담) */}}
    else if(e.kind==='shadow'&&!e.fail){warpAt=clock;addShot({key:'warp-from',kind:'shadow',x:e.from.x,y:e.from.y,prog:1,dur:.12});addShot({key:'portal|'+e.to.x+','+e.to.y,kind:'shadow',x:e.to.x,y:e.to.y,prog:1,dur:.45});}
    if(!e.fail)notify(t(C.BOSSES[state.boss.id].ko,C.BOSSES[state.boss.id].en)+' · '+skillName(e.kind)+'!',1.3);
   }
@@ -606,10 +624,10 @@
    if(state.boss){const bonus=win?bossBonus(id):0;showSharedResult({title:win?t('보스 승리','BOSS WIN'):t('보스 패배','BOSS LOST'),score:C.finalScore(state),coins:settled.coins+bonus,win,buttons});}
    else if(state.perfectChallenge)showRecordResult(buttons);
    else showSharedResult({title,score:C.finalScore(state),coins:settled.coins,win,buttons});
-   if(settled.unlocked>=0)fx('unlock');
+   if(settled.unlocked>=0)playSfx('gold',.75);
    updatePlayUi();
   }
-  function transition(){if(!state||renderedState===state.state)return;renderedState=state.state;if(state.finalResult&&!settled){try{settleResult();}catch(e){error(e,()=>{renderedState='';transition();});return;}}if(state.state==='clearChoice')choice();else if(state.state==='paused')pauseMenu();else if(state.state==='collisionAnimation'){hide();resultDelay=.7;fx('collision');syncMusic();}else if(state.state==='perfectClear'){hide();resultDelay=1.5;fx('perfect');syncMusic();}else if(state.state==='stageClear')results();}
+  function transition(){if(!state||renderedState===state.state)return;renderedState=state.state;if(state.finalResult&&!settled){try{settleResult();}catch(e){error(e,()=>{renderedState='';transition();});return;}}if(state.state==='clearChoice')choice();else if(state.state==='paused')pauseMenu();else if(state.state==='collisionAnimation'){hide();resultDelay=.7;Settings.vibrate([22,45,35]);playSfx('hurt',.9,.8);syncMusic();}else if(state.state==='perfectClear'){hide();resultDelay=1.5;Settings.vibrate([35,65,35]);playSfx('power',.8);syncMusic();}else if(state.state==='stageClear')results();}
   function burstCandy(e){
    const el=document.createElement('span');
    el.className='ns-candy-burst'+(e.type==='rockBreak'?' is-rock':e.kind==='golden'?' is-golden':'');
@@ -648,31 +666,31 @@
      continue;
     }
     // V2164 C 사용자: 보스 대결 효과
-    if(e.type==='bossSteal'){if(e.by==='me'){scoreFloat(e.x,e.y,1,'jump');fx('eat');impactAt(e.x,e.y,'#5ff3ff');}else{impactAt(e.x,e.y,'#ff3b3b');bossFlash();notify(t('라이벌이 꼬리를 뺏어 갔어요!','The rival stole your tail!'),1.2);}Settings.vibrate([20,40,20]);continue;}
-    if(e.type==='bossTailCut'){(e.kind?skillHit:impactAt)(e.x,e.y,e.by==='me'?'#5ff3ff':'#ff3b3b');if(e.by!=='me'){bossFlash();notify(e.kind?skillName(e.kind)+t('! 꼬리 1마리를 잃었어요','! Lost one tail mole'):t('황금 대왕의 돌주먹! 꼬리 1마리를 잃었어요','Golden King fist! Lost one tail mole'),1.2);}continue;}
-    if(e.type==='bossSkillWarn'){Settings.vibrate([15]);continue;}
+    if(e.type==='bossSteal'){if(e.by==='me'){scoreFloat(e.x,e.y,1,'jump');playSfx('steal',.8);impactAt(e.x,e.y,'#5ff3ff');}else{playSfx('hurt',.8);impactAt(e.x,e.y,'#ff3b3b');bossFlash();notify(t('라이벌이 꼬리를 뺏어 갔어요!','The rival stole your tail!'),1.2);}Settings.vibrate([20,40,20]);continue;}
+    if(e.type==='bossTailCut'){(e.kind?skillHit:impactAt)(e.x,e.y,e.by==='me'?'#5ff3ff':'#ff3b3b');if(e.by!=='me'){playSfx('hurt',.8);bossFlash();notify(e.kind?skillName(e.kind)+t('! 꼬리 1마리를 잃었어요','! Lost one tail mole'):t('황금 대왕의 돌주먹! 꼬리 1마리를 잃었어요','Golden King fist! Lost one tail mole'),1.2);}continue;}
+    if(e.type==='bossSkillWarn'){Settings.vibrate([15]);playSfx('warn',.6);continue;}
     if(e.type==='bossSkill'){bossSkillFx(e);continue;}
-    if(e.type==='hazardBump'){fx('collision');skillHit(e.x,e.y,e.kind==='water'?'#3d7bff':'#ff4a3d');if(e.lost)notify(skillName(e.kind==='water'?'water':'fire')+t('에 막혀 꼬리 1마리를 잃었어요',': lost one tail mole'),1.2);continue;}
-    if(e.type==='iceSlip'){bossFlash();skillHit(e.x,e.y,'#8fe9ff');Settings.vibrate([20,30,20]);notify(e.lost?t('미끄러졌어요! 꼬리 1마리를 잃었어요','Slipped! Lost one tail mole'):t('미끄러졌어요!','Slipped!'),1.2);continue;}
-    if(e.type==='poisonEat'){skillHit(e.x,e.y,'#b44cff');continue;}
-    if(e.type==='bossClash'||e.type==='bossBump'){fx('collision');impactAt(e.x,e.y,'#ff3b3b');continue;}
+    if(e.type==='hazardBump'){Settings.vibrate([22,45,35]);playSfx('bump',.8);if(e.lost)playSfx('hurt',.7);skillHit(e.x,e.y,e.kind==='water'?'#3d7bff':'#ff4a3d');if(e.lost)notify(skillName(e.kind==='water'?'water':'fire')+t('에 막혀 꼬리 1마리를 잃었어요',': lost one tail mole'),1.2);continue;}
+    if(e.type==='iceSlip'){playSfx('slip',.75);bossFlash();skillHit(e.x,e.y,'#8fe9ff');Settings.vibrate([20,30,20]);notify(e.lost?t('미끄러졌어요! 꼬리 1마리를 잃었어요','Slipped! Lost one tail mole'):t('미끄러졌어요!','Slipped!'),1.2);continue;}
+    if(e.type==='poisonEat'){playSfx('yuck',.8);skillHit(e.x,e.y,'#b44cff');continue;}
+    if(e.type==='bossClash'||e.type==='bossBump'){Settings.vibrate([22,45,35]);playSfx('bump',.8);impactAt(e.x,e.y,'#ff3b3b');continue;}
     if(e.type==='bossStun'){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};impactAt(e.x,e.y,'#ffe45c');stoneFistSound();Settings.vibrate([22,45,35]);continue;}
     if(e.type==='bossPunch'){impactAt(e.x,e.y,'#ffc83a');stoneFistSound();continue;}
-    if(e.type==='mePushed'){bossFlash();skillHit(e.x,e.y,'#ff9a2e');notify(t('돌풍에 밀려났어요!','Blown away by the gust!'),1.2);continue;}
-    if(e.type==='meStunned'){bossFlash();notify(e.kind==='bolt'?t('번개에 맞아 1.5초 기절','Struck by lightning! Stunned 1.5s'):t('황금 대왕의 펀치! 2초 기절','Golden King punch! Stunned for 2s'),1.5);continue;}
+    if(e.type==='mePushed'){playSfx('bump',.7);bossFlash();skillHit(e.x,e.y,'#ff9a2e');notify(t('돌풍에 밀려났어요!','Blown away by the gust!'),1.2);continue;}
+    if(e.type==='meStunned'){playSfx('stun',.8);bossFlash();notify(e.kind==='bolt'?t('번개에 맞아 1.5초 기절','Struck by lightning! Stunned 1.5s'):t('황금 대왕의 펀치! 2초 기절','Golden King punch! Stunned for 2s'),1.5);continue;}
     if(e.type==='bossStart'||e.type==='bossEat'||e.type==='bossJump'||e.type==='bossTurn'||e.type==='bossEnd')continue;
-    if(e.type==='shieldBlock'){fx('golden');continue;}
-    if(e.type==='invincibleBlock'){fx('golden');continue;}
+    if(e.type==='shieldBlock'){playSfx('shieldBlock',.85);Settings.vibrate([28,30,45]);fistSmashes.push({key:'guard'+e.serial,kind:'guard',x:e.x,y:e.y,color:[.35,.85,1],start:clock});if(!reduceMotion?.matches)fieldShake();wordFloat(e.x,e.y,t('막았다!','BLOCKED!'));continue;}
+    if(e.type==='invincibleBlock'){Settings.vibrate(30);playSfx('deflect',.7);continue;}
     // V2039 C 사용자: 맞은 칸·돌에 막힌 칸에서 바로 번쩍
-    if(e.type==='selfJump'||e.type==='jumpScore'){scoreFloat(e.x,e.y,e.points,'jump');continue;}
-    if(e.type==='tailHit'){impactAt(e.x,e.y,'#ff3b3b');stoneFistSound();Settings.vibrate([20,40,20]);continue;}
+    if(e.type==='selfJump'||e.type==='jumpScore'){if(e.type==='selfJump')playSfx('jump',.75);scoreFloat(e.x,e.y,e.points,'jump');continue;}
+    if(e.type==='tailHit'){playSfx('hurt',.8);impactAt(e.x,e.y,'#ff3b3b');stoneFistSound();Settings.vibrate([20,40,20]);continue;}
     if(e.type==='weaponHit'||e.type==='weaponBlocked'){impactAt(e.x,e.y,'#ff8a2a');if(e.type==='weaponBlocked')stoneFistSound();continue;}
     // V2039 C 사용자(C안): 벽에 부딪히면 멈추고 꼬리 1마리 잃음 → 쿵(번쩍·흔들림·진동·소리)
-    if(e.type==='wallBump'){fx('collision');impactAt(e.x,e.y,'#ff3b3b');if(e.lost)notify(t('벽에 부딪혀 꼬리 1마리를 잃었어요','Hit the wall: lost one tail mole'),1.2);continue;}
+    if(e.type==='wallBump'){Settings.vibrate([22,45,35]);playSfx('bump',.85);if(e.lost)playSfx('hurt',.7);impactAt(e.x,e.y,'#ff3b3b');if(e.lost)notify(t('벽에 부딪혀 꼬리 1마리를 잃었어요','Hit the wall: lost one tail mole'),1.2);continue;}
     if(e.type!=='eat')continue;
-    eatUntil=clock+.55;fx(e.kind==='golden'?'golden':'eat');
+    eatUntil=clock+.55;Settings.vibrate(e.kind==='golden'?30:15);if(e.kind==='golden')playSfx('gold',.75);else eatSound();
     if(hasFists&&state.state==='playing'&&!state.invincible&&Math.random()<INVINCIBLE_CHANCE+(MG.Workshop?MG.Workshop.weaponChanceBonus('alipunch'):0)){
-     state.invincible=true;invincibleRemaining=INVINCIBLE_SECONDS;MG.HitFx?.powerUpWord(fieldFx);
+     state.invincible=true;invincibleRemaining=INVINCIBLE_SECONDS;playSfx('power',.85);MG.HitFx?.powerUpWord(fieldFx);
     }
     if(!reduceMotion?.matches){
      candyPulse?.cancel();
@@ -697,7 +715,7 @@
    if(state?.state==='countdown'){countdown+=dt;if(countdown<countEnd)showCount();else{hide();C.go(state);renderedState='playing';updatePlayUi();syncMusic();}}
    else if(state?.state==='playing'){
     if(state.invincible){invincibleRemaining=Math.max(0,invincibleRemaining-dt);if(!invincibleRemaining)state.invincible=false;}
-    const previousAi=aiRemaining;aiRemaining=Math.max(0,aiRemaining-dt);
+    const previousAi=aiRemaining;aiRemaining=Math.max(0,aiRemaining-dt);if(previousAi>0&&!aiRemaining)playSfx('aiOff',.6);
     if(Math.ceil(previousAi)!==Math.ceil(aiRemaining))updateSkills();
     // V2042 C 사용자: 멀리 있는 게 맞음 → 그림의 선두는 규칙 위치보다 한 칸 뒤에서 걸어오는 중이라, 칸에 거의 닿았을 때(80%)만 침(화면에서도 바로 앞)
     const arrived=!motion||motion.elapsed>=motion.duration*.8;
@@ -749,8 +767,14 @@
     if(state.shield&&!state.finalResult)shieldOnAt??=clock;else shieldOnAt=null;
     fistFlights=fistFlights.filter(flight=>{
      const {el,trail,start,event,side}=flight;if(clock<start)return true;
-     if(!flight.dur){const h=state.body[0],o=motion?.previousBody?.[0]??h;event.origin={x:o.x+(h.x-o.x)*progress,y:o.y+(h.y-o.y)*progress};flight.face=C.DIR[state.direction];const at=fistAim(event,progress);event.x=at.x;event.y=at.y;flight.dur=fistFlightTime(event.origin,flight.face,side,event);el.hidden=trail.hidden=false;stoneFistSound();}
-     const {face,dur}=flight,raw=(clock-start)/dur,{origin,x,y}=event;
+     if(!flight.dur){const h=state.body[0],o=motion?.previousBody?.[0]??h;event.origin={x:o.x+(h.x-o.x)*progress,y:o.y+(h.y-o.y)*progress};flight.face=C.DIR[state.direction];let at=shotCell(event,.4);for(let k=0;k<3;k++){flight.dur=fistFlightTime(event.origin,flight.face,side,at);at=shotCell(event,flight.dur);}event.x=at.x;event.y=at.y;flight.path=cleanPath(fistPath(event.origin,flight.face,side,event));el.hidden=trail.hidden=false;playSfx('launch',.8);}
+     const {dur}=flight,raw=(clock-flight.start)/dur,{x,y}=event;
+     const tail=event.target.rivalTail&&state.boss?.rival?.body;
+     if(raw>=1&&tail?.length>1&&(flight.hops=(flight.hops||0)+1)<6){
+      const to=shotCell(event,0),p=flight.path,a=p[p.length-2],b=p[p.length-1];
+      if(to.x!==b.x||to.y!==b.y){let goal=shotCell(event,.12);if(goal.x===b.x&&goal.y===b.y)goal=to;/* 꼬리가 이쪽으로 오는 중이면 마중 나가 맞힘 */const alongX=Math.abs(b.x-a.x)>Math.abs(b.y-a.y),first=alongX?(goal.x-b.x)*(b.x-a.x)>0:(goal.y-b.y)*(b.y-a.y)<=0,corner=first?{x:goal.x,y:b.y}:{x:b.x,y:goal.y};
+       flight.path=cleanPath([b,corner,goal]);event.x=goal.x;event.y=goal.y;flight.start=clock;flight.dur=.04+.05*pathLength(flight.path);flight.even=true;return true;}
+     }
      if(raw>=1){
       el.remove();trail?.remove();
       // V2262 C: 돌·불덩이·보스 꼬리는 지금(닿는 순간) 깨짐. 날아가는 사이 이미 없어졌으면 충격만
@@ -761,9 +785,9 @@
      }
      // V2038 C 사용자: 두더지 정면(바라보는 쪽 반 칸 앞)에서 발사, 목표까지 직선(점점 빨라짐, 가운데에서 1.25배)
      // V2039 C 사용자: 직선 운동 = 두더지 정면으로 발사 → 목표 줄에 닿으면 90°씩 꺾어 맞춤(가로·세로로만). 주먹 머리·꼬리도 꺾임
-     const travel=Math.pow(raw,1.4),path=fistPath(origin,face||{x:0,y:-1},side||1,{x,y}),total=path.reduce((s,p,i)=>i?s+Math.hypot(p.x-path[i-1].x,p.y-path[i-1].y):0,0);
+     const travel=flight.even?raw:Math.pow(raw,1.4),path=flight.path,total=pathLength(path);
      let left=travel*total,i=1;while(i<path.length-1&&left>Math.hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y)){left-=Math.hypot(path[i].x-path[i-1].x,path[i].y-path[i-1].y);i++;}
-     const a=path[i-1],b=path[i],seg=Math.hypot(b.x-a.x,b.y-a.y)||1,aim=fistAim(event,progress),cur={x:a.x+(b.x-a.x)*Math.min(1,left/seg)+(aim.x-x)*travel,y:a.y+(b.y-a.y)*Math.min(1,left/seg)+(aim.y-y)*travel};/* 보스 꼬리는 움직이므로 따라가며 맞음 */
+     const a=path[i-1],b=path[i],seg=Math.hypot(b.x-a.x,b.y-a.y)||1,cur={x:a.x+(b.x-a.x)*Math.min(1,left/seg),y:a.y+(b.y-a.y)*Math.min(1,left/seg)};flight.at=cur;
      const [cx,cy]=MG.NeonSnakeRenderer.projectCell(cur.x,cur.y,arena,camera),[ex,ey]=MG.NeonSnakeRenderer.projectCell(cur.x+(b.x-a.x)/seg,cur.y+(b.y-a.y)/seg,arena,camera);
      const angle=Math.atan2(ey-cy,ex-cx)*180/Math.PI,frame=Math.floor(raw*FIST_ROLLS*12)%12;
      for(const node of [el,trail]){if(!node)continue;node.style.left=cx*100+'%';node.style.top=cy*100+'%';}
@@ -783,7 +807,7 @@
     }
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
     // V2036 C 사용자: 4~5타 바위를 칠 때 회전이 안 보임 → 팔이 도는 중에는 뻗기 대신 회전을 보여 줌(번쩍·소리·흔들림은 그대로)
-    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:shotPose||(spin!=null?null:punch),spin:shotPose?null:spin,recoil,golden:!!state.invincible&&!state.finalResult,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,rivalPrevious:motion?.rivalPrevious,progress,camera,skills:skillItems(arena,progress),warp:warpLook(arena,progress),walking:state.state==='playing'&&!!motion});
+    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:shotPose||(spin!=null?null:punch),spin:shotPose?null:spin,recoil,golden:!!state.invincible&&!state.finalResult,ai:aiRemaining>0&&!state.finalResult,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,rivalPrevious:motion?.rivalPrevious,progress,camera,skills:skillItems(arena,progress),warp:warpLook(arena,progress),walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}

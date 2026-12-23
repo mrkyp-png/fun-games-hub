@@ -1,5 +1,5 @@
 /* V2218 C 사용자: 광장 두더지 다마고치 — 레벨(1~100)로 몸이 자람.
-   경험치: 하루 첫 접속 +100, 게임 한 판 +30, 그날 처음 하는 게임 종류 +50, 어디서든 광고를 보면 +30(횟수 제한 없음), 현금 구매마다 +100(출시 때 결제 연결). V2263 C 사용자: 레벨 창의 광고·결제 버튼은 없앰.
+   경험치: 하루 첫 접속 +100, 게임 한 판 +30, 그날 처음 하는 게임 종류 +50, 어디서든 광고를 보면 +30(무제한). V2264 C 사용자: 현금 구매 경험치 없음 — 레벨은 놀아서 올림.
    다음 레벨 필요 = 240 + 레벨×36 (접속+게임만 하면 약 1년에 Lv100). Lv50 = 원래 광장 두더지 모습. 겨드랑이털 Lv50부터. */
 (function (root) {
   'use strict';
@@ -39,8 +39,6 @@
   function testReset() { st.lv = 1; st.exp = 0; st.pending = 0; save(); root.dispatchEvent(new CustomEvent('mole-growth', { detail: { from: 1, to: 1, gain: 0, why: 'reset' } })); }
   /* 상점·일일 선물 등 어디서든 광고를 끝까지 보면 ads.js 가 부름 */
   function adWatched() { return add(30, 'ad'); }
-  /* 출시(TWA) 때 구글 결제 성공 뒤 부를 자리 */
-  function purchased() { return add(100, 'buy'); }
   function testOverride() { const q = new URLSearchParams(root.location.search), g = +q.get('growth'); return g ? { stage: g, sex: q.get('sex') === 'f' ? 'f' : 'm' } : null; }
   /* 레벨 → 체형 단계(1~10): Lv1=1, Lv50=5, Lv100=10 — 매 레벨 조금씩 */
   function stageOf(lv) { return lv <= 50 ? 1 + (lv - 1) / 49 * 4 : 5 + (lv - 50) / 10; }
@@ -151,7 +149,7 @@
     const ICON = { cannon: 'assets/weapon-stills-v1509/cannon-front.png', goldhammer: 'assets/weapon-stills-v1509/goldhammer-15.png', alipunch: 'assets/weapons/kingpunch-ingame-pair-v2118.webp' };
     const gifts = el('div', 'mg-gifts', info), giftRows = REWARDS.map(([lv, id, name]) => el('div', 'mg-gift', gifts, (id === 'alipunch' ? '<div class="mg-wm"><div class="inv-thumb inv-thumb--pair"><span class="king-glove"><img alt="" src="assets/weapons/kingpunch-ingame-idle-v2118.webp"></span><span class="king-glove inv-thumb-mirror"><img alt="" src="assets/weapons/kingpunch-ingame-idle-v2118.webp"></span></div></div>' : '<div class="mg-wm" data-w="' + id + '"><img src="' + ICON[id] + '" alt="' + name + '"></div>') + '<span>Lv ' + lv + '</span>'));
     el('div', 'mg-sec', win, '경험치 얻기');
-    const loginRow = el('div', 'mg-row', win); el('div', 'mg-row', win, '<span>게임 한 판</span><b>+30</b>'); el('div', 'mg-row', win, '<span>오늘 처음 하는 게임</span><b>+50</b>'); el('div', 'mg-row', win, '<span>광고 보기</span><b>+30</b>'); el('div', 'mg-row', win, '<span>현금 구매</span><b>+100</b>');
+    const loginRow = el('div', 'mg-row', win); el('div', 'mg-row', win, '<span>게임 한 판</span><b>+30</b>'); el('div', 'mg-row', win, '<span>오늘 처음 하는 게임</span><b>+50</b>'); el('div', 'mg-row', win, '<span>광고 보기 (무제한)</span><b>+30</b>');
     if (PRE_RELEASE) { const rs = el('button', 'mg-reset', win, '초기화'); rs.type = 'button'; rs.addEventListener('click', testReset); const up = el('button', 'mg-reset mg-up', win, '+10'); up.type = 'button'; up.addEventListener('click', () => testLevels(10)); } /* V2243 C 사용자: 출시 전 시험용 초기화(아주 작게, 기본 UI 그대로) */
     const fx = el('div', 'mg-fx', wrap); fx.hidden = true;
     photo.alt = ''; ui = { wrap, badge, num, fill, txt, pop, fLv, photo, live, frame, stageEl, next, wfill, nums, stepEls, loginRow, fx, giftRows };
@@ -188,7 +186,7 @@
   }
 
   /* 사용자: 레벨 창 두더지 = 움직이는 3D — 창이 열려 있으면 광장 그리기(home3d-renderer)가 이 캔버스에 지금 두더지를 그림(못 그리면 사진) */
-  MG.Growth = { need, state: () => ({ ...st }), add, login, gamePlayed, adWatched, purchased, stageOf, current, shape, mount, armpit: () => current().stage >= 5, glasses: () => { const s = current().stage; return s >= 10 ? 'square' : s >= 7.5 ? 'star' : s >= 5 ? 'round' : null; } /* 사용자: Lv50 동그라미·Lv75 별·Lv100 각진 안경 */, get portrait() { return ui && !ui.pop.hidden ? ui.live : null; }, portraitShown(on) { if (ui) ui.frame.classList.toggle('live', !!on); } };
+  MG.Growth = { need, state: () => ({ ...st }), add, login, gamePlayed, adWatched, stageOf, current, shape, mount, armpit: () => current().stage >= 5, glasses: () => { const s = current().stage; return s >= 10 ? 'square' : s >= 7.5 ? 'star' : s >= 5 ? 'round' : null; } /* 사용자: Lv50 동그라미·Lv75 별·Lv100 각진 안경 */, get portrait() { return ui && !ui.pop.hidden ? ui.live : null; }, portraitShown(on) { if (ui) ui.frame.classList.toggle('live', !!on); } };
   login();
   /* V2263 C 사용자: 첫 접속은 날짜 기준 — 앱을 켜 둔 채 자정이 지나거나 다음 날 다시 돌아와도 +100 */
   const daily = () => { if (!document.hidden && st.loginDay !== today()) login(); };

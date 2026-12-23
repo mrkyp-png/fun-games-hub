@@ -67,7 +67,7 @@
   const options={signal,headers:{'X-Mole-Asset-Preparation':'1'}};
   const [source,poses]=await Promise.all([
    fetch('assets/shop-models-v1509/kingpunch-stone.glb',options).then(r=>{if(!r.ok)throw Error('Snake stone fists '+r.status);return r.arrayBuffer();}),
-   fetch('assets/neon-snake-stone-fists-captain-v1.json',options).then(r=>{if(!r.ok)throw Error('Snake fist poses '+r.status);return r.json();})
+   fetch('assets/neon-snake-stone-fists-captain-v2.json',options).then(r=>{if(!r.ok)throw Error('Snake fist poses '+r.status);return r.json();})
   ]);
   const R=root.StudioRig,model=R.parseGLB(source),{primitive}=R.instances(model)[0],a=primitive.attributes;
   const material=model.json.materials[primitive.material].pbrMetallicRoughness;
@@ -141,11 +141,11 @@
  // V2261 C 사용자: 선두 모자 = 놀이공원 캡틴 모자(review/boss-hats.py hero-captain)
  // V2260 C 사용자: 두더지 노이즈 심함 → 원본에서 다시 구운 v3(모든 동작이 같은 점·콧수염 굵게·옷 테두리 굵게·작은 장식 뺌, review/build-snake-moles-v3.cjs) + 윤곽선 판 계단 방지
  async function geometry(signal,fistsReady){
-  const [followers,lead,looks,fists]=await Promise.all([readGeometry('neon-snake-mole-followers-v4',signal),readGeometry('neon-snake-mole-lead-captain-v1',signal),fetch('assets/neon-snake-looks-v4.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake outfits '+r.status);return r.json();}),fistsReady]);
+  const [followers,lead,looks,fists]=await Promise.all([readGeometry('neon-snake-mole-followers-v4',signal),readGeometry('neon-snake-mole-lead-captain-v2',signal),fetch('assets/neon-snake-looks-v4.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake outfits '+r.status);return r.json();}),fistsReady]);
   const poses=fists?.poses;
   // V2022 C: 선두 밀짚모자 꼭짓점 + 모자 밑 모히칸(없어도 게임은 그대로)
-  const hats=await fetch('assets/neon-snake-lead-hat-captain-v1.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>r.ok?r.json():null).catch(error=>{if(signal?.aborted)throw error;console.warn('Snake lead hat',error);return null;});
-  const leadLooks=await fetch('assets/neon-snake-looks-captain-v1.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>r.ok?r.json():null).catch(error=>{if(signal?.aborted)throw error;return null;});
+  const hats=await fetch('assets/neon-snake-lead-hat-captain-v2.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>r.ok?r.json():null).catch(error=>{if(signal?.aborted)throw error;console.warn('Snake lead hat',error);return null;});
+  const leadLooks=await fetch('assets/neon-snake-looks-captain-v2.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>r.ok?r.json():null).catch(error=>{if(signal?.aborted)throw error;return null;});
   const dyed=key=>{const m=lead.readMesh(key),r=leadLooks?.[key];if(r){m.colorRole=new Uint8Array(m.positions.length/3);for(let i=0;i<r.length;i+=3)m.colorRole.fill(r[i+2],r[i],r[i+1]);}return m;};
   const leadActor=lead.readActor(lead.manifest.cast[0],leadLooks,poses),leadId=lead.manifest.cast[0].id;
   if(hats){leadActor.walk.forEach((m,i)=>withHat(m,hats[leadId+'-walk-'+i]));withHat(leadActor.idle,hats[leadId+'-idle']);withHat(leadActor.happy,hats[leadId+'-happy']);}
@@ -258,15 +258,19 @@ void paintScene(){
   vec3 clayS=pow(max(clay,vec3(0.)),vec3(1./2.2));
   float strap=smoothstep(.12,.25,clayS.g-clayS.b)*smoothstep(.55,.75,clayS.g/max(clayS.r,.001));color=mix(color,vec3(.5,.53,.58)*(l+.15),strap);
   /* V2030 C: 무적 중 돌주먹 황금빛(두더지팡 무적 글러브 황금색과 같은 연출) */
-  if(golden>0.){vec3 gold=mix(vec3(.30,.18,.02),vec3(1.,.80,.22),smoothstep(.035,.48,tone))*l+vec3(.18,.12,.02)*breath;gold+=vein*vec3(1.,.86,.35)*(.45+.35*wave);color=mix(color,gold,golden);}
+  if(golden>0.){vec3 gold=mix(vec3(.86,.48,.02),vec3(1.,.90,.30),smoothstep(.02,.34,tone))*(l*.8+.5)+vec3(.30,.20,.02)*breath;gold+=vein*vec3(1.,.95,.62)*(.8+.4*wave);color=mix(color,gold,golden);}
  }
  frag=vec4(pow(max(color,vec3(0.)),vec3(1./2.2)),1.);
  if(ghost>0.)frag=vec4(mix(frag.rgb,ghostTint,.88),ghost);
 }
-void main(){paintScene();bool actor=inkMole&&!hull&&ghost<=0.;inkMask=vec4(float(actor&&!stone),float(actor),0.,hull||ghost>0.?0.:frag.a);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
+void main(){paintScene();bool actor=inkMole&&!hull&&ghost<=0.;inkMask=vec4(float(actor),float(actor),0.,hull||ghost>0.?0.:frag.a);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
   try{outline=MG.MoleOutline?.createPass(gl,shader,true,true);}catch(e){console.warn('Snake outline unavailable',e);}
   const boardU=gl.getUniformLocation(program,'board[0]');
   const skillFx=MG.NeonSnakeSkillFx?.create(gl);/* V2256 C 사용자: 보스 필살기 입체 효과 */
+  // V2264 C: 첫 스킬 때 화면이 멈추던 것 → 내 스킬 효과는 불러오는 동안, 보스 필살기는 그 라운드에서 별을 먹는 동안 하나씩 미리 준비
+  const BOSS_FX=['fire','gust','bolt','poison','ice','water','shadow'];let coldFx=[],coldAt=0;
+  function warmFx(name){const target=outline?.prepare(Math.max(1,canvas.width),Math.max(1,canvas.height));gl.bindFramebuffer(gl.FRAMEBUFFER,target||null);skillFx.warm(name);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
+  if(skillFx)for(const name of ['charge','cast','smash','guard','whirl','hit']){warmFx(name);gl.flush();await new Promise(r=>setTimeout(r,0));if(signal?.aborted)break;}
   const inkMole=gl.getUniformLocation(program,'inkMole'),inkBounds=new Float32Array(4),emptyInk=new Float32Array(4);
   const sharedBuffers=new WeakMap();function buffer(array,usage=gl.STATIC_DRAW){if(sharedBuffers.has(array)){const b=sharedBuffers.get(array);gl.bindBuffer(gl.ARRAY_BUFFER,b);return b;}const b=gl.createBuffer();sharedBuffers.set(array,b);buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,array,usage);return b;}
   const instances=new Float32Array(Math.max(...MG.NeonSnakeCore.ARENAS.map(a=>a.total))*stride),ib=buffer(instances,gl.DYNAMIC_DRAW);
@@ -279,11 +283,11 @@ void main(){paintScene();bool actor=inkMole&&!hull&&ghost<=0.;inkMask=vec4(float
    for(const [location,width,offset] of [[3,4,0],[4,1,4],[5,3,5],[6,3,8]]){
     gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,stride*4,offset*4);gl.vertexAttribDivisor(location,1);
    }
-   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists,pivots:d.pivots,hatCenter:d.hatCenter};}
+   let index=null;if(d.indices){if(sharedBuffers.has(d.indices))index=sharedBuffers.get(d.indices);else{index=gl.createBuffer();sharedBuffers.set(d.indices,index);buffers.push(index);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.indices,gl.STATIC_DRAW);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);}return{vao,count:d.indices?d.indices.length:d.positions.length/3,index,wrists:d.wrists,pivots:d.pivots,hatCenter:d.hatCenter,spin:d.spin};}
   const [leader,...followers]=data.cast.map(actor=>({walkDuration:actor.walkDuration,walk:actor.walk.map(mesh),idle:mesh(actor.idle),happy:mesh(actor.happy)}));
   // V2261 C 사용자: 보스 선두 머리 장식 8종(놀이공원, review/boss-hats.py) — 그 라운드에 들어갈 때 그 보스 것만 받음. 못 받으면 보통 두더지 머리
   const bossHeads=[],headAsked=new Set();
-  function askBossHead(id){if(headAsked.has(id))return;headAsked.add(id);readGeometry('neon-snake-boss-heads-v1/boss-'+id,signal).then(b=>{if(disposed)return;const actor=b.readActor(b.manifest.cast[0],b.manifest.looks);bossHeads[id]={walkDuration:actor.walkDuration,walk:actor.walk.map(mesh),idle:mesh(actor.idle)};gl.bindVertexArray(null);}).catch(error=>{if(!signal?.aborted&&!disposed)console.warn('Snake boss head',id,error);});}
+  function askBossHead(id){if(headAsked.has(id))return;headAsked.add(id);if(skillFx)coldFx=['warn',...(BOSS_FX[id]?[BOSS_FX[id]]:BOSS_FX)];readGeometry((id===1?'neon-snake-boss-heads-v2/boss-':'neon-snake-boss-heads-v1/boss-')+id,signal).then(b=>{if(disposed)return;const actor=b.readActor(b.manifest.cast[0],b.manifest.looks),spins=b.manifest.spins;if(spins){const who=b.manifest.cast[0].id,mark=(m,e)=>{m.hatWeight=new Float32Array(m.positions.length/3);for(let i=0;i<e.range.length;i+=2)m.hatWeight.fill(1,e.range[i],e.range[i+1]);m.spin=e;};actor.walk.forEach((m,i)=>mark(m,spins[who+'-walk-'+i]));mark(actor.idle,spins[who+'-idle']);}bossHeads[id]={walkDuration:actor.walkDuration,walk:actor.walk.map(mesh),idle:mesh(actor.idle)};gl.bindVertexArray(null);}).catch(error=>{if(!signal?.aborted&&!disposed)console.warn('Snake boss head',id,error);});}
   const stoneUniform=gl.getUniformLocation(program,'stone'),wristUniform=gl.getUniformLocation(program,'wrist');
   const fistSide=gl.getUniformLocation(program,'fistSide');
   const stoneTime=gl.getUniformLocation(program,'stoneTime'),reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -295,7 +299,7 @@ void main(){paintScene();bool actor=inkMole&&!hull&&ghost<=0.;inkMask=vec4(float
   const SPIN_SIDE=.5;
   // V2017 C: 팔 돌리기 때 돌주먹 잔상(지나간 각도에 흐린 푸른 복사본)
   const ghostTintUniform=gl.getUniformLocation(program,'ghostTint');
-  const ghostUniform=gl.getUniformLocation(program,'ghost'),GHOSTS=8,GHOST_STEP=.25,SPIN_SPEED=60;/* V2027 C: 3배 속도에서 한 화면당 약 1rad씩 돌아 끊겨 보이지 않게 잔상 8개·간격 .25rad(약 2rad 원호) */
+  const ghostUniform=gl.getUniformLocation(program,'ghost'),GHOSTS=9,GHOST_STEP=.5,SPIN_SPEED=120;/* V2264 C 사용자: 회전 2배 — 한 화면에 2rad 씩 건너뛰므로 잔상을 4.5rad 까지 이어 원으로 보이게 *//* V2027 C: 3배 속도에서 한 화면당 약 1rad씩 돌아 끊겨 보이지 않게 잔상 8개·간격 .25rad(약 2rad 원호) */
   // V2027 C 사용자: 모자 벗겨지면 대머리로 보임 → 날려 보내지 않고 15~25초마다 0.6초간 위로 살짝 통 튀었다 얹힘(모히칸 안 보임)
   const goldenUniform=gl.getUniformLocation(program,'golden');
   const bossTintU=gl.getUniformLocation(program,'bossTint'),bossMixU=gl.getUniformLocation(program,'bossMix'),hullColorU=gl.getUniformLocation(program,'hullColor');
@@ -312,6 +316,9 @@ void main(){paintScene();bool actor=inkMole&&!hull&&ghost<=0.;inkMask=vec4(float
    if(f>=1){hatNext+=HAT_FLY+hatGap();return 0;}
    return f;
   }
+  // V2264 C 사용자: 주황 돌풍 머리 위 바람개비가 돌아감(필살기를 준비할 때는 더 빠르게)
+  let vane=0,vaneAt=0;
+  function spinMatrix({center:[x,y,z],axis:[a,b,c]},t){const k=Math.cos(t),s=Math.sin(t),q=1-k,m=[q*a*a+k,q*a*b+s*c,q*a*c-s*b,0,q*a*b-s*c,q*b*b+k,q*b*c+s*a,0,q*a*c+s*b,q*b*c-s*a,q*c*c+k,0];return new Float32Array([...m,x-(m[0]*x+m[4]*y+m[8]*z),y-(m[1]*x+m[5]*y+m[9]*z),z-(m[2]*x+m[6]*y+m[10]*z),1]);}
   function hatMatrix([cx,cy,cz],f){
    const k=Math.sin(Math.PI*f),a=-HAT_TILT*k,c=Math.cos(a),s=Math.sin(a),dx=HAT_SIDE*k,dy=HAT_LIFT*k;
    return new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,cx+dx-(c*cx-s*cy),cy+dy-(s*cx+c*cy),0,1]);
@@ -360,7 +367,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    gl.uniform2f(rockU.span,view.width,view.height);gl.uniform2f(rockU.camera,camera.x,camera.y);gl.uniform2fv(rockU.objectScale,os);
    gl.uniform1f(rockU.lava,0);gl.uniform1i(rockU.lay,0);
    gl.uniform1f(rockU.fieldRatio,fr);gl.uniform1f(rockU.widthRatio,wr);gl.uniform2f(rockU.size,ROCK_WIDTH,ROCK_HEIGHT);gl.uniform1f(rockU.front,ROCK_FRONT);gl.uniform3fv(rockU.crystal,color);
-   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
    for(const rock of s.rocks){
     if(rock.hazard||!inView(rock))continue;/* V2256 C: 보스 필살기 불길·물 벽은 화면 위 효과로 그림 */
     const hitAge=time-(rockShakes.get(rock.x+','+rock.y)??-9),hit=hitAge>=0&&hitAge<.25?1-hitAge/.25:0;
@@ -414,7 +421,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     const lava=still?1.3:moving?1+.45*(.5+.5*Math.sin(time*7+w.x)):1+.8*(.5+.5*Math.sin(time*22));
     gl.bindTexture(gl.TEXTURE_2D,rockTextures[6]);gl.uniform1i(rockU.lay,0);gl.uniform1f(rockU.front,.3);
     gl.uniform2f(rockU.size,.78,.78);gl.uniform1f(rockU.spin,roll);gl.uniform2f(rockU.shift,0,.05+bob);gl.uniform1f(rockU.lava,lava);gl.uniform1f(rockU.alpha,1);
-    gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;
+    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.TRIANGLES,0,6);drawCalls++;
    }
    gl.uniform1f(rockU.lava,0);gl.uniform1i(rockU.lay,0);
    gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);gl.useProgram(program);
@@ -433,7 +440,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
   const clipWorldU=gl.getUniformLocation(program,'clipWorld'),worldClipU=gl.getUniformLocation(program,'worldClip'),screenTopU=gl.getUniformLocation(program,'screenTop'),headingClipU=gl.getUniformLocation(program,'headingClip');
   const fieldRatio=gl.getUniformLocation(program,'fieldRatio'),widthRatio=gl.getUniformLocation(program,'widthRatio'),objectScale=gl.getUniformLocation(program,'objectScale'),mapEdge=gl.getUniformLocation(program,'mapEdge');
   function draw(m,items){if(!items.length)return;const count=items.length*stride;instances.fill(0,0,count);for(let i=0;i<items.length;i++)instances.set(items[i],i*stride);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,instances.subarray(0,count));gl.bindVertexArray(m.vao);if(m.index)gl.drawElementsInstanced(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0,items.length);else gl.drawArraysInstanced(gl.TRIANGLES,0,m.count,items.length);drawCalls++;triangles+=m.count/3*items.length;}
-  function render(s,time,fx={}){if(disposed)return;if(s.collected>0||s.boss)askBossHead(s.arenaId);const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,2);
+  function render(s,time,fx={}){if(disposed)return;if(coldFx.length&&(time-coldAt>.5||time<coldAt)){coldAt=time;warmFx(coldFx.shift());}if(s.collected>0||s.boss)askBossHead(s.arenaId);const arena=MG.NeonSnakeCore.ARENAS[s.arenaId],view=viewport(arena),r=canvas.getBoundingClientRect(),dpr=Math.min(root.devicePixelRatio||1,2);
    const canvasWidth=Math.max(1,Math.round(r.width*dpr)),canvasHeight=Math.max(1,Math.round(r.height*dpr));
    if(canvas.width!==canvasWidth||canvas.height!==canvasHeight){canvas.width=canvasWidth;canvas.height=canvasHeight;}
    const inkTarget=outline?.prepare(canvasWidth,canvasHeight);gl.bindFramebuffer(gl.FRAMEBUFFER,inkTarget||null);
@@ -467,9 +474,8 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    // V2257 C 사용자: 필살기마다 앞뒤 나눔 — 여기(바닥 바로 다음)는 두더지·별 뒤에 깔리는 것(마법진·얼음·웅덩이·구멍·바닥 빛), 윤곽선 표시판에는 안 씀
    const skillView=skillFx&&fx.skills?{view,camera,objectScale:os,fieldRatio:Math.min(1,fieldHeight/canvasHeight),widthRatio:Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,still:reduceMotion?.matches,worldClip:[column-.5-centerX,column+view.width-.5-centerX,row-.5-centerZ,1e9],inView:p=>p.x>=left-2&&p.x<=right+1&&p.y>=top-1&&p.y<=bottom+3}:null;
    if(skillView){
-    if(inkTarget)gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.NONE]);
     drawCalls+=skillFx.draw(s,fx.skills,time,skillView);
-    if(inkTarget)gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);gl.useProgram(program);
+gl.useProgram(program);
    }
    const warpSize=i=>{if(!fx.warp)return 1;const n=Math.min(i,14);if(fx.warp.out!=null){const k=Math.min(1,Math.max(0,(fx.warp.out*1.25-n*.055)/.45));return 1-k*k;}const k=Math.min(1,Math.max(0,(fx.warp.in-n*.035)/.28))-1;return Math.max(0,1+2.7*k*k*k+1.7*k*k);};
    const happy=s.finalResult==='perfectClear',eating=time<(fx.eatUntil||0),groups=new Map(),shadows=[];
@@ -539,7 +545,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
      shadows.push([x-centerX,z-centerZ,0,i===0?.85:.74,.002]);
     }
    }
-   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(shadowUniform,true);
+   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(shadowUniform,true);
    draw(floor,shadows);
    gl.uniform1i(shadowUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
    // V2057 C 사용자: 따라오는 두더지 — 화면(사각형)으로 자르면 일부 구간만 앞으로 나오거나 모서리 칸 머리가 잘림 →
@@ -556,16 +562,17 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    if(rivalItems.length){
     const boss=MG.NeonSnakeCore.BOSSES[s.boss.id],hex=[1,3,5].map(k=>parseInt(boss.color.slice(k,k+2),16)/255),stunned=s.boss.rival.stun>0;
     gl.uniform3f(bossTintU,...hex.map(v=>Math.pow(v,2.2)));gl.uniform1f(bossMixU,stunned?.45:0);
+    const vanePose=rivalItems.find(it=>it.head)?.pose;if(vanePose?.spin){const dt=Math.min(.1,Math.max(0,time-vaneAt));vaneAt=time;vane=(vane+(reduceMotion?.matches?0:dt)*(stunned?1.5:s.boss.skill?.warn?20:8))%(Math.PI*2);gl.uniformMatrix4fv(hatMoveUniform,false,spinMatrix(vanePose.spin,vane));}
     const rg=new Map();for(const it of rivalItems){if(!rg.has(it.pose))rg.set(it.pose,[[],[]]);rg.get(it.pose)[it.inView?1:0].push(it.instance);}
     for(const [pose,[clipped,free]] of rg){draw(pose,clipped);draw(pose,free);}
     gl.uniform1f(bossMixU,0);
     // 보스 색 윤곽 빛(숨 쉬듯), 기절이면 회색 깜빡
     const pulse=.5+.5*Math.sin(time*4),blink=stunned?.5+.5*Math.sin(time*18):1;
     gl.uniform3f(hullColorU,...(stunned?[.62,.62,.68]:hex));gl.uniform1i(hullUniform,true);
-    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
+    gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
     for(const [w,a] of [[.09,(.14+.1*pulse)*blink],[.05,(.3+.2*pulse)*blink]]){gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);for(const [pose,[clipped,free]] of rg){draw(pose,clipped);draw(pose,free);}}
     const chief=rivalItems.find(it=>it.head);if(chief)for(const [w,a] of [[.13,(.16+.12*pulse)*blink],[.07,(.35+.2*pulse)*blink]]){gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);draw(chief.pose,[chief.instance]);}/* 선두는 윤곽 빛을 더 밝게 */
-    gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);gl.uniform3f(hullColorU,.45,.92,1.);
+    gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);gl.uniform3f(hullColorU,.45,.92,1.);if(vanePose?.spin)gl.uniformMatrix4fv(hatMoveUniform,false,IDENTITY);
    }
    gl.uniform1i(headingClipU,0);gl.uniform1i(clipWorldU,0);fieldClip();
    if(frontHead){
@@ -595,7 +602,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
      // 바깥 윤곽 빛: 몸을 부풀린 뒷면만 반투명 하늘색(앞면은 몸에 가려 윤곽만 보임), 넓은 겹부터 그려 번지는 빛
      // 몸통 위로 새지 않게: 셰이더에서 깊이를 몸보다 뒤로(+.012) 밀어 실루엣 바깥(바닥 위)에서만 보임, 일반 반투명 합성
      gl.uniform1i(hullUniform,true);
-     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
+     gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
      for(let i=shield.length-1;i>=0;i--){const [w,a]=shield[i];if(a<=0)continue;gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);draw(pose,[instance]);}
      gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);
     }
@@ -607,20 +614,24 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
      // V2033 C 사용자: 주먹도 실드 테두리 빛으로 감쌈(몸과 같은 방식)
      // V2036 C: 주먹을 뻗거나 돌릴 때도 주먹에 하늘색 에너지 빛이 모임(볼트론 펀치)
      const charge=fx.punch?.pull?fx.punch.pull:fx.punch?Math.sin(Math.PI*Math.min(1,fx.punch.progress)):fx.spin!=null?Math.min(1,fx.spin/.15)*.8:0;
-     const fistGlow=shield||(charge>0&&!reduceMotion?.matches?[[.035,.65*charge],[.07,.3*charge],[.1,.14*charge]]:null);
+     // V2264 C 사용자: 주먹에 늘 빛 — 평소 하늘색으로 은은히 숨 쉬고, 무적·스킬 때는 그 색으로 크게
+     const power=fx.golden||fx.ai||fx.punch?.pull?1:0,beat=reduceMotion?.matches?.5:.5+.5*Math.sin(time*(power?9:3.2)),g0=Math.max(charge,power?.8+.2*beat:.34+.16*beat);
+     gl.uniform3f(hullColorU,...(fx.golden?[1,.78,.12]:fx.punch?.pull?[1,.45,.08]:fx.ai?[.1,1,.78]:[.3,.84,1]));
+     const fistGlow=shield&&!power?shield:[[.03,.7*g0],[.062,.36*g0],[power?.12:.095,.17*g0],...(power?[[.175,.09*g0]]:[])];
      if(fistGlow){const shield=fistGlow;
-      gl.uniform1i(hullUniform,true);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
+      gl.uniform1i(hullUniform,true);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
       for(let i=shield.length-1;i>=0;i--){const [w,a]=shield[i];if(a<=0)continue;gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);
        for(const [arm,wrist] of pose.wrists.entries()){gl.uniform1f(fistSide,arm===0?-1:1);gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);}}
       gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);
      }
+     gl.uniform3f(hullColorU,.45,.92,1.);
      if(activeAttack&&!fx.punch&&!reduceMotion?.matches){
       const blend=Math.min(1,fx.spin/.075);
-      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+      gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
       for(let g=1;g<=GHOSTS;g++){
        // V2036 C: 잔상은 주먹 쪽 하늘색 → 꼬리 쪽 주황 불꽃(볼트론 펀치)
-       const tg=(g-1)/(GHOSTS-1);gl.uniform3f(ghostTintUniform,.3+.7*tg,.75-.2*tg,1-.85*tg);
-       gl.uniform1f(ghostUniform,.42*(1-g/(GHOSTS+1)));
+       const tg=(g-1)/(GHOSTS-1);if(fx.golden)gl.uniform3f(ghostTintUniform,1,.88-.4*tg,.32-.25*tg);else gl.uniform3f(ghostTintUniform,.3+.7*tg,.75-.2*tg,1-.85*tg);
+       gl.uniform1f(ghostUniform,.3*(1-.65*g/(GHOSTS+1)));
        for(const [arm,wrist] of pose.wrists.entries()){
         const phase=fx.spin*SPIN_SPEED-g*GHOST_STEP;
         gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),0,blend);
