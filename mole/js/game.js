@@ -4043,6 +4043,7 @@
       overlay.className = 'ppc-overlay';
       overlay.setAttribute('role', 'dialog');
       overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-label', ko ? '일시정지' : 'Paused'); // 사용자: 창에 일시정지 글자는 뺌
       const dialog = document.createElement('div');
       dialog.className = 'ppc-dialog';
       overlay.appendChild(dialog);
@@ -4055,7 +4056,7 @@
         st.paused = false;
         bgmWantPlay = true; applyBgm();
       };
-      MG.PangCannon.paintDialog(dialog, ko ? '일시정지' : 'PAUSED', '', [
+      MG.PangCannon.paintDialog(dialog, '', '', [
         [ko ? '▶ 계속하기' : '▶ Continue', resume],
         [ko ? '광장 복귀' : 'Back to plaza', () => { overlay.remove(); leaveToPlaza(); }, false, 'ppc-action is-plaza']
       ], null, action => action());
