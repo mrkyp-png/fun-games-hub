@@ -227,6 +227,9 @@
   function impactAt(x,y,flash='#5ff3ff'){
    ninePad.style.setProperty('--flash',flash);
    if(!effectAt('assets/fx-v1/impact-burst.webp','ns-fx-impact',x,y))return;
+   fieldShake();
+  }
+  function fieldShake(){
    const field=$('.ns-playfield');field?.classList.remove('ns-shake');void field?.offsetWidth;field?.classList.add('ns-shake');
    // V2052 C 사용자: 타격 때 아래 버튼판 안쪽 사각형도 버튼들과 같이 흔들림(바깥 큰 상자는 그대로)
    ninePad.classList.remove('ns-shake');void ninePad.offsetWidth;ninePad.classList.add('ns-shake');
@@ -304,7 +307,7 @@
    ctx.strokeRect(left*cell+inset,top*cell+inset,arena.visibleColumns*cell-inset*2,arena.visibleRows*cell-inset*2);
    // V2037 C 사용자: 미니맵 별사탕 = 별 모양, 두더지 = 동그라미
    for(const food of state.foods){
-    ctx.fillStyle=food.kind==='golden'?'#ffda62':'#8af5ef';
+    ctx.fillStyle=food.kind==='golden'?'#ffda62':food.kind==='poison'?'#b44cff':'#8af5ef';
     const cx=(food.x+.5)*cell,cy=(food.y+.5)*cell;ctx.beginPath();
     for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=cell*(i%2?.2:.5);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);}
     ctx.closePath();ctx.fill();
@@ -326,7 +329,7 @@
    if(!C.canJump(state))return false;
    if(!hasFists)return true;
    const h=state.body[0],v=C.DIR[state.direction],x=h.x+v.x,y=h.y+v.y,at=o=>o.x===x&&o.y===y;
-   return !state.rocks.some(at)&&!state.weapons.some(at);
+   return !state.rocks.some(r=>!r.hazard&&at(r))&&!state.weapons.some(at);/* V2256 C: 불길·물 벽은 PUNCH 로 못 부숨 → JUMP */
   }
   function updateJumpKey(){
    if(!state||!hitButton)return;
@@ -397,7 +400,7 @@
    keypadStats.score.textContent=keypadStats.combo.textContent='0';
    clearPickupFx();resetAttack();activeSkills=[];aiRemaining=0;updateSkills();
   }
-  function clearPickupFx(){stuckNode?.remove();stuckNode=null;stuckShown=0;foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el,trail})=>{el.remove();trail?.remove();});fistFlights=[];shieldOnAt=null;}
+  function clearPickupFx(){skillShots=[];gustPlan=null;warpAt=-9;stuckNode?.remove();stuckNode=null;stuckShown=0;foodFloats.forEach(({el})=>el.remove());foodFloats=[];candyPulse?.cancel();rockNodes.forEach(el=>el.remove());rockNodes.clear();fistFlights.forEach(({el,trail})=>{el.remove();trail?.remove();});fistFlights=[];shieldOnAt=null;}
   async function claimEntryHeart(){
    if(!MG.PangCannon.rewardedAdAvailable(adProvider))return;
    try{
@@ -409,7 +412,7 @@
   }
   function entryMenu(){
    resetMenu();
-   show('NEON SNAKE',t('방향 버튼으로 두더지를 움직여 별사탕을 모으세요. 벽과 뒤따르는 두더지를 피하고, 목표 개수를 모으면 다음 라운드에 도전할 수 있어요.','Use the direction buttons to collect star candies. Avoid the walls and the moles following you. Collect enough candies to unlock the next round.'),[
+   show('NEON SNAKE',t('방향 버튼으로 두더지를 움직여 별사탕을 모으세요. 벽과 뒤따르는 두더지를 피하고, 목표 개수를 모은 뒤 보스를 이기면 다음 라운드가 열려요.','Use the direction buttons to collect star candies. Avoid the walls and the moles following you. Collect enough candies, then beat the boss to unlock the next round.'),[
     [t('게임 시작','Start'),()=>start(0)],
     [t('라운드 선택','Round select'),selection],
     [t('광장 복귀','Back to plaza'),close],
@@ -434,7 +437,7 @@
     t('2라운드부터 바위와 굴러오는 불덩이가 나와요. 불덩이에 선두가 맞으면 끝, 뒤 두더지가 맞으면 그 두더지만 사라져요.','From round 2, rocks and rolling fireballs appear. A fireball on the leader ends the game; on a tail mole, that mole is lost.'),
     t('돌주먹을 착용하면 PUNCH로 바위·불덩이를 부숴 점수를 얻고, 별을 먹을 때 확률로 10초 무적이 돼요.','With Stone Fist equipped, PUNCH breaks rocks and fireballs for points, and candies can grant 10s of invincibility.'),
     t('스킬: 실드(공격 1번 막기) · 타겟팅(로켓 펀치) · AI(자동 조종).','Skills: Shield (blocks one hit) · Targeting (rocket punch) · AI (autopilot).'),
-    t('목표를 채운 뒤 보스 대결에 도전할 수 있어요. 보스를 이긴 스테이지에서도 \'기록 도전\'으로 계속 기록을 경신할 수 있어요.','After clearing the goal you can challenge the boss. Even after beating a boss, choose Record Challenge to keep setting new records.')];
+    t('목표를 채운 뒤 보스 대결에 도전할 수 있어요. 보스를 이겨야 다음 라운드가 열려요. 보스를 이긴 스테이지에서도 \'기록 도전\'으로 계속 기록을 경신할 수 있어요.','After clearing the goal you can challenge the boss. Beat the boss to unlock the next round. Even after beating a boss, choose Record Challenge to keep setting new records.')];
    MG.GameGuide.showInfo({skipKey:GUIDE_KEY,title:t('네온 스네이크 게임 규칙','Neon Snake rules'),clearCondition:t('목표 개수만큼 별사탕을 먹으면 라운드 클리어','Eat the goal number of star candies to clear the round'),notes,onDone:()=>{S.tutorial();if(!state||closed)return;state.state='countdown';startCountdown();}});syncMusic();}
   function pause(){if(!state||!C.pause(state))return;input.clear();down.clear();last=0;arrow.hidden=true;pauseMenu();syncMusic();}
   function pauseMenu(){
@@ -460,13 +463,22 @@
    if(destination==='next')start(state.arenaId+1,state.combo,true);else close();
   }
   // V2164 C 사용자: 보스 대결 규칙 창(다시 보지 않기 전까지 매번), 등장 이름, 상황 표시
-  const BOSS_RULES_KEY='mole.snakeBossRules.skip.v1';
+  const BOSS_RULES_KEY='mole.snakeBossRules.skip.v2';/* V2256 C: 필살기 규칙이 생겨 다시 보지 않기를 한 번 풀어 줌 */
+  function bossSkillText(id){return [
+   t('불길 꼬리 — 지나간 자리에 잠깐 불이 남아요. 부딪히면 꼬리 1마리, JUMP로 넘어요.','Flame Trail — leaves fire behind. Hitting it costs one tail; JUMP over it.'),
+   t('돌풍 — 깜빡이는 줄에 머리가 있으면 2칸 밀려나요. 밀리다 막히면 꼬리 1마리를 잃어요.','Gust — if your head is on the flashing line you are pushed 2 cells. Get blocked and lose one tail.'),
+   t('번개 줄 — 깜빡이는 줄에 번개가 떨어져요. 머리는 1.5초 기절, 몸은 꼬리 1마리.','Thunder Line — lightning hits the flashing line. Head: stunned 1.5s, body: lose one tail.'),
+   t('독 별 — 보라 고리 별을 먹으면 꼬리 1마리를 잃어요(15초 뒤 사라짐).','Poison Stars — eating a purple-ringed star costs one tail (gone after 15s).'),
+   t('얼음 바닥 — 얼음 위에서는 방향을 못 바꿔요(5초). 바로 앞이 내 몸이면 바꿀 수 있어요.','Ice Floor — you cannot turn on ice (5s), unless your own body is right ahead.'),
+   t('물 벽 — 앞길에 물 벽 4칸이 생겨요. 부딪히면 꼬리 1마리, JUMP로 넘어요.','Water Wall — a 4-cell wall blocks your way. Hitting it costs one tail; JUMP over it.'),
+   t('순간이동 — 보라 연기가 피어오른 곳(내게 가까운 별 옆)으로 순간이동해요.','Shadow Warp — warps next to the star nearest you, where purple smoke rises.'),
+   t('왕의 명령 — 다른 보스 필살기 중 하나를 무작위로 써요. 펀치·돌주먹도 조심!','Royal Order — uses a random skill from the other bosses. Beware its punch and fist too!')][id]||'';}
   function bossRules(go){
    let skip=false;try{skip=localStorage.getItem(BOSS_RULES_KEY)==='1';}catch(e){}
    if(skip){go();return;}
    const boss=C.BOSSES[state.arenaId],box=document.createElement('div'),list=document.createElement('ol'),row=document.createElement('label'),check=document.createElement('input');
    box.className='ns-boss-rules';list.className='ns-tutorial';
-   for(const text of [t('판에 별이 가득해요. 먹은 별은 다시 생기지 않아요.','The board is full of stars. Eaten stars do not come back.'),t('라이벌 맨 끝 꼬리에 닿으면 1마리를 뺏어 와요.','Touch the rival\'s last tail mole to steal it.'),t('라이벌 몸 중간에 부딪히면 멈추고 내 꼬리 1마리를 잃어요. 라이벌도 같아요.','Bumping into the rival\'s body stops you and costs one tail mole. Same for the rival.'),t('JUMP로 라이벌 몸과 내 몸을 뛰어넘을 수 있어요.','JUMP over the rival\'s body or your own.'),t('돌주먹 PUNCH로 라이벌 머리를 치면 3초 기절해요. 로켓 펀치는 라이벌 끝꼬리를 없애요.','Stone Fist PUNCH on the rival\'s head stuns it for 3s. Rocket punch removes its last tail mole.'),t('별이 다 없어지거나 90초가 지나면 꼬리가 더 긴 쪽이 이겨요.','When the stars run out or 90s pass, the longer line wins.'),t('처음 이기면 코인을 받아요.','Win for the first time to get coins.')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}
+   for(const text of [t('판에 별이 가득해요. 먹은 별은 다시 생기지 않아요.','The board is full of stars. Eaten stars do not come back.'),t('라이벌 맨 끝 꼬리에 닿으면 1마리를 뺏어 와요.','Touch the rival\'s last tail mole to steal it.'),t('라이벌 몸 중간에 부딪히면 멈추고 내 꼬리 1마리를 잃어요. 라이벌도 같아요.','Bumping into the rival\'s body stops you and costs one tail mole. Same for the rival.'),t('JUMP로 라이벌 몸과 내 몸을 뛰어넘을 수 있어요.','JUMP over the rival\'s body or your own.'),t('돌주먹 PUNCH로 라이벌 머리를 치면 3초 기절해요. 로켓 펀치는 라이벌 끝꼬리를 없애요.','Stone Fist PUNCH on the rival\'s head stuns it for 3s. Rocket punch removes its last tail mole.'),t('보스는 12초마다 필살기를 써요. 보스 머리 위에 !가 뜨고 위험한 칸이 깜빡이면 피하세요. 이 보스의 필살기: ','The boss uses a special skill every 12s. When ! appears over its head and cells flash, get away. This boss: ')+bossSkillText(state.arenaId),t('별이 다 없어지거나 90초가 지나면 꼬리가 더 긴 쪽이 이겨요.','When the stars run out or 90s pass, the longer line wins.'),t('처음 이기면 코인을 받아요.','Win for the first time to get coins.')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}
    check.type='checkbox';row.className='ns-boss-skip';row.append(check,document.createTextNode(t('다시 보지 않기','Do not show again')));
    box.append(list,row);
    show(t('보스 대결','BOSS BATTLE')+' · '+t(boss.ko,boss.en),'',[[t('대결 시작','Start battle'),()=>{try{localStorage.setItem(BOSS_RULES_KEY,check.checked?'1':'0');}catch(e){}go();}],[t('취소','Cancel'),choice,true]],box);
@@ -500,11 +512,56 @@
    rivalStars=star(rivalStars,b.rival.stun>0,b.rival.body[0]);
    myStars=star(myStars,b.stunMe>0,state.body[0]);
   }
+  /* V2256 C 사용자: 보스 필살기 — 경고 칸 깜빡임·보스 머리 위 !, 불길·물 벽·얼음 바닥 칸, 독 별 보라 고리 */
+  const SKILL_NAMES={fire:['불길 꼬리','Flame Trail'],gust:['돌풍','Gust'],bolt:['번개 줄','Thunder Line'],poison:['독 별','Poison Stars'],ice:['얼음 바닥','Ice Floor'],water:['물 벽','Water Wall'],shadow:['순간이동','Shadow Warp']};
+  const skillName=k=>t(...(SKILL_NAMES[k]||['','']));
+  /* V2256 C 사용자: 필살기 = 움직이는 입체 효과, 두더지가 항상 앞 — 그리기는 3D 판(neon-snake-skill-fx.js), 여기서는 무엇이 어디 있는지만 넘김 */
+  let bossWarnMark=null,skillShots=[],shotId=0,gustPlan=null,warpAt=-9;
+  const WARN_COLOR={gust:[1,.6,.18],bolt:[1,.88,.23],poison:[.72,.32,1],ice:[.5,.93,1],water:[.26,.52,1]},hexRgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255);
+  function addShot(shot){skillShots.push({key:'shot'+(++shotId),start:clock,...shot});}
+  function skillHit(x,y,hex){ninePad.style.setProperty('--flash',hex);addShot({kind:'hit',x,y,color:hexRgb(hex),dur:.45});if(!reduceMotion?.matches)fieldShake();}
+  function skillItems(arena,progress){
+   const b=state.boss,list=[];if(!b)return list;
+   const step=arena.stepMs,key=p=>p.x+','+p.y,links=cells=>{const set=new Set(cells.map(key));return p=>[[-1,0],[1,0],[0,-1],[0,1]].map(([x,y])=>set.has((p.x+x)+','+(p.y+y))?1:0);};/* 옆 칸과 이어지는지 = 물·얼음이 한 덩어리로 보이게 */
+   const w=!state.finalResult&&b.skill?.warn;
+    if(w){const r=b.rival.body[0],old=motion?.rivalPrevious?.body?.[0],k=old&&Math.abs(old.x-r.x)+Math.abs(old.y-r.y)<=2?progress:1,o=k<1?old:r;list.push({key:'charge',kind:'charge',x:o.x+(r.x-o.x)*k,y:o.y+(r.y-o.y)*k,color:hexRgb(C.BOSSES[b.id].color),prog:Math.min(1,Math.max(0,1-(w.ms-progress*step)/1500))});}/* 기 모으기 마법진 = 걷는 보스 머리를 따라감 */
+   if(w){
+    const prog=Math.min(1,Math.max(.02,1-(w.ms-progress*step)/1500)),last=w.ms<=step&&!(b.rival.stun>0);
+    if(w.kind==='shadow'){for(const p of w.cells)list.push({key:'portal|'+key(p),kind:'shadow',x:p.x,y:p.y,prog});if(last){const h=b.rival.body[0];list.push({key:'warp-from',kind:'shadow',x:h.x,y:h.y,prog:1});}}
+    else if(w.kind!=='fire')for(const p of w.cells)list.push({key:'warn|'+key(p),kind:'warn',x:p.x,y:p.y,prog,color:WARN_COLOR[w.kind],round:w.kind==='poison',dir:w.dir&&[C.DIR[w.dir].x,C.DIR[w.dir].y]});
+    if(w.kind==='gust'&&last&&gustPlan!==w){
+     // 회오리가 줄 뒤쪽에서 달려와 발동 순간 내 머리 자리를 지나 줄 끝까지 감
+     gustPlan=w;const v=C.DIR[w.dir],h=state.body[0],at=v.x?{x:h.x,y:w.line}:{x:w.line,y:h.y},edge=v.x?(v.x>0?arena.width-1-at.x:at.x):(v.y>0?arena.height-1-at.y:at.y),lead=Math.max(.12,step/1000*(1-progress)),run=Math.max(.35,(edge+1)/10);
+     addShot({kind:'gust',dir:[v.x,v.y],dur:lead+run,pos:age=>{const d=age<lead?-4*(1-age/lead):(age-lead)/run*(edge+1);return [at.x+v.x*d,at.y+v.y*d];}});
+    }
+   }
+   const iceLink=links(b.ice||[]);for(const c of b.ice||[]){const link=iceLink(c);list.push({key:'ice|'+key(c),kind:'ice',x:c.x,y:c.y,link,delay:.07*(4-link[0]-link[1]-link[2]-link[3])});}
+   const pools=state.rocks.filter(r=>r.hazard==='water'),waterLink=links(pools);pools.forEach((r,i)=>list.push({key:'water|'+key(r),kind:'water',x:r.x,y:r.y,link:waterLink(r),delay:.07*i}));
+   for(const r of state.rocks)if(r.hazard==='fire')list.push({key:'fire|'+key(r),kind:'fire',x:r.x,y:r.y});
+   for(const f of state.foods)if(f.kind==='poison')list.push({key:'poison|'+key(f),kind:'poison',x:f.x,y:f.y});
+   skillShots=skillShots.filter(o=>clock-o.start<o.dur);
+   for(const o of skillShots){const [x,y]=o.pos?o.pos(clock-o.start):[o.x,o.y];list.push({...o,x,y});}
+   return list;
+  }
+  // 순간이동: 떠나는 걸음에 머리부터 빨려 들어가고(out 0~1), 도착해서 머리부터 튀어나옴(in 초)
+  function warpLook(arena,progress){const w=state.boss?.skill?.warn;if(w?.kind==='shadow'&&w.to&&w.ms<=arena.stepMs&&!(state.boss.rival.stun>0))return {out:progress};return clock-warpAt<1?{in:clock-warpAt}:null;}
+  function updateBossSkillUi(arena){
+   const b=state.boss,warn=b&&!state.finalResult&&b.skill?.warn;
+   if(warn&&!bossWarnMark){bossWarnMark=document.createElement('span');bossWarnMark.className='ns-boss-warn';bossWarnMark.textContent='!';bossWarnMark.setAttribute('aria-hidden','true');fieldFx.appendChild(bossWarnMark);}
+   if(bossWarnMark){bossWarnMark.hidden=!warn;if(warn){bossWarnMark.style.setProperty('--boss',C.BOSSES[b.id].color);positionAtCell(bossWarnMark,b.rival.body[0].x,b.rival.body[0].y,arena,camera);}}
+  }
+  function bossSkillFx(e){
+   if(!e.fail){const at=e.from||e;addShot({kind:'cast',x:at.x,y:at.y,color:hexRgb(C.BOSSES[state.boss.id].color),dur:.75});if(!reduceMotion?.matches)fieldShake();}
+   if(e.kind==='bolt'){bossFlash();stoneFistSound();Settings.vibrate([30,30,30]);const h=state.body[0];for(const p of e.cells||[]){const delay=.022*(Math.abs(p.x-h.x)+Math.abs(p.y-h.y));addShot({kind:'bolt',x:p.x,y:p.y,color:WARN_COLOR.bolt,delay,dur:.62+delay});}}
+   else if(e.kind==='shadow'&&!e.fail){warpAt=clock;addShot({key:'warp-from',kind:'shadow',x:e.from.x,y:e.from.y,prog:1,dur:.12});addShot({key:'portal|'+e.to.x+','+e.to.y,kind:'shadow',x:e.to.x,y:e.to.y,prog:1,dur:.45});}
+   if(!e.fail)notify(t(C.BOSSES[state.boss.id].ko,C.BOSSES[state.boss.id].en)+' · '+skillName(e.kind)+'!',1.3);
+  }
   function choice(){
    renderedState='clearChoice';
    const buttons=[];
-   if(state.arenaId<C.ARENAS.length-1)buttons.push([t('다음 라운드','Next round'),()=>finishGoal('next')]);
    let beaten=false;try{beaten=JSON.parse(localStorage.getItem('mole.snake.bossWins')||'[]').includes(state.arenaId);}catch(e){}
+   /* V2256 C 사용자: 보스를 이겨야 다음 라운드 — 아직 못 이긴 스테이지엔 '다음 라운드' 없음 */
+   if(beaten&&state.arenaId<C.ARENAS.length-1)buttons.push([t('다음 라운드','Next round'),()=>finishGoal('next')]);
    /* V2167 C 사용자: 보스를 이긴 스테이지 = 기록 도전(기록 경신) 버튼, 아직 못 이기면 보스 대결 */
    buttons.push(beaten?[t('기록 도전','Record challenge'),()=>{if(C.choose(state,true,Math.random,true))startCountdown();}]:[t('보스 대결','Boss battle'),()=>bossRules(()=>{if(C.choose(state,true)){bossIntro();startCountdown();}})],[t('광장 복귀','Back to plaza'),()=>finishGoal('home')]);
    showSharedResult({title:t('성공','SUCCESS'),score:C.finalScore(state),coins:C.coins(state,'stageClear'),win:true,buttons});
@@ -584,11 +641,16 @@
     }
     // V2164 C 사용자: 보스 대결 효과
     if(e.type==='bossSteal'){if(e.by==='me'){scoreFloat(e.x,e.y,1,'jump');fx('eat');impactAt(e.x,e.y,'#5ff3ff');}else{impactAt(e.x,e.y,'#ff3b3b');bossFlash();notify(t('라이벌이 꼬리를 뺏어 갔어요!','The rival stole your tail!'),1.2);}Settings.vibrate([20,40,20]);continue;}
-    if(e.type==='bossTailCut'){impactAt(e.x,e.y,e.by==='me'?'#5ff3ff':'#ff3b3b');if(e.by!=='me'){bossFlash();notify(t('황금 대왕의 돌주먹! 꼬리 1마리를 잃었어요','Golden King fist! Lost one tail mole'),1.2);}continue;}
+    if(e.type==='bossTailCut'){(e.kind?skillHit:impactAt)(e.x,e.y,e.by==='me'?'#5ff3ff':'#ff3b3b');if(e.by!=='me'){bossFlash();notify(e.kind?skillName(e.kind)+t('! 꼬리 1마리를 잃었어요','! Lost one tail mole'):t('황금 대왕의 돌주먹! 꼬리 1마리를 잃었어요','Golden King fist! Lost one tail mole'),1.2);}continue;}
+    if(e.type==='bossSkillWarn'){Settings.vibrate([15]);continue;}
+    if(e.type==='bossSkill'){bossSkillFx(e);continue;}
+    if(e.type==='hazardBump'){fx('collision');skillHit(e.x,e.y,e.kind==='water'?'#3d7bff':'#ff4a3d');if(e.lost)notify(skillName(e.kind==='water'?'water':'fire')+t('에 막혀 꼬리 1마리를 잃었어요',': lost one tail mole'),1.2);continue;}
+    if(e.type==='poisonEat'){skillHit(e.x,e.y,'#b44cff');continue;}
     if(e.type==='bossClash'||e.type==='bossBump'){fx('collision');impactAt(e.x,e.y,'#ff3b3b');continue;}
     if(e.type==='bossStun'){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};impactAt(e.x,e.y,'#ffe45c');stoneFistSound();Settings.vibrate([22,45,35]);continue;}
     if(e.type==='bossPunch'){impactAt(e.x,e.y,'#ffc83a');stoneFistSound();continue;}
-    if(e.type==='meStunned'){bossFlash();notify(t('황금 대왕의 펀치! 2초 기절','Golden King punch! Stunned for 2s'),1.5);continue;}
+    if(e.type==='mePushed'){bossFlash();skillHit(e.x,e.y,'#ff9a2e');notify(t('돌풍에 밀려났어요!','Blown away by the gust!'),1.2);continue;}
+    if(e.type==='meStunned'){bossFlash();notify(e.kind==='bolt'?t('번개에 맞아 1.5초 기절','Struck by lightning! Stunned 1.5s'):t('황금 대왕의 펀치! 2초 기절','Golden King punch! Stunned for 2s'),1.5);continue;}
     if(e.type==='bossStart'||e.type==='bossEat'||e.type==='bossJump'||e.type==='bossTurn'||e.type==='bossEnd')continue;
     if(e.type==='shieldBlock'){fx('golden');continue;}
     if(e.type==='invincibleBlock'){fx('golden');continue;}
@@ -621,7 +683,7 @@
   }
   function frame(now){if(closed)return;raf=requestAnimationFrame(frame);const dt=last?Math.max(0,(now-last)/1000):0;last=now;if(document.hidden||storageBlocked)return;if(dt>1&&state&&['playing','countdown'].includes(state.state)){pause();return;}input.flush();const advancing=state&&['playing','countdown','collisionAnimation','perfectClear'].includes(state.state);if(advancing)clock+=dt;
    // V2036 C 사용자: 치다가 막힘(탭 0.94초에 4번만 침) → 탭으로 치던 바위가 바로 앞에 남아 있으면 부서질 때까지 계속 돌며 침
-   if(releaseAt!==null&&clock>=releaseAt&&state?.state==='playing'){const v=C.DIR[state.direction],h=state.body[0];if(state.rocks.some(r=>r.x===h.x+v.x&&r.y===h.y+v.y))releaseAt=clock+strikeDuration;}
+   if(releaseAt!==null&&clock>=releaseAt&&state?.state==='playing'){const v=C.DIR[state.direction],h=state.body[0];if(state.rocks.some(r=>!r.hazard&&r.x===h.x+v.x&&r.y===h.y+v.y))releaseAt=clock+strikeDuration;}
    if(releaseAt!==null&&clock>=releaseAt){releaseAt=null;hitPointer=null;hitButton.classList.remove('is-attacking');}
    if(state?.state==='countdown'){countdown+=dt;if(countdown<countEnd)showCount();else{hide();C.go(state);renderedState='playing';updatePlayUi();syncMusic();}}
    else if(state?.state==='playing'){
@@ -670,6 +732,7 @@
     camera=MG.NeonSnakeRenderer.followCamera(arena,head,motion?.previousBody[0]??head,progress,camera,state.state==='playing'?dt:0);
     drawMinimap(arena,head,camera);
     updateBossUi(arena);
+    updateBossSkillUi(arena);
     drawTargets(arena);
     updateJumpKey();
     updateStuck(arena);
@@ -707,7 +770,7 @@
     }
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
     // V2036 C 사용자: 4~5타 바위를 칠 때 회전이 안 보임 → 팔이 도는 중에는 뻗기 대신 회전을 보여 줌(번쩍·소리·흔들림은 그대로)
-    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,aiBolts:state.state==='playing'&&aiRemaining>0,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,rivalPrevious:motion?.rivalPrevious,progress,camera,walking:state.state==='playing'&&!!motion});
+    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,aiBolts:state.state==='playing'&&aiRemaining>0,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,rivalPrevious:motion?.rivalPrevious,progress,camera,skills:skillItems(arena,progress),warp:warpLook(arena,progress),walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}

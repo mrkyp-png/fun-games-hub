@@ -253,6 +253,7 @@ void paintScene(){
 }
 void main(){paintScene();bool actor=inkMole&&!hull&&ghost<=0.;inkMask=vec4(float(actor&&!stone),float(actor),0.,hull||ghost>0.?0.:frag.a);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
   try{outline=MG.MoleOutline?.createPass(gl,shader,true);}catch(e){console.warn('Snake outline unavailable',e);}
+  const skillFx=MG.NeonSnakeSkillFx?.create(gl);/* V2256 C 사용자: 보스 필살기 입체 효과 */
   const inkMole=gl.getUniformLocation(program,'inkMole'),inkBounds=new Float32Array(4),emptyInk=new Float32Array(4);
   const sharedBuffers=new WeakMap();function buffer(array,usage=gl.STATIC_DRAW){if(sharedBuffers.has(array)){const b=sharedBuffers.get(array);gl.bindBuffer(gl.ARRAY_BUFFER,b);return b;}const b=gl.createBuffer();sharedBuffers.set(array,b);buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,array,usage);return b;}
   const instances=new Float32Array(Math.max(...MG.NeonSnakeCore.ARENAS.map(a=>a.total))*stride),ib=buffer(instances,gl.DYNAMIC_DRAW);
@@ -345,7 +346,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    gl.uniform1f(rockU.fieldRatio,fr);gl.uniform1f(rockU.widthRatio,wr);gl.uniform2f(rockU.size,ROCK_WIDTH,ROCK_HEIGHT);gl.uniform1f(rockU.front,ROCK_FRONT);gl.uniform3fv(rockU.crystal,color);
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
    for(const rock of s.rocks){
-    if(!inView(rock))continue;
+    if(rock.hazard||!inView(rock))continue;/* V2256 C: 보스 필살기 불길·물 벽은 화면 위 효과로 그림 */
     const hitAge=time-(rockShakes.get(rock.x+','+rock.y)??-9),hit=hitAge>=0&&hitAge<.25?1-hitAge/.25:0;
     gl.bindTexture(gl.TEXTURE_2D,rockTextures[rockStage(rock)]);
     gl.uniform2f(rockU.center,rock.x-centerX,rock.y-centerZ);gl.uniform4f(rockU.piece,0,0,1,1);gl.uniform1f(rockU.spin,0);
@@ -464,6 +465,13 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    // V2052 C 사용자: 7×10 판에서 두더지·돌·불덩이가 위아래로 찌그러짐 → 판 모양이 아니라 칸 한 개의 가로세로 비율로 보정(칸이 정사각이면 1,1)
    const cellRatio=(fieldHeight/view.height)/(fieldWidth/view.width),os=[Math.min(1,cellRatio),Math.min(1,1/cellRatio)];
    gl.uniform2f(objectScale,os[0],os[1]);
+   // V2256 C 사용자: 두더지가 항상 보스 필살기보다 앞 → 바닥 바로 다음, 두더지·별보다 먼저 그림(윤곽선 표시판에는 안 씀)
+   if(skillFx&&fx.skills){
+    if(inkTarget)gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.NONE]);
+    drawCalls+=skillFx.draw(s,fx.skills,time,{view,camera,objectScale:os,fieldRatio:Math.min(1,fieldHeight/canvasHeight),widthRatio:Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,still:reduceMotion?.matches,worldClip:[column-.5-centerX,column+view.width-.5-centerX,row-.5-centerZ,1e9],inView:p=>p.x>=left-2&&p.x<=right+1&&p.y>=top-1&&p.y<=bottom+3});
+    if(inkTarget)gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);gl.useProgram(program);
+   }
+   const warpSize=i=>{if(!fx.warp)return 1;const n=Math.min(i,14);if(fx.warp.out!=null){const k=Math.min(1,Math.max(0,(fx.warp.out*1.25-n*.055)/.45));return 1-k*k;}const k=Math.min(1,Math.max(0,(fx.warp.in-n*.035)/.28))-1;return Math.max(0,1+2.7*k*k*k+1.7*k*k);};
    const happy=s.finalResult==='perfectClear',eating=time<(fx.eatUntil||0),groups=new Map(),shadows=[];
    let frontHead;
    const looks=arena.id===0?(looksByRun.get(s)||[]):null;
@@ -526,7 +534,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
      const heading=oldFacing+Math.atan2(Math.sin(difference),Math.cos(difference))*turn;
      const style=followers[(i+3)%followers.length],phase=(time/style.walkDuration+(i%4)*.25)%1;
      const pose=fx.walking&&!(r.stun>0)?style.walk[Math.floor(phase*style.walk.length)]:style.idle;
-     const size=i===0?characterScale*1.3:characterScale*.91,up=mine.has(point.x+','+point.y)?JUMP:0;
+     const size=(i===0?characterScale*1.3:characterScale*.91)*warpSize(i),up=mine.has(point.x+','+point.y)?JUMP:0;
      rivalItems.push({pose,instance:[x-centerX,z-centerZ,heading,size,.004+up],inView:x>=column-.02&&x<=column+view.width-1+.02&&z>=row-.02});
      shadows.push([x-centerX,z-centerZ,0,i===0?1.05:.74,.002]);
     }
@@ -643,7 +651,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
    if(inkTarget){inkBounds[2]=canvasWidth;inkBounds[3]=canvasHeight;outline.present(null,inkBounds,1,1,1.45*dpr);gl.disable(gl.BLEND);}
   }
-  function dispose(){if(disposed)return;disposed=true;outline?.dispose();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
+  function dispose(){if(disposed)return;disposed=true;outline?.dispose();skillFx?.dispose();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,hitRock:(x,y,time)=>rockShakes.set(x+','+y,time),breakRock:(x,y,time)=>{rockShakes.delete(x+','+y);rockDebris.push({x,y,start:time});},dropFollower:(s,index)=>{looksByRun.get(s)?.splice(index,1);styleByRun.get(s)?.splice(index,1);},stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
   }catch(e){outline?.dispose();fists?.bitmap.close();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(program)gl.deleteProgram(program);throw e;}
  }

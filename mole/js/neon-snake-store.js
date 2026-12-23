@@ -9,7 +9,7 @@
   if(result.coins!==C.rewardCoins(result.score,result.result,loot))throw Error('Invalid snake reward');
   const finalScore=result.finalScore??result.score;
   if(!Number.isSafeInteger(finalScore)||finalScore<result.score)throw Error('Invalid snake final score');
-  const record=s.arenas[a.id],oldBest=record.best,before=s.arenas.map(x=>x.unlocked);record.best=Math.max(record.best,finalScore);record.cleared=record.cleared||result.result==='stageClear'||result.result==='perfectClear';
+  const record=s.arenas[a.id],oldBest=record.best,before=s.arenas.map(x=>x.unlocked);record.best=Math.max(record.best,finalScore);record.cleared=record.cleared||(result.result==='stageClear'||result.result==='perfectClear')&&result.clear!==false;/* V2256 C 사용자: 보스를 이겨야 다음 라운드가 열림 */
   unlockCleared(s.arenas);
   if(!MG.Economy.awardCoinsOnce(result.playId,result.coins))throw Error('Coin award could not be saved');
   if(loot&&!MG.Economy.awardNeonSnakeRewardsOnce(result.playId,loot.heart,loot.ticket))throw Error('Pickup reward could not be saved');
@@ -17,8 +17,9 @@
   return {coins:result.coins,best:record.best,newRecord:finalScore>oldBest,unlocked:s.arenas.findIndex((x,i)=>x.unlocked&&!before[i]),records:s};
  }
  function recover(){const raw=root.localStorage.getItem(PENDING);if(raw)return commit(JSON.parse(raw));return null;}
+ function bossCleared(state){if(state.boss?.won===true)return true;let wins=[];try{wins=JSON.parse(root.localStorage.getItem('mole.snake.bossWins')||'[]');}catch(e){}return wins.includes(state.arenaId);}
  function settle(state){if(state.finalResult==='forfeit')return {coins:0,best:load().arenas[state.arenaId].best,newRecord:false,unlocked:-1,records:load()};
-  recover();const result={playId:state.playId,arenaId:state.arenaId,score:state.score,finalScore:C.finalScore(state),result:state.finalResult,coins:C.coins(state),...(state.arenaId===0?{loot:state.loot}:{})};
+  recover();const result={playId:state.playId,arenaId:state.arenaId,score:state.score,finalScore:C.finalScore(state),result:state.finalResult,coins:C.coins(state),clear:bossCleared(state),...(state.arenaId===0?{loot:state.loot}:{})};
   root.localStorage.setItem(PENDING,JSON.stringify(result));const settled=commit(result);state.settlementComplete=true;return settled;
  }
  function start(id){recover();if(!load().arenas[id]?.unlocked)throw Error('Arena is locked');const playId='neon-snake:'+(root.crypto?.randomUUID?root.crypto.randomUUID():Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));return C.createState(id,playId);}

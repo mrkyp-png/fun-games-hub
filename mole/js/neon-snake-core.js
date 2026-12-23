@@ -143,7 +143,7 @@
   const a=ARENAS[s.arenaId],head=s.body[0],key=p=>p.y*a.width+p.x;
   const blocked=new Set([...s.body,...s.rocks,...s.weapons,...(s.boss?s.boss.rival.body:[])].map(key));/* V2164 C: AI 스킬 중엔 라이벌 몸도 피함 */
   for(const weapon of s.weapons){const v=DIR[weapon.direction],p={x:weapon.x+v.x,y:weapon.y+v.y};if(valid(p,a))blocked.add(key(p));}
-  const candyCells=new Set(s.foods.map(key)),queue=[];
+  const candyCells=new Set(s.foods.filter(f=>f.kind!=='poison').map(key)),queue=[];
   function visit(p,direction,parent=-1){
    const id=key(p);
    if(!valid(p,a)||blocked.has(id))return;
@@ -220,8 +220,8 @@
  function jumperCell(s){const last=new Map();s.body.forEach((p,j)=>last.set(p.x+','+p.y,j));return s.body.find((p,i)=>i>0&&(last.get(p.x+','+p.y)>i||s.weapons.some(w=>w.jumped&&same(w,p))))||s.body[0];}
  function baseTick(s,random=Math.random){if(s.state!=='playing'||s.finalResult)return false;
   if(s.queued)s.direction=s.queued;s.queued=null;
-  const a=ARENAS[s.arenaId],next=nextPoint(s),foodIndex=s.foods.findIndex(p=>same(p,next)),food=s.foods[foodIndex],gain=food?(food.kind==='golden'?3:1):0,growing=s.body.length<a.total&&(s.pendingGrowth+gain>0),colliders=growing?s.body:s.body.slice(0,-1);
-  const blocked=s.rocks.some(rock=>same(rock,next));
+  const a=ARENAS[s.arenaId],next=nextPoint(s),foodIndex=s.foods.findIndex(p=>same(p,next)),food=s.foods[foodIndex],gain=food?(food.kind==='golden'?3:food.kind==='poison'?0:1):0,growing=s.body.length<a.total&&(s.pendingGrowth+gain>0),colliders=growing?s.body:s.body.slice(0,-1);
+  const blocked=s.rocks.some(rock=>same(rock,next)),hazard=s.rocks.find(rock=>rock.hazard&&same(rock,next));
   // V2030 C: 돌주먹 무적 중 벽 = 멈춰 대기. V2039 C 사용자(C안): 무적 아니어도 벽에 닿으면 죽지 않고 벽 앞에서 멈춤 +
   // 부딪힌 순간 1번만 꼬리 1마리 잃음(무적 중엔 벌칙 없음, 다시 움직이면 초기화). 기다리는 동안 공격물은 계속 진행
   if(!valid(next,a)){
@@ -245,10 +245,11 @@
     for(const w of s.weapons)if(same(w,next))w.jumped=true;
     const overRock=s.rocks.some(r=>same(r,next));
     if(advanceWeapons(s,over)){finish(s,s.perfectChallenge?'stageClear':'gameOver');s.state='collisionAnimation';return false;}
-    const landIndex=s.foods.findIndex(p=>same(p,over)),land=s.foods[landIndex],landGain=land?(land.kind==='golden'?3:1):0,oldFacing=s.facing.slice();
+    const landIndex=s.foods.findIndex(p=>same(p,over)),land0=s.foods[landIndex],poisonLand=land0?.kind==='poison',land=poisonLand?null:land0,landGain=land?(land.kind==='golden'?3:1):0,oldFacing=s.facing.slice();
     s.body.unshift(over,next);s.body.pop();s.body.pop();
     s.facing=[s.direction,s.direction,...oldFacing].slice(0,s.body.length);
     s.wallBumped=false;s.stuckMs=0;s.tick++;const jumpPoints=(overRock?0:1)+jumpersOver(s);s.score+=jumpPoints;event(s,'selfJump',{x:over.x,y:over.y,points:jumpPoints});
+    if(poisonLand){s.foods.splice(landIndex,1);eatPoison(s,over);}
     if(land){
      const points=(land.kind==='golden'?50:10)*(s.cos.doubleHitChance&&Math.random()<s.cos.doubleHitChance?2:1),prize=s.arenaId===0&&!s.boss?(land.kind==='golden'?goldenPrize(random):'coin'):null;
      if(prize)s.loot[prize]++;
@@ -264,13 +265,14 @@
    s.state='collisionAnimation';
    return false;
   }
-  if(blocked){s.facing[0]=s.direction;stuck(s,a);return false;}
+  if(blocked){s.facing[0]=s.direction;/* V2256 C 사용자: 보스 필살기 불길·물 벽 = 벽처럼 멈추고 부딪힌 순간 꼬리 1마리(실드 1번·무적 막음) */if(hazard&&!s.wallBumped&&!s.invincible){s.wallBumped=true;if(s.shield){s.shield=false;event(s,'shieldBlock',s.body[0]);}else{const lost=loseMine(s);event(s,'hazardBump',{x:next.x,y:next.y,kind:hazard.hazard,lost});}}stuck(s,a);return false;}
   const prize=food&&s.arenaId===0&&!s.boss?(food.kind==='golden'?goldenPrize(random):'coin'):null;
   s.wallBumped=false;s.stuckMs=0;
   const before=s.body.map(copy);s.body.unshift(next);if(!growing)s.body.pop();
   s.facing=s.body.map((p,i)=>{const oldIndex=Math.min(i,before.length-1),old=before[oldIndex];const dx=p.x-old.x,dy=p.y-old.y;return dx>0?'right':dx<0?'left':dy>0?'down':dy<0?'up':s.facing[oldIndex]||s.direction;});
   s.tick++;{const n=jumpersOver(s);if(n){s.score+=n;const p=jumperCell(s);event(s,'jumpScore',{x:p.x,y:p.y,points:n});}}
-  if(food){
+  if(food&&food.kind==='poison'){s.foods.splice(foodIndex,1);eatPoison(s,next);}
+  else if(food){
    const points=(food.kind==='golden'?50:10)*(s.cos.doubleHitChance&&Math.random()<s.cos.doubleHitChance?2:1);
    if(prize)s.loot[prize]++;
    s.combo++;
@@ -291,8 +293,8 @@
   {ko:'독초 두더지',en:'Venom Mole',color:'#4fdc6a',speed:1,smart:.9,bigFirst:true},
   {ko:'얼음 두더지',en:'Frost Mole',color:'#7fe0ff',speed:1,smart:.92,hunt:true},
   {ko:'심해 두더지',en:'Abyss Mole',color:'#3d7bff',speed:1,smart:.95,hunt:true,jump:true},
-  {ko:'그림자 두더지',en:'Shadow Mole',color:'#a65cff',speed:1.15,smart:.97,hunt:true,jump:true},
-  {ko:'황금 대왕',en:'Golden King',color:'#ffc83a',speed:1.25,smart:1,hunt:true,jump:true,attack:true}
+  {ko:'그림자 두더지',en:'Shadow Mole',color:'#a65cff',speed:1.05,smart:.97,hunt:true,jump:true},
+  {ko:'황금 대왕',en:'Golden King',color:'#ffc83a',speed:.9,smart:1,hunt:true,jump:true,attack:true}
  ]);
  const BOSS_MS=90000,BOSS_FOOD=.3,STUN_MS=3000,STUN_IMMUNE_MS=2000,KING_STUN_MS=2000,KING_PUNCH_MS=4000,KING_FIST_MS=8000;
  const ticksFor=(s,ms)=>Math.max(1,Math.ceil(ms/ARENAS[s.arenaId].stepMs));
@@ -304,7 +306,7 @@
   const free=emptyCells(s),dist=p=>Math.abs(p.x-head.x)+Math.abs(p.y-head.y);
   const far=free.filter(p=>p.x>0&&p.y>0&&p.x<a.width-1&&p.y<a.height-1).sort((p,q)=>dist(q)-dist(p))[0]||free[0];
   const dx=head.x-far.x,dy=head.y-far.y,dir=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
-  s.boss={id:s.arenaId,ms:0,limit:BOSS_MS,won:null,groundTailBonus,stunMe:0,punchCd:0,fistMs:0,clash:false,
+  s.boss={id:s.arenaId,ms:0,limit:BOSS_MS,won:null,groundTailBonus,stunMe:0,punchCd:0,fistMs:0,clash:false,skill:{cd:SKILL_FIRST_MS,warn:null,fireMs:0},ice:[],
    rival:{body:[copy(far)],facing:[dir],direction:dir,pending:0,stun:0,immune:0,acc:0,bumped:false}};
   const near=p=>dist(p)<=1||Math.abs(p.x-far.x)+Math.abs(p.y-far.y)<=1;
   const cells=emptyCells(s).filter(p=>!near(p)),count=Math.floor(a.total*BOSS_FOOD);
@@ -334,7 +336,7 @@
  function rivalMove(s,random){
   const b=s.boss,r=b.rival,boss=BOSSES[b.id],a=ARENAS[s.arenaId],head=r.body[0],myTail=s.body[s.body.length-1];
   const hunting=boss.hunt&&s.body.length>1&&Math.abs(myTail.x-head.x)+Math.abs(myTail.y-head.y)<=8;
-  let foods=hunting?[myTail]:s.foods;
+  let foods=hunting?[myTail]:s.foods.filter(f=>f.kind!=='poison');/* V2256 C: 보스는 독 별을 먹지 않음 */
   if(boss.bigFirst&&!hunting){const big=s.foods.filter(f=>f.kind==='golden');if(big.length)foods=big;}
   let d=autoDirection({arenaId:s.arenaId,body:r.body,rocks:hunting?s.body.slice(0,-1):s.body,weapons:[],foods,direction:r.direction,pendingGrowth:r.pending});
   if(roll(random)>boss.smart){
@@ -343,11 +345,15 @@
   }
   /* V2167 C 사용자: 보스가 길이 막혀 멈추던 것 개선 — 고른 길이 막히면 다른 빈 길, 없으면 내 몸·자기 몸을 뛰어넘는 길(모든 보스 점프 가능) */
   let opts=rivalOptions(s,r,a);
-  /* 완전히 갇히면 몸을 뒤집어 꼬리 쪽으로 빠져나감 */
-  if(!opts.length&&r.body.length>1){r.body.reverse();const t=r.body[0],n=r.body[1];r.direction=t.x>n.x?'right':t.x<n.x?'left':t.y>n.y?'down':'up';r.facing=r.body.map(()=>r.direction);event(s,'bossTurn',copy(t));opts=rivalOptions(s,r,a);d=null;}
+  /* V2256 C 사용자: 벽에 막혀 갈 길이 없으면 자기 몸을 통과해서 빠져나옴(내 몸·맵 밖은 안 됨, 넓은 쪽으로) */
+  let through=false;
+  if(!opts.length&&r.body.length>1){const pass=Object.keys(DIR).filter(k=>k!==opposite[r.direction]).map(k=>({k,p:{x:head.x+DIR[k].x,y:head.y+DIR[k].y}})).filter(o=>valid(o.p,a)&&!s.body.some(q=>same(q,o.p)));
+   if(pass.length){const open=o=>Object.values(DIR).filter(w=>{const q={x:o.p.x+w.x,y:o.p.y+w.y};return valid(q,a)&&!r.body.some(c=>same(c,q))&&!s.body.some(c=>same(c,q));}).length;d=pass.sort((x,y)=>open(y)-open(x))[0].k;through=true;}}
+  /* 그래도 못 나가면(내 몸에 둘러싸임) 몸을 뒤집어 꼬리 쪽으로 빠져나감 */
+  if(!through&&!opts.length&&r.body.length>1){r.body.reverse();const t=r.body[0],n=r.body[1];r.direction=t.x>n.x?'right':t.x<n.x?'left':t.y>n.y?'down':'up';r.facing=r.body.map(()=>r.direction);event(s,'bossTurn',copy(t));opts=rivalOptions(s,r,a);d=null;}
   /* 들어가면 갇히는 길(빈 공간이 몸 길이보다 작음)은 피하고 넓은 쪽으로 */
   const room=o=>{const v=DIR[o.k],h=r.body[0];let st=o.jump?{x:h.x+2*v.x,y:h.y+2*v.y}:{x:h.x+v.x,y:h.y+v.y};const seen=new Set([st.x+','+st.y]),q=[st],busy=p=>s.body.some(c=>same(c,p))||r.body.some(c=>same(c,p));while(q.length&&seen.size<=r.body.length+4){const c=q.pop();for(const w of Object.values(DIR)){const n2={x:c.x+w.x,y:c.y+w.y},key=n2.x+','+n2.y;if(!seen.has(key)&&valid(n2,a)&&!busy(n2)){seen.add(key);q.push(n2);}}}return seen.size;};
-  if(opts.length){const sized=opts.map(o=>({o,n:room(o)})),need=r.body.length+2,cur=sized.find(x=>x.o.k===d);
+  if(opts.length&&!through){const sized=opts.map(o=>({o,n:room(o)})),need=r.body.length+2,cur=sized.find(x=>x.o.k===d);
    if(!cur||cur.n<need){const ok=sized.filter(x=>x.n>=need),pool=ok.length?ok:[sized.reduce((m,x)=>x.n>m.n?x:m)];const plain=pool.filter(x=>!x.o.jump),pick=plain.length?plain:pool;d=pick[Math.floor(roll(random)*pick.length)].o.k;}}
   if(!d)return;
   const v=DIR[d],next={x:head.x+v.x,y:head.y+v.y};
@@ -368,14 +374,15 @@
    }
   }
   const colliders=r.pending>0?r.body:r.body.slice(0,-1);
-  if(path.length===1&&colliders.some(q=>same(q,next))){const over={x:next.x+v.x,y:next.y+v.y};if(valid(over,a)&&!s.body.some(q=>same(q,over))&&!r.body.some(q=>same(q,over)))path=[over,next];else return;}
-  if(path.some((p,i)=>i===0&&colliders.some(q=>same(q,p))))return;
+  if(!through&&path.length===1&&colliders.some(q=>same(q,next))){const over={x:next.x+v.x,y:next.y+v.y};if(valid(over,a)&&!s.body.some(q=>same(q,over))&&!r.body.some(q=>same(q,over)))path=[over,next];else return;}
+  if(!through&&path.some((p,i)=>i===0&&colliders.some(q=>same(q,p))))return;
+  if(through)event(s,'bossPass',{x:next.x,y:next.y});
   r.bumped=false;b.clash=false;
   for(const p of path.slice().reverse()){
-   const fi=s.foods.findIndex(f=>same(f,p));
+   const fi=s.foods.findIndex(f=>same(f,p)&&f.kind!=='poison');
    if(fi>=0){const food=s.foods[fi];r.pending+=food.kind==='golden'?3:1;s.foods.splice(fi,1);event(s,'bossEat',{x:p.x,y:p.y,kind:food.kind});}
    r.body.unshift(copy(p));r.facing.unshift(d);
-   if(r.pending>0)r.pending--;else{r.body.pop();r.facing.pop();}
+   if(r.pending>0)r.pending--;else{const left=r.body.pop();r.facing.pop();dropFire(s,left);}
   }
   if(path.length>1)event(s,'bossJump',{x:path[0].x,y:path[0].y});
  }
@@ -401,8 +408,88 @@
   while(r.acc>=1&&s.state==='playing'&&!s.finalResult){r.acc-=1;rivalMove(s,random);}
   if(boss.attack)kingAttack(s);
  }
+ // V2256 C 사용자: 보스마다 필살기 — 시작 10초 뒤 첫 사용, 이후 12초마다, 쓰기 1.5초 전 경고(보스 머리 위 ! + 위험한 칸 깜빡임). 실드 1번·무적 막음.
+ // 1 불길 꼬리(3초 동안 지나간 칸에 4초 불) 2 돌풍(한 줄: 머리가 있으면 2칸 밀림, 막히면 꼬리 1마리) 3 번개 줄(가는 길 3칸 앞을 가로지르는 한 줄, 피할 수 있게: 머리=1.5초 기절, 몸=1마리) 4 독 별 3개(먹으면 꼬리 1마리, 15초 뒤 사라짐)
+ // 5 얼음 바닥(3×3 두 곳 5초, 위에서는 방향 못 바꿈, 바로 앞이 내 몸이면 바꿀 수 있음) 6 물 벽(한 줄 4칸 4초, JUMP 로 넘음) 7 순간이동(내게 가장 가까운 별 옆으로) 8 황금 대왕 = 1~7 중 무작위
+ const SKILLS=['fire','gust','bolt','poison','ice','water','shadow'];
+ const SKILL_FIRST_MS=10000,SKILL_EVERY_MS=12000,SKILL_WARN_MS=1500,FIRE_TRAIL_MS=3000,FIRE_MS=4000,BOLT_STUN_MS=1500,POISON_MS=15000,ICE_MS=5000,WATER_MS=4000;
+ function eatPoison(s,at){
+  event(s,'poisonEat',{x:at.x,y:at.y});
+  if(s.invincible){event(s,'invincibleBlock',at);return;}
+  if(s.shield){s.shield=false;event(s,'shieldBlock',s.body[0]);return;}
+  if(loseMine(s))event(s,'bossTailCut',{by:'rival',x:at.x,y:at.y,kind:'poison'});
+ }
+ function dropFire(s,p){const b=s.boss;if(!b||!b.skill||b.skill.fireMs<=0||!p)return;if(s.body.some(q=>same(q,p))||s.rocks.some(q=>same(q,p))||s.foods.some(q=>same(q,p)))return;s.rocks.push({x:p.x,y:p.y,hazard:'fire',ms:FIRE_MS});}
+ const dist2=(p,q)=>Math.abs(p.x-q.x)+Math.abs(p.y-q.y);
+ function freeCell(s,p){const a=ARENAS[s.arenaId];return valid(p,a)&&!s.body.some(q=>same(q,p))&&!s.boss.rival.body.some(q=>same(q,p))&&!s.foods.some(q=>same(q,p))&&!s.rocks.some(q=>same(q,p));}
+ function skillPlan(s,kind,random){
+  const b=s.boss,a=ARENAS[s.arenaId],head=s.body[0],v=DIR[s.direction],plan={kind,cells:[]};
+  const clampIn=(p,m)=>({x:Math.max(m,Math.min(a.width-1-m,p.x)),y:Math.max(m,Math.min(a.height-1-m,p.y))});
+  const stars=()=>s.foods.filter(f=>f.kind!=='poison').sort((p,q)=>dist2(p,head)-dist2(q,head));
+  /* V2256 C 사용자: 주황 돌풍 = 나를 공격 — 내 머리 지나는 한 줄에 돌풍, 바람 방향으로 2칸 밀어냄 */
+  if(kind==='gust'){plan.axis=v.x?'row':'col';plan.line=plan.axis==='row'?head.y:head.x;const n=plan.axis==='row'?a.width:a.height;plan.dir=s.direction;for(let i=0;i<n;i++)plan.cells.push(plan.axis==='row'?{x:i,y:head.y}:{x:head.x,y:i});}
+  else if(kind==='bolt'){const c=clampIn({x:head.x+v.x*3,y:head.y+v.y*3},0);plan.axis=v.x?'col':'row';plan.line=plan.axis==='row'?c.y:c.x;for(let i=0;i<(plan.axis==='row'?a.width:a.height);i++)plan.cells.push(plan.axis==='row'?{x:i,y:c.y}:{x:c.x,y:i});}
+  else if(kind==='poison'){const pool=emptyCells(s).filter(p=>freeCell(s,p)&&dist2(p,head)>=2&&dist2(p,head)<=7);for(let i=0;i<3&&pool.length;i++)plan.cells.push(pool.splice(randomIndex(pool,random),1)[0]);}
+  else if(kind==='ice'){const c1=clampIn({x:head.x+v.x*3,y:head.y+v.y*3},1),pool=emptyCells(s).filter(p=>p.x>0&&p.y>0&&p.x<a.width-1&&p.y<a.height-1&&dist2(p,c1)>4&&dist2(p,head)<=9),c2=pool.length?pool[randomIndex(pool,random)]:null;for(const c of [c1,c2])if(c)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)plan.cells.push({x:c.x+dx,y:c.y+dy});}
+  else if(kind==='water'){const px=-v.y,py=v.x,c={x:head.x+v.x*3,y:head.y+v.y*3};for(const k of [-2,-1,0,1]){const p={x:c.x+px*k,y:c.y+py*k};if(freeCell(s,p))plan.cells.push(p);}}
+  else if(kind==='shadow'){for(const f of stars()){const n=Object.values(DIR).map(d=>({x:f.x+d.x,y:f.y+d.y})).find(p=>freeCell(s,p));if(n){plan.to=n;plan.cells=[n];break;}}}
+  return plan;
+ }
+ // 순간이동: 도착 칸에서 빈 칸을 이어 보스 몸 길이만큼 줄을 만듦(못 만들면 취소)
+ function snakeAt(s,start,n){
+  const a=ARENAS[s.arenaId],own=new Set(s.boss.rival.body.map(p=>p.x+','+p.y)),busy=p=>!valid(p,a)||s.body.some(q=>same(q,p))||s.rocks.some(q=>same(q,p))||(!own.has(p.x+','+p.y)&&s.boss.rival.body.some(q=>same(q,p)));
+  const path=[start],used=new Set([start.x+','+start.y]);let tries=0;
+  function grow(){if(path.length>=n)return true;if(++tries>3000)return false;const c=path[path.length-1];
+   const next=Object.values(DIR).map(d=>({x:c.x+d.x,y:c.y+d.y})).filter(p=>!busy(p)&&!used.has(p.x+','+p.y));
+   for(const p of next){used.add(p.x+','+p.y);path.push(p);if(grow())return true;path.pop();used.delete(p.x+','+p.y);}return false;}
+  return grow()?path:null;
+ }
+ function skillFire(s,plan,random){
+  const b=s.boss,r=b.rival,head=s.body[0],a=ARENAS[s.arenaId],k=plan.kind,guard=()=>{if(s.invincible){event(s,'invincibleBlock',head);return true;}if(s.shield){s.shield=false;event(s,'shieldBlock',head);return true;}return false;};
+  if(k==='fire'){b.skill.fireMs=FIRE_TRAIL_MS;event(s,'bossSkill',{kind:k,x:r.body[0].x,y:r.body[0].y});return;}
+  if(k==='gust'){
+   const on=p=>plan.axis==='row'?p.y===plan.line:p.x===plan.line;
+   event(s,'bossSkill',{kind:k,cells:plan.cells,axis:plan.axis,dir:plan.dir,x:r.body[0].x,y:r.body[0].y});
+   if(!on(head)||guard())return;
+   /* 머리가 바람 방향으로 최대 2칸 날려 가고 몸이 뒤따름. 벽·바위·보스·내 몸에 막히면 멈춤 + 꼬리 1마리 */
+   const w=DIR[plan.dir],blocked=p=>!valid(p,a)||s.rocks.some(q=>same(q,p))||r.body.some(q=>same(q,p))||s.body.slice(0,-1).some(q=>same(q,p));let moved=0;
+   while(moved<2){const p={x:s.body[0].x+w.x,y:s.body[0].y+w.y};if(blocked(p))break;s.body.unshift(p);s.body.pop();s.facing.unshift(plan.dir);s.facing.pop();moved++;}
+   event(s,'mePushed',{...copy(s.body[0]),dir:plan.dir,moved});
+   if(moved<2&&loseMine(s))event(s,'bossTailCut',{by:'rival',x:s.body[0].x,y:s.body[0].y,kind:k});
+   return;
+  }
+  if(k==='bolt'){
+   const on=p=>plan.axis==='row'?p.y===plan.line:p.x===plan.line;
+   event(s,'bossSkill',{kind:k,cells:plan.cells,axis:plan.axis,x:r.body[0].x,y:r.body[0].y});
+   if(on(head)){if(!guard()){b.stunMe=ticksFor(s,BOLT_STUN_MS);event(s,'meStunned',{...copy(head),kind:k});}}
+   else{const hit=s.body.slice(1).find(on);if(hit){if(s.invincible)event(s,'invincibleBlock',hit);else if(loseMine(s))event(s,'bossTailCut',{by:'rival',x:hit.x,y:hit.y,kind:k});}}
+   return;
+  }
+  if(k==='poison'){const cells=plan.cells.filter(p=>freeCell(s,p));for(const p of cells)s.foods.push({x:p.x,y:p.y,kind:'poison',ms:POISON_MS});event(s,'bossSkill',{kind:k,cells,x:r.body[0].x,y:r.body[0].y});return;}
+  if(k==='ice'){b.ice=plan.cells.filter(p=>valid(p,a)).map(p=>({x:p.x,y:p.y,ms:ICE_MS}));event(s,'bossSkill',{kind:k,cells:b.ice.map(copy),x:r.body[0].x,y:r.body[0].y});return;}
+  if(k==='water'){const cells=plan.cells.filter(p=>freeCell(s,p));for(const p of cells)s.rocks.push({x:p.x,y:p.y,hazard:'water',ms:WATER_MS});event(s,'bossSkill',{kind:k,cells,x:r.body[0].x,y:r.body[0].y});return;}
+  if(k==='shadow'){
+   const from=copy(r.body[0]),to=plan.to&&freeCell(s,plan.to)?plan.to:skillPlan(s,'shadow',random).to,path=to?snakeAt(s,to,r.body.length):null;/* 경고한 칸이 그새 막혔으면 그때 가장 가까운 별 옆 */
+   if(!path){event(s,'bossSkill',{kind:k,fail:true,x:from.x,y:from.y});return;}
+   r.body=path.map(copy);const h=r.body[0],n=r.body[1];r.direction=n?(h.x>n.x?'right':h.x<n.x?'left':h.y>n.y?'down':'up'):r.direction;
+   r.facing=r.body.map((p,i)=>{const q=r.body[i+1];return q?(p.x>q.x?'right':p.x<q.x?'left':p.y>q.y?'down':'up'):r.direction;});
+   event(s,'bossSkill',{kind:k,from,to:copy(h),x:h.x,y:h.y});
+  }
+ }
+ function bossSkills(s,random){
+  const b=s.boss,a=ARENAS[s.arenaId],dt=a.stepMs,sk=b.skill;
+  for(let i=s.rocks.length-1;i>=0;i--){const h=s.rocks[i];if(h.hazard&&(h.ms-=dt)<=0)s.rocks.splice(i,1);}
+  for(let i=s.foods.length-1;i>=0;i--){const f=s.foods[i];if(f.kind==='poison'&&(f.ms-=dt)<=0)s.foods.splice(i,1);}
+  b.ice=b.ice.filter(c=>(c.ms-=dt)>0);
+  if(sk.fireMs>0)sk.fireMs-=dt;
+  if(b.rival.stun>0)return;
+  if(sk.warn){if((sk.warn.ms-=dt)<=0){const plan=sk.warn;sk.warn=null;sk.cd=SKILL_EVERY_MS;skillFire(s,plan,random);}return;}
+  if((sk.cd-=dt)>0)return;
+  const kind=b.id<7?SKILLS[b.id]:SKILLS[Math.floor(roll(random)*SKILLS.length)];
+  sk.warn={...skillPlan(s,kind,random),ms:SKILL_WARN_MS};event(s,'bossSkillWarn',{kind,cells:sk.warn.cells.map(copy),x:b.rival.body[0].x,y:b.rival.body[0].y});
+ }
  function bossEnd(s){
-  const b=s.boss;if(s.foods.length&&b.ms<b.limit)return;
+  const b=s.boss;if(s.foods.some(f=>f.kind!=='poison')&&b.ms<b.limit)return;
   const mine=lengthOf(s.body,s.pendingGrowth),theirs=lengthOf(b.rival.body,b.rival.pending);
   b.won=mine>theirs;event(s,'bossEnd',{won:b.won,mine,theirs});finish(s,'stageClear');
  }
@@ -411,8 +498,10 @@
   const b=s.boss,r=b.rival,a=ARENAS[s.arenaId];
   b.ms+=a.stepMs;if(b.punchCd>0)b.punchCd-=a.stepMs;
   let moved=false;
+  bossSkills(s,random);
   if(b.stunMe>0){b.stunMe--;s.queued=null;s.jumpArmed=false;}
   else{
+   if(!s.invincible&&b.ice.some(c=>same(c,s.body[0]))&&!s.body.slice(1,-1).some(p=>same(p,nextPoint(s,s.direction))))s.queued=null;/* V2256 C: 얼음 위에서는 방향을 못 바꿈(미끄러져 직진) */
    const d=s.queued||s.direction,v=DIR[d],next={x:s.body[0].x+v.x,y:s.body[0].y+v.y},ri=r.body.findIndex(p=>same(p,next));
    if(ri<0)moved=baseTick(s,random);
    else if(ri===r.body.length-1&&ri>0){loseRival(r);s.pendingGrowth++;event(s,'bossSteal',{by:'me',x:next.x,y:next.y});moved=baseTick(s,random);}
