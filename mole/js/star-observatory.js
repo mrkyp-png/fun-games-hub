@@ -303,6 +303,8 @@
     const game = root.MoleGame.ObservatoryGame;
     if (!game) return false;
     const t = (ko, en) => lang === 'ko' ? ko : en;
+    /* V2267 C 사용자: 첨성대 효과음(review/make-star-sfx.py) */
+    const sfx = root.MoleGame.GameSfx('audio/star-sfx-v2267.mp3', {open:[0.05,1.7],question:[1.83,0.8],tap:[2.71,0.12],wrong:[2.91,0.5],hint:[3.49,0.9],correct:[4.47,1.25],cardN:[5.8,1],cardR:[6.88,1.4],cardSR:[8.36,2.3],reward:[10.74,0.4],page:[11.22,0.45],zoom:[11.75,0.26],lines:[12.09,0.8],complete:[12.97,2.9]});
     const modal = document.createElement('dialog');
     modal.className = 'star-observatory';
     const title = t('첨성대 별자리 관측', 'Cheomseongdae Stargazing');
@@ -321,7 +323,7 @@
       modal.classList.add('star-observatory--returning');
       wipe(modal, returnToWindow, () => modal.close());
     }
-    header.appendChild(game.closeButton(t('닫기', 'Close'), close));
+    header.appendChild(game.closeButton(t('닫기', 'Close'), () => { sfx.play('tap', .7); close(); }));
     const problem = element('p', 'star-observatory__problem', header, t('별자리 문제 준비 중', 'Preparing the star quiz'));
     problem.setAttribute('aria-live', 'polite');
 
@@ -376,7 +378,7 @@
     let size = 0, scale = 1, frame = 0;
     let rawStars = [], question = null, quizMode = true, solved = false, hint = false, misses = 0, hintTimer = 0;
     let hitLabels = [], skyLayer = null, skyGL = null, skyFrame = 0, skyTick = -Infinity;
-    const book = game.createBook(modal, t, () => catalog, drawCardPattern, render);
+    const book = game.createBook(modal, t, () => catalog, drawCardPattern, render, sfx.play);
 
     function drawCardPattern(pattern, canvas, color) {
       const drawing = canvas.getContext('2d');
@@ -468,16 +470,19 @@
       misses = 0;
       problem.textContent = question.clue;
       caption.textContent = t('하늘을 움직여 정답 이름을 눌러보세요.', 'Drag the sky and tap the answer.');
-      hintTimer = setTimeout(() => { if (!solved && quizMode) { hint = true; render(); } }, 18000);
+      sfx.play('question', .6);
+      hintTimer = setTimeout(() => { if (!solved && quizMode) { if (!hint) sfx.play('hint', .7); hint = true; render(); } }, 18000);
       render();
     }
 
     function answer(pattern) {
       if (book.isOpen()) return;
-      if (!quizMode || !question && !game.remainingToday()) { aim(pattern); return; }
+      if (!quizMode || !question && !game.remainingToday()) { sfx.play('lines', .6); aim(pattern); return; }
       if (!question || solved) return;
       if (pattern !== question) {
         misses++;
+        sfx.play('wrong', .7);
+        if (!hint && misses >= 2) sfx.play('hint', .6, .45);
         hint ||= misses >= 2;
         caption.textContent = t('다른 별자리예요. 다시 찾아보세요.', 'Try another constellation.');
         lens.classList.remove('star-observatory__lens--wrong');
@@ -491,6 +496,7 @@
       solved = true;
       hint = false;
       const reward = game.award(pattern);
+      sfx.play('correct', .75);
       aim(pattern);
       journal.textContent = t('도감', 'Journal') + ' (' + catalog.filter(p => game.owns(p.id)).length + '/88)';
       book.won(pattern, reward, nextQuestion, sky);
@@ -726,6 +732,7 @@
     adMore.addEventListener('click', () => {
       const ads = root.MoleGame.Ads;
       if (!ads?.rewarded || adMore.disabled) return;
+      sfx.play('tap', .7);
       adMore.disabled = true;
       const watching = ads.rewarded();
       /* V2154 C 사용자: 광고 창이 관측창(맨 위 대화상자) 뒤에 가려 안 보이던 것 → 관측창 안으로 옮겨 보이게 */
@@ -740,6 +747,7 @@
     });
     changeMode.addEventListener('click', () => {
       quizMode = !quizMode;
+      if (!quizMode) sfx.play('tap', .7);
       problem.hidden = !quizMode;
       guides.hidden = quizMode;
       changeMode.textContent = quizMode ? t('자유 관측', 'Free view') : t('별자리 퀴즈', 'Star quiz');
@@ -753,11 +761,12 @@
     });
     guides.addEventListener('click', () => {
       showGuides = !showGuides;
+      if (showGuides) sfx.play('lines', .6); else sfx.play('tap', .7);
       guides.setAttribute('aria-pressed', String(showGuides));
       render();
     });
-    zoomIn.addEventListener('click', () => zoom(.8));
-    zoomOut.addEventListener('click', () => zoom(1.25));
+    zoomIn.addEventListener('click', () => { sfx.play('zoom', .6, 0, 1.12); zoom(.8); });
+    zoomOut.addEventListener('click', () => { sfx.play('zoom', .6, 0, .84); zoom(1.25); });
     modal.addEventListener('cancel', (event) => {
       event.preventDefault();
       if (book.isOpen()) book.dismiss();
@@ -772,12 +781,14 @@
       cancelAnimationFrame(skyFrame);
       skyLayer?.dispose();
       book.dispose();
+      sfx.close();
       modal.remove();
       returnToWindow();
     }, { once: true });
 
     document.body.appendChild(modal);
     modal.showModal();
+    sfx.play('open', .6);
     /* V2209 C 사용자: 첨성대 진입 설명 창 = 두더지팡 규칙 창과 같은 틀(앱 켜고 처음 한 번 · 다시 보지 않기). 관측창은 맨 위 층(dialog)이라 설명 창을 그 안으로 옮김 */
     const Guide = root.MoleGame.GameGuide, GUIDE_KEY = 'mole.observatory.guide.v1';
     if (Guide?.showInfo && !open.guideShown && Guide.shouldShow(GUIDE_KEY)) {

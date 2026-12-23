@@ -227,7 +227,7 @@
     return button;
   }
 
-  function createBook(modal, t, catalog, drawPattern, onResume) {
+  function createBook(modal, t, catalog, drawPattern, onResume, sound = () => {}) {
     const ko = t(true, false);
     const panel = document.createElement('section');
     panel.className = 'star-book';
@@ -384,6 +384,7 @@
     /* V2074 C 사용자: 카드 오른쪽 위 ⓘ → 자세한 설명창(신화·대표 별·찾는 법·잘 보이는 때·재미있는 사실), 내용 = assets/home3d/observatory-info.json */
     let infoData = null;
     async function openInfo(pattern, trigger) {
+      sound('page', .6);
       try { infoData = infoData || await (await fetch('assets/home3d/observatory-info.json?v=2151-C')).json(); } catch (_) { infoData = {}; }
       const rows = infoData[pattern.id]?.[ko ? 'ko' : 'en'];
       const dialog = add('dialog', 'star-info', panel);
@@ -425,6 +426,7 @@
       });
     }
     function openGiftInfo(have, trigger) {
+      sound('page', .6);
       const dialog = add('dialog', 'star-info star-gift', panel);
       const head = add('div', 'star-info__header', dialog);
       add('h3', '', head, t('도감 완성 선물', 'Completion gift'));
@@ -563,6 +565,7 @@
       draw();
     }
     function show() {
+      sound('page', .7);
       panel.classList.remove('star-book--card-detail');
       redrawMap = undefined;
       const patterns = catalog();
@@ -615,6 +618,7 @@
       panel.focus();
     }
     function detail(pattern) {
+      sound('page', .7, 0, 1.15);
       panel.classList.add('star-book--card-detail');
       clearPanel();
       header(t('카드 상세', 'Card details'), show);
@@ -630,6 +634,8 @@
       header(t('정답!', 'Correct!'), dismissQuizResult);
       const output = add('div', 'star-book__reveal', panel);
       card(pattern, output, false, reward.first);
+      sound(reward.first ? 'card' + pattern.rank : 'cardN', .8);
+      if (reward.first && cards.size >= 88) sound('complete', .9, 1.6);
       const actions = add('div', 'star-book__reveal-actions', panel);
       if (reward.tickets || reward.hearts) {
         output.classList.add('star-book__reveal--rewarded');
@@ -642,6 +648,7 @@
           [reward.tickets, 'assets/ui-approved-v1476/ticket-single.webp', t('티켓', 'Tickets')]
         ]) {
           if (!amount) continue;
+          sound('reward', .6, rewards.children.length ? .72 : .55, rewards.children.length ? 1.12 : 1);
           const item = add('span', 'star-book__reward', rewards);
           const icon = add('img', '', item);
           icon.src = iconPath;

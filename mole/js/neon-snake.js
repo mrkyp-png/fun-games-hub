@@ -51,7 +51,9 @@
   // V2264 C 사용자: 효과음이 부족함 → 별·점프·스킬·보스 필살기마다 전용 소리(직접 합성 review/make-snake-sfx-all.py, 한 파일에서 [시작,길이]로 잘라 씀)
   const SFX={eat:[0.05,0.32],gold:[0.45,0.75],jump:[1.28,0.3],turn:[1.66,0.07],bump:[1.81,0.24],hurt:[2.13,0.42],steal:[2.63,0.42],shieldOn:[3.13,0.85],shieldBlock:[4.06,1.05],charge:[5.19,0.22],launch:[5.49,0.6],aiOn:[6.17,0.7],aiOff:[6.95,0.45],power:[7.48,1.05],deflect:[8.61,0.4],bossIn:[9.09,1.5],warn:[10.67,0.95],fire:[11.7,1.0],gust:[12.78,1.05],bolt:[13.91,1.15],poison:[15.14,0.85],ice:[16.07,1.0],water:[17.15,1.05],shadow:[18.28,0.85],slip:[19.21,0.5],stun:[19.79,0.95],yuck:[20.82,0.5],whirl:[21.4,0.62],freeze:[22.1,0.85],thaw:[23.03,0.7]};
   let whirlAt=-9,sfxBuffer=null,sfxWait=null,eatChain=0,eatAt=-9;const sfxLast={};
-  function sfxLoad(){if(!sfxWait&&audioContext)sfxWait=fetch('audio/snake-sfx-v2266.mp3').then(r=>{if(!r.ok)throw Error('Snake sound '+r.status);return r.arrayBuffer();}).then(b=>audioContext.decodeAudioData(b)).then(b=>{sfxBuffer=b;}).catch(()=>{sfxWait=null;});}
+  // V2267 C 사용자: 새 버전 직후 효과음이 안 나다가 나중에 남 → sw.js 가 5초 넘으면 포기하던 것. 준비용 표시(X-Mole-Asset-Preparation)로 끝까지 받고, 게임을 여는 동안 미리 풀어 둠
+  function sfxLoad(){if(!sfxWait)sfxWait=fetch('audio/snake-sfx-v2266.mp3',{headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake sound '+r.status);return r.arrayBuffer();}).then(b=>new(root.OfflineAudioContext||root.webkitOfflineAudioContext)(1,1,44100).decodeAudioData(b)).then(b=>{sfxBuffer=b;}).catch(()=>{sfxWait=null;});}
+  sfxLoad();
   function playSfx(name,volume=.7,rate=1){
    if(!Settings.get('sound')||document.hidden)return;unlockAudio();const ctx=audioContext,cut=SFX[name];if(!ctx||!cut)return;if(!sfxBuffer){sfxLoad();return;}
    const now=ctx.currentTime;if(now-(sfxLast[name]??-9)<(name==='eat'||name==='turn'?.04:.12))return;sfxLast[name]=now;
@@ -150,7 +152,9 @@
       button.setAttribute('aria-label',t('스킬','Skill'));
       const slotIndex=skillButtons.length;
       skillButtons.push({button,slot,count,time});
-      button.addEventListener('click',()=>activateSkill(slotIndex));
+      // V2267 C: 이동판을 누른 채 스킬을 누르면 휴대폰이 클릭을 안 만들어 무시되던 것 → 손가락이 닿는 순간 켜짐(클릭은 키보드용)
+      button.addEventListener('pointerdown',e=>{if(e.button===0){unlockAudio();activateSkill(slotIndex);}});
+      button.addEventListener('click',e=>{if(!e.detail)activateSkill(slotIndex);});
      }
     }
     else button.setAttribute('aria-hidden','true');
@@ -160,6 +164,15 @@
   ninePad.appendChild(dpadArt);
   function hide(){screenToken++;overlay.hidden=true;dialog.innerHTML='';overlay.classList.remove('ns-count-shade');}
   function hideResult(){if(!resultOverlay.hidden)MG.PangCannon.clearMoleResult(resultOverlay);}
+  // V2267 C 사용자: 보스 대결 창 버튼이 처음에 안 눌리고 누른 느낌도 없음 → 이동판에 손가락을 댄 채 누르면 휴대폰이 클릭으로 쳐 주지 않던 것. 두 번째 손가락도 눌리게 하고, 누르는 동안 눌린 모양
+  host.addEventListener('pointerdown',e=>{
+   const button=e.target.closest?.('.ns-overlay button,.ns-result-overlay button,.ns-pause,[data-action^=skill-]');if(!button||button.disabled)return;button.classList.add('is-pressed');const pressedAt=performance.now();
+   const end=ev=>{if(ev.pointerId!==e.pointerId)return;for(const type of ['pointerup','pointercancel'])root.removeEventListener(type,end,true);setTimeout(()=>button.classList.remove('is-pressed'),Math.max(0,110-(performance.now()-pressedAt)));/* 짧게 눌러도 들어간 모양이 보이게 */
+    if(ev.type==='pointerup'&&!e.isPrimary&&!button.dataset.action&&button.isConnected&&document.elementFromPoint(ev.clientX,ev.clientY)?.closest('button')===button)button.click();};
+   for(const type of ['pointerup','pointercancel'])root.addEventListener(type,end,true);
+  },true);
+  // V2267 C 사용자: '광장 복귀' 버튼은 어느 창에서나 같은 아이보리색
+  function markPlaza(box){for(const b of box.querySelectorAll('button'))if(b.textContent.trim()===t('광장 복귀','Back to plaza'))b.classList.add('is-plaza');}
   function show(title,description,buttons,extra,cannonStyle=false){
    hideResult();
    const token=++screenToken;
@@ -171,7 +184,7 @@
     inAction=true;
     try{unlockAudio();fn();}catch(e){error(e,fn);}finally{inAction=false;}
    }
-   if(cannonStyle){MG.PangCannon.paintDialog(dialog,title,description,buttons,extra,dispatch);return;}
+   if(cannonStyle){MG.PangCannon.paintDialog(dialog,title,description,buttons,extra,dispatch);markPlaza(dialog);return;}
    dialog.replaceChildren();
    if(title){const h=document.createElement('h2');h.textContent=title;dialog.appendChild(h);}
    if(description){const p=document.createElement('p');p.textContent=description;dialog.appendChild(p);}
@@ -183,6 +196,7 @@
     button.className='ns-action'+(secondary?' secondary':'');button.textContent=label;
     button.addEventListener('click',()=>dispatch(fn,button));actions.appendChild(button);
    }
+   markPlaza(actions);
    dialog.appendChild(actions);
   }
   function error(err,retry){storageBlocked=!!state?.finalResult;console.error('NEON SNAKE',err);show(t('저장 또는 불러오기를 완료하지 못했어요','Could not save or load'),t('진행 상태를 유지했습니다. 다시 시도해 주세요.','Your current session is preserved. Please retry.'),[[t('다시 시도','Retry'),retry||selection],[t('광장 복귀','Back to plaza'),close,true]]);}
@@ -404,7 +418,7 @@
    hideResult();defeatBgm.pause();defeatBgm.currentTime=0;
    next.combo=previousCombo;
    state=next;heartBase=advance?hearts:hearts-1;minimap.hidden=!miniContext;motion=null;camera=null;tailJoin=null;
-   activeSkills=hasFists&&MG.Skills?[...new Set([...MG.Skills.loadoutFor('alipunch').activeSkills,'shield','targeting','ai'])].slice(0,3):[];/* V2266 C 사용자: 스킬 3칸 — 네온 스네이크에서는 장착과 상관없이 셋 다(장착한 것이 앞) */aiRemaining=0;aiSpinUntil=0;if(hasFists&&MG.HitFx?.warmup)asStoneFist(()=>MG.HitFx.warmup());
+   activeSkills=hasFists&&MG.Skills?['shield','ai','targeting']:[];/* V2267 C 사용자: 스킬 3칸 순서 고정 — 실드·AI·타겟팅(장착과 상관없음) */aiRemaining=0;aiSpinUntil=0;if(hasFists&&MG.HitFx?.warmup)asStoneFist(()=>MG.HitFx.warmup());
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
    clearPickupFx();resetAttack();attackSide=0;notice.textContent='';
    bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;
@@ -461,7 +475,7 @@
   function pauseMenu(){
    renderedState='paused';
    const buttons=[[t('▶ 계속하기','▶ Continue'),()=>{if(C.resume(state)){if(state.state==='clearChoice')choice();else startCountdown(true);}}]];
-   if(C.canClear(state))buttons.push([t('클리어 종료','Finish clear'),()=>{C.confirmClear(state);clearConfirm();}]);
+   /* V2267 C 사용자: 보스 없던 때의 '클리어 종료'(보스를 안 이겨도 코인 2배) 버튼 없앰 */
    buttons.push([t('그만하기','Quit'),()=>{C.finish(state,'forfeit');selection();}]);
    show(t('일시정지','PAUSED'),'',buttons,null,true);
   }
@@ -469,7 +483,7 @@
    hide();const token=screenToken;
    MG.PangCannon.paintMoleResult(resultOverlay,{title,score,coins,win,buttons,t,
     failureMessage:t('삼가 다시 도전...','Better luck next time...'),failureStamp:t('재도전','RETRY')},
-    action=>{if(closed||inAction||resultOverlay.hidden||token!==screenToken)return;inAction=true;try{unlockAudio();action();}catch(errorValue){error(errorValue,action);}finally{inAction=false;}});
+    action=>{if(closed||inAction||resultOverlay.hidden||token!==screenToken)return;inAction=true;try{unlockAudio();action();}catch(errorValue){error(errorValue,action);}finally{inAction=false;}});markPlaza(resultOverlay);
   }
   function settleResult(){
    if(!settled){settled=S.settle(state);if(state.arenaId===0)heartBase=MG.Economy.getHearts();try{if(MG.Growth)MG.Growth.gamePlayed('neon-snake');}catch(e){/* 무시 */}}/* V2218 C 사용자: 게임 한 판 = 광장 두더지 경험치 */
@@ -499,7 +513,7 @@
    for(const text of [t('판에 별이 가득해요. 먹은 별은 다시 생기지 않아요.','The board is full of stars. Eaten stars do not come back.'),t('라이벌 맨 끝 꼬리에 닿으면 1마리를 뺏어 와요.','Touch the rival\'s last tail mole to steal it.'),t('라이벌 몸 중간에 부딪히면 멈추고 내 꼬리 1마리를 잃어요. 라이벌도 같아요.','Bumping into the rival\'s body stops you and costs one tail mole. Same for the rival.'),t('JUMP로 라이벌 몸과 내 몸을 뛰어넘을 수 있어요.','JUMP over the rival\'s body or your own.'),t('돌주먹 PUNCH로 라이벌 머리를 치면 3초 기절해요. 로켓 펀치는 라이벌 끝꼬리를 없애요.','Stone Fist PUNCH on the rival\'s head stuns it for 3s. Rocket punch removes its last tail mole.'),t('보스는 9초마다 필살기를 써요. 보스 머리 위에 !가 뜨고 위험한 칸이 깜빡이면 피하세요. 이 보스의 필살기: ','The boss uses a special skill every 9s. When ! appears over its head and cells flash, get away. This boss: ')+bossSkillText(state.arenaId),t('별이 다 없어지거나 90초가 지나면 꼬리가 더 긴 쪽이 이겨요.','When the stars run out or 90s pass, the longer line wins.'),t('벽이나 보스에 막혀 10초 동안 못 움직이면 앞서고 있어도 져요.','Stay stuck against a wall or the boss for 10s and you lose, even if you are ahead.'),t('처음 이기면 코인을 받아요.','Win for the first time to get coins.')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}
    check.type='checkbox';row.className='ns-boss-skip';row.append(check,document.createTextNode(t('다시 보지 않기','Do not show again')));
    box.append(list,row);
-   show(t('보스 대결','BOSS BATTLE')+' · '+t(boss.ko,boss.en),'',[[t('대결 시작','Start battle'),()=>{try{localStorage.setItem(BOSS_RULES_KEY,check.checked?'1':'0');}catch(e){}go();}],[t('광장 복귀','Back to plaza'),()=>finishGoal(),true]],box);
+   show(t('보스 대결','BOSS BATTLE')+' · '+t(boss.ko,boss.en),'',[[t('대결 시작','Start battle'),()=>{try{localStorage.setItem(BOSS_RULES_KEY,check.checked?'1':'0');}catch(e){}go();}],[t('광장 복귀','Back to plaza'),()=>{if(performance.now()-shownAt>700)finishGoal();},true]],box);/* 방향·스킬을 누르던 손가락이 같은 자리의 광장 복귀를 누르는 것 막음 */const shownAt=performance.now();
   }
   function bossIntro(){
    playSfx('bossIn',.85);
@@ -594,7 +608,6 @@
    renderedState='clearChoice';syncMusic();
    bossRules(()=>{if(C.choose(state,true)){hide();bossIntro();startCountdown();}});
   }
-  function clearConfirm(){renderedState='clearConfirm';show(t('클리어 종료','FINISH CLEAR'),t('현재 점수로 코인 2배 보상을 받고 클리어하시겠습니까?','Clear now and receive double coins for your current score?'),[[t('클리어 확정','Confirm clear'),()=>{C.clearDecision(state,true);transition();}],[t('취소','Cancel'),()=>{C.clearDecision(state,false);pauseMenu();},true]]);}
   function showRecordResult(buttons){
    const contents=document.createElement('div'),art=document.createElement('img'),stats=document.createElement('dl');
    art.className='ns-record-art';art.src=recordArt;art.alt='';

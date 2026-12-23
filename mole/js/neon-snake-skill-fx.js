@@ -3,7 +3,7 @@
  // V2256 C 사용자: 보스 필살기 = 움직이는 입체 효과(나타남 → 움직임 → 사라짐), 필살기마다 앞뒤 나눔 — 뒤(front=false)는 바닥 다음·두더지 전에, 앞(front=true)은 두더지·별 다음에 그림. 앞쪽 불·물·회오리는 두더지와 거리(깊이)를 비교해 위 칸 두더지는 가리고 아래 칸 두더지엔 가려짐
  // 칸 단위 좌표 q(가운데 0,0 · 한 칸 = ±.5 · 위가 +)로 칸마다 판 하나씩. 앞줄이 뒷줄을 가리게 위 → 아래 순서로 그림
  const KIND={warn:0,fire:1,water:2,ice:3,poison:4,bolt:5,gust:6,shadow:7,hit:8,charge:9,cast:10,smash:11,guard:12,whirl:13,frozen:14};
- const BOX={warn:[-.5,-.5,.5,.5],fire:[-.95,-.75,.95,1.4],water:[-.85,-.7,.85,1.5],ice:[-.55,-.52,.55,.9],poison:[-.7,-.55,.7,1],bolt:[-.9,-.75,.9,2.5],gust:[-1.25,-.95,1.25,2.1],shadow:[-1.05,-.75,1.05,1.1],hit:[-1.2,-.85,1.2,.85],charge:[-1.6,-1.15,1.6,1.5],cast:[-2.3,-1.6,2.3,2.8],smash:[-1.7,-1.25,1.7,1.7],guard:[-1.5,-1.05,1.5,1.75],whirl:[-1.35,-1.1,1.35,1.5],frozen:[-1.1,-.85,1.1,1.9]};
+ const BOX={warn:[-.5,-.5,.5,.5],fire:[-.95,-.75,.95,1.4],water:[-.85,-.7,.85,1.5],ice:[-.55,-.52,.55,.9],poison:[-.7,-.55,.7,1],bolt:[-.9,-.75,.9,2.5],gust:[-1.25,-.95,1.25,2.1],shadow:[-1.05,-.75,1.05,1.1],hit:[-1.2,-.85,1.2,.85],charge:[-1.6,-1.15,1.6,1.5],cast:[-2.3,-1.6,2.3,2.8],smash:[-1.7,-1.25,1.7,1.7],guard:[-1.5,-1.05,1.5,1.75],whirl:[-1.65,-1.2,1.65,1.75],frozen:[-1.1,-.85,1.1,1.9]};
  // 두더지 뒤에 깔리는 쪽은 바닥 부분만 있으면 되므로 판을 낮게(그리는 넓이 줄임)
  const BACK={bolt:[-.9,-.75,.9,.85],fire:[-.95,-.75,.95,.75],water:[-.85,-.7,.85,.5]};
  const OUT={warn:.12,fire:.5,water:.5,ice:.55,poison:.5,bolt:.01,gust:.3,shadow:.4,hit:.01,charge:.15,cast:.01,smash:.01,guard:.01,whirl:.16,frozen:.55};
@@ -176,11 +176,14 @@ void frozen(){
  for(int i=0;i<16;i++){float s=h1(float(i)*2.3+seed),s2=h1(s*57.),a=float(i)*.3927+s*.5;vec2 c=vec2(cos(a)*(.32+1.0*g*(.5+s)),.25+sin(a)*.5+(.9+.8*s2)*g-2.1*g*g),e=rot(s*6.28+g*(4.+6.*s2)*(s>.5?1.:-1.))*(q-c);float R=(.15+.11*s2)*(1.-.4*g),m=max(abs(e.x)*(1.1+s),abs(e.y)+abs(e.x)*.5);over(e.y>e.x*.3?vec3(.9,1.,1.):vec3(.45,.82,.98),smoothstep(R,R-.02,m)*.85*(1.-g*g));}}
 /* 주먹 회전: 양 어깨 옆에서 앞뒤로 크게 도는 바람 줄기(혜성 꼬리) + 먼지 고리 */
 void whirl(){
- if(!front){vec2 g=vec2(q.x,(q.y+.12)*1.5);float l=length(g),a=atan(g.y,g.x);add(tint*smoothstep(.09,0.,abs(l-.86-.05*sin(t*30.)))*(.35+.65*smoothstep(.35,.9,noise(vec2(a*2.5+t*26.,3.))))*.75*(1.-gone));return;}
+ /* V2267 C 사용자: 빛은 주먹 바로 바깥, 옆으로 갈 때 가까운 팔 고리는 크게(앞), 먼 팔 고리는 작게(두더지 뒤) */
+ float side=1.-abs(dir.y);
+ if(!front){vec2 g=vec2(q.x,(q.y+.12)*1.5);float l=length(g),a=atan(g.y,g.x);add(tint*smoothstep(.09,0.,abs(l-.95-.05*sin(t*30.)))*(.35+.65*smoothstep(.35,.9,noise(vec2(a*2.5+t*26.,3.))))*.75*(1.-gone));}
  float on=min(1.,age/.08)*(1.-gone)*mix(1.,.42,abs(dir.y));vec2 f=dir,sd=vec2(-f.y,f.x);vec3 hot=mix(tint,vec3(1.),.6);
- for(int s=0;s<2;s++){float k=s==0?-1.:1.;for(int j=0;j<3;j++){float h0=t*34.+float(j)*2.0944+k*.4,best=9.,bu=0.;float rr=.74+.16*float(j);
-  vec2 prev=vec2(0.);for(int i=0;i<=9;i++){float u=float(i)/9.,ph=h0-u*2.6;vec2 c=sd*k*vec2(.55,.40)+f*cos(ph)*rr*.92+vec2(0.,max(.02,.40+sin(ph)*rr*.52));/* 바닥보다 아래로는 안 감 */if(i>0){vec2 e=c-prev,w=q-prev;float m=clamp(dot(w,e)/max(dot(e,e),1e-5),0.,1.),d=length(w-e*m);if(d<best){best=d;bu=u;}}prev=c;}
-  float w=.085*(1.-bu)+.01;add(hot*smoothstep(w,w*.2,best)*(1.-bu*.8)*1.5*on);add(tint*smoothstep(.26,0.,best)*(1.-bu*.7)*.5*on);}}}
+ for(int s=0;s<2;s++){float k=s==0?-1.:1.,far=side*step(0.,k*sd.y);if(front?far>.5:far<.5)continue;float z=mix(1.,.8,far);
+  for(int j=0;j<3;j++){float h0=t*34.+float(j)*2.0944+k*.4,best=9.,bu=0.,rr=(.84+.11*float(j))*z;
+  vec2 prev=vec2(0.);for(int i=0;i<=9;i++){float u=float(i)/9.,ph=h0-u*2.6;vec2 c=sd*k*vec2(.82,0.)+f*cos(ph)*rr*.92+vec2(0.,mix(mix(.08,.80,far)+sin(ph)*rr*.68,max(.02,.40+sin(ph)*rr*.52),abs(dir.y)));if(i>0){vec2 e=c-prev,w=q-prev;float m=clamp(dot(w,e)/max(dot(e,e),1e-5),0.,1.),d=length(w-e*m);if(d<best){best=d;bu=u;}}prev=c;}
+  float w=(.085*(1.-bu)+.01)*z;add(hot*smoothstep(w,w*.2,best)*(1.-bu*.8)*1.5*on);add(tint*smoothstep(.26*z,0.,best)*(1.-bu*.7)*.5*on);}}}
 /* 실드로 막음: 육각 방패가 번쩍(0.17초) → 금이 가며 조각으로 흩어짐 */
 float hexIn(vec2 p){float d=0.;for(int i=0;i<3;i++){float a=float(i)*1.0472+.5236;d=max(d,abs(dot(p,vec2(cos(a),sin(a)))));}return d;}
 void guard(){
@@ -211,9 +214,12 @@ void main(){if(world.x<worldClip.x||world.x>worldClip.y||world.y<worldClip.z)dis
   return code.replace(/^(?:void|float|vec[234]|mat2) (\w+)\([^)]*\)\{[\s\S]*?\}$(?=\n(?:void|float|vec|mat2|\/\*))/gm,(all,name)=>RUN.includes(name)&&name!==RUN[kind]?'':all);
  }
  function create(gl){
-  const make=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const e=gl.getShaderInfoLog(s);gl.deleteShader(s);throw Error('Snake skill '+e);}return s;};
-  const vs=make(gl.VERTEX_SHADER,VERTEX),programs=new Map();
-  function use(name){let p=programs.get(name);if(!p){const fs=make(gl.FRAGMENT_SHADER,source(KIND[name])),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);gl.deleteShader(fs);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Snake skill '+name+' '+gl.getProgramInfoLog(program));p={program,u:Object.fromEntries(UNIFORMS.map(n=>[n,gl.getUniformLocation(program,n)]))};programs.set(name,p);}gl.useProgram(p.program);return p.u;}
+  const make=(type,src)=>{const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s;};
+  const vs=make(gl.VERTEX_SHADER,VERTEX),programs=new Map(),pending=new Map(),parallel=gl.getExtension('KHR_parallel_shader_compile');
+  // V2267 C 사용자: 최종보스에서 버튼이 안 먹힘 → 필살기 7가지를 준비하느라 화면이 1초 넘게 멈추던 것. begin 으로 맡겨 두고 ready 가 되면 씀(결과를 바로 묻지 않아야 안 멈춤)
+  function begin(name){if(programs.has(name)||pending.has(name))return;const fs=make(gl.FRAGMENT_SHADER,source(KIND[name])),program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);pending.set(name,{program,fs});gl.flush();}
+  function ready(name){const p=pending.get(name);return !p||!parallel||gl.getProgramParameter(p.program,parallel.COMPLETION_STATUS_KHR);}
+  function use(name){let p=programs.get(name);if(!p){begin(name);const {program,fs}=pending.get(name);pending.delete(name);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('Snake skill '+name+' '+gl.getProgramInfoLog(program)+' '+gl.getShaderInfoLog(fs));gl.deleteShader(fs);p={program,u:Object.fromEntries(UNIFORMS.map(n=>[n,gl.getUniformLocation(program,n)]))};programs.set(name,p);}gl.useProgram(p.program);return p.u;}
   const vao=gl.createVertexArray(),vbo=gl.createBuffer();
   gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,0,1,0,1,1,0,0,1,1,0,1]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);
   let live=new Map(),run=null;
@@ -241,7 +247,7 @@ void main(){if(world.x<worldClip.x||world.x>worldClip.y||world.y<worldClip.z)dis
   }
   // 넓이 0 으로 한 번 그려 그래픽 장치가 미리 준비하게 함(플레이 중 처음 쓸 때 멈추지 않게)
   function warm(name){if(programs.has(name))return;const u=use(name);gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(vao);gl.uniform4f(u.box,0,0,0,0);gl.uniform2f(u.span,1,1);gl.drawArrays(gl.TRIANGLES,0,6);gl.bindVertexArray(null);gl.enable(gl.DEPTH_TEST);}
-  return {draw,warm,dispose(){programs.forEach(p=>gl.deleteProgram(p.program));programs.clear();gl.deleteShader(vs);gl.deleteVertexArray(vao);gl.deleteBuffer(vbo);}};
+  return {draw,warm,begin,ready,dispose(){pending.forEach(p=>{gl.deleteShader(p.fs);gl.deleteProgram(p.program);});pending.clear();programs.forEach(p=>gl.deleteProgram(p.program));programs.clear();gl.deleteShader(vs);gl.deleteVertexArray(vao);gl.deleteBuffer(vbo);}};
  }
  MG.NeonSnakeSkillFx={create};
 })(window);
