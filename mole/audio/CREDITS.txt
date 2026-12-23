@@ -195,3 +195,6 @@ V1164 G calm beach: user supplied Desktop/Rhythm A UI assets/background PNG; cop
 - audio/rp/the-world-is-wide.mp3: The World Is Wide, 119.56s, 2672530 bytes. Source: repository/리듬AB 채보/The World Is Wide.mp3. SHA256 051a6a4aa9107f7c70ec36bf7646688f6fa36ba36d05f489befd8a88e9877a5e.
 - Both new JSON charts are first-pass band-onset/adaptive beat analysis, not verified lyrical-chorus annotations. Four separate *-a.json arrangements use the same full mix and source beats with A four-lane spacing; existing B song data is preserved.
 - V1167 timed lyric JSONs: user-supplied text files in 리듬AB 채보, originals preserved. Local machine word timing and forced supplied-text alignment; review candidates are not manual listening verification. No model, installer dependencies or audio-upload service is included in the game.
+
+■ snake-sfx-v2266.mp3 · star-sfx-v2270.mp3 · pang-cannon/sea-v2270.mp3 — 직접 합성, 외부 소리 없음
+■ cannon-sfx-v2270.mp3 — 직접 합성(review/make-war-sfx.py). 짧은 구호 "Lock on·Fire·Pang·Hit" 음성은 Kokoro-82M(Apache License 2.0, hexgrad/Kokoro-82M) 음성 합성으로 직접 만듦(review/war-voice/say.py) — 상업 이용 가능

@@ -325,10 +325,10 @@
   }
   let orientationOwned=false;function portraitLock(){const orientation=root.screen?.orientation;if(!orientation?.lock)return;/* V1878 C 사용자: 가로 금지 — 전체화면이 아니어도(설치 앱) 세로 잠금 시도 */orientation.lock('portrait').then(()=>{if(closed)orientation.unlock?.();else orientationOwned=true;}).catch(()=>{});}document.addEventListener('fullscreenchange',portraitLock);portraitLock();
   // V1763 C: situational march music — intro (countdown, once), battle (loop), tense (1 heart or last 25% of the round, loop), victory/defeat (once). Crossfaded; missing files stay silent (V1767 C: old game BGM removed by user).
-  const TRACKS={intro:['audio/pang-cannon/intro.mp3',false],battle:['audio/pang-cannon/battle.mp3',true],tense:['audio/pang-cannon/tense.mp3',true],boss:['audio/pang-cannon/boss.mp3',true],victory:['audio/pang-cannon/victory.mp3',false],allClear:['audio/pang-cannon/all-clear-victory-march.mp3',true],defeat:['audio/pang-cannon/defeat.mp3',false]},MUSIC_VOL=.48,tracks={};let musicMode=null;
+  const TRACKS={intro:['audio/pang-cannon/intro.mp3',false],battle:['audio/pang-cannon/battle.mp3',true],tense:['audio/pang-cannon/tense.mp3',true],boss:['audio/pang-cannon/boss.mp3',true],victory:['audio/pang-cannon/victory.mp3',false],allClear:['audio/pang-cannon/all-clear-victory-march.mp3',true],defeat:['audio/pang-cannon/defeat.mp3',false]},MUSIC_VOL=.42,tracks={};let musicMode=null;
   function track(k){if(tracks[k])return tracks[k];const a=new Audio(TRACKS[k][0]);a.loop=TRACKS[k][1];a.volume=0;a.preload='auto';a.addEventListener('error',()=>{a.dataset.missing='1';});return tracks[k]=a;}
   function musicWant(){if(!game||blocked||document.hidden||!Settings.get('music'))return null;const s=game.state;if(s.phase==='COUNTDOWN')return'intro';if(COMBAT.has(s.phase))return s.bossPhase?'boss':s.hearts===1?'tense':'battle';if(s.phase==='ROUND_CLEAR')return'victory';if(s.phase==='ALL_CLEAR')return'allClear';if(s.phase==='GAME_OVER'||s.phase==='AD_CONTINUE')return'defeat';if(s.phase==='RESULT')return s.finalResult==='ALL_CLEAR'?'allClear':'defeat';return null;}
-  function musicTick(dt){let m=musicWant();if(m==='tense'&&track('tense').dataset.missing)m='battle';
+  function musicTick(dt){syncSea();let m=musicWant();if(m==='tense'&&track('tense').dataset.missing)m='battle';
    const a=m?track(m):null;
    if(m!==musicMode){
     musicMode=m;
@@ -337,14 +337,27 @@
      if(!a.dataset.missing)a.play().catch(()=>{});
     }
    }
-   const k=Math.min(1,dt*3);for(const [key,a]of Object.entries(tracks)){const target=key===musicMode?MUSIC_VOL:0;a.volume=Math.max(0,Math.min(1,a.volume+(target-a.volume)*k));if(target===0&&a.volume<.02&&!a.paused)a.pause();}}
+   const duck=performance.now()<duckUntil,k=Math.min(1,dt*(duck?14:3));for(const [key,a]of Object.entries(tracks)){const target=key===musicMode?MUSIC_VOL*(duck?.5:1):0;a.volume=Math.max(0,Math.min(1,a.volume+(target-a.volume)*k));if(target===0&&a.volume<.02&&!a.paused)a.pause();}}
   function active(){return game&&['COUNTDOWN','NORMAL_COMBAT','ROUND_RESOLVING'].includes(game.state.phase)&&!document.hidden&&!blocked;}
   function audio(){musicTick(1);syncKrakenRoar();}
   const countdownVoice=new Audio('audio/pang-cannon/countdown-go.mp3');
   countdownVoice.preload='auto';
   countdownVoice.volume=.22;
-  // V2269 C 사용자: 소리가 비어 있던 순간(하트 잃음·실드·스킬·바다에 빠짐·크라켄 경고와 파도·콤보)에 효과음. 직접 합성 review/make-game-sfx.py
-  const sfx=MG.GameSfx('audio/cannon-sfx-v2269.mp3',{shieldOn:[0.05,0.85],shieldBlock:[0.98,1.05],aiOn:[2.11,0.7],targetOn:[2.89,0.85],deny:[3.82,0.32],hurt:[4.22,0.85],splash:[5.15,0.75],bigSplash:[5.98,1.4],slamWarn:[7.46,0.8],waveWarn:[8.34,1.15],waveLaunch:[9.5699,1.45],combo:[11.0999,0.32],formation:[11.4999,1.3],breach:[12.8799,1.1]});let splashAt=-9;
+  // V2269 C 사용자: 소리가 비어 있던 순간(하트 잃음·실드·스킬·바다에 빠짐·크라켄 경고와 파도·콤보)에 효과음. V2270 C 사용자: 웅장한 전투에 뿅·땡 소리 금지 → 큰북·대포·금관·무쇠·성벽 붕괴·파도·괴물 울음(review/make-war-sfx.py)
+  const sfx=MG.GameSfx('audio/cannon-sfx-v2270.mp3',{shieldOn:[0.05,0.6],shieldBlock:[0.73,0.42],aiOn:[1.23,0.72],aiHit1:[2.03,0.17],aiHit2:[2.28,0.17],aiHit3:[2.53,0.17],lockon:[2.78,0.5611],fire:[3.4211,0.4154],pang:[3.9165,0.4142],hit:[4.4106,0.3649],deny:[4.8555,0.24],hurt:[5.1755,0.7],breach:[5.9555,0.9],splash:[6.9355,0.42],bigSplash:[7.4355,1.1],slamWarn:[8.6155,0.75],waveWarn:[9.4455,1.05],waveLaunch:[10.5755,1.2],combo1:[11.8555,0.3],combo2:[12.2355,0.36],combo3:[12.6755,0.62],formation:[13.3755,1.05],horn:[14.5055,1.15],bossHorn:[15.7355,1.5],wood:[17.3155,0.24],shipSink:[17.6355,0.95],incoming:[18.6655,0.45]},{limit:true,files:Object.fromEntries([1,2,3,4,5,6,7,8].map(n=>['boom'+n,'audio/cannon-boom'+n+'.mp3']))});
+  const VOL=/*크기*/{shieldOn:.2,shieldBlock:.69,aiOn:.16,aiHit1:.14,aiHit2:.14,aiHit3:.14,lockon:.34,fire:.29,pang:.37,hit:.34,deny:.86,hurt:.49,breach:.4,splash:.41,bigSplash:.35,slamWarn:.49,waveWarn:.44,waveLaunch:.43,combo1:.83,combo2:.5,combo3:.81,formation:.41,horn:.24,bossHorn:.43,wood:.42,shipSink:.36,incoming:.21}/*끝*/;const lastAt={};
+  function say(name,delay=0,rate=1,gap=0){const now=performance.now();if(gap&&now-(lastAt[name]||-1e9)<gap*1000)return;lastAt[name]=now;if(BIG.has(name))duckUntil=now+420;sfx.play(name,VOL[name],delay,rate);}
+  // 큰 사건이 나면 배경음악이 잠깐 비켜 줌
+  let duckUntil=0;const BIG=new Set(['hurt','breach','shipSink','bigSplash','waveLaunch','formation','horn','bossHorn','slamWarn','waveWarn','lockon']);
+  // 대포·폭발음도 같은 통로로(겹쳐도 안 찢어짐). 거의 동시에 터지는 것은 하나로
+  let boomAt=-1e9;function blastSound(vol,rate,delay=0){const now=performance.now();if(!delay&&now-boomAt<45)return;if(!delay)boomAt=now;sfx.play('boom'+(1+Math.floor(rnd(0,8))),vol,delay,rate);}
+  // 타겟팅 = 연발 스킬: 처음(또는 2초 쉰 뒤) Lock on! → 이어 누르면 Fire!·Pang!·Hit! 돌아가며
+  let shoutAt=-1e9,shoutIndex=0;function shout(){const now=performance.now();if(now-shoutAt>2000){shoutIndex=0;say('lockon');}else say(['fire','pang','hit'][shoutIndex++%3]);shoutAt=now;}
+  // AI 가 싸우는 동안 맞힐 때마다 짧은 사이버 신호음을 살짝
+  let aiHitIndex=0;function aiHit(){if(!(game?.state.skills.find(k=>k.id==='ai')?.active>0))return;const now=performance.now();if(now-(lastAt.ai||-1e9)<110)return;lastAt.ai=now;say('aiHit'+(1+aiHitIndex++%3),.03);}
+  // 성벽 앞바다: 전투 중에만 아주 작게 깔리는 파도와 바람
+  const sea=new Audio('audio/pang-cannon/sea-v2270.mp3');sea.loop=true;sea.preload='auto';sea.volume=.22;
+  function syncSea(){const on=game&&!blocked&&!document.hidden&&Settings.get('sound')&&(COMBAT.has(game.state.phase)||game.state.phase==='COUNTDOWN');if(on&&sea.paused)sea.play().catch(()=>{});else if(!on&&!sea.paused)sea.pause();}
   const krakenRoar=new Audio('audio/pang-cannon/kraken-roar-fade-v1973g.mp3');
   krakenRoar.preload='auto';
   krakenRoar.volume=.78;
@@ -373,8 +386,8 @@
    audio();
   }
   const unsubscribe=Settings.onChange(syncAudio);
-  function fx(kind){Settings.vibrate(kind==='warning'?[20,40,20]:kind==='hurt'?[25,35,25]:kind==='head'?25:12);if(!Settings.get('sound')||document.hidden)return;if(['hit','head','light','intercept'].includes(kind))MG.HitFx?.cannonSound({light:kind==='light'});}
-  const handlers={onMove(dx,dy){if(!ready||blocked||!game||!COMBAT.has(game.state.phase))return;const c=game.state.cannon,s=viewer.projectWorld(c),p=viewer.groundAt(s[0]+dx/(host.clientWidth||1),s[1]+dy/(host.clientHeight||1),c[1]);if(p)game.moveCannon(p[0],p[2]);},onSkill(id){if(!game||blocked)return;if(!COMBAT.has(game.state.phase)){notify(t('전투 시작 후 사용','Use after the battle starts'),1);return;}{const sk=game.state.skills.find(k=>k.id===id);if(sk&&sk.cooldown>1e-8){sfx.play('deny',.8);notify(t('쿨타임 ','Cooldown ')+Math.ceil(sk.cooldown)+t('초','s'),1);return;}if(id==='shield'&&game.state.shieldArmed){notify(t('실드 대기 중','Shield ready'),1);return;}}{const SK=MG.Skills;if(!SK||SK.getQuantity(id)<=0){notify(t('스킬이 없어요 — 상점에서 구매','No skill left — buy in the shop'),1.4);sfx.play('deny',.8);return;}if(game.useSkill(id)){SK.consumeForMinigame(id);Settings.vibrate(12);sfx.play({shield:'shieldOn',ai:'aiOn',targeting:'targetOn'}[id],id==='targeting'?.75:.65);if(id==='targeting')targetingDone=false;}processEvents();updateHUD();}},onBlur(){pause();}},controls=MG.PangCannonControls.create(host,handlers);
+  function fx(kind){Settings.vibrate(kind==='warning'?[20,40,20]:kind==='hurt'?[25,35,25]:kind==='head'?25:12);if(!Settings.get('sound')||document.hidden)return;if(['hit','head','light','intercept'].includes(kind))blastSound(kind==='light'?.34:.6,(kind==='light'?1.35:1)*rnd(.94,1.06));}
+  const handlers={onMove(dx,dy){if(!ready||blocked||!game||!COMBAT.has(game.state.phase))return;const c=game.state.cannon,s=viewer.projectWorld(c),p=viewer.groundAt(s[0]+dx/(host.clientWidth||1),s[1]+dy/(host.clientHeight||1),c[1]);if(p)game.moveCannon(p[0],p[2]);},onSkill(id){if(!game||blocked)return;if(!COMBAT.has(game.state.phase)){notify(t('전투 시작 후 사용','Use after the battle starts'),1);return;}{const sk=game.state.skills.find(k=>k.id===id);if(sk&&sk.cooldown>1e-8){say('deny');notify(t('쿨타임 ','Cooldown ')+Math.ceil(sk.cooldown)+t('초','s'),1);return;}if(id==='shield'&&game.state.shieldArmed){notify(t('실드 대기 중','Shield ready'),1);return;}}{const SK=MG.Skills;if(!SK||SK.getQuantity(id)<=0){notify(t('스킬이 없어요 — 상점에서 구매','No skill left — buy in the shop'),1.4);say('deny');return;}if(game.useSkill(id)){SK.consumeForMinigame(id);Settings.vibrate(12);if(id==='targeting')shout();else say({shield:'shieldOn',ai:'aiOn'}[id]);if(id==='targeting')targetingDone=false;}processEvents();updateHUD();}},onBlur(){pause();}},controls=MG.PangCannonControls.create(host,handlers);
   // V1762 C effects: muzzle flash = the mole game's 3-layer cannon fx; intercept pop; ice blast with smoke and shake.
   const fxLayer=document.createElement('div');fxLayer.className='ppc-fx';canvas.after(fxLayer);
   const shelterArea=document.createElement('div'),shelterLabel=document.createElement('span');
@@ -465,10 +478,10 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
   // V1763 C war mood: round siren + banner, low-heart heartbeat, distant artillery flashes, throw sparks. Sounds are synthesized (no audio files).
   let actx=null,warnRound=0,beatAt=0,flashAt=0;
   function ac(){if(!Settings.get('sound')||document.hidden)return null;try{actx=actx||new (root.AudioContext||root.webkitAudioContext)();if(actx.state==='suspended')actx.resume();return actx;}catch(e){return null;}}
-  function siren(){const a=ac();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime;o.type='sawtooth';o.frequency.setValueAtTime(420,t);for(let k=0;k<2;k++){o.frequency.linearRampToValueAtTime(820,t+.55+k*1.1);o.frequency.linearRampToValueAtTime(420,t+1.1+k*1.1);}g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.07,t+.15);g.gain.setValueAtTime(.07,t+2.0);g.gain.linearRampToValueAtTime(0,t+2.3);o.connect(g).connect(a.destination);o.start(t);o.stop(t+2.35);}
+  function siren(boss){say(boss?'bossHorn':'horn');}/* V2270 C 사용자: 성곽 대 해적선 느낌 → 현대식 사이렌 대신 전투 뿔나팔과 북 */
   function thump(t0,f,v){const a=actx,o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.setValueAtTime(f,t0);o.frequency.exponentialRampToValueAtTime(f*.5,t0+.12);g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.001,t0+.18);o.connect(g).connect(a.destination);o.start(t0);o.stop(t0+.2);}
   function heartbeat(){const a=ac();if(!a)return;const t=a.currentTime;thump(t,70,.5);thump(t+.22,60,.35);}
-  function distantBoom(){if(!Settings.get('sound')||document.hidden)return;const s=new Audio('audio/cannon-boom'+(1+Math.floor(rnd(0,8)))+'.mp3');s.volume=.18;s.playbackRate=.75;s.preservesPitch=false;s.play().catch(()=>{});}
+  function distantBoom(){blastSound(.18,.75,.001);}
   const alertArt={tactic:'assets/pang-cannon/alerts/tactic-blue.webp',boss:'assets/pang-cannon/alerts/boss-red.webp'};
   for(const src of Object.values(alertArt))new Image().src=src;
   function fitWarHeading(copy,heading,detail){
@@ -517,7 +530,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    host.classList.remove('ppc-alert');
    void host.offsetWidth;
    host.classList.add('ppc-alert');
-   siren();
+   siren(kind==='boss');
    Settings.vibrate([60,80,60]);
   }
   function horizonFlash(){const w=host.clientWidth,h=host.clientHeight,cam=MG.PangCannonViewMath.camera(w/h),y=cam.beach.horizon/cam.beach.height*h,x=rnd(.1,.9)*w,f=document.createElement('i');f.className='ppc-flash';f.style.left=x+'px';f.style.top=y+'px';f.style.setProperty('--s',rnd(.6,1.3));f.addEventListener('animationend',()=>f.remove(),{once:true});fxLayer.appendChild(f);setTimeout(distantBoom,rnd(500,1200));}
@@ -761,7 +774,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    return false;
   }
   // V1767 C: explosion sounds (existing cannon-boom1~8, Pixabay) at varied volume/pitch.
-  function boom(vol=.6,rate=1){if(!Settings.get('sound')||document.hidden)return;const s=new Audio('audio/cannon-boom'+(1+Math.floor(rnd(0,8)))+'.mp3');s.volume=Math.min(1,vol);s.playbackRate=rate;s.preservesPitch=false;s.play().catch(()=>{});}
+  function boom(vol=.6,rate=1){blastSound(Math.min(1,vol),rate);}
   // V1767 C sink: chain of small blasts on the deck → big blast, dark smoke rising while it sinks, mole leaps into the sea (3D, renderer), foam ring (renderer); boss adds slow-motion + white flash.
   function krakenSplashFx(world){
    splashFx(world,4.2);
@@ -1082,15 +1095,15 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    ],score);
    audio();
   }else if(s.phase==='PAUSED')pauseMenu();else if(s.phase==='GAME_OVER'||s.phase==='ALL_CLEAR')results();}
-  function processEvents(){if(!game)return;for(const e of game.state.events){if(e.serial<=seen)continue;seen=e.serial;if(e.type==='fire'){fx('fire');muzzleFx(e.target);}else if(e.type==='intercept'){fx('intercept');if(e.combo>=3)sfx.play('combo',.85,.17,Math.pow(2,[0,2,4,7,9,12][Math.min(5,e.combo-3)]/12));if(e.kind==='ship'){shipImpactFx(e.impact||e.pos,true);shipBlastFx(e.impact||e.pos,e.r||1,e.variant!==0,true);}else popFx(e.impact||e.pos,e.points,e.points<50,e.kind);notify((e.combo>=3?e.combo+' COMBO · ':'')+'+'+e.points,.6);}else if(e.type==='dodge'){fx('light');blastFx(e.pos,false);}else if(e.type==='miss'&&e.pos)blastFx(e.pos,true);else if(e.type==='bonusHit'){fx('hit');notify('+'+e.points,.6);}else if(e.type==='split')fx('light');else if(e.type==='enemyFire'&&e.origin)throwFx(e.origin);else if(e.type==='boatHit'){fx('hit');popFx(e.pos,e.points,true,null);}else if(e.type==='cannonBurst'){fx('hit');notify(t('\uC5F0\uD0C0!','RAPID HIT!'),.65);}else if(e.type==='shipHit'){fx('hit');shipImpactFx(e.pos);}else if(e.type==='slamWarn')sfx.play('slamWarn',.72);else if(e.type==='slam')slamIceFx(e.pos);else if(e.type==='shipCrossedWall')warBanner(game.state.round,t('성곽 돌파!','WALL BREACH!'),'boss');else if(e.type==='shipCrash'){fx('hit');sfx.play('breach',.72);shipBlastFx(e.pos,e.r||3,e.big);iceImpactChips(e.pos);shake(e.big?26:12,e.big?700:400);Settings.vibrate(e.big?[60,40,90]:[40]);}else if(e.type==='shieldBlock'){shieldBubble();sfx.play('shieldBlock',.6);Settings.vibrate([20,30,20]);notify(t('실드 방어!','SHIELD!'),.8);}else if(e.type==='skill')notify(e.id==='ai'?t('AI 자동 사격!','AI AUTO-FIRE!'):e.id==='shield'?t('실드 준비!','SHIELD READY!'):t('타겟팅!','TARGETING!'),.8);else if(e.type==='bossStart'){
+  function processEvents(){if(!game)return;for(const e of game.state.events){if(e.serial<=seen)continue;seen=e.serial;if(e.type==='fire'){fx('fire');muzzleFx(e.target);}else if(e.type==='intercept'){fx('intercept');if(e.combo>=3)say(e.combo<5?'combo1':e.combo>=8&&e.combo%4===0?'combo3':'combo2',.1,rnd(.96,1.04));/* 북 한 번 → 두 번 → 세 번과 나팔 */aiHit();if(e.kind==='ship')say('wood',.02,rnd(.85,1),.08);if(e.kind==='ship'){shipImpactFx(e.impact||e.pos,true);shipBlastFx(e.impact||e.pos,e.r||1,e.variant!==0,true);}else popFx(e.impact||e.pos,e.points,e.points<50,e.kind);notify((e.combo>=3?e.combo+' COMBO · ':'')+'+'+e.points,.6);}else if(e.type==='dodge'){fx('light');blastFx(e.pos,false);}else if(e.type==='miss'&&e.pos)blastFx(e.pos,true);else if(e.type==='bonusHit'){fx('hit');notify('+'+e.points,.6);}else if(e.type==='split')fx('light');else if(e.type==='enemyFire'&&e.origin){throwFx(e.origin);say('incoming',.12,rnd(.9,1.12),.7);}else if(e.type==='boatHit'){fx('hit');say('wood',.02,rnd(.9,1.12),.08);aiHit();popFx(e.pos,e.points,true,null);}else if(e.type==='cannonBurst'){fx('hit');notify(t('\uC5F0\uD0C0!','RAPID HIT!'),.65);}else if(e.type==='shipHit'){fx('hit');say('wood',.02,rnd(.9,1.12),.08);aiHit();shipImpactFx(e.pos);}else if(e.type==='slamWarn')say('slamWarn');else if(e.type==='slam')slamIceFx(e.pos);else if(e.type==='shipCrossedWall')warBanner(game.state.round,t('성곽 돌파!','WALL BREACH!'),'boss');else if(e.type==='shipCrash'){fx('hit');say('breach');shipBlastFx(e.pos,e.r||3,e.big);iceImpactChips(e.pos);shake(e.big?26:12,e.big?700:400);Settings.vibrate(e.big?[60,40,90]:[40]);}else if(e.type==='shieldBlock'){shieldBubble();say('shieldBlock');Settings.vibrate([20,30,20]);notify(t('실드 방어!','SHIELD!'),.8);}else if(e.type==='skill')notify(e.id==='ai'?t('AI 자동 사격!','AI AUTO-FIRE!'):e.id==='shield'?t('실드 준비!','SHIELD READY!'):t('타겟팅!','TARGETING!'),.8);else if(e.type==='bossStart'){
     if(e.round===C.rounds.length)preloadDefeatArt(defeatArt.finalBoss);
     warBanner(e.round,e.round===8?t('파이널 보스 출현!','FINAL BOSS!'):t('보스 출현!','BOSS INCOMING!'),'boss');
-   }else if(e.type==='midStart')warBanner(e.round,t('중간보스 출현!','MID-BOSS INCOMING!'),'boss');else if(e.type==='tactic')warBanner(game.state.round,t(e.name+'!',e.en+'!'));else if(e.type==='formationBroken'){fx('hit');sfx.play('formation',.52);notify(t('진형 붕괴! ','FORMATION BROKEN! ')+'+'+e.points,1.2);}else if(e.type==='ramHit'){blastFx(e.pos,true);sfx.play('breach',.72);if(e.fire)for(let k=0;k<3;k++)setTimeout(()=>{if(!closed)blastFx([e.pos[0]+rnd(-3,3),e.pos[1],e.pos[2]+rnd(-2,2)],false);},150+k*180);}else if(e.type==='krakenWaveWarn'){fx('warning');sfx.play('waveWarn',.68);}else if(e.type==='krakenWaveLaunch'){Settings.vibrate(12);sfx.play('waveLaunch',.62);}else if(e.type==='krakenSplash'){krakenSplashFx(e.pos);sfx.play('bigSplash',.62);}else if(e.type==='boatSunk'){fx('hit');if(MG.PangCannonFleet.bossKind(e.boat,game.state.round)==='kraken'){
+   }else if(e.type==='midStart')warBanner(e.round,t('중간보스 출현!','MID-BOSS INCOMING!'),'boss');else if(e.type==='tactic')warBanner(game.state.round,t(e.name+'!',e.en+'!'));else if(e.type==='formationBroken'){fx('hit');say('formation');notify(t('진형 붕괴! ','FORMATION BROKEN! ')+'+'+e.points,1.2);}else if(e.type==='ramHit'){blastFx(e.pos,true);say('breach');if(e.fire)for(let k=0;k<3;k++)setTimeout(()=>{if(!closed)blastFx([e.pos[0]+rnd(-3,3),e.pos[1],e.pos[2]+rnd(-2,2)],false);},150+k*180);}else if(e.type==='krakenWaveWarn'){fx('warning');say('waveWarn');}else if(e.type==='krakenWaveLaunch'){Settings.vibrate(12);say('waveLaunch');}else if(e.type==='krakenSplash'){krakenSplashFx(e.pos);say('bigSplash');}else if(e.type==='boatSunk'){fx('hit');if(MG.PangCannonFleet.bossKind(e.boat,game.state.round)==='kraken'){
     const impact=e.impact||e.pos;
     shipImpactFx(impact,true);
     if(game.state.victoryCinematic&&!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches)bossSlow();
     const [x,y]=at(impact);pop(x,y,'+'+e.points,true);
-   }else sinkFx(e.pos,e.boss,e.points,e.impact);notify((e.boss?t('보스 격침! ','BOSS SUNK! '):t('격침! ','SUNK! '))+'+'+e.points,1);}else if(e.type==='shotMiss'&&viewer.isWaterAim(viewer.projectWorld(e.pos)[1])){/* V1914: sea splash is depth-tested in the 3D renderer so boats pass in front */if(clock-splashAt>.18||clock<splashAt){splashAt=clock;sfx.play('splash',.5,0,rnd(.9,1.15));}}else if(e.type==='hurt'){fx('hurt');sfx.play('hurt',.62);host.classList.add('ppc-hurt');}}}
+   }else{sinkFx(e.pos,e.boss,e.points,e.impact);say('shipSink',.05,e.boss?.85:rnd(.95,1.08));}aiHit();notify((e.boss?t('보스 격침! ','BOSS SUNK! '):t('격침! ','SUNK! '))+'+'+e.points,1);}else if(e.type==='shotMiss'&&viewer.isWaterAim(viewer.projectWorld(e.pos)[1])){/* V1914: sea splash is depth-tested in the 3D renderer so boats pass in front */say('splash',0,rnd(.9,1.15),.18);}else if(e.type==='hurt'){fx('hurt');say('hurt');host.classList.add('ppc-hurt');}}}
   function updateHUD(){if(!game)return;const s=game.state;updateHudText(s);updateHearts(s.hearts);$('.ppc-pause').disabled=!['COUNTDOWN','NORMAL_COMBAT','ROUND_RESOLVING'].includes(s.phase);controls.setEnabled(!blocked&&!s.victoryCinematic&&overlay.hidden&&COMBAT.has(s.phase));const qty=id=>MG.Skills?MG.Skills.getQuantity(id):0;controls.setSkills(s.skills.map(sk=>sk.id));for(const b of controls.buttons){const sk=s.skills.find(sk=>sk.id===b.dataset.skill);b.classList.toggle('is-empty',qty(b.dataset.skill)<=0||!COMBAT.has(s.phase)||(!!sk&&sk.cooldown>1e-8));b.dataset.cooldown=sk&&sk.cooldown>0?String(Math.ceil(sk.cooldown)):'';b.dataset.qty=String(qty(b.dataset.skill));b.classList.toggle('is-active',!!sk&&(sk.active>0||(sk.id==='shield'&&!!s.shieldArmed)));}host.classList.toggle('ppc-hurt',s.hurtRemaining>.8);host.classList.toggle('ppc-shield',!!s.shieldArmed||s.shieldUntil>s.combatSeconds);if(s.phase==='COUNTDOWN')paintCountdown(s);}
   function paintReticle(aim){
    reticle.style.left=aim.u*100+'%';
@@ -1140,7 +1153,7 @@ function flipbook(frames,x,y,w,fps,cls){const box=document.createElement('div');
    closed=true;
    abort.abort();
    cancelAnimationFrame(raf);
-   const sounds=[...Object.values(tracks),countdownVoice,krakenRoar];
+   const sounds=[...Object.values(tracks),countdownVoice,krakenRoar,sea];
    for(const audio of sounds)audio.pause();
    sfx.close();
    const cleanup=()=>{

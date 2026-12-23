@@ -207,7 +207,7 @@
         const blue = new Map(), segments = [];
         for (const pattern of catalog.constellations) {
           if (!known.has(pattern.id)) continue;
-          const tint = game.seasonColor(game.seasonFor(pattern.centers[0][0]));
+          const tint = game.starColor(pattern.id, game.seasonFor(pattern.centers[0][0]));
           for (const path of pattern.paths) {
             const keys = path.map(([x, y]) => x + ',' + y);
             for (const key of keys) blue.set(key, tint);
@@ -304,7 +304,7 @@
     if (!game) return false;
     const t = (ko, en) => lang === 'ko' ? ko : en;
     /* V2267 C 사용자: 첨성대 효과음(review/make-game-sfx.py) */
-    const sfx = root.MoleGame.GameSfx('audio/star-sfx-v2269.mp3',{open:[0.05,1.6],question:[1.73,0.8],tap:[2.61,0.24],wrong:[2.93,0.6],hint:[3.61,1],correct:[4.69,1.15],cardN:[5.92,1.05],cardR:[7.05,1.5],cardSR:[8.63,2.4],reward:[11.11,0.5],page:[11.69,0.46],zoom:[12.23,0.32],lines:[12.63,0.85],complete:[13.56,3.3]});
+    const sfx = root.MoleGame.GameSfx('audio/star-sfx-v2270.mp3',{open:[0.05,1.6],question:[1.73,0.8],tap:[2.61,0.24],wrong:[2.93,0.6],hint:[3.61,1],correct:[4.69,1.15],cardN:[5.92,1.05],cardR:[7.05,1.5],cardSR:[8.63,2.4],reward:[11.11,0.5],page:[11.69,0.46],zoom:[12.23,0.32],lines:[12.63,0.85],complete:[13.56,3.3],danceN:[16.94,2.45],danceR:[19.47,2.95],danceSR:[22.5,4.45],charm:[27.03,5.6]});
     let openedAt = 0;
     const modal = document.createElement('dialog');
     modal.className = 'star-observatory';
@@ -312,6 +312,10 @@
     modal.setAttribute('aria-label', title);
     const header = element('header', 'star-observatory__header', modal);
     element('h2', '', header, title);
+    const heartCount = element('div', 'star-observatory__hearts', header);
+    { const icon = element('img', '', heartCount); icon.src = 'assets/home2/ic-heart.png'; icon.alt = t('하트', 'Hearts'); element('b', '', heartCount); }
+    const showHearts = () => { heartCount.lastChild.textContent = root.MoleGame.Economy?.getHearts?.() ?? 0; };
+    showHearts();
     let returned = false;
     function returnToWindow() {
       if (returned) return;
@@ -329,13 +333,27 @@
     problem.setAttribute('aria-live', 'polite');
 
     const stage = element('div', 'star-observatory__stage', modal);
-    const lens = element('div', 'star-observatory__lens', stage);
+    /* V2270 C 사용자: 첨성대 안 관측실 — 돌벽·井자 천장(바깥 하늘), 선반 위 혼천의, 톱니바퀴, 매달린 행성. 그림만 두지 말고 전부 움직이게 */
+    const scene = element('div', 'star-scene', modal);
+    scene.setAttribute('aria-hidden', 'true');
+    scene.innerHTML = '<canvas class="star-scene__sky"></canvas><i class="star-scene__meteor"></i><i class="star-scene__room"></i><i class="star-scene__beam"></i>' + '<i class="star-scene__spark"></i>'.repeat(9) + '<i class="star-scene__lamp"></i><i class="star-scene__lamp"></i>' + '<i class="star-scene__mote"></i>'.repeat(12) + '<u style="left:23.3%;top:23.8%;animation-delay:0.00s"></u><u style="left:16.9%;top:28.2%;animation-delay:0.42s"></u><u style="left:21.1%;top:25.3%;animation-delay:0.84s"></u><u style="left:17.0%;top:26.2%;animation-delay:1.26s"></u><u style="left:24.4%;top:25.1%;animation-delay:1.68s"></u><u style="left:21.7%;top:29.7%;animation-delay:2.10s"></u><u style="left:31.6%;top:30.4%;animation-delay:2.52s"></u><u style="left:31.2%;top:25.7%;animation-delay:2.94s"></u><u style="left:28.9%;top:26.9%;animation-delay:3.36s"></u><u style="left:28.6%;top:25.4%;animation-delay:3.78s"></u><u style="left:27.4%;top:30.7%;animation-delay:4.20s"></u><u style="left:25.2%;top:27.9%;animation-delay:4.62s"></u><b class="star-scene__globe"><i></i><i></i><i></i></b><b class="star-scene__hang"><i></i></b><b class="star-scene__hang"><i></i></b>';
+    const scopeFrame = element('div', 'star-observatory__scope', stage);
+    const lens = element('div', 'star-observatory__lens', scopeFrame);
+    const gears = [1, 2, 3].map(() => { const gear = element('i', 'star-observatory__gear', scopeFrame); element('b', '', gear); return gear; });
+    const ring = element('img', 'star-observatory__ring', scopeFrame);
+    ring.src = 'assets/observatory-v2270/ring.webp'; ring.alt = ''; ring.draggable = false;
+    element('i', 'star-observatory__shine', scopeFrame);
+    const burst = element('div', 'star-observatory__burst', scopeFrame);
+    for (let i = 0; i < 16; i++) element('i', '', burst).style.setProperty('--a', i * 22.5 + 'deg');
+    const calm = root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const paint = element('canvas', 'star-observatory__paint', lens);
     paint.setAttribute('aria-hidden', 'true');
     const sky = element('canvas', 'star-observatory__sky', lens);
     const context = sky.getContext('2d');
     if (!context) return false;
     const glints = element('div', 'star-observatory__glints', lens);
+    const meteor = element('i', 'star-observatory__meteor', lens);
+    meteor.setAttribute('aria-hidden', 'true');
     glints.setAttribute('aria-hidden', 'true');
     const arrow = element('span', 'star-observatory__arrow', lens, '↑');
     arrow.hidden = true;
@@ -353,13 +371,13 @@
     adMore.type = 'button';
     adMore.setAttribute('aria-label', t('광고 보고 1문제 더 풀기', 'Watch an ad for one more question'));
     { const icon = element('img', '', adMore); icon.src = 'assets/ui-approved-v1476/ad-icon.webp'; icon.alt = ''; }
-    const changeMode = element('button', '', controls, t('자유 관측', 'Free view'));
+    const changeMode = element('button', 'star-observatory__mode', controls, t('자유 관측', 'Free view'));
     changeMode.type = 'button';
-    const guides = element('button', '', controls, t('별자리 선', 'Guide lines'));
+    const guides = element('button', 'star-observatory__guides', controls, t('별자리 선', 'Guide lines'));
     guides.type = 'button';
     guides.hidden = true;
     guides.setAttribute('aria-pressed', 'true');
-    const zoomGroup = element('div', 'star-observatory__zoom', controls);
+    const zoomGroup = element('div', 'star-observatory__zoom', scopeFrame);
     const zoomOut = element('button', '', zoomGroup, '−');
     const zoomIn = element('button', '', zoomGroup, '+');
     zoomOut.type = zoomIn.type = 'button';
@@ -376,8 +394,8 @@
     let catalog = [], stars = [], brightnessBands = [], allGuideStars = [], faintStars = [], showGuides = true, pointer = null;
     let lightCandidates = [], selectedStars = new Set();
     const glimmering = new Map();
-    let size = 0, scale = 1, frame = 0;
-    let rawStars = [], question = null, quizMode = true, solved = false, hint = false, misses = 0, hintTimer = 0;
+    let size = 0, scale = 1, frame = 0, gliding = 0, zoomTo = 0, trace = null, found = null;
+    let rawStars = [], question = null, quizMode = true, solved = false, hint = false, misses = 0;
     let hitLabels = [], skyLayer = null, skyGL = null, skyFrame = 0, skyTick = -Infinity;
     const book = game.createBook(modal, t, () => catalog, drawCardPattern, render, sfx.play);
 
@@ -446,10 +464,35 @@
       faintStars = stars.filter((star, index) => star.magnitude > 4.1 && index % 12 === 0).map(star => star.point);
       selectedStars = new Set();
       lightCandidates = [...faintStars, ...allGuideStars];
+      drawOutside();
+    }
+
+    // V2270 C 사용자: 천장은 바깥 하늘(첨성대는 뚫린 곳이 하나) — 망원경과 같은 별 자료로 머리 위 진짜 하늘을 그림
+    function drawOutside() {
+      const canvas = scene.querySelector('.star-scene__sky'), ctx = canvas.getContext('2d'), w = canvas.width = 720, h = canvas.height = Math.round(720 * 1672 / 941 * .1);
+      const night = ctx.createLinearGradient(0, 0, 0, h);
+      night.addColorStop(0, '#0a1530'); night.addColorStop(1, '#15275a');
+      ctx.fillStyle = night; ctx.fillRect(0, 0, w, h);
+      const bright = [];
+      {
+        const basis = orientation(-(scope?.scopeYaw ?? 0), 66 * RAD), focal = w / 2 / Math.tan(31 * RAD);
+        for (const { point, magnitude } of stars) {
+          const depth = dot(basis.forward, point);
+          if (depth < .3) continue;
+          const x = w / 2 + dot(basis.right, point) / depth * focal, y = h / 2 - dot(basis.up, point) / depth * focal;
+          if (x < 0 || x > w || y < 0 || y > h) continue;
+          const power = clamp((6 - magnitude) / 5.5, .08, 1), r = .7 + 2 * power * power;
+          ctx.globalAlpha = .35 + .65 * power; ctx.fillStyle = '#eef5ff'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+          if (power > .45) { ctx.globalAlpha = .2; ctx.fillStyle = '#9cc4ff'; ctx.beginPath(); ctx.arc(x, y, r * 3, 0, Math.PI * 2); ctx.fill(); }
+          bright.push([magnitude, x / w * 100, y / h * 10]);
+        }
+      }
+      bright.sort((a, b) => a[0] - b[0]);
+      scene.querySelectorAll('.star-scene__spark').forEach((spark, i) => { spark.hidden = !bright[i]; if (bright[i]) { spark.style.left = bright[i][1] + '%'; spark.style.top = bright[i][2] + '%'; } });
     }
 
     function nextQuestion() {
-      clearTimeout(hintTimer);
+      sfx.hush(); // 카드에서 넘어오면 춤 가락·피아노 멈춤
       if (!quizMode) return;
       if (!game.remainingToday()) {
         question = null;
@@ -470,9 +513,10 @@
       solved = hint = false;
       misses = 0;
       problem.textContent = question.clue;
+      problem.classList.remove('is-new'); void problem.offsetWidth; problem.classList.add('is-new');
       caption.textContent = t('하늘을 움직여 정답 이름을 눌러보세요.', 'Drag the sky and tap the answer.');
       sfx.play('question', .5, !openedAt ? (openedAt = 1, 1.1) : 0); // 첫 문제는 관측 시작 소리 뒤에
-      hintTimer = setTimeout(() => { if (!solved && quizMode) { if (!hint) sfx.play('hint', .55); hint = true; render(); } }, 18000);
+      // V2270 C 사용자: 화살표는 두 번 틀렸을 때만(18초 뒤 저절로 나오던 것 뺌)
       render();
     }
 
@@ -485,22 +529,45 @@
         sfx.play('wrong', .7);
         if (!hint && misses >= 2) sfx.play('hint', .55, .45);
         hint ||= misses >= 2;
-        caption.textContent = t('다른 별자리예요. 다시 찾아보세요.', 'Try another constellation.');
+        // V2270 C 사용자: 틀릴 때마다 하트 하나 깎고 까마귀가 지나감(하트가 0이면 더 깎지 않음)
+        const lost = root.MoleGame.Economy?.spendHeart?.();
+        showHearts();
+        caption.textContent = lost ? t('다른 별자리예요. 하트 1개를 잃었어요.', 'Wrong constellation. You lost 1 heart.') : t('다른 별자리예요. 다시 찾아보세요.', 'Try another constellation.');
+        root.MoleGame.HitFx?.crowFly?.(lens, modal);
+        root.FGH?.Settings?.vibrate?.([30, 40, 50]);
+        if (lost) {
+          heartCount.classList.remove('is-lost'); void heartCount.offsetWidth; heartCount.classList.add('is-lost');
+          const broken = element('div', 'star-observatory__broken', scopeFrame);
+          broken.innerHTML = '<i></i><i></i><b>-1</b>';
+          setTimeout(() => broken.remove(), 1300);
+        }
         lens.classList.remove('star-observatory__lens--wrong');
         void lens.offsetWidth;
         lens.classList.add('star-observatory__lens--wrong');
         render();
         return;
       }
-      clearTimeout(hintTimer);
       if (!game.recordSolution()) { nextQuestion(); return; }
       solved = true;
       hint = false;
       const reward = game.award(pattern);
-      sfx.play('correct', .65);
-      aim(pattern);
+      showHearts();
+      problem.classList.remove('is-new');
+      // 정답: 망원경이 그 별자리로 스르륵 → 별을 잇는 선이 하나씩 → 빛이 터지고 → 카드
+      const reveal = () => {
+        if (!modal.isConnected || !found) return;
+        clearTimeout(found.timer); found = null; trace = null; scopeFrame.classList.remove('is-found');
+        book.won(pattern, reward, nextQuestion, sky);
+      };
+      found = { reveal, timer: 0 };
+      aim(pattern, () => {
+        if (!found) return;
+        sfx.play('correct', .65);
+        trace = { pattern, at: performance.now(), time: calm ? 1 : 700 };
+        render();
+        found.timer = setTimeout(() => { scopeFrame.classList.add('is-found'); if (found) found.timer = setTimeout(reveal, calm ? 0 : 620); }, calm ? 0 : 720);
+      });
       journal.textContent = t('도감', 'Journal') + ' (' + catalog.filter(p => game.owns(p.id)).length + '/88)';
-      book.won(pattern, reward, nextQuestion, sky);
     }
 
     function paintStars(basis, now) {
@@ -588,7 +655,7 @@
       for (const pattern of catalog) {
         const selected = pattern === active;
         const owned = game.owns(pattern.id);
-        const tint = game.seasonColor(pattern.season).map(v => Math.round(v * 255));
+        const tint = game.starColor(pattern.id, pattern.season).map(v => Math.round(v * 255));
         if ((!skyLayer && owned) || (!quizMode && showGuides && !owned)) {
           context.strokeStyle = owned ? 'rgba(' + tint.join(',') + ',.78)' : '#759bc04d';
           context.lineWidth = owned || selected ? 1.55 : .85;
@@ -619,7 +686,7 @@
       context.textAlign = 'center';
       context.font = '14px Jua, system-ui, sans-serif';
       for (const pattern of catalog) {
-        const tint = game.seasonColor(pattern.season).map(v => Math.round(v * 255));
+        const tint = game.starColor(pattern.id, pattern.season).map(v => Math.round(v * 255));
         for (const center of pattern.centers) {
           const p = center[1] > 0 ? project(center) : null;
           if (!p || Math.hypot(p[0] - radius, p[1] - radius) > radius * .92) continue;
@@ -636,6 +703,11 @@
           context.fillText(pattern.name, x, y + 3);
         }
       }
+      if (trace) drawTrace(project);
+      // 하늘을 움직이면 테두리 눈금과 톱니가 함께 돌고, 방 안은 살짝 반대로 밀림
+      ring.style.rotate = lon * .55 + 'rad';
+      gears.forEach((gear, i) => { gear.style.rotate = (lon * 1.6 + lat * 1.1 - Math.log(fov) * 2.4) * [1, -1.35, -1.8][i] + 'rad'; });
+      scene.style.translate = Math.sin(lon) * -7 + 'px ' + lat * 5 + 'px';
       arrow.hidden = !(hint && quizMode && !solved && question);
       if (!arrow.hidden) {
         const target = question.centers.reduce((best, p) => dot(p, basis.forward) > dot(best, basis.forward) ? p : best);
@@ -645,6 +717,53 @@
         arrow.style.top = radius - Math.cos(theta) * reach + 'px';
         arrow.style.setProperty('--star-hint-angle', theta + 'rad');
       }
+    }
+
+    // 별을 잇는 금빛 선이 차례로 그려지고, 닿은 별이 톡 커짐
+    function drawTrace(project) {
+      const age = performance.now() - trace.at, done = clamp(age / trace.time, 0, 1), lines = [];
+      let total = 0;
+      for (const path of trace.pattern.paths) for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1][1] > 0 && project(path[i - 1]), b = path[i][1] > 0 && project(path[i]);
+        if (!a || !b) continue;
+        const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        lines.push([a, b, total, length]); total += length;
+      }
+      let left = total * done;
+      context.lineCap = 'round';
+      // 등급 색: N 하늘 · R 형광 연두 · SR 밝은 금(카드 테두리 빛과 같음)
+      const tone = { N: '#89d6ff', R: '#5cff85', SR: '#ffd93d' }[trace.pattern.rank];
+      for (const [width, color] of [[9, tone + '38'], [4.5, tone + 'a0'], [1.8, '#fffdf4']]) {
+        context.lineWidth = width; context.strokeStyle = color; context.beginPath();
+        for (const [a, b, from, length] of lines) {
+          const k = clamp((left - from) / (length || 1), 0, 1);
+          if (k > 0) { context.moveTo(a[0], a[1]); context.lineTo(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k); }
+        }
+        context.stroke();
+      }
+      for (const [a, b, from, length] of lines) for (const [p, at] of [[a, from], [b, from + length]]) {
+        if (left < at - .5) continue;
+        const pop = 1 + 1.5 * Math.max(0, 1 - (left - at) / Math.max(1, total * .22)), r = 3.2 * pop;
+        const light = context.createRadialGradient(p[0], p[1], 0, p[0], p[1], r * 3);
+        light.addColorStop(0, '#fff'); light.addColorStop(.3, tone + 'd0'); light.addColorStop(1, tone + '00');
+        context.fillStyle = light; context.beginPath(); context.arc(p[0], p[1], r * 3, 0, Math.PI * 2); context.fill();
+      }
+      if (done < 1 || age < trace.time + 500) render();
+    }
+
+    // 시점을 부드럽게 옮김(손을 대면 바로 멈춤)
+    function glide(to, time, after) {
+      cancelAnimationFrame(gliding);
+      const from = { lon, lat, fov }, start = performance.now();
+      const turn = Math.atan2(Math.sin(to.lon - from.lon), Math.cos(to.lon - from.lon));
+      if (calm || !size) { ({ lon, lat, fov } = to); render(); after?.(); return; }
+      const step = now => {
+        const k = clamp((now - start) / time, 0, 1), e = k < .5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2;
+        lon = from.lon + turn * e; lat = from.lat + (to.lat - from.lat) * e; fov = from.fov + (to.fov - from.fov) * e;
+        render();
+        if (k < 1) gliding = requestAnimationFrame(step); else { gliding = 0; after?.(); }
+      };
+      gliding = requestAnimationFrame(step);
     }
 
     function render() {
@@ -658,16 +777,14 @@
       render();
     }
 
-    function aim(pattern) {
+    function aim(pattern, after) {
       const rotation = rotationForPattern(pattern, plazaSky);
       if (rotation !== plazaSky) applySky(rotation);
       active = pattern;
       selectedStars = new Set(pattern.paths.flat());
       lightCandidates = [...selectedStars, ...faintStars, ...allGuideStars];
       caption.textContent = formatCoordinates(pattern.equatorialCenter, lang === 'ko');
-      const view = centerOn(pattern, .02);
-      ({ lon, lat, fov } = view);
-      render();
+      glide(centerOn(pattern, .02), 620, after);
     }
 
     function pan(dx, dy) {
@@ -679,12 +796,16 @@
     }
 
     function zoom(factor) {
-      fov = clamp(fov * factor, MIN_FOV, MAX_FOV);
-      render();
+      const next = clamp((zoomTo && gliding ? zoomTo : fov) * factor, MIN_FOV, MAX_FOV);
+      zoomTo = next;
+      glide({ lon, lat, fov: next }, 260);
+      lens.classList.remove('is-focusing'); void lens.offsetWidth; lens.classList.add('is-focusing');
     }
 
     sky.addEventListener('pointerdown', (event) => {
       if (pointer || event.button !== 0) return;
+      if (found) { if (trace) found.reveal(); return; } // 정답 연출은 누르면 바로 카드로
+      cancelAnimationFrame(gliding); gliding = 0;
       pointer = { id: event.pointerId, x: event.clientX, y: event.clientY,
         startX: event.clientX, startY: event.clientY, moved: false };
       sky.setPointerCapture(event.pointerId);
@@ -754,7 +875,6 @@
       changeMode.textContent = quizMode ? t('자유 관측', 'Free view') : t('별자리 퀴즈', 'Star quiz');
       if (quizMode) nextQuestion();
       else {
-        clearTimeout(hintTimer);
         applySky(skyRotation(Date.now()));
         caption.textContent = t('하늘을 움직여 별자리를 둘러보세요.', 'Drag to explore the sky.');
         render();
@@ -777,8 +897,9 @@
     modal.addEventListener('close', () => {
       abort.abort();
       observer.disconnect();
-      clearTimeout(hintTimer);
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(gliding);
+      if (found) { clearTimeout(found.timer); found = null; }
       cancelAnimationFrame(skyFrame);
       skyLayer?.dispose();
       book.dispose();
@@ -799,6 +920,7 @@
         notes: [
           t('하늘을 끌어서 움직이고 −/+ 버튼으로 넓게 보거나 확대해요.', 'Drag to move the sky and use −/+ to zoom.'),
           t('오늘의 퀴즈는 하루 2문제예요. 광고 버튼으로 광고를 보면 1문제를 더 풀 수 있어요(볼 때마다 계속).', 'You get 2 quiz questions a day. Watch an ad for one more, as many times as you like.'),
+          t('틀릴 때마다 하트가 1개씩 줄어요.', 'Each wrong answer costs 1 heart.'),
           t('정답이면 별자리 카드를 받아요. 처음 받는 카드는 등급에 따라 하트·티켓을 N 1개 · R 2개 · SR 3개씩, 이미 가진 카드는 티켓 1장이에요.', 'Correct answers give constellation cards. New cards give hearts and tickets: N 1 · R 2 · SR 3 each; duplicates give 1 ticket.'),
           t('카드는 봄·여름·가을·겨울로 나뉘어요. 도감에서 카드 모음과 별자리 지도를 보고, 카드의 ⓘ로 신화·찾는 법 같은 자세한 이야기를 읽어요.', 'Cards are sorted by season. Browse them and the star map in the journal; tap ⓘ on a card for myths and viewing tips.'),
           t('88장을 모두 모으면 팡팡 캐논 1개를 우편함으로 보내 드려요(한 번만).', 'Collect all 88 cards to receive a Pang Pang Cannon in your mailbox (once).'),

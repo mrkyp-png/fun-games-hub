@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v2269-C';
+const CACHE = 'mole-game-v2270-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -319,8 +319,20 @@ const SHELL = [
   './assets/characters-v1694/behavior-thief.glb',
   './assets/home3d/islands/island_east.glb',
   './js/game-sfx.js',
-  './audio/star-sfx-v2269.mp3',
-  './audio/cannon-sfx-v2269.mp3',
+  './audio/star-sfx-v2270.mp3',
+  './audio/cannon-sfx-v2270.mp3',
+  './audio/pang-cannon/sea-v2270.mp3',
+  './assets/observatory-v2270/room.webp',
+  './assets/observatory-v2270/dance-wave.webp',
+  './assets/observatory-v2270/dance-kick.webp',
+  './assets/observatory-v2270/dance-spin.webp',
+  './assets/observatory-v2270/dance-charm.webp',
+  './assets/observatory-v2270/gear.webp',
+  './assets/observatory-v2270/saturn.webp',
+  './assets/observatory-v2270/planet.webp',
+  './assets/observatory-v2270/ring.webp',
+  './assets/observatory-v2270/icon-book.webp',
+  './assets/observatory-v2270/icon-scope.webp',
   './js/star-observatory.js',
   './js/star-observatory-game.js',
   './assets/home3d/cheomseongdae-v2155.glb',

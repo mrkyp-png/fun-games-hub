@@ -896,7 +896,7 @@
       });
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
-  function crowFly(boardEl) {
+  function crowFly(boardEl, host) { // host = 맨 위 대화상자 안에서 날게(첨성대, V2270 C)
     const now = performance.now();
     crowFlocks = crowFlocks.filter((end) => end > now);
     if (crowFlocks.length >= 3) return; // 화면이 까마귀로 덮이지 않게 동시에 3무리까지
@@ -914,6 +914,7 @@
       d.style.setProperty('--x0', x0 + 'px');
       d.style.setProperty('--x1', (x0 + (rtl ? -travel : travel)) + 'px');
       d.style.setProperty('--wy', '16px');
+      if (host) host.appendChild(d);
     }
   }
 

@@ -203,6 +203,8 @@
 
   function seasonLabel(index, korean) { return SEASONS[index][korean ? 0 : 1]; }
   function seasonColor(index) { return COLORS[index]; }
+  // V2270 C 사용자: 별자리 선 색 = 등급별 — N 은 원래 색, R 은 형광 연두, SR 은 밝은 금색
+  function starColor(id, season) { return SUPER_RARES.has(id) ? [1, .85, .24] : RARES.has(id) ? [.36, 1, .52] : COLORS[season]; }
   function cardText(value) { return value?.replace(/\s+/g, ' ').trim(); }
 
   function chooseQuestion(catalog, previous, random = Math.random) {
@@ -349,7 +351,7 @@
       canvas.width = compact ? 142 : 384;
       canvas.height = Math.round(canvas.width * .8125);
       canvas.setAttribute('aria-label', t('별과 연결선', 'Stars and guide lines'));
-      const dots = drawPattern(pattern, canvas, rgb(pattern.season));
+      const dots = drawPattern(pattern, canvas, 'rgb(' + starColor(pattern.id, pattern.season).map(v => Math.round(v * 255)).join(',') + ')');
       if (figure && dots?.[figureArt.a[0]] && dots[figureArt.b[0]]) placeFigure(figure, figureArt, dots, canvas);
       if (figureArt?.flip) tile.dataset.flip = '1';
       if (dots?.length) {
@@ -636,13 +638,34 @@
       card(pattern, output, false, reward.first);
       sound(reward.first ? 'card' + pattern.rank : 'cardN', reward.first && pattern.rank === 'SR' ? .75 : .62);
       if (reward.first && cards.size >= 88) sound('complete', .8, 2.2);
+      /* V2270 C 사용자: 정답 카드 화면에 빛만 있어 허전함 → 카드 안 별자리에서 목도리 두더지가 반투명하게 춤(N 팔 물결춤 · R 발차기 춤+색종이 · SR 헤드스핀+색종이 듬뿍+금빛) */
+      const party = reward.first ? pattern.rank : 'N';
+      const dancer = add('div', 'star-party star-party--' + party, panel);
+      dancer.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < ({ R: 24, SR: 44 }[party] || 0); i++) {
+        const paper = add('i', 'star-party__paper', dancer);
+        paper.style.cssText = '--x:' + (Math.random() * 100).toFixed(1) + '%;--w:' + (Math.random() * 90 - 45).toFixed(0) + 'px;--d:' + (Math.random() * 1.6 + .2).toFixed(2) + 's;--t:' + (2.3 + Math.random() * 1.6).toFixed(2) + 's;--c:' + ['#ffd84a', '#ff7eb6', '#6fe3ff', '#8dff8a', '#c79bff', '#ff9a4d'][i % 6];
+      }
+      const mole = add('span', 'star-card__dancer star-party--' + party, output.querySelector('.star-card'));
+      output.querySelector('.star-card__pattern').before(mole); // 별·선이 두더지 앞에 보이게
+      mole.setAttribute('aria-hidden', 'true');
+      add('i', 'star-party__rays', mole);
+      add('b', '', add('span', 'star-party__view', add('span', 'star-party__glow', mole)));
+      // 춤이 끝나면 정면 상반신 클로즈업: 함박눈 · 안경 반짝 · 하트 · 잔잔한 피아노
+      for (let i = 0; i < 16; i++) add('i', 'star-charm__snow', mole).style.cssText = '--x:' + (i * 6.4 + Math.random() * 5).toFixed(1) + '%;--s:' + (3 + Math.random() * 5).toFixed(1) + 'px;--t:' + (3 + Math.random() * 2.6).toFixed(2) + 's;--d:-' + (Math.random() * 5).toFixed(2) + 's;--w:' + (Math.random() * 30 - 15).toFixed(0) + 'px';
+      for (let i = 0; i < 6; i++) add('i', 'star-charm__heart', mole).style.cssText = '--x:' + [12, 82, 24, 90, 5, 72][i] + '%;--s:' + [17, 13, 11, 18, 13, 10][i] + 'px;--d:' + (i * .55 + .5).toFixed(2) + 's';
+      add('i', 'star-charm__glint', mole);
+      const dance = { N: 3.1, R: 3.9, SR: 5.9 }[party];
+      sound('charm', .55, dance + .1);
+      setTimeout(() => mole.classList.add('is-charm'), dance * 1000);
+      sound('dance' + party, .62, { N: .75, R: .95, SR: 1.45 }[party]);
       const actions = add('div', 'star-book__reveal-actions', panel);
       if (reward.tickets || reward.hearts) {
         output.classList.add('star-book__reveal--rewarded');
         const fireworks = add('div', 'star-book__fireworks', panel);
         fireworks.setAttribute('aria-hidden', 'true');
         for (let i = 0; i < 3; i++) add('span', 'star-book__burst', fireworks);
-        const rewards = add('div', 'star-book__rewards', actions);
+        const rewards = add('div', 'star-book__rewards', output); // V2270 C 사용자: 하트·티켓은 카드 위쪽에
         for (const [amount, iconPath, label] of [
           [reward.hearts, 'assets/home2/ic-heart.png', t('하트', 'Hearts')],
           [reward.tickets, 'assets/ui-approved-v1476/ticket-single.webp', t('티켓', 'Tickets')]
@@ -666,7 +689,7 @@
   root.MoleGame = root.MoleGame || {};
   root.MoleGame.ObservatoryGame = {
     metadata, award, chooseQuestion, remainingToday, addBonusQuestion, recordSolution, seasonLabel, createBook, closeButton,
-    seasonFor, seasonColor,
+    seasonFor, seasonColor, starColor,
     owns: id => cards.has(id),
     collection: () => cards,
     revision: () => revision
