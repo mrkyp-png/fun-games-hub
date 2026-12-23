@@ -270,6 +270,14 @@
         localStorage.setItem('mole.diag.clearQuestCreate1776C', '1');
       }
     } catch (e) { /* Storage may be unavailable. */ }
+    // V2266 C 사용자: 고친 오류 메시지는 없어져야 함 → 새 버전이 깔리면 지난 버전의 오류 기록을 지움(새 버전에서 또 나면 다시 보임)
+    try {
+      const version = (document.getElementById('build-tag') || {}).textContent || '';
+      if (version && localStorage.getItem('mole.diag.version') !== version) {
+        if (diag.length) localStorage.setItem('mole.diag.previous', JSON.stringify(diag));
+        diag = []; localStorage.setItem('mole.diag', '[]'); localStorage.setItem('mole.diag.version', version);
+      }
+    } catch (e) { /* 저장 불가 */ }
     try { if (!localStorage.getItem('mole.diag.clear1399C')) { diag = []; localStorage.setItem('mole.diag', '[]'); localStorage.setItem('mole.diag.clear1399C', '1'); } } catch (e) { /* 무시 */ }
     const saveDiag = (line) => {
       const d = new Date(); diag.push(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + line);

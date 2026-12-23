@@ -357,9 +357,14 @@
 .ns-nine-pad [data-action=center]{left:18.66%;top:33.19%;width:18.88%;height:33.72%;z-index:1;pointer-events:none}
 .ns-nine-pad .ns-invincible-count{font-size:calc(var(--clay-pad-size) * .075);-webkit-text-stroke-width:1.5px}/* V2052 C 사용자: 가운데 원과 안 겹치게 작게 */
 /* V2052 C 사용자: 오른쪽 버튼도 바탕판 선과 위·아래·오른쪽 간격을 이동키와 같게(폭의 3% + 분홍 테두리 두께) */
-.ns-nine-pad [data-action^=skill-]{width:13.5%;height:24.11%;top:9.23%}
-.ns-nine-pad [data-action=skill-left]{left:64.23%}
-.ns-nine-pad [data-action=skill-right]{left:81.23%}
+/* V2266 C 사용자: 스킬 3칸 한 줄 — 이동판 누름자리(58%)와 안 겹치고, 버튼끼리·오른쪽 테두리와도 안 닿게. 누르는 범위(::before)는 보이는 것보다 넓게 */
+.ns-nine-pad .lane-button[data-action^=skill-]{width:9.9%;height:17.7%;top:12.4%;overflow:visible;clip-path:none;contain:none}
+.ns-nine-pad .lane-button[data-action^=skill-]::before{content:'';display:block;position:absolute;inset:-34% -15%;border:0;border-radius:0;background:none;box-shadow:none;opacity:0;pointer-events:auto}
+.ns-nine-pad [data-action=skill-left]{left:59.6%}
+.ns-nine-pad [data-action^=skill-] .ns-skill-count{right:-4%;bottom:-6%;font-size:clamp(9px,3vmin,15px)}
+.ns-nine-pad [data-action^=skill-] .ns-skill-time{left:-4%;bottom:-6%;font-size:clamp(9px,3vmin,15px)}
+.ns-nine-pad [data-action=skill-middle]{left:72.4%}
+.ns-nine-pad [data-action=skill-right]{left:85.2%}
 /* V2051 C 사용자: 스킬 구슬도 코드로 그림 — 금속 테두리 + 색 유리 구슬(실드 파랑·타겟팅 노랑·AI 보라), 안의 스킬 그림은 그대로 */
 .ns-nine-pad [data-action^=skill-]{--o1:#9fd8ff;--o2:#1f7bea;--o3:#0a3a9a;--o4:#04184a}
 .ns-nine-pad [data-action^=skill-][data-skill=targeting]{--o1:#fff3a8;--o2:#f5bf1c;--o3:#b47a06;--o4:#5a3a00}
@@ -374,7 +379,7 @@
 .ns-nine-pad .lane-button:active{transform:none;background:transparent}
 .ns-nine-pad .lane-button:is(:active,.is-queued,.is-attacking,.is-pressed):not(:disabled)::after{filter:brightness(.95)}
 .ns-nine-pad .lane-button[data-action^=skill-]:active:not(:disabled) .ns-skill-slot{transform:translate(-50%,-50%) scale(.88);filter:brightness(.85)}
-.ns-nine-pad [data-action=hit]{left:65.73%;top:38.98%;width:29%;height:51.79%}
+.ns-nine-pad [data-action=hit]{left:62.85%;top:38.98%;width:29%;height:51.79%}
 /* V2051 C 사용자: 큰 버튼도 코드로 그림 — 테두리 = 금속 링(가운데 검은 구멍), 알맹이 = 빨강/초록 볼록 버튼 */
 .ns-nine-pad .lane-button[data-action=hit]::after{border-radius:50%;
   background:radial-gradient(circle closest-side,#06080b 0 80%,#ff6fd8 80% calc(80% + 2px),transparent calc(80% + 2px)),/* V2052 C 사용자: 금속 링 안쪽에도 분홍 선 */linear-gradient(160deg,#a3acb6 0%,#5b636d 35%,#262b32 60%,#6b737d 100%);
@@ -400,9 +405,11 @@
 /* 상황판 SCORE·COMBO 앞 아이콘(두더지팡 게임과 같은 그림) */
 /* V2051 C 사용자: 윗줄(하트·별·두더지)과 글자·아이콘 크기 통일 — 두 줄 같은 높이, 같은 크기 식 */
 .ns-hud-col{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
-.ns-hud-col .ns-score-row{--hud-icon-size:clamp(12px,14cqw,min(46px,calc(100cqh - 4px)));container-type:inline-size}
+/* V2266 C 사용자: 숫자가 바뀔 때마다 콤보가 좌우로 흔들림 → 두 칸의 시작 자리를 고정(왼쪽 맞춤), 점수 5자리·콤보 4자리까지 지도에 안 닿는 글자 크기 */
+.ns-hud-col .ns-score-row{--hud-icon-size:clamp(12px,12.5cqw,min(46px,calc(100cqh - 4px)));container-type:inline-size;display:grid;grid-template-columns:53% 47%;justify-content:start;gap:0}
+.ns-hud-col .ns-score-item{justify-self:start;white-space:nowrap}
 .ns-score-item{align-items:center;gap:clamp(1px,1.4cqw,4px)}
-.ns-score-item :is(.ns-key-stat-label,.ns-key-stat-value){font-size:clamp(10px,6.5cqw,min(28px,55cqh))}
+.ns-score-item :is(.ns-key-stat-label,.ns-key-stat-value){font-size:clamp(9px,5.8cqw,min(28px,55cqh))}
 .ns-score-item .ns-key-stat-label{opacity:1}
 .ns-score-icon{display:block;flex:none;width:var(--hud-icon-size);height:var(--hud-icon-size)}
 .ns-score-icon{position:relative}.ns-score-icon img{display:block;width:100%;height:100%;object-fit:contain}
@@ -420,6 +427,7 @@
 .ns-boss-shake{animation:ns-boss-shake .5s ease-out}
 @keyframes ns-boss-shake{0%,100%{translate:0 0}20%{translate:-6px 3px}40%{translate:5px -4px}60%{translate:-4px 2px}80%{translate:3px -1px}}
 .ns-boss-bar{position:absolute;left:50%;top:6px;z-index:25;translate:-50% 0;padding:3px 12px;border:2px solid var(--boss);border-radius:12px;background:rgba(8,10,24,.78);box-shadow:0 0 10px var(--boss);color:#fff;font:700 14px/1.4 'Malgun Gothic',sans-serif;white-space:nowrap}
+.neon-snake:has(.ns-boss-bar:not([hidden])) .ns-notice{top:46px}/* V2266 C: 보스전 안내 글자가 시간 막대에 가려지던 것 */
 .ns-boss-bar[hidden],.ns-stun-stars[hidden]{display:none}
 .ns-stun-stars{position:absolute;z-index:24;translate:-50% -190%;color:#ffe45c;font-size:13px;letter-spacing:1px;text-shadow:0 0 6px #ffb300;animation:ns-stun-spin .8s linear infinite}
 @keyframes ns-stun-spin{0%{transform:rotate(0deg) scaleX(1)}50%{transform:rotate(0deg) scaleX(-1)}100%{transform:rotate(0deg) scaleX(1)}}

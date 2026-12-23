@@ -418,7 +418,7 @@
  // 1 불길 꼬리(3초 동안 지나간 칸에 4초 불) 2 돌풍(한 줄: 머리가 있으면 2칸 밀림, 막히면 꼬리 1마리) 3 번개 십자(가는 길 3칸 앞을 가로지르는 줄 + 옆으로 2칸 비킨 나란한 줄: 머리=1.5초 기절, 몸=줄마다 1마리) 4 독 별 3개(먹으면 꼬리 1마리, 15초 뒤 사라짐)
  // 5 얼음 바닥(3×3 두 곳 5초, 위에서는 방향 못 바꿈, 바로 앞이 내 몸이면 바꿀 수 있음) 6 물 벽(한 줄 4칸 4초, JUMP 로 넘음) 7 순간이동(내게 가장 가까운 별 옆으로) 8 황금 대왕 = 1~7 중 무작위
  const SKILLS=['fire','gust','bolt','poison','ice','water','shadow'];
- const SKILL_FIRST_MS=7000,SKILL_EVERY_MS=9000,SKILL_WARN_MS=1500,FIRE_TRAIL_MS=5000,FIRE_MS=6000,SPOT_FIRE_MS=5000,BOLT_STUN_MS=1500,POISON_MS=15000,ICE_MS=5000,WATER_MS=4000;
+ const SKILL_FIRST_MS=7000,SKILL_EVERY_MS=9000,SKILL_WARN_MS=1500,FIRE_TRAIL_MS=5000,FIRE_MS=6000,SPOT_FIRE_MS=5000,BOLT_STUN_MS=1500,POISON_MS=15000,ICE_MS=5000,FREEZE_MS=2000,FREEZE_SAFE_MS=1500,WATER_MS=4000;
  function eatPoison(s,at){
   event(s,'poisonEat',{x:at.x,y:at.y});
   if(s.invincible){event(s,'invincibleBlock',at);return;}
@@ -523,11 +523,10 @@
   b.ms+=a.stepMs;if(b.punchCd>0)b.punchCd-=a.stepMs;
   let moved=false;
   bossSkills(s,random);
-  // V2261 C 사용자: 얼음을 그냥 지나감 → 밟으면 미끄러지며 꼬리 1마리(벗어났다 다시 밟으면 또, 실드 1번·무적 막음)
-  {const on=b.ice.some(c=>same(c,s.body[0]));if(on&&!b.slip){if(s.invincible)event(s,'invincibleBlock',s.body[0]);else if(s.shield){s.shield=false;event(s,'shieldBlock',s.body[0]);}else event(s,'iceSlip',{...copy(s.body[0]),lost:loseMine(s)});}b.slip=on;}
-  if(b.stunMe>0){b.stunMe--;s.queued=null;s.jumpArmed=false;}
+  // V2266 C 사용자: 얼음판이 나타날 때 선두가 그 위에 있거나 밟으면 얼어붙음(2초) + 꼬리 1마리. 풀린 뒤 1.5초는 다시 안 얾, 실드 1번·무적이 막음
+  {const on=b.ice.some(c=>same(c,s.body[0]));if(b.iceSafe>0)b.iceSafe--;if(on&&!b.slip&&!(b.iceSafe>0)){if(s.invincible)event(s,'invincibleBlock',s.body[0]);else if(s.shield){s.shield=false;event(s,'shieldBlock',s.body[0]);}else{b.frozen=b.stunMe=ticksFor(s,FREEZE_MS);b.iceSafe=b.stunMe+ticksFor(s,FREEZE_SAFE_MS);event(s,'iceFreeze',{...copy(s.body[0]),lost:loseMine(s)});}}b.slip=on&&!(b.iceSafe>0&&!b.frozen);}
+  if(b.stunMe>0){b.stunMe--;s.jumpArmed=false;if(!b.frozen)s.queued=null;/* 얼어 있는 동안 누른 방향은 풀리자마자 감 */else if(!b.stunMe){b.frozen=0;event(s,'iceThaw',copy(s.body[0]));}}
   else{
-   if(!s.invincible&&b.ice.some(c=>same(c,s.body[0]))&&!s.body.slice(1,-1).some(p=>same(p,nextPoint(s,s.direction))))s.queued=null;/* V2256 C: 얼음 위에서는 방향을 못 바꿈(미끄러져 직진) */
    const d=s.queued||s.direction,v=DIR[d],next={x:s.body[0].x+v.x,y:s.body[0].y+v.y},ri=r.body.findIndex(p=>same(p,next));
    if(ri<0)moved=baseTick(s,random);
    else if(ri===r.body.length-1&&ri>0){loseRival(r);s.pendingGrowth++;event(s,'bossSteal',{by:'me',x:next.x,y:next.y});moved=baseTick(s,random);}

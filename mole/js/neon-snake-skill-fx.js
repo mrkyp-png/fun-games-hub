@@ -2,11 +2,11 @@
  'use strict';const MG=root.MoleGame;
  // V2256 C 사용자: 보스 필살기 = 움직이는 입체 효과(나타남 → 움직임 → 사라짐), 필살기마다 앞뒤 나눔 — 뒤(front=false)는 바닥 다음·두더지 전에, 앞(front=true)은 두더지·별 다음에 그림. 앞쪽 불·물·회오리는 두더지와 거리(깊이)를 비교해 위 칸 두더지는 가리고 아래 칸 두더지엔 가려짐
  // 칸 단위 좌표 q(가운데 0,0 · 한 칸 = ±.5 · 위가 +)로 칸마다 판 하나씩. 앞줄이 뒷줄을 가리게 위 → 아래 순서로 그림
- const KIND={warn:0,fire:1,water:2,ice:3,poison:4,bolt:5,gust:6,shadow:7,hit:8,charge:9,cast:10,smash:11,guard:12,whirl:13};
- const BOX={warn:[-.5,-.5,.5,.5],fire:[-.95,-.75,.95,1.4],water:[-.85,-.7,.85,1.5],ice:[-.55,-.52,.55,.9],poison:[-.7,-.55,.7,1],bolt:[-.9,-.75,.9,2.5],gust:[-1.25,-.95,1.25,2.1],shadow:[-1.05,-.75,1.05,1.1],hit:[-1.2,-.85,1.2,.85],charge:[-1.6,-1.15,1.6,1.5],cast:[-2.3,-1.6,2.3,2.8],smash:[-1.7,-1.25,1.7,1.7],guard:[-1.5,-1.05,1.5,1.75],whirl:[-1.35,-1.1,1.35,1.5]};
+ const KIND={warn:0,fire:1,water:2,ice:3,poison:4,bolt:5,gust:6,shadow:7,hit:8,charge:9,cast:10,smash:11,guard:12,whirl:13,frozen:14};
+ const BOX={warn:[-.5,-.5,.5,.5],fire:[-.95,-.75,.95,1.4],water:[-.85,-.7,.85,1.5],ice:[-.55,-.52,.55,.9],poison:[-.7,-.55,.7,1],bolt:[-.9,-.75,.9,2.5],gust:[-1.25,-.95,1.25,2.1],shadow:[-1.05,-.75,1.05,1.1],hit:[-1.2,-.85,1.2,.85],charge:[-1.6,-1.15,1.6,1.5],cast:[-2.3,-1.6,2.3,2.8],smash:[-1.7,-1.25,1.7,1.7],guard:[-1.5,-1.05,1.5,1.75],whirl:[-1.35,-1.1,1.35,1.5],frozen:[-1.1,-.85,1.1,1.9]};
  // 두더지 뒤에 깔리는 쪽은 바닥 부분만 있으면 되므로 판을 낮게(그리는 넓이 줄임)
  const BACK={bolt:[-.9,-.75,.9,.85],fire:[-.95,-.75,.95,.75],water:[-.85,-.7,.85,.5]};
- const OUT={warn:.12,fire:.5,water:.5,ice:.55,poison:.5,bolt:.01,gust:.3,shadow:.4,hit:.01,charge:.15,cast:.01,smash:.01,guard:.01,whirl:.16};
+ const OUT={warn:.12,fire:.5,water:.5,ice:.55,poison:.5,bolt:.01,gust:.3,shadow:.4,hit:.01,charge:.15,cast:.01,smash:.01,guard:.01,whirl:.16,frozen:.55};
  const VERTEX=`#version 300 es
 precision highp float;layout(location=0)in vec2 a;uniform vec4 box;uniform vec2 span,camera,center,objectScale;uniform float fieldRatio,widthRatio,stand;out vec2 q,world,edge;/* stand = 칸 가운데에서 앞으로 얼마나 나와 서 있는지, 음수 = 항상 맨 앞 */
 void main(){edge=a;q=mix(box.xy,box.zw,a);world=vec2(center.x+q.x*objectScale.x,center.y-q.y*objectScale.y);
@@ -61,20 +61,19 @@ void water(){
  for(int i=0;i<9;i++){float s=h1(float(i)+seed*5.),s2=h1(s*91.);float birth=step(float(i),3.5),f=birth>.5?age/.75:fract(t*(.7+.4*s)+s2);if(f>1.)continue;
   float pw=birth>.5?1.55:.75;vec2 c=vec2((s-.5)*.85+(s2-.5)*1.*f,-.5+.8*(1.-gone)+pw*f*1.35-f*f*1.9*pw);float r=(.05-.02*s)*(1.-f*.4);float d=length((q-c)*vec2(1.2,1.));over(mix(vec3(.25,.7,1.),vec3(1.),smoothstep(r*.7,0.,length(q-c-vec2(-r,r)*.35))),smoothstep(r,r*.7,d)*(1.-gone));}}
 float shard(vec2 b,float h,float w,float lean,float g){vec2 p=q-b;h*=g;if(g<.12)return 0.;p.x-=lean*p.y;float y=p.y/max(h,.01);if(y<0.||y>1.)return 0.;float hw=w*min(1.,(1.-y)*2.6);float a=smoothstep(hw,hw-.014,abs(p.x));if(a>0.){float f=p.x/max(hw,.001);vec3 c=f<-.25?vec3(.93,1.,1.):f<.35?vec3(.5,.86,1.):vec3(.17,.5,.85);c=mix(c,c*1.15+.08,y);c+=.35*smoothstep(.12,0.,abs(f+.25));over(c,a*.95);}return a;}
-/* 얼음 바닥: 두께 있는 얼음판(안쪽 금이 겹쳐 깊이) + 모서리 결정, 가운데부터 얼고 금 가며 깨짐 */
+/* 얼음 바닥: 칸을 꽉 채운 얼음판(안쪽 금이 겹쳐 깊이) + 모서리 결정, 금 가며 깨짐. V2266 C 사용자: 아래쪽 두께 띠는 틈새처럼 보여 뺌 */
 void ice(){
- const float th=.15;float r=length(q),freeze=age*2.9-r+(fbm(vec2(cell*3.+q*7.))-.5)*.35,on=smoothstep(0.,.09,freeze);vec2 w=vec2(cell.x+q.x,cell.y-q.y);
+ float r=length(q),freeze=age*18.-r+(fbm(vec2(cell*3.+q*7.))-.5)*.35,on=smoothstep(0.,.09,freeze);vec2 w=vec2(cell.x+q.x,cell.y-q.y);
  vec4 m=vec4(link.x>.5?1.:smoothstep(-.5,-.485,q.x),link.y>.5?1.:smoothstep(.5,.485,q.x),1.,1.);float side=m.x*m.y;vec3 cr=voro(w*2.6);float keep=1.-smoothstep(cr.y*.55,cr.y*.55+.4,gone);float drop=gone*gone*.12;
- float bottom=link.w>.5?-.5:-.5+th,top=link.z>.5?.5:.5-.01;
- if(link.w<.5&&q.y<bottom&&q.y>-.5){float v=(q.y+.5)/th;vec3 c=mix(vec3(.03,.2,.5),vec3(.24,.66,.92),v);c+=vec3(.6,.9,1.)*smoothstep(.6,.95,noise(vec2(w.x*9.,v*1.2)))*.4;c+=.5*smoothstep(.7,1.,v);over(c,side*on*keep);}
+ float bottom=link.w>.5?-.5:-.5+.01,top=link.z>.5?.5:.5-.01;
  if(q.y>=bottom&&q.y<=top){vec2 p=w*2.6+vec2(0.,drop);vec3 deep=voro(w*1.7+vec2(.13,.21)+q.y*.05);vec3 c=mix(vec3(.1,.43,.73),vec3(.33,.77,.95),fbm(w*1.3+4.));c=mix(c,vec3(.05,.27,.56),smoothstep(.09,.0,deep.x)*.55);c+=(cr.y-.5)*.14;
   c=mix(c,vec3(.93,1.,1.),smoothstep(.055,.0,cr.x)*(.42+.58*gone));float sweep=fract((w.x+w.y*.55)*.16-t*.3);c+=vec3(.85,.97,1.)*(smoothstep(.045,0.,abs(sweep-.5))*.5+smoothstep(.012,0.,abs(sweep-.58))*.45);
   c+=.5*smoothstep(.79,.86,noise(w*13.))*(.5+.5*sin(t*4.+cr.y*40.));
-  float rim=(link.x>.5?0.:smoothstep(.07,0.,q.x+.5))+(link.y>.5?0.:smoothstep(.07,0.,.5-q.x))+(link.z>.5?0.:smoothstep(.07,0.,.5-q.y))+(link.w>.5?0.:smoothstep(.05,0.,q.y-bottom));c=mix(c,vec3(.95,1.,1.),clamp(rim,0.,1.)*.8);over(c,side*on*keep*.93);}
- add(vec3(.6,.9,1.)*smoothstep(.13,0.,abs(freeze))*step(age,.8)*.8*side);
+  float rim=(link.x>.5?0.:smoothstep(.07,0.,q.x+.5))+(link.y>.5?0.:smoothstep(.07,0.,.5-q.x))+(link.z>.5?0.:smoothstep(.07,0.,.5-q.y))+(link.w>.5?0.:smoothstep(.07,0.,q.y+.5));c=mix(c,vec3(.95,1.,1.),clamp(rim,0.,1.)*.8);over(c,side*on*keep*.93);}
+ add(vec3(.6,.9,1.)*smoothstep(.13,0.,abs(freeze))*step(age,.2)*.8*side);
  for(int i=0;i<2;i++){float k=t*.8+float(i)*.5+seed*3.,f=fract(k),s1=h1(floor(k)*3.7+seed*17.+float(i)),s3=h1(floor(k)*9.1+seed*5.+float(i));vec2 d=abs(q-vec2(s1-.5,s3-.5)*.82);float tw=sin(f*3.1416)*.16*on*(1.-gone);add(vec3(.9,1.,1.)*(smoothstep(tw,0.,d.x+d.y*9.)+smoothstep(tw,0.,d.y+d.x*9.)+smoothstep(tw*.4,0.,length(d))));}
  float mist=fbm(vec2(w.x*1.7+t*.35,w.y*2.6-t*.2));over(vec3(.86,.97,1.),smoothstep(.55,.85,mist)*.3*on*(1.-gone)*side*step(q.y,top)*step(-.5,q.y));
- float open=4.-dot(link,vec4(1.));if(open>.5){float g=back((age-.18)/.3)*(1.-gone);float sx=link.x<.5?-1.:link.y<.5?1.:(h1(seed)-.5)*1.2;float sy=link.z<.5?.2:link.w<.5?-.32:(h1(seed+2.)-.5)*.5;
+ float open=4.-dot(link,vec4(1.));if(open>.5){float g=back((age-.03)/.12)*(1.-gone);float sx=link.x<.5?-1.:link.y<.5?1.:(h1(seed)-.5)*1.2;float sy=link.z<.5?.2:link.w<.5?-.32:(h1(seed+2.)-.5)*.5;
   if(open>1.5||h1(seed*3.)>.35){shard(vec2(sx*.31,sy),.42,.085,-.12*sx,g);shard(vec2(sx*.19,sy-.05),.27,.07,.16*sx,g);shard(vec2(sx*.4,sy-.07),.2,.055,.3*sx,g);}}}
 /* 독 웅덩이: 도톰한 독 + 부풀다 터지는 거품 + 피어오르는 독기 */
 void poison(){
@@ -159,6 +158,22 @@ void smash(){
  for(int i=0;i<6;i++){float s=h1(float(i)*4.1+seed),a=float(i)*1.047+s,d=.75*(1.-pow(1.-f,3.));vec2 c=vec2(cos(a)*d,sin(a)*d*.5+.1+.25*f);float R=.12+.2*f;over(vec3(.62,.6,.62),smoothstep(R,R*.15,length(q-c)+(noise(q*9.+s*7.)-.5)*.09)*.5*o1*smoothstep(0.,.08,f));}
  for(int i=0;i<11;i++){float s=h1(float(i)*2.7+seed*3.),s2=h1(s*57.),a=float(i)*.571+s*.6,ff=f*(1.15+.5*s2);if(ff>1.)continue;vec2 c=vec2(cos(a)*(.6+.75*s)*ff*1.25,sin(a)*.35*ff+(1.2+1.1*s2)*ff-1.9*ff*ff),e=rot(s*6.28+age*(6.+8.*s2)*(s>.5?1.:-1.))*(q-c);float R=.085+.085*s2;float m=max(abs(e.x)*(1.+.5*s),abs(e.y)+abs(e.x)*.45);
   vec3 k=e.y>e.x*.35?vec3(.74,.78,.84):vec3(.36,.39,.46);over(vec3(.05,.06,.09),smoothstep(R+.018,R+.006,m)*smoothstep(1.,.75,ff));over(k,smoothstep(R,R-.012,m)*smoothstep(1.,.75,ff));}}
+/* 얼어붙은 선두: 각진 얼음덩어리(면마다 밝기 다름·서리·반짝임) → 풀릴 때 조각나 튐 */
+void frozen(){
+ float grow=back(min(1.,age/.13));vec2 p=(q-vec2(0.,-.36))/max(grow,.05);float y=p.y;
+ if(!front){float l=length(vec2(q.x,(q.y+.3)*1.8));over(vec3(.75,.95,1.),smoothstep(.75,.35,l+(fbm(q*7.)-.5)*.3)*.7*(1.-gone));add(vec3(.5,.9,1.)*exp(-l*l*2.5)*.5*(1.-gone));return;}
+ if(gone<=0.){
+  float w=.60-.10*abs(y-.75)*abs(y-.75)*1.8+.035*sin(y*9.)+.03*(noise(vec2(y*3.,2.))-.5),top=1.72-.22*abs(p.x)-.12*p.x,in0=smoothstep(w+.012,w-.012,abs(p.x))*smoothstep(-.05,-.02,y)*smoothstep(top+.012,top-.012,y);
+  over(vec3(.02,.16,.42),smoothstep(w+.075,w+.03,abs(p.x))*smoothstep(-.10,-.05,y)*smoothstep(top+.075,top+.03,y)*.85*(1.-in0));
+  float s=p.x/w,f=s+.35*sin(y*2.3+.6);vec3 c=f<-.42?vec3(.82,.97,1.):f<.22?vec3(.42,.80,.98):vec3(.22,.58,.90);c+=.10*(noise(p*5.)-.5);
+  over(c,in0*(f<-.42?.5:f<.22?.2:.4));float edge=max(smoothstep(.075,.02,w-abs(p.x)),smoothstep(.09,.03,top-y));over(vec3(.95,1.,1.),in0*edge);
+  add(vec3(.8,.97,1.)*in0*(smoothstep(.02,0.,abs(f+.42))+smoothstep(.016,0.,abs(f-.22))*.6)*.8);
+  vec3 cr=voro(p*3.1+4.);over(vec3(.95,1.,1.),in0*smoothstep(.035,0.,cr.x)*.28);
+  float sweep=fract(p.x*.4+y*.35-t*.55);add(vec3(1.)*in0*smoothstep(.05,0.,abs(sweep-.5))*.6);over(vec3(.96,1.,1.),in0*smoothstep(.20,.0,y+(fbm(p*8.)-.5)*.25)*.75);
+  for(int i=0;i<4;i++){float k=t*1.1+float(i)*.27,fr=fract(k),h=h1(floor(k)*3.1+float(i)),h2_=h1(h*91.);vec2 d=abs(q-vec2((h-.5)*.95,-.2+h2_*1.2));float tw=sin(fr*3.1416)*.13;add(vec3(1.)*(smoothstep(tw,0.,d.x+d.y*9.)+smoothstep(tw,0.,d.y+d.x*9.)));}
+  add(vec3(.8,.97,1.)*exp(-length(q-vec2(0.,.3))*2.)*2.*max(0.,1.-age/.18));return;}
+ float g=gone;add(vec3(.8,.97,1.)*exp(-length(q-vec2(0.,.3))*2.6)*1.3*pow(1.-g,5.));
+ for(int i=0;i<16;i++){float s=h1(float(i)*2.3+seed),s2=h1(s*57.),a=float(i)*.3927+s*.5;vec2 c=vec2(cos(a)*(.32+1.0*g*(.5+s)),.25+sin(a)*.5+(.9+.8*s2)*g-2.1*g*g),e=rot(s*6.28+g*(4.+6.*s2)*(s>.5?1.:-1.))*(q-c);float R=(.15+.11*s2)*(1.-.4*g),m=max(abs(e.x)*(1.1+s),abs(e.y)+abs(e.x)*.5);over(e.y>e.x*.3?vec3(.9,1.,1.):vec3(.45,.82,.98),smoothstep(R,R-.02,m)*.85*(1.-g*g));}}
 /* 주먹 회전: 양 어깨 옆에서 앞뒤로 크게 도는 바람 줄기(혜성 꼬리) + 먼지 고리 */
 void whirl(){
  if(!front){vec2 g=vec2(q.x,(q.y+.12)*1.5);float l=length(g),a=atan(g.y,g.x);add(tint*smoothstep(.09,0.,abs(l-.86-.05*sin(t*30.)))*(.35+.65*smoothstep(.35,.9,noise(vec2(a*2.5+t*26.,3.))))*.75*(1.-gone));return;}
@@ -188,8 +203,8 @@ void main(){if(world.x<worldClip.x||world.x>worldClip.y||world.y<worldClip.z)dis
  frag=vec4(min(o.rgb,vec3(1.)),clamp(o.a,0.,1.));inkMask=vec4(0.,0.,0.,!front||kind>=12?0.:frag.a);/* 유리 방패는 비치므로 윤곽선을 안 지움 */}`;
  const UNIFORMS=['box','span','camera','center','objectScale','fieldRatio','widthRatio','worldClip','link','t','age','gone','seed','prog','round','dir','cell','tint','lead','front','stand'];
  // 앞쪽에도 그릴 것이 있는 필살기와 서 있는 깊이(-1 = 항상 맨 앞)
- const STAND={fire:.3,water:.48,poison:.3,gust:.42,shadow:.42,charge:.42,bolt:-1,cast:-1,smash:-1,guard:-1,whirl:-1};
- const RUN=['warn','fire','water','ice','poison','bolt','gust','portal','hit','charge','burst','smash','guard','whirl'];
+ const STAND={fire:.3,water:.48,poison:.3,gust:.42,shadow:.42,charge:.42,bolt:-1,cast:-1,smash:-1,guard:-1,whirl:-1,frozen:-1};
+ const RUN=['warn','fire','water','ice','poison','bolt','gust','portal','hit','charge','burst','smash','guard','whirl','frozen'];
  // 셰이더 하나에 그 효과 함수만 남김(안 쓰는 함수가 많으면 준비가 오래 걸림)
  function source(kind){
   const head='#define kind '+kind+'\n#define RUN '+RUN[kind],code=FRAGMENT.replace('/*KIND*/',head);
