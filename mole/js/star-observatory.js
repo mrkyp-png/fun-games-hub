@@ -303,8 +303,9 @@
     const game = root.MoleGame.ObservatoryGame;
     if (!game) return false;
     const t = (ko, en) => lang === 'ko' ? ko : en;
-    /* V2267 C 사용자: 첨성대 효과음(review/make-star-sfx.py) */
-    const sfx = root.MoleGame.GameSfx('audio/star-sfx-v2267.mp3', {open:[0.05,1.7],question:[1.83,0.8],tap:[2.71,0.12],wrong:[2.91,0.5],hint:[3.49,0.9],correct:[4.47,1.25],cardN:[5.8,1],cardR:[6.88,1.4],cardSR:[8.36,2.3],reward:[10.74,0.4],page:[11.22,0.45],zoom:[11.75,0.26],lines:[12.09,0.8],complete:[12.97,2.9]});
+    /* V2267 C 사용자: 첨성대 효과음(review/make-game-sfx.py) */
+    const sfx = root.MoleGame.GameSfx('audio/star-sfx-v2269.mp3',{open:[0.05,1.6],question:[1.73,0.8],tap:[2.61,0.24],wrong:[2.93,0.6],hint:[3.61,1],correct:[4.69,1.15],cardN:[5.92,1.05],cardR:[7.05,1.5],cardSR:[8.63,2.4],reward:[11.11,0.5],page:[11.69,0.46],zoom:[12.23,0.32],lines:[12.63,0.85],complete:[13.56,3.3]});
+    let openedAt = 0;
     const modal = document.createElement('dialog');
     modal.className = 'star-observatory';
     const title = t('첨성대 별자리 관측', 'Cheomseongdae Stargazing');
@@ -470,8 +471,8 @@
       misses = 0;
       problem.textContent = question.clue;
       caption.textContent = t('하늘을 움직여 정답 이름을 눌러보세요.', 'Drag the sky and tap the answer.');
-      sfx.play('question', .6);
-      hintTimer = setTimeout(() => { if (!solved && quizMode) { if (!hint) sfx.play('hint', .7); hint = true; render(); } }, 18000);
+      sfx.play('question', .5, !openedAt ? (openedAt = 1, 1.1) : 0); // 첫 문제는 관측 시작 소리 뒤에
+      hintTimer = setTimeout(() => { if (!solved && quizMode) { if (!hint) sfx.play('hint', .55); hint = true; render(); } }, 18000);
       render();
     }
 
@@ -482,7 +483,7 @@
       if (pattern !== question) {
         misses++;
         sfx.play('wrong', .7);
-        if (!hint && misses >= 2) sfx.play('hint', .6, .45);
+        if (!hint && misses >= 2) sfx.play('hint', .55, .45);
         hint ||= misses >= 2;
         caption.textContent = t('다른 별자리예요. 다시 찾아보세요.', 'Try another constellation.');
         lens.classList.remove('star-observatory__lens--wrong');
@@ -496,7 +497,7 @@
       solved = true;
       hint = false;
       const reward = game.award(pattern);
-      sfx.play('correct', .75);
+      sfx.play('correct', .65);
       aim(pattern);
       journal.textContent = t('도감', 'Journal') + ' (' + catalog.filter(p => game.owns(p.id)).length + '/88)';
       book.won(pattern, reward, nextQuestion, sky);
@@ -788,7 +789,7 @@
 
     document.body.appendChild(modal);
     modal.showModal();
-    sfx.play('open', .6);
+    sfx.play('open', .5);
     /* V2209 C 사용자: 첨성대 진입 설명 창 = 두더지팡 규칙 창과 같은 틀(앱 켜고 처음 한 번 · 다시 보지 않기). 관측창은 맨 위 층(dialog)이라 설명 창을 그 안으로 옮김 */
     const Guide = root.MoleGame.GameGuide, GUIDE_KEY = 'mole.observatory.guide.v1';
     if (Guide?.showInfo && !open.guideShown && Guide.shouldShow(GUIDE_KEY)) {

@@ -634,8 +634,8 @@
       header(t('정답!', 'Correct!'), dismissQuizResult);
       const output = add('div', 'star-book__reveal', panel);
       card(pattern, output, false, reward.first);
-      sound(reward.first ? 'card' + pattern.rank : 'cardN', .8);
-      if (reward.first && cards.size >= 88) sound('complete', .9, 1.6);
+      sound(reward.first ? 'card' + pattern.rank : 'cardN', reward.first && pattern.rank === 'SR' ? .75 : .62);
+      if (reward.first && cards.size >= 88) sound('complete', .8, 2.2);
       const actions = add('div', 'star-book__reveal-actions', panel);
       if (reward.tickets || reward.hearts) {
         output.classList.add('star-book__reveal--rewarded');
