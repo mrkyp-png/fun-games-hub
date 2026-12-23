@@ -297,6 +297,9 @@ void main(){paintScene();bool actor=inkMole&&!hull&&ghost<=0.;inkMask=vec4(float
   const reaches=['leftReach','rightReach'].map(name=>gl.getUniformLocation(program,name));const SPIN_REACH=.6;
   // V2017 C: 정면에서도 원이 보이도록 돌 때 주먹이 바깥 옆으로 벌어졌다 돌아옴(팔 길이의 0.5배)
   const SPIN_SIDE=.5;
+  // V2265 C 사용자: 옆으로 갈 때 회전이 바닥에 파묻힘 → 주먹이 아래를 지날 때는 팔을 접어 바닥 위로 돌게
+  let spinWide=1;/* 옆모습에서는 옆으로 벌어지는 만큼 화면 아래로 내려가 묻혀 보이므로 덜 벌림 */
+  function setReach(arm,w,dy,dz,k,phase){const r=Math.hypot(dy,dz),down=k&&r?Math.max(0,-(dy*Math.cos(phase)-dz*Math.sin(phase))/r):0,q=k?k-1.05*down:0;gl.uniform3f(reaches[arm],dy*q,dz*q,k?Math.sign(w[12])*r*SPIN_SIDE*spinWide:0);}
   // V2017 C: 팔 돌리기 때 돌주먹 잔상(지나간 각도에 흐린 푸른 복사본)
   const ghostTintUniform=gl.getUniformLocation(program,'ghostTint');
   const ghostUniform=gl.getUniformLocation(program,'ghost'),GHOSTS=9,GHOST_STEP=.5,SPIN_SPEED=120;/* V2264 C 사용자: 회전 2배 — 한 화면에 2rad 씩 건너뛰므로 잔상을 4.5rad 까지 이어 원으로 보이게 *//* V2027 C: 3배 속도에서 한 화면당 약 1rad씩 돌아 끊겨 보이지 않게 잔상 8개·간격 .25rad(약 2rad 원호) */
@@ -580,7 +583,7 @@ gl.useProgram(program);
     if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
     const {pose,instance}=frontHead;
     const activeAttack=pose.pivots&&(fx.punch||fx.spin!=null);
-    if(activeAttack){
+    if(activeAttack){spinWide=Math.abs(Math.cos(instance[2]))*1.1-.1;
      for(let arm=0;arm<2;arm++){
       // V2027 C 사용자: 팔 회전 속도 3배(20 → 60rad/s) — 한 번 누르면(0.94초) 9바퀴
       // V2028 C 사용자: 좌우 팔 같은 타이밍으로 회전(전에는 반 바퀴 어긋남)
@@ -590,7 +593,7 @@ gl.useProgram(program);
       gl.uniform2fv(shoulders[arm],pose.pivots[arm]);
       const w=pose.wrists?.[arm],k=punch||!w?0:SPIN_REACH;
       const dy=w?w[13]-pose.pivots[arm][0]:0,dz=w?w[14]-pose.pivots[arm][1]:0;
-      gl.uniform3f(reaches[arm],dy*k,dz*k,k?Math.sign(w[12])*Math.hypot(dy,dz)*SPIN_SIDE:0);
+      setReach(arm,w,dy,dz,k,phase);
       gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),.21*jab-.1*pull,blend);
      }
     }
@@ -634,7 +637,7 @@ gl.useProgram(program);
        gl.uniform1f(ghostUniform,.3*(1-.65*g/(GHOSTS+1)));
        for(const [arm,wrist] of pose.wrists.entries()){
         const phase=fx.spin*SPIN_SPEED-g*GHOST_STEP;
-        gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),0,blend);
+        gl.uniform4f(attacks[arm],Math.cos(phase),Math.sin(phase),0,blend);setReach(arm,wrist,wrist[13]-pose.pivots[arm][0],wrist[14]-pose.pivots[arm][1],SPIN_REACH,phase);
         gl.uniform1f(fistSide,arm===0?-1:1);gl.uniformMatrix4fv(wristUniform,false,wrist);draw(fistMesh,[instance]);
        }
       }

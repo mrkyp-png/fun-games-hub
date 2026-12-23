@@ -3898,11 +3898,14 @@
     window.FGH.setRhythmEntryBgm = setRhythmEntryBgm; // rhythm menu entry audio control
     // 스플래시/인트로가 실제로 사라지는 시점에 index.html 이 호출 — 그 전까진 홈 BGM 재생을
     // 미룬다(사용자 지정, deferBgm). 이미 시작돼 있으면 아무 일도 안 함(currentBgm 그대로).
-    window.FGH.startHomeBgm = () => playScreenBgm('home');
+    // V2265 C 사용자: 첫 화면(GET NOW)부터 음악 — 이미 나오는 중이면 처음으로 되감지 않고 그대로 이어짐
+    const homeBgmOn = () => bgmWantPlay && /\/bgm-home-\d/.test(currentBgm);
+    window.FGH.startHomeBgm = () => { if (homeBgmOn()) applyBgm(); else playScreenBgm('home'); };
     // 홈 진입 연출(검은화면→점 확장, 사용자 지정) 동안 브금도 같이 서서히 커지게 — 0에서
     // 시작해 ms 에 걸쳐 BGM_VOL 까지 선형 램프. applyBgm/crossfadeBgm 의 볼륨 로직과는 별개로
     // 여기서만 짧게 override 했다가, 램프가 끝나면 그 뒤로는 평소 로직(applyBgm)이 관리.
     window.FGH.fadeInHomeBgm = (ms) => {
+      if (homeBgmOn()) { applyBgm(); return; }
       playScreenBgm('home');
       const el = bgmActiveEl();
       if (!el) return;
@@ -3999,6 +4002,7 @@
     // 첫 화면 = 두더지 오빠 대화. (예외가 나도 위 배선은 이미 끝났음. 최초 진입은 플래시 없음.)
     // deferBgm: 스플래시/인트로가 화면을 덮고 있는 동안엔 홈 BGM 재생을 미룬다(사용자 지정).
     try { showStartScreen({ skipFlash: true, deferBgm: true }); } catch (e) { console.error('showStartScreen failed', e); }
+    window.FGH.startHomeBgm(); // V2265 C 사용자: 로딩 화면부터 음악(소리를 막는 브라우저에서는 처음 누르는 순간 시작)
 
     // 디버그 훅 — 지렁이 게임과 동일 컨벤션, 영구 보존.
     window.__debugStartGame = (diff, chapter) => {

@@ -164,7 +164,7 @@ void whirl(){
  if(!front){vec2 g=vec2(q.x,(q.y+.12)*1.5);float l=length(g),a=atan(g.y,g.x);add(tint*smoothstep(.09,0.,abs(l-.86-.05*sin(t*30.)))*(.35+.65*smoothstep(.35,.9,noise(vec2(a*2.5+t*26.,3.))))*.75*(1.-gone));return;}
  float on=min(1.,age/.08)*(1.-gone)*mix(1.,.42,abs(dir.y));vec2 f=dir,sd=vec2(-f.y,f.x);vec3 hot=mix(tint,vec3(1.),.6);
  for(int s=0;s<2;s++){float k=s==0?-1.:1.;for(int j=0;j<3;j++){float h0=t*34.+float(j)*2.0944+k*.4,best=9.,bu=0.;float rr=.74+.16*float(j);
-  vec2 prev=vec2(0.);for(int i=0;i<=9;i++){float u=float(i)/9.,ph=h0-u*2.6;vec2 c=sd*k*(.5+.2*(1.-cos(ph)*.5))+f*cos(ph)*rr*.92+vec2(0.,.24+sin(ph)*rr*.78);if(i>0){vec2 e=c-prev,w=q-prev;float m=clamp(dot(w,e)/max(dot(e,e),1e-5),0.,1.),d=length(w-e*m);if(d<best){best=d;bu=u;}}prev=c;}
+  vec2 prev=vec2(0.);for(int i=0;i<=9;i++){float u=float(i)/9.,ph=h0-u*2.6;vec2 c=sd*k*vec2(.55,.40)+f*cos(ph)*rr*.92+vec2(0.,max(.02,.40+sin(ph)*rr*.52));/* 바닥보다 아래로는 안 감 */if(i>0){vec2 e=c-prev,w=q-prev;float m=clamp(dot(w,e)/max(dot(e,e),1e-5),0.,1.),d=length(w-e*m);if(d<best){best=d;bu=u;}}prev=c;}
   float w=.085*(1.-bu)+.01;add(hot*smoothstep(w,w*.2,best)*(1.-bu*.8)*1.5*on);add(tint*smoothstep(.26,0.,best)*(1.-bu*.7)*.5*on);}}}
 /* 실드로 막음: 육각 방패가 번쩍(0.17초) → 금이 가며 조각으로 흩어짐 */
 float hexIn(vec2 p){float d=0.;for(int i=0;i<3;i++){float a=float(i)*1.0472+.5236;d=max(d,abs(dot(p,vec2(cos(a),sin(a)))));}return d;}

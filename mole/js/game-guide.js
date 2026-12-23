@@ -74,7 +74,7 @@
  const SKILL_TEXT={
   shield:{mole:['폭탄 오타격 페널티 1회 방어','Blocks one bomb-hit penalty'],rhythm:['MISS 1회 콤보 유지','Keeps combo on one MISS'],cannon:['첫 피격 방어 + 1초 보호막','Blocks the first hit + 1s bubble'],snake:['공격 1회 방어 (돌주먹 장착 시)','Blocks one hit (Stone Fist only)']},
   targeting:{mole:['타격 대상 1회 자동 타격','Auto-hits one target'],rhythm:['가장 가까운 노트 1개 PERFECT','Nearest note hit as PERFECT'],cannon:['즉시 집중 사격','Instant focused burst'],snake:['돌주먹 1회 발사 (돌주먹 장착 시)','Launches one Stone Fist (Stone Fist only)']},
-  ai:{mole:['10초 자동 타격','10s auto-hit'],rhythm:['10초 자동 연주','10s auto-play'],cannon:['10초 자동 사격','10s auto-fire'],snake:['20초 자동 조작 (돌주먹 장착 시)','20s auto-play (Stone Fist only)']}
+  ai:{mole:['10초 자동 타격','10s auto-hit'],rhythm:['10초 자동 연주','10s auto-play'],cannon:['10초 자동 사격','10s auto-fire'],snake:['20초 자동 조작 · 실패 확률 약 10% (돌주먹 장착 시)','20s auto-play, about 10% fail chance (Stone Fist only)']}
  };
  function gameLines(kind,id){
   if(kind==='skill'){const s=SKILL_TEXT[id]||{};return Object.keys(GAME_NAME).filter(g=>s[g]).map(g=>[t(...GAME_NAME[g]),t(...s[g])]);}
