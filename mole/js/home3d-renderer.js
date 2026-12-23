@@ -449,9 +449,10 @@ vec4 portalColor(vec2 uv,float t){
   vec3 mint=vec3(.53,.96,.85),ivory=vec3(.94,1.,.97);
   return vec4(mix(mint,ivory,max(flow,entry)*.78),strength);
 }
-in vec3 vWorld,vNormal;in vec4 vColor;in vec2 vUV;in float vRestY,vFaceDetail;uniform float uHatShade,uLift;uniform bool uShrink;uniform vec4 uColor;uniform bool uIsland,uFloor,uSign,uSea,uShadowPass,uSkyPass,uCloud,uActor,uGlow,uTexBase;uniform float uTime;uniform vec3 uSun;uniform mat4 uShadowVP,uShadowVPM,uShadowVPN;uniform highp sampler2DShadow uShadowS,uShadowM,uShadowN;uniform vec4 uClouds[5];uniform sampler2D uTex;uniform vec3 uEye;uniform vec2 uPlayer;uniform float uFogK;layout(location=0) out vec4 frag;
+in vec3 vWorld,vNormal;in vec4 vColor;in vec2 vUV;in float vRestY,vFaceDetail;uniform float uHatShade,uLift;uniform bool uShrink;uniform vec4 uColor;uniform bool uIsland,uFloor,uSign,uSea,uShadowPass,uSkyPass,uCloud,uActor,uGlow,uTexBase;uniform float uTime;uniform vec3 uSun;uniform mat4 uShadowVP[5],uShadowVPM,uShadowVPN;uniform highp sampler2DArrayShadow uShadowS;uniform highp sampler2DShadow uShadowM,uShadowN;uniform vec4 uClouds[5];uniform sampler2D uTex;uniform vec3 uEye;uniform vec2 uPlayer;uniform float uFogK;layout(location=0) out vec4 frag;
 uniform highp int uPlayerMaskPart;layout(location=1) out vec4 playerMask;
 float vis(highp sampler2DShadow m,vec3 q,float px){float v=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(m,vec3(q.xy+vec2(i,j)*px,q.z-.004));return v/9.;}
+float visZone(float zone,vec3 q,float px){float v=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)v+=texture(uShadowS,vec4(q.xy+vec2(i,j)*px,zone,q.z-.004));return v/9.;}
 vec3 lproj(mat4 M,vec3 p){vec4 sp=M*vec4(p,1.);return sp.xyz/sp.w*.5+.5;}
 bool inside(vec3 q){return q.x>0.&&q.x<1.&&q.y>0.&&q.y<1.&&q.z<1.;}
 float cloudVis(vec3 p){float v=1.;for(int i=0;i<5;i++){vec4 c=uClouds[i];float t=(c.y-p.y)/max(uSun.y,.2);vec2 q=p.xz+uSun.xz*t;float d=length((q-c.xz)/vec2(4.8,3.2))/c.w;v*=mix(.72,1.,smoothstep(.55,1.05,d));}return v;}
@@ -527,7 +528,7 @@ float shimmer=pow(max(0.,1.-abs(fract(vUV.x-uTime*.45)*2.-1.)),14.);c=mix(c,clam
 if(uCandySign&&vUV.y>uCandyBand.x&&vUV.y<uCandyBand.y){float mx=max(c.r,max(c.g,c.b)),sat=mx-min(c.r,min(c.g,c.b));float mask=smoothstep(.22,.38,sat)*smoothstep(.5,.65,mx);/* V1731 C 사용자: 상점·두더지팡 = 리듬팡처럼 무지개 반짝, 게시판 제목 = 하얀 빛줄기가 지나감. 갈색 외곽선·흰 안선(채도 낮음)은 그대로 */
 if(uGlintOnly){float gx=fract(uTime*.3)*1.8-.4,gl=smoothstep(.1,0.,abs(vUV.x+(vUV.y-uCandyBand.x)*.5-gx));c=mix(c,vec3(1.),mask*gl*.8);}else{
 vec3 rainbow=.65+.35*cos(vec3(0.,2.1,4.2)+uTime*2.6+vUV.x*7.);float pulse=.85+.15*sin(uTime*4.+vUV.x*12.);float shimmer=pow(max(0.,1.-abs(fract(vUV.x-uTime*.45)*2.-1.)),14.);c=mix(c,clamp(rainbow*pulse+shimmer*.22,0.,1.),mask*.9);}}
-float k=max(0.,(dot(n,uSun)+.4)/1.4);frag=vec4(c*(.86+.14*k),1.);return;}if(uFloor){float tile=mod(floor(vWorld.x/1.5)+floor(vWorld.z/1.5),2.);base=mix(vec3(.99,.83,.56),vec3(.17,.23,.36),tile);}float key=max(0.,(dot(n,uSun)+.4)/1.4);float fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=base*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));vec3 h=normalize(normalize(uEye-vWorld)+uSun);lit+=vec3(.04)*pow(max(0.,dot(n,h)),14.);vec3 pw=vWorld+n*(uIsland?.2:.14);/* V1811 C 사용자: 시작 구멍 안쪽 물결(자기 그림자 줄무늬) 제거 .06→.14 */vec3 q=lproj(uShadowVP,pw);if(inside(q))shadow=vis(uShadowS,q,1./1024.);if(!uActor){vec3 qm=lproj(uShadowVPM,pw);if(inside(qm))shadow=min(shadow,vis(uShadowM,qm,1./512.));vec3 qn=lproj(uShadowVPN,pw);if(inside(qn))shadow=min(shadow,vis(uShadowN,qn,1./512.));}
+float k=max(0.,(dot(n,uSun)+.4)/1.4);frag=vec4(c*(.86+.14*k),1.);return;}if(uFloor){float tile=mod(floor(vWorld.x/1.5)+floor(vWorld.z/1.5),2.);base=mix(vec3(.99,.83,.56),vec3(.17,.23,.36),tile);}float key=max(0.,(dot(n,uSun)+.4)/1.4);float fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=base*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));vec3 h=normalize(normalize(uEye-vWorld)+uSun);lit+=vec3(.04)*pow(max(0.,dot(n,h)),14.);vec3 pw=vWorld+n*(uIsland?.2:.14);/* V1811 C 사용자: 시작 구멍 안쪽 물결(자기 그림자 줄무늬) 제거 .06→.14 *//* 광장 0 · 동 1 · 서 2 · 남 3 · 북 4 (섬마다 제 그림자) */int zone=abs(pw.x)>24.?(pw.x>0.?1:2):abs(pw.z)>24.?(pw.z>0.?3:4):0;vec3 q=lproj(uShadowVP[zone],pw);if(inside(q))shadow=visZone(float(zone),q,1./1024.);if(!uActor){vec3 qm=lproj(uShadowVPM,pw);if(inside(qm))shadow=min(shadow,vis(uShadowM,qm,1./512.));vec3 qn=lproj(uShadowVPN,pw);if(inside(qn))shadow=min(shadow,vis(uShadowN,qn,1./512.));}
 float daylight=smoothstep(0.,.13,uSun.y);
 float moonlight=1.-smoothstep(-.18,.035,uSun.y);
 lit*=mix(1.,mix(.62,1.,shadow)*cloudVis(vWorld),daylight);
@@ -704,6 +705,7 @@ void main(){
 }
 `;
 
+  const SHADOW_ZONES = [{ x: 0, z: 0, island: null }, { x: 48, z: 0, island: 'east' }, { x: -48, z: 0, island: 'west' }, { x: 0, z: 48, island: 'south' }, { x: 0, z: -48, island: 'north' }];
   function create(canvas) {
     const rhythmSite = root.MoleGame.Home3DLayout.SITES.find(s => s.id === 'rhythm');
     const rhythmDistance = Math.hypot(rhythmSite.x, rhythmSite.z);
@@ -714,7 +716,7 @@ void main(){
     let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     let bossRipple = null;
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
-    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0, wornInflate = 0, vestPuff = 0, portraitAdj = 0, gogglesOff = false,hatShadeK = 1, clothState = null, environment = [], actor = [], growMole = null, arcadeRig = null, portraitFB = null, portraitAt = -1, rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
+    let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0, wornInflate = 0, vestPuff = 0, portraitAdj = 0, gogglesOff = false,hatShadeK = 1, clothState = null, environment = [], actor = [], growMole = null, arcadeRig = null, portraitFB = null, portraitAt = -1, rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, staticZone = -1, staticRush = 5, staticLoaded = 0, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
     /* V2062 C 사용자: 목도리 두더지(어른) NPC — 광장 두더지(청소년)보다 1.2배, 3분 걷기·1분 쉬기 반복. 광장 둘레 원을 따라 걸음 */
     const NPC_GLB = 'assets/home3d/npc-muffler-mole-v2062.glb', NPC_S = 2.7 /* 모델 키 1.0 × 2.7 = 광장 두더지(2.88 × 0.65) × 1.44 (V2063 C 사용자: 1.2배 더 크게) */, NPC_WALK = 180, NPC_REST = 60, NPC_SPEED = 0.8, NPC_BLOCK = 1.3 /* 두 두더지 몸 반지름 합(커진 몸에 맞춤) */, NPC_CAM = 6.5 /* 카메라와 이 거리보다 가까워지지 않음(화면에 일정 크기 이하) */;
     let npcEye = null; /* 지난 프레임 카메라 위치 */
@@ -828,16 +830,22 @@ void main(){
       gl.uniform3fv(gl.getUniformLocation(program, 'uObservatoryDirections[0]'), new Float32Array(cornerLights.flatMap((light) => light.direction)));
       gl.enable(gl.DEPTH_TEST);
       // 해 쪽에서 본 깊이 지도: 섬·건물(1초마다 1024) / 두더지·구름(매 프레임 512) — 저사양 대비
-      const depthMap = (n) => {
-        const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, n, n, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
-        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-        const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
-        gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-        return { tex, fb, n };
+      const depthMap = (n, layers = 0) => {
+        const kind = layers ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, tex = gl.createTexture(); gl.bindTexture(kind, tex);
+        if (layers) gl.texImage3D(kind, 0, gl.DEPTH_COMPONENT24, n, n, layers, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+        else gl.texImage2D(kind, 0, gl.DEPTH_COMPONENT24, n, n, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(kind, k, v);
+        const fbs = Array.from({ length: layers || 1 }, (_, layer) => {
+          const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+          if (layers) gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, tex, 0, layer);
+          else gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+          gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); if (layers) gl.clear(gl.DEPTH_BUFFER_BIT);
+          return fb;
+        });
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        return { tex, fb: fbs[0], fbs, n };
       };
-      shadowS = depthMap(1024); shadowM = depthMap(512); shadowN = depthMap(512); /* V2062 C: 목도리 두더지 그림자(주인공과 같은 방식) */
+      shadowS = depthMap(1024, 5); shadowM = depthMap(512); shadowN = depthMap(512); /* V2062 C: 목도리 두더지 그림자(주인공과 같은 방식) */
     }
     function releaseLensTarget() {
       if (!lensTarget) return;
@@ -1045,10 +1053,10 @@ void main(){
         gl.bindTexture(gl.TEXTURE_2D, null);
       }
     }
-    function shadowPass(map, lvp, draws, sceneFramebuffer) {
+    function shadowPass(map, lvp, draws, sceneFramebuffer, layer = 0) {
       // 그리는 중인 깊이 지도를 동시에 읽으면(피드백) 브라우저가 그리기를 무시 → 먼저 연결 해제
-      for (const u of [1, 2, 3]) { gl.activeTexture(gl.TEXTURE0 + u); /* 3 = 목도리 두더지 그림자(V2062 C) */ gl.bindTexture(gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, map.fb); gl.viewport(0, 0, map.n, map.n); gl.clear(gl.DEPTH_BUFFER_BIT);
+      for (const u of [1, 2, 3]) { gl.activeTexture(gl.TEXTURE0 + u); /* 3 = 목도리 두더지 그림자(V2062 C) */ gl.bindTexture(u === 1 ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, null); } gl.activeTexture(gl.TEXTURE0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, map.fbs[layer]); gl.viewport(0, 0, map.n, map.n); gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(U.VP, false, lvp); gl.uniform1i(U.ShadowPass, 1); draws(); gl.uniform1i(U.ShadowPass, 0);
       gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFramebuffer);
     }
@@ -1110,7 +1118,7 @@ void main(){
       cy -= span * (st <= 5 ? .019 + .022 * (st - 1) / 4 : .041 + .004 * (st - 5) / 5) + span * portraitAdj; /* V2245 C 사용자: 위아래도 액자 정중앙 — 재 보니 Lv1 1.9%·Lv50 4.1%·Lv100 4.5% 아래였음. V2246 C: 옷·머리(파마 등)마다 달라 portraitAdj 로 매번 맞춤 */
       { const v = [.6 * s + .3 * c, .75, .6 * c - .3 * s], l = Math.hypot(...v); gl.uniform3fv(U.Sun, v.map((x) => x / l)); } /* 사용자: 레벨 창 두더지 = 낮 조명 고정(해는 앞 위쪽, 다음 화면에서 진짜 해로 돌아감) */
       gl.uniformMatrix4fv(U.VP, false, R.multiply(proj, R.lookAt([view.x + 10 * s, cy, view.z + 10 * c], [view.x, cy, view.z]) /* 사용자: 정면샷 */));
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowS.tex); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowM.tex); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, shadowN.tex); gl.activeTexture(gl.TEXTURE0);
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, shadowS.tex); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowM.tex); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, shadowN.tex); gl.activeTexture(gl.TEXTURE0);
       drawMole();
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, P.msFb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, P.fb); gl.blitFramebuffer(0, 0, cw, ch, 0, 0, cw, ch, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, P.fb);
       gl.readPixels(0, 0, cw, ch, gl.RGBA, gl.UNSIGNED_BYTE, P.px); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -1450,12 +1458,18 @@ void main(){
         } if (pose.fade) { for (const m of actor) m.color = m.color0; gl.disable(gl.BLEND); } };
         const drawClouds = () => { clouds.forEach((m, i) => { const c = cloudPos(i, now); gl.uniform1i(U.Cloud, 1); draw(m, R.transform({ translation: [c[0], c[1], c[2]], scale: [c[3], c[3], c[3]] }), null); gl.uniform1i(U.Cloud, 0); }); };
         // 그림자: 해 쪽에서 섬 전체(반지름 16)를 내려다보는 직교 카메라. 섬·건물은 1초마다, 두더지·구름은 매 프레임
-        if (now - staticAt > 1 || !staticVP) {
-          staticAt = now;
-          /* V1707 C 사용자: 섬 그림자 — 두더지가 바깥 섬 근처면 그림자 범위를 그 섬으로 옮김(1장 그대로, 폰 부담 같음) */
-          const ISL = { east: [48, 0], west: [-48, 0], south: [0, 48], north: [0, -48] }, nearIsl = Object.keys(ISL).find((k) => Math.hypot(view.x - ISL[k][0], view.z - ISL[k][1]) < 24) || null, sc = nearIsl ? [ISL[nearIsl][0], 0, ISL[nearIsl][1]] : [0, 0, 0];
-          staticVP = R.multiply(ortho(-21, 21, -21, 21, 1, 80), R.lookAt([sc[0] + shadowSun[0] * 40, shadowSun[1] * 40, sc[2] + shadowSun[2] * 40], sc));
-          shadowPass(shadowS, staticVP, () => { for (const m of environment) if (!m.sign && !m.texPrim && !m.screen && !m.gateGlow && !m.energy && !m.shopDoor && (!m.island || m.island === nearIsl)) draw(m, m.world, null); for (const rd of rides) draw(rd.base, rd.world, null); for (const pm of props) if ((pm.texBase || pm.plain) && pm.dyn !== 'discoTop') draw(pm, pm.world, null); }, sceneFramebuffer); /* V1665 C 사용자: 소품 그림자(움직이는 디스코 상판은 아래 두더지 그림자에서) */
+        // 사용자: 섬으로 날아갈 때 섬 색이 툭 바뀜(그림자 한 장을 24칸 안에서 광장 → 섬으로 옮기던 것) → 광장·네 섬이 제 그림자를 늘 가짐.
+        // 1초에 한 자리씩 돌아가며 새로 그림(처음과 새 모형이 들어왔을 때만 매 프레임 한 자리씩 이어서)
+        const loadedCount = environment.length + props.length + rides.length;
+        if (loadedCount !== staticLoaded) { staticLoaded = loadedCount; staticRush = 5; }
+        if (staticRush > 0 || now - staticAt > 1) {
+          staticAt = now; if (staticRush > 0) staticRush--;
+          staticZone = (staticZone + 1) % 5;
+          const zone = SHADOW_ZONES[staticZone], sc = [zone.x, 0, zone.z];
+          const zoneVP = R.multiply(ortho(-21, 21, -21, 21, 1, 80), R.lookAt([sc[0] + shadowSun[0] * 40, shadowSun[1] * 40, sc[2] + shadowSun[2] * 40], sc));
+          if (!staticVP) { staticVP = new Float32Array(80); for (let i = 0; i < 5; i++) staticVP.set(zoneVP, i * 16); }
+          staticVP.set(zoneVP, staticZone * 16);
+          shadowPass(shadowS, zoneVP, () => { for (const m of environment) if (!m.sign && !m.texPrim && !m.screen && !m.gateGlow && !m.energy && !m.shopDoor && (m.island ? m.island === zone.island : !staticZone)) draw(m, m.world, null); if (!staticZone) for (const rd of rides) draw(rd.base, rd.world, null); for (const pm of props) if ((pm.texBase || pm.plain) && pm.dyn !== 'discoTop') draw(pm, pm.world, null); }, sceneFramebuffer, staticZone); /* V1665 C 사용자: 소품 그림자(움직이는 디스코 상판은 아래 두더지 그림자에서) */
         }
         const mc = [view.x, (pose.y || 0) + 0.8, view.z];
         const moleVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([mc[0] + shadowSun[0] * 30, mc[1] + shadowSun[1] * 30, mc[2] + shadowSun[2] * 30], mc));
@@ -1468,7 +1482,7 @@ void main(){
         shadowPass(shadowN, npcVP, () => drawNpc(true), sceneFramebuffer);
         gl.viewport(0, 0, w, h); gl.uniformMatrix4fv(U.VP, false, vp); gl.uniformMatrix4fv(U.ShadowVP, false, staticVP); gl.uniformMatrix4fv(U.ShadowVPM, false, moleVP); gl.uniformMatrix4fv(U.ShadowVPN, false, npcVP);
         gl.uniform4fv(U.Clouds, new Float32Array(CLOUDS.map((_, i) => cloudPos(i, now)).flat()));
-        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadowS.tex); gl.uniform1i(U.ShadowS, 1);
+        gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, shadowS.tex); gl.uniform1i(U.ShadowS, 1);
         gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowM.tex); gl.uniform1i(U.ShadowM, 2);
         gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, shadowN.tex); gl.uniform1i(U.ShadowN, 3);
         gl.activeTexture(gl.TEXTURE0);

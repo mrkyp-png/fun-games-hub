@@ -11,7 +11,7 @@
   const countVoice=new Audio(),defeatBgm=new Audio();
   const audioAssets=[...bgmTracks,{src:'audio/mole-countdown-go.mp3',audio:countVoice},{src:'audio/pang-cannon/defeat.mp3',audio:defeatBgm}];
   for(const {audio} of audioAssets){audio.preload='auto';audio.loop=audio!==countVoice;audio.volume=audio===countVoice ? .28 : .25;}
-  let bgm=bgmTracks[0].audio,audioContext=null;
+  let bgm=bgmTracks[0].audio,audioContext=null,sfxOut=null;
   const countStep=.65,countGo=3*countStep,countEnd=countGo+.36;
   let countShown=-1;
   let motion=null,camera=null,heartBase=0,candyPulse=null,tailJoin=null;
@@ -39,7 +39,7 @@
   pauseButton.setAttribute('aria-label',t('일시정지','Pause'));
   pauseButton.textContent='Ⅱ';
   function active(){return !document.hidden&&(state?.state==='playing'||state?.state==='clearChoice'||state?.state==='perfectClear'||state?.state==='results'&&state.finalResult!=='gameOver');}
-  function syncMusic(){if(document.hidden||state?.state!=='countdown'||!Settings.get('sound'))countVoice.pause();if(active()&&Settings.get('music'))bgm.play().catch(()=>{});else bgm.pause();if(!document.hidden&&Settings.get('music')&&state?.state==='results'&&state.finalResult==='gameOver')defeatBgm.play().catch(()=>{});else defeatBgm.pause();if(audioContext){const silent=!Settings.get('sound')||document.hidden||!state||['paused','clearConfirm','clearChoice','tutorial'].includes(state.state);if(silent)audioContext.suspend().catch(()=>{});else audioContext.resume().catch(()=>{});}}
+  function syncMusic(){if(document.hidden||state?.state!=='countdown'||!Settings.get('sound'))countVoice.pause();if(active()&&Settings.get('music'))bgm.play().catch(()=>{});else bgm.pause();if(!document.hidden&&Settings.get('music')&&state?.state==='results'&&state.finalResult==='gameOver')defeatBgm.play().catch(()=>{});else defeatBgm.pause();if(audioContext){const silent=!Settings.get('sound')||document.hidden||!state||['paused','clearConfirm','clearChoice','tutorial'].includes(state.state);sfxOut.gain.value=silent?0:1;}}
   const minimap=document.createElement('canvas');
   minimap.className='ns-minimap';minimap.width=240;minimap.height=240;minimap.hidden=true;
   minimap.setAttribute('role','img');
@@ -47,17 +47,21 @@
   const miniContext=minimap.getContext?.('2d');
   topBar.appendChild(minimap);
   const unsub=Settings.onChange(syncMusic);
-  function unlockAudio(){if(!Settings.get('sound'))return;try{audioContext=audioContext||new(root.AudioContext||root.webkitAudioContext)();audioContext.resume().catch(()=>{});sfxLoad();}catch(e){/* Audio is optional. */}}
+  // 사용자: 효과음이 나왔다 안 나왔다 함(펀치 같은 옛 소리만 남) → 게임마다 소리 장치를 새로 만들지 않고, 첫 화면에서 열려 늘 소리가 나는 타격음 장치를 같이 씀
+  function unlockAudio(){if(!Settings.get('sound'))return;try{audioContext=audioContext||MG.HitFx.audioContext();if(!audioContext)return;if(!sfxOut){sfxOut=audioContext.createGain();sfxOut.connect(audioContext.destination);}if(audioContext.state!=='running')audioContext.resume().catch(()=>{});sfxLoad();}catch(e){/* Audio is optional. */}}
   // V2264 C 사용자: 효과음이 부족함 → 별·점프·스킬·보스 필살기마다 전용 소리(직접 합성 review/make-snake-sfx-all.py, 한 파일에서 [시작,길이]로 잘라 씀)
   const SFX={eat:[0.05,0.32],gold:[0.45,0.75],jump:[1.28,0.3],turn:[1.66,0.07],bump:[1.81,0.24],hurt:[2.13,0.42],steal:[2.63,0.42],shieldOn:[3.13,0.85],shieldBlock:[4.06,1.05],charge:[5.19,0.22],launch:[5.49,0.6],aiOn:[6.17,0.7],aiOff:[6.95,0.45],power:[7.48,1.05],deflect:[8.61,0.4],bossIn:[9.09,1.5],warn:[10.67,0.95],fire:[11.7,1.0],gust:[12.78,1.05],bolt:[13.91,1.15],poison:[15.14,0.85],ice:[16.07,1.0],water:[17.15,1.05],shadow:[18.28,0.85],slip:[19.21,0.5],stun:[19.79,0.95],yuck:[20.82,0.5],whirl:[21.4,0.62],freeze:[22.1,0.85],thaw:[23.03,0.7]};
   let whirlAt=-9,sfxBuffer=null,sfxWait=null,eatChain=0,eatAt=-9;const sfxLast={};
   // V2267 C 사용자: 새 버전 직후 효과음이 안 나다가 나중에 남 → sw.js 가 5초 넘으면 포기하던 것. 준비용 표시(X-Mole-Asset-Preparation)로 끝까지 받고, 게임을 여는 동안 미리 풀어 둠
-  function sfxLoad(){if(!sfxWait)sfxWait=fetch('audio/snake-sfx-v2266.mp3',{headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake sound '+r.status);return r.arrayBuffer();}).then(b=>new(root.OfflineAudioContext||root.webkitOfflineAudioContext)(1,1,44100).decodeAudioData(b)).then(b=>{sfxBuffer=b;}).catch(()=>{sfxWait=null;});}
+  function sfxLoad(){if(!sfxWait)sfxWait=fetch('audio/snake-sfx-v2266.mp3',{headers:{'X-Mole-Asset-Preparation':'1'},signal:root.AbortSignal?.timeout?.(12000)/* 받다가 멈추면 다시 받음 */}).then(r=>{if(!r.ok)throw Error('Snake sound '+r.status);return r.arrayBuffer();}).then(b=>new(root.OfflineAudioContext||root.webkitOfflineAudioContext)(1,1,44100).decodeAudioData(b)).then(b=>{sfxBuffer=b;}).catch(()=>{sfxWait=null;});}
   sfxLoad();
+  // 또 안 나면 까닭을 알 수 있게: 3초 뒤에도 그대로면 왼쪽 위 오류 표시에 한 번 남김(출시 때 fps 표시와 함께 삭제)
+  let sfxTold=false;
+  function sfxTrouble(ctx){if(sfxTold)return;sfxTold=true;setTimeout(()=>{if(closed||document.hidden)return;if(sfxBuffer&&ctx.state==='running'){sfxTold=false;return;}root.__saveDiag?.('효과음 '+(sfxBuffer?'파일O':'파일X')+' 장치 '+ctx.state);},3000);}
   function playSfx(name,volume=.7,rate=1){
-   if(!Settings.get('sound')||document.hidden)return;unlockAudio();const ctx=audioContext,cut=SFX[name];if(!ctx||!cut)return;if(!sfxBuffer){sfxLoad();return;}
+   if(!Settings.get('sound')||document.hidden)return;unlockAudio();const ctx=audioContext,cut=SFX[name];if(!ctx||!cut)return;if(!sfxBuffer||ctx.state!=='running')sfxTrouble(ctx);if(!sfxBuffer){sfxLoad();return;}sfxOut.gain.value=1;
    const now=ctx.currentTime;if(now-(sfxLast[name]??-9)<(name==='eat'||name==='turn'?.04:.12))return;sfxLast[name]=now;
-   const source=ctx.createBufferSource(),gain=ctx.createGain();gain.gain.value=volume;source.buffer=sfxBuffer;source.playbackRate.value=rate;source.connect(gain);gain.connect(ctx.destination);source.start(0,cut[0],cut[1]);
+   const source=ctx.createBufferSource(),gain=ctx.createGain();gain.gain.value=volume;source.buffer=sfxBuffer;source.playbackRate.value=rate;source.connect(gain);gain.connect(sfxOut);source.start(0,cut[0],cut[1]);
   }
   // 별을 이어 먹으면 음이 도·레·미·솔·라·도로 올라감
   function eatSound(){eatChain=clock-eatAt<2.2?eatChain+1:0;eatAt=clock;playSfx('eat',.62,Math.pow(2,[0,2,4,7,9,12][Math.min(5,eatChain)]/12));}
@@ -834,7 +838,7 @@
     assetController.abort();
     cancelAnimationFrame(raf);
     for(const {audio} of audioAssets)audio.pause();
-    audioContext?.close().catch(()=>{});
+    sfxOut?.disconnect();
     const cleanup=()=>{
       renderer?.dispose();
       if(!renderer)canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();

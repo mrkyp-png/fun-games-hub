@@ -4,17 +4,17 @@
   root.MoleGame = root.MoleGame || {};
   // files = 낱개 소리 파일 {이름: 주소}, limit = 소리가 겹쳐도 찢어지지 않게 한 통로로 모아 눌러 줌(팡팡캐논)
   root.MoleGame.GameSfx = function (url, map, { files = {}, limit = false } = {}) {
-    let context = null, buffer = null, loading = null, closed = false, out = null;
+    let context = null, buffer = null, loading = null, closed = false, out = null, tail = null;
     const single = {}, sounding = new Set();
     const on = () => !closed && !document.hidden && root.FGH.Settings.get('sound');
     function load() {
-      try { context = context || new (root.AudioContext || root.webkitAudioContext)(); context.resume().catch(() => {}); } catch (_) { return Promise.resolve(); }
+      try { context = context || root.MoleGame.HitFx.audioContext(); /* 늘 소리가 나는 타격음 장치를 같이 씀(게임마다 새로 만들면 휴대폰에서 먹통) */ if (context.state !== 'running') context.resume().catch(() => {}); } catch (_) { return Promise.resolve(); }
       if (!out) {
-        out = context.destination;
+        out = tail = context.createGain(); tail.connect(context.destination);
         if (limit) {
           const press = context.createDynamicsCompressor(), after = context.createGain();
           press.threshold.value = -14; press.knee.value = 8; press.ratio.value = 14; press.attack.value = .002; press.release.value = .14; after.gain.value = .5;
-          press.connect(after); after.connect(context.destination); out = press;
+          press.connect(after); after.connect(tail); out = press;
         }
       }
       return prepare();
@@ -47,7 +47,7 @@
       for (const { source, gain } of sounding) { gain.gain.setTargetAtTime(0, context.currentTime, .06); source.stop(context.currentTime + .3); }
       sounding.clear();
     }
-    function close() { closed = true; buffer = null; for (const name in single) delete single[name]; context?.close().catch(() => {}); context = null; }
+    function close() { closed = true; buffer = null; for (const name in single) delete single[name]; tail?.disconnect(); context = null; }
     prepare();
     return { play, hush, close };
   };
