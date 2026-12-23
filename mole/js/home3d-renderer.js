@@ -1300,11 +1300,11 @@ void main(){
         /* V2218 C 사용자: 광장 두더지 다마고치 — 레벨에 따라 뼈 크기·길이(mole-growth.js). 10레벨 연출 때 이전 몸 → 새 몸으로 쑥 */
         growMole = (stage) => { const G = root.MoleGame.Growth; if (!G) return; const c = G.current(); G.shape(mole, rig, stage == null ? c.stage : stage, c.sex === 'f'); wornInflate = .08 * Math.max(0, (stage == null ? c.stage : stage) - 1) / 9; { const st = stage == null ? c.stage : stage; vestPuff = st >= 5 ? .03 + .03 * Math.min(1, (st - 5) / 5) : 0; } /* V2251 C 사용자: 어른(Lv50~) 조끼 어깨 띄움 0.03 → Lv100 0.06 */ gogglesOff = (stage == null ? c.stage : stage) >= 5; /* V2247 C 사용자: 세이프 찬스 고글은 Lv49 까지만(Lv50 부터 안경을 씀) */ /* V2242 C 사용자: 레벨이 오를 때마다 망토 크기 키움(Lv1 그대로 → Lv100 몸 바깥으로 0.08) */ if (vestLift) { const rest = R.pose(rig, null, 0, false), ids = vestLift.ids; vestLift.base = (rest[ids[1]][13] + rest[ids[2]][13]) / 2 - rest[ids[0]][13]; } };
         arcadeRig = R.prepare({ json: JSON.parse(JSON.stringify(mole.json)), bin: mole.bin }); /* 사용자: 두더지 게임기 안 두더지 크기는 기존 그대로 — 성장 안 한 원래 뼈로 따로 */
-        growMole();
+        growMole(); root.__moleGrow = growMole; /* V2261 C 사용자: 게임에 다녀와 광장이 새로 만들어지면 레벨 변화가 옛 두더지에만 적용되던 것(초기화해도 100레벨 몸) → 항상 지금 두더지에 */
         if (!root.__moleGrowHooked) { root.__moleGrowHooked = true;
-          root.addEventListener('mole-growth', () => { const G = root.MoleGame.Growth; if (growMole && G && !G.state().pending) growMole(); });
-          root.addEventListener('mole-growth-fx', (e) => { const G = root.MoleGame.Growth; if (!growMole || !G) return; const to = G.current().stage, from = G.stageOf(Math.max(1, e.detail.lv - 10)), t0 = performance.now();
-            const step = () => { const k = Math.min(1, (performance.now() - t0) / 900), s = from + (to - from) * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * .15; if (growMole) growMole(s); if (k < 1) requestAnimationFrame(step); else growMole(); }; requestAnimationFrame(step); }); }
+          root.addEventListener('mole-growth', () => { const G = root.MoleGame.Growth; if (root.__moleGrow && G && !G.state().pending) root.__moleGrow(); });
+          root.addEventListener('mole-growth-fx', (e) => { const G = root.MoleGame.Growth; if (!root.__moleGrow || !G) return; const to = G.current().stage, from = G.stageOf(Math.max(1, e.detail.lv - 10)), t0 = performance.now();
+            const step = () => { const k = Math.min(1, (performance.now() - t0) / 900), s = from + (to - from) * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * .15; root.__moleGrow(s); if (k < 1) requestAnimationFrame(step); else root.__moleGrow(); }; requestAnimationFrame(step); }); }
         const faceJoints = new Uint32Array(2);
         mole.json.skins[0].joints.forEach((node, index) => {
           if (/^(Brow|Eye|HappyEye|PainEye|Whisker\d*|Nose|Jaw|Tongue|MouthCorner)(?:\.|$)/.test(mole.json.nodes[node].name)) {

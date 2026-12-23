@@ -28,13 +28,13 @@
   // V2049 C 사용자: 스킬 칸 = 원래 스킬 그림만(금색 메달 테두리·색 바탕 지움, 이미지젠) + 보라 회로판, 그 외 스킬은 원래 아이콘
   const NEON_SKILL_ART={shield:'assets/neon-snake-pad-v1/skill-shield.webp',targeting:'assets/neon-snake-pad-v1/skill-targeting.webp',ai:'assets/neon-snake-pad-v1/skill-ai.webp'};
   const invincibleCount=document.createElement('div');invincibleCount.className='invincible-countdown ns-invincible-count';invincibleCount.hidden=true;invincibleCount.setAttribute('aria-hidden','true');
-  let activeSkills=[],aiRemaining=0,fistFlights=[];
+  let activeSkills=[],aiRemaining=0,fistFlights=[],heroCircle=null;const HERO_CIRCLE={shield:{color:[.35,.85,1],emblem:1},targeting:{color:[1,.5,.16],emblem:2},ai:{color:[.15,1,.82],emblem:3}};
   const rockNodes=new Map(),strikeDuration=.22,swingDuration=.11/* V2208 C 사용자: 주먹 휘두르는 동작만 2배 빠르게(펀치 간격·바위 뒤 멈춤은 그대로 .22) */,skillButtons=[],FIST_FLIGHT=.42,FIST_ROLLS=2;let shotSide=1;
   let shieldOnAt=null;
   const reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
-  const moleIcon='assets/neon-snake-hud-v1/mole.webp'/* V2259 C 사용자: 별·두더지 = 하트와 같은 클레이 재질 */,moleCount=$('.ns-mole-count'),moleCountValue=$('.ns-mole-count-value');
-  const moleBlinkIcon='assets/neon-snake-hud-v1/mole-blink.webp';
+  const moleIcon='assets/neon-snake-hud-v1/mole-captain.webp'/* V2259 C 사용자: 별·두더지 = 하트와 같은 클레이 재질 */,moleCount=$('.ns-mole-count'),moleCountValue=$('.ns-mole-count-value');
+  const moleBlinkIcon='assets/neon-snake-hud-v1/mole-captain-blink.webp';
   const candyIcon=$('.ns-candy-icon');
   pauseButton.setAttribute('aria-label',t('일시정지','Pause'));
   pauseButton.textContent='Ⅱ';
@@ -291,7 +291,8 @@
    const id=activeSkills[index],target=id==='targeting'?C.targetForShot(state):null;
    if(id==='targeting'&&!target){notify(t('타격할 표적이 없어요','No target available'));return;}
    if(!MG.Skills?.consumeOne(id))return;
-   if(id==='shield')state.shield=true;
+   if(HERO_CIRCLE[id])heroCircle={id,start:clock};
+  if(id==='shield')state.shield=true;
    else if(id==='ai')aiRemaining=20;
    else C.launchFist(state,target);
    fx('direction');events();
@@ -465,13 +466,13 @@
   // V2164 C 사용자: 보스 대결 규칙 창(다시 보지 않기 전까지 매번), 등장 이름, 상황 표시
   const BOSS_RULES_KEY='mole.snakeBossRules.skip.v2';/* V2256 C: 필살기 규칙이 생겨 다시 보지 않기를 한 번 풀어 줌 */
   function bossSkillText(id){return [
-   t('불길 꼬리 — 지나간 자리에 잠깐 불이 남아요. 부딪히면 꼬리 1마리, JUMP로 넘어요.','Flame Trail — leaves fire behind. Hitting it costs one tail; JUMP over it.'),
-   t('돌풍 — 깜빡이는 줄에 머리가 있으면 2칸 밀려나요. 밀리다 막히면 꼬리 1마리를 잃어요.','Gust — if your head is on the flashing line you are pushed 2 cells. Get blocked and lose one tail.'),
-   t('번개 십자 — 깜빡이는 두 줄에 번개가 떨어져요. 머리는 1.5초 기절, 몸은 줄마다 꼬리 1마리.','Thunder Cross — lightning hits both flashing lines. Head: stunned 1.5s, body: lose one tail per line.'),
-   t('독 별 — 보라 고리 별을 먹으면 꼬리 1마리를 잃어요(15초 뒤 사라짐).','Poison Stars — eating a purple-ringed star costs one tail (gone after 15s).'),
-   t('얼음 바닥 — 얼음 위에서는 방향을 못 바꿔요(5초). 바로 앞이 내 몸이면 바꿀 수 있어요.','Ice Floor — you cannot turn on ice (5s), unless your own body is right ahead.'),
-   t('물 벽 — 앞길에 물 벽 4칸이 생겨요. 부딪히면 꼬리 1마리, JUMP로 넘어요.','Water Wall — a 4-cell wall blocks your way. Hitting it costs one tail; JUMP over it.'),
-   t('순간이동 — 보라 연기가 피어오른 곳(내게 가까운 별 옆)으로 순간이동해요.','Shadow Warp — warps next to the star nearest you, where purple smoke rises.'),
+   t('불길 — 내 둘레 9곳에서 불이 솟고, 보스가 지나간 자리도 타요. 부딪히면 꼬리 1마리, JUMP로 넘어요.','Flame Trail — leaves fire behind. Hitting it costs one tail; JUMP over it.'),
+   t('돌풍 — 깜빡이는 세 줄에 머리가 있으면 2칸 밀려나요. 밀리다 막히면 꼬리 1마리를 잃어요.','Gust — if your head is on the flashing line you are pushed 2 cells. Get blocked and lose one tail.'),
+   t('번개 — 깜빡이는 여섯 줄에 번개가 떨어져요. 머리는 1.5초 기절, 몸은 꼬리를 최대 3마리 잃어요.','Thunder Cross — lightning hits both flashing lines. Head: stunned 1.5s, body: lose one tail per line.'),
+   t('독 별 — 독 웅덩이 별 9개를 뿌려요. 먹으면 꼬리 1마리를 잃어요(15초 뒤 사라짐).','Poison Stars — eating a purple-ringed star costs one tail (gone after 15s).'),
+   t('얼음 바닥 — 얼음판 6곳이 5초 동안 깔려요. 밟으면 꼬리 1마리를 잃고 방향을 못 바꿔요.','Ice Floor — you cannot turn on ice (5s), unless your own body is right ahead.'),
+   t('물 벽 — 앞과 양옆을 물 벽이 막아요. 부딪히면 꼬리 1마리, JUMP로 넘어요.','Water Wall — a 4-cell wall blocks your way. Hitting it costs one tail; JUMP over it.'),
+   t('순간이동 — 내게 가까운 별 옆으로 세 번 연속 순간이동해 별을 가로채요.','Shadow Warp — warps next to the star nearest you, where purple smoke rises.'),
    t('왕의 명령 — 다른 보스 필살기 중 하나를 무작위로 써요. 펀치·돌주먹도 조심!','Royal Order — uses a random skill from the other bosses. Beware its punch and fist too!')][id]||'';}
   function bossRules(go){
    let skip=false;try{skip=localStorage.getItem(BOSS_RULES_KEY)==='1';}catch(e){}
@@ -486,7 +487,7 @@
   function bossIntro(){
    const boss=C.BOSSES[state.arenaId],el=document.createElement('div');
    el.className='ns-boss-intro'+(state.arenaId===7?' is-king':'');el.style.setProperty('--boss',boss.color);
-   /* V2164 C 사용자: 처음에 '두더지 VS 두더지' */el.innerHTML='<em></em><b>BOSS</b><span></span>';el.querySelector('em').textContent=t('두더지 VS 두더지','MOLE VS MOLE');el.querySelector('span').textContent=t(boss.ko,boss.en);
+   /* V2261 C 사용자: '두더지 VS 두더지' 대신 '(보스 이름) 보스 등장!' */el.innerHTML='<span></span><b></b>';el.querySelector('span').textContent=t(boss.ko,boss.en);el.querySelector('b').textContent=t('보스 등장!','BOSS APPEARS!');
    fieldFx.appendChild(el);setTimeout(()=>el.remove(),2600);
    canvas.parentElement?.classList.remove('ns-boss-shake');void canvas.offsetWidth;canvas.parentElement?.classList.add('ns-boss-shake');
   }
@@ -513,26 +514,34 @@
    myStars=star(myStars,b.stunMe>0,state.body[0]);
   }
   /* V2256 C 사용자: 보스 필살기 — 경고 칸 깜빡임·보스 머리 위 !, 불길·물 벽·얼음 바닥 칸, 독 별 보라 고리 */
-  const SKILL_NAMES={fire:['불길 꼬리','Flame Trail'],gust:['돌풍','Gust'],bolt:['번개 십자','Thunder Cross'],poison:['독 별','Poison Stars'],ice:['얼음 바닥','Ice Floor'],water:['물 벽','Water Wall'],shadow:['순간이동','Shadow Warp']};
+  const SKILL_NAMES={fire:['불길 꼬리','Flame Trail'],gust:['돌풍','Gust'],bolt:['번개','Thunder'],poison:['독 별','Poison Stars'],ice:['얼음 바닥','Ice Floor'],water:['물 벽','Water Wall'],shadow:['순간이동','Shadow Warp']};
   const skillName=k=>t(...(SKILL_NAMES[k]||['','']));
   /* V2256 C 사용자: 필살기 = 움직이는 입체 효과, 두더지가 항상 앞 — 그리기는 3D 판(neon-snake-skill-fx.js), 여기서는 무엇이 어디 있는지만 넘김 */
   let bossWarnMark=null,skillShots=[],shotId=0,gustPlan=null,warpAt=-9;
-  const WARN_COLOR={gust:[1,.6,.18],bolt:[1,.88,.23],poison:[.72,.32,1],ice:[.5,.93,1],water:[.26,.52,1]},hexRgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255);
+  const WARN_COLOR={fire:[1,.36,.12],gust:[1,.6,.18],bolt:[1,.88,.23],poison:[.72,.32,1],ice:[.5,.93,1],water:[.26,.52,1]},hexRgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255);
   function addShot(shot){skillShots.push({key:'shot'+(++shotId),start:clock,...shot});}
   function skillHit(x,y,hex){ninePad.style.setProperty('--flash',hex);addShot({kind:'hit',x,y,color:hexRgb(hex),dur:.45});if(!reduceMotion?.matches)fieldShake();}
+  // V2261 C 사용자: 내 스킬도 보스처럼 마법진 — 실드 하늘색 육각 방패·타겟팅 주황 조준경(1초), AI 청록 회로(쓰는 동안 계속, 번개 대신). 선두 발밑을 따라감
+  function heroItems(progress){
+   const list=[],h=state.body[0],old=motion?.previousBody?.[0]??h,at={x:old.x+(h.x-old.x)*progress,y:old.y+(h.y-old.y)*progress},put=(key,id,prog,size)=>list.push({key,kind:'charge',...at,color:HERO_CIRCLE[id].color,round:HERO_CIRCLE[id].emblem,prog,dir:[size,0]});
+   if(state.finalResult)return list;
+   if(aiRemaining>0)put('hero-ai','ai',aiRemaining<3?.35+.3*(Math.sin(clock*14)>0):.6,.92);/* 끝나기 3초 전부터 깜빡임 */
+   if(heroCircle){const age=clock-heroCircle.start;if(age<0||age>1.1)heroCircle=null;else if(heroCircle.id!=='ai')put('hero-'+heroCircle.id+heroCircle.start,heroCircle.id,Math.min(1,.4+age*1.2),1.08);if(heroCircle&&age<.75)list.push({key:'hero-burst'+heroCircle.start,kind:'cast',...at,color:HERO_CIRCLE[heroCircle.id].color});}
+   return list;
+  }
   function skillItems(arena,progress){
-   const b=state.boss,list=[];if(!b)return list;
+   const b=state.boss,list=heroItems(progress);if(!b)return list;
    const step=arena.stepMs,key=p=>p.x+','+p.y,links=cells=>{const set=new Set(cells.map(key));return p=>[[-1,0],[1,0],[0,-1],[0,1]].map(([x,y])=>set.has((p.x+x)+','+(p.y+y))?1:0);};/* 옆 칸과 이어지는지 = 물·얼음이 한 덩어리로 보이게 */
    const w=!state.finalResult&&b.skill?.warn;
     if(w){const r=b.rival.body[0],old=motion?.rivalPrevious?.body?.[0],k=old&&Math.abs(old.x-r.x)+Math.abs(old.y-r.y)<=2?progress:1,o=k<1?old:r;list.push({key:'charge',kind:'charge',x:o.x+(r.x-o.x)*k,y:o.y+(r.y-o.y)*k,color:hexRgb(C.BOSSES[b.id].color),prog:Math.min(1,Math.max(0,1-(w.ms-progress*step)/1500))});}/* 기 모으기 마법진 = 걷는 보스 머리를 따라감 */
    if(w){
     const prog=Math.min(1,Math.max(.02,1-(w.ms-progress*step)/1500)),last=w.ms<=step&&!(b.rival.stun>0);
     if(w.kind==='shadow'){for(const p of w.cells)list.push({key:'portal|'+key(p),kind:'shadow',x:p.x,y:p.y,prog});if(last){const h=b.rival.body[0];list.push({key:'warp-from',kind:'shadow',x:h.x,y:h.y,prog:1});}}
-    else if(w.kind!=='fire')for(const p of w.cells)list.push({key:'warn|'+key(p),kind:'warn',x:p.x,y:p.y,prog,color:WARN_COLOR[w.kind],round:w.kind==='poison',dir:w.dir&&[C.DIR[w.dir].x,C.DIR[w.dir].y]});
+    else for(const p of w.cells)list.push({key:'warn|'+key(p),kind:'warn',x:p.x,y:p.y,prog,color:WARN_COLOR[w.kind],round:w.kind==='poison',dir:w.dir&&[C.DIR[w.dir].x,C.DIR[w.dir].y]});
     if(w.kind==='gust'&&last&&gustPlan!==w){
      // 회오리가 줄 뒤쪽에서 달려와 발동 순간 내 머리 자리를 지나 줄 끝까지 감
-     gustPlan=w;const v=C.DIR[w.dir],h=state.body[0],at=v.x?{x:h.x,y:w.line}:{x:w.line,y:h.y},edge=v.x?(v.x>0?arena.width-1-at.x:at.x):(v.y>0?arena.height-1-at.y:at.y),lead=Math.max(.12,step/1000*(1-progress)),run=Math.max(.35,(edge+1)/10);
-     addShot({kind:'gust',dir:[v.x,v.y],dur:lead+run,pos:age=>{const d=age<lead?-4*(1-age/lead):(age-lead)/run*(edge+1);return [at.x+v.x*d,at.y+v.y*d];}});
+     gustPlan=w;const v=C.DIR[w.dir],h=state.body[0],at={x:h.x,y:h.y},edge=v.x?(v.x>0?arena.width-1-at.x:at.x):(v.y>0?arena.height-1-at.y:at.y),lead=Math.max(.12,step/1000*(1-progress)),run=Math.max(.35,(edge+1)/10);
+     for(const line of w.lines)addShot({kind:'gust',dir:[v.x,v.y],dur:lead+run,pos:age=>{const d=age<lead?-4*(1-age/lead):(age-lead)/run*(edge+1);return v.x?[at.x+v.x*d,line]:[line,at.y+v.y*d];}});
     }
    }
    const iceLink=links(b.ice||[]);for(const c of b.ice||[]){const link=iceLink(c);list.push({key:'ice|'+key(c),kind:'ice',x:c.x,y:c.y,link,delay:.07*(4-link[0]-link[1]-link[2]-link[3])});}
@@ -552,7 +561,7 @@
   }
   function bossSkillFx(e){
    if(!e.fail){const at=e.from||e;addShot({kind:'cast',x:at.x,y:at.y,color:hexRgb(C.BOSSES[state.boss.id].color),dur:.75});if(!reduceMotion?.matches)fieldShake();}
-   if(e.kind==='bolt'){bossFlash();stoneFistSound();Settings.vibrate([30,30,30]);const h=state.body[0];for(const p of e.cells||[]){const delay=.022*(Math.abs(p.x-h.x)+Math.abs(p.y-h.y));addShot({kind:'bolt',x:p.x,y:p.y,color:WARN_COLOR.bolt,delay,dur:.62+delay});}}
+   if(e.kind==='bolt'){bossFlash();stoneFistSound();Settings.vibrate([30,30,30]);const h=state.body[0];for(const p of e.cells||[]){const delay=.022*(Math.abs(p.x-h.x)+Math.abs(p.y-h.y));addShot({kind:'bolt',x:p.x,y:p.y,color:WARN_COLOR.bolt,delay,dur:.62+delay,low:(p.x+p.y)%3!==0});/* 여섯 줄이라 줄기는 세 칸마다, 나머지는 바닥 섬광만(휴대폰 부담) */}}
    else if(e.kind==='shadow'&&!e.fail){warpAt=clock;addShot({key:'warp-from',kind:'shadow',x:e.from.x,y:e.from.y,prog:1,dur:.12});addShot({key:'portal|'+e.to.x+','+e.to.y,kind:'shadow',x:e.to.x,y:e.to.y,prog:1,dur:.45});}
    if(!e.fail)notify(t(C.BOSSES[state.boss.id].ko,C.BOSSES[state.boss.id].en)+' · '+skillName(e.kind)+'!',1.3);
   }
@@ -639,6 +648,7 @@
     if(e.type==='bossSkillWarn'){Settings.vibrate([15]);continue;}
     if(e.type==='bossSkill'){bossSkillFx(e);continue;}
     if(e.type==='hazardBump'){fx('collision');skillHit(e.x,e.y,e.kind==='water'?'#3d7bff':'#ff4a3d');if(e.lost)notify(skillName(e.kind==='water'?'water':'fire')+t('에 막혀 꼬리 1마리를 잃었어요',': lost one tail mole'),1.2);continue;}
+    if(e.type==='iceSlip'){bossFlash();skillHit(e.x,e.y,'#8fe9ff');Settings.vibrate([20,30,20]);notify(e.lost?t('미끄러졌어요! 꼬리 1마리를 잃었어요','Slipped! Lost one tail mole'):t('미끄러졌어요!','Slipped!'),1.2);continue;}
     if(e.type==='poisonEat'){skillHit(e.x,e.y,'#b44cff');continue;}
     if(e.type==='bossClash'||e.type==='bossBump'){fx('collision');impactAt(e.x,e.y,'#ff3b3b');continue;}
     if(e.type==='bossStun'){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};impactAt(e.x,e.y,'#ffe45c');stoneFistSound();Settings.vibrate([22,45,35]);continue;}
@@ -764,7 +774,7 @@
     }
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
     // V2036 C 사용자: 4~5타 바위를 칠 때 회전이 안 보임 → 팔이 도는 중에는 뻗기 대신 회전을 보여 줌(번쩍·소리·흔들림은 그대로)
-    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,aiBolts:state.state==='playing'&&aiRemaining>0,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,rivalPrevious:motion?.rivalPrevious,progress,camera,skills:skillItems(arena,progress),warp:warpLook(arena,progress),walking:state.state==='playing'&&!!motion});
+    if(renderer)renderer.render(state,clock,{eatUntil,tailJoin,punch:spin!=null?null:punch,spin,golden:!!state.invincible&&!state.finalResult,shieldAge:shieldOnAt==null?null:clock-shieldOnAt,previousBody:motion?.previousBody,previousFacing:motion?.previousFacing,rivalPrevious:motion?.rivalPrevious,progress,camera,skills:skillItems(arena,progress),warp:warpLook(arena,progress),walking:state.state==='playing'&&!!motion});
    }
   }
   function background(){if(document.hidden){pause();last=0;syncMusic();}}

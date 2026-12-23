@@ -123,10 +123,18 @@ void portal(){
  float ea=atan(p.y,p.x),er=R+(noise(vec2(ea*5.+floor(t*16.)*2.3,t))-.5)*.3;add(vec3(1.,.75,1.)*smoothstep(.035,0.,abs(r-er))*step(.55,noise(vec2(ea*1.5,floor(t*10.))))*1.2*g);}
 float ring(float r,float R,float w){return smoothstep(w,0.,abs(r-R));}
 float hexa(vec2 p,float R){float d=-9.;for(int i=0;i<3;i++){float a=float(i)*2.0944;d=max(d,dot(p,vec2(cos(a),sin(a))));}return abs(d-R*.5);}
+/* 마법진 무늬: 0 육각 별(보스) 1 육각 방패(실드) 2 조준경(타겟팅) 3 회로(AI) */
+float hexl(vec2 p,float R){float d=0.;for(int i=0;i<3;i++){float a=float(i)*1.0472;d=max(d,abs(dot(p,vec2(cos(a),sin(a)))));}return abs(d-R);}
+float emblem(vec2 p,float r){
+ if(round<1.5)return smoothstep(.03,0.,min(hexl(rot(t*1.1)*p,.86),hexl(rot(-t*1.1)*p,.74)))+smoothstep(.022,0.,hexl(rot(t*1.1)*p,.40))*.8;
+ if(round<2.5){vec2 q0=rot(.785*floor(t*1.3+.5)+.785*smoothstep(.0,.3,fract(t*1.3+.5)))*p;float cr=min(abs(q0.x),abs(q0.y)),far=max(abs(q0.x),abs(q0.y));float hair=smoothstep(.026,0.,cr)*step(.30,far)*step(far,1.02),wedge=smoothstep(.02,0.,cr-(far-.62)*.35)*step(.66,far)*step(far,.92);return hair+wedge*.9+smoothstep(.03,0.,abs(r-.30-.05*sin(t*7.)))+smoothstep(.07,0.,r);}
+ float an=atan(p.y,p.x)+t*.45,k=floor(an/1.0472+.5),a0=an-k*1.0472;vec2 l=vec2(cos(a0),sin(a0))*r;float side0=mod(k,2.)<.5?.13:-.13;float trace=l.x<.66?abs(l.y):abs(l.y-side0*smoothstep(.66,.74,l.x));
+ float w=smoothstep(.022,0.,trace)*step(.30,l.x)*step(l.x,.96),node=smoothstep(.055,.035,length(l-vec2(.96,side0)))+smoothstep(.05,.03,length(l-vec2(.52,0.)));float pulse=smoothstep(.09,0.,abs(l.x-.30-fract(t*1.4+k*.37)*.66))*smoothstep(.05,0.,trace)*step(l.x,.98);
+ float sweep=fract((atan(p.y,p.x)-t*3.2)/6.2832);return w*.75+node+pulse*1.8+smoothstep(.72,1.,sweep)*.38*step(r,1.05)+smoothstep(.02,0.,max(abs(p.x),abs(p.y))-.2)*.35*step(.12,max(abs(p.x),abs(p.y)))+smoothstep(.02,0.,abs(max(abs(p.x),abs(p.y))-.21));}
 void charge(){
- float g=back(age/.3)*(1.-gone),k=.45+.55*prog;if(front){add(mix(tint,vec3(1.),.3)*smoothstep(.75,0.,abs(q.x))*smoothstep(1.4,-.2,q.y)*smoothstep(-.3,.05,q.y)*(.18+.28*noise(vec2(q.x*8.,q.y*1.6-t*4.)))*prog*g);return;}vec2 p=vec2(q.x,q.y*1.5)/max(g,.02);float r=length(p),an=atan(p.y,p.x);if(r<1.75){vec3 hot=mix(tint,vec3(1.),.45);
+ float g=back(age/.3)*(1.-gone)*(dir.x>.1?dir.x:1.),k=.45+.55*prog;if(front){add(mix(tint,vec3(1.),.3)*smoothstep(.75,0.,abs(q.x))*smoothstep(1.4,-.2,q.y)*smoothstep(-.3,.05,q.y)*(.18+.28*noise(vec2(q.x*8.,q.y*1.6-t*4.)))*prog*g);return;}vec2 p=vec2(q.x,q.y*1.5)/max(g,.02);float r=length(p),an=atan(p.y,p.x);if(r<1.75){vec3 hot=mix(tint,vec3(1.),.45);
  add(tint*exp(-r*r*1.7)*.7*k*g);add(hot*(ring(r,1.18,.035)+ring(r,1.05,.018)*.8+ring(r,.62,.022)*.8)*k);
- vec2 a=rot(t*1.6)*p,b=rot(-t*1.6+3.1416)*p;float star=min(hexa(a,1.04),hexa(-b,1.04));add(hot*smoothstep(.03,0.,star)*step(r,1.06)*k*.9);
+ vec2 a=rot(t*1.6)*p,b=rot(-t*1.6+3.1416)*p;float star=min(hexa(a,1.04),hexa(-b,1.04));if(round<.5)add(hot*smoothstep(.03,0.,star)*step(r,1.06)*k*.9);else add(hot*emblem(p,r)*step(r,1.06)*k);
  float tick=smoothstep(.42,.5,abs(fract(an*3.8197+t*1.2)-.5));add(hot*tick*smoothstep(.05,.03,abs(r-1.115))*k);
  float run0=fract(an/6.2832-t*.55);add(vec3(1.)*ring(r,1.18,.07)*smoothstep(.82,1.,run0)*k);
  for(int i=0;i<12;i++){float s=h1(float(i)*3.3),f=fract(t*(1.1+.6*s)+s*7.),d=mix(1.6,.12,f*f),aa=float(i)*.5236+s*.4+f*1.1;vec2 c=vec2(cos(aa),sin(aa))*d,v=normalize(c);vec2 e=p-c;float al=dot(e,v),ac=dot(e,vec2(-v.y,v.x));add(hot*smoothstep(.035,0.,abs(ac))*smoothstep(.26,0.,al)*step(0.,al)*f*1.6*k);}}}
@@ -159,7 +167,7 @@ void main(){if(world.x<worldClip.x||world.x>worldClip.y||world.y<worldClip.z)dis
    for(const it of items){seen.add(it.key);const old=live.get(it.key);if(old&&old.goneAt==null)old.it=it;else live.set(it.key,{it,born:time+(it.delay||0),goneAt:null});}
    if(!live.size)return 0;
    const list=[];
-   for(const [k,e] of live){if(!seen.has(k)){e.goneAt??=time;if(time-e.goneAt>=OUT[e.it.kind]||time<e.born){live.delete(k);continue;}}if(time>=e.born&&v.inView(e.it))if(!front||e.it.kind in STAND)list.push(e);}
+   for(const [k,e] of live){if(!seen.has(k)){e.goneAt??=time;if(time-e.goneAt>=OUT[e.it.kind]||time<e.born){live.delete(k);continue;}}if(time>=e.born&&v.inView(e.it))if(!front||e.it.kind in STAND&&!e.it.low)list.push(e);}
    if(!list.length)return 0;
    const flat=k=>k==='warn'||k==='ice'||k==='hit'||k==='charge'||k==='cast'?0:1;list.sort((a,b)=>flat(a.it.kind)-flat(b.it.kind)||a.it.y-b.it.y);
    gl.useProgram(program);gl.bindVertexArray(vao);if(front)gl.enable(gl.DEPTH_TEST);else gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.uniform1i(u.front,front?1:0);gl.uniform2f(u.lead,v.lead?v.lead[0]:99,v.lead?v.lead[1]:99);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
@@ -169,7 +177,7 @@ void main(){if(world.x<worldClip.x||world.x>worldClip.y||world.y<worldClip.z)dis
     const c=it.color||[1,1,1],d=it.dir||[0,0],l=it.link||[0,0,0,0];
     gl.uniform1f(u.stand,front?STAND[it.kind]:0);gl.uniform1i(u.kind,KIND[it.kind]);gl.uniform4fv(u.box,!front&&BACK[it.kind]||BOX[it.kind]);gl.uniform2f(u.center,it.x-v.centerX,it.y-v.centerZ);gl.uniform2f(u.cell,it.x,it.y);
     gl.uniform1f(u.age,time-born);gl.uniform1f(u.gone,goneAt==null?0:Math.min(1,(time-goneAt)/OUT[it.kind]));gl.uniform1f(u.seed,((Math.round(it.x)*7.13+Math.round(it.y)*3.71)%10+10)%10/10+.05);
-    gl.uniform1f(u.prog,it.prog||0);gl.uniform1f(u.round,it.round?1:0);gl.uniform2f(u.dir,d[0],-d[1]);gl.uniform3f(u.tint,c[0],c[1],c[2]);gl.uniform4f(u.link,l[0],l[1],l[2],l[3]);
+    gl.uniform1f(u.prog,it.prog||0);gl.uniform1f(u.round,+it.round||0);gl.uniform2f(u.dir,d[0],-d[1]);gl.uniform3f(u.tint,c[0],c[1],c[2]);gl.uniform4f(u.link,l[0],l[1],l[2],l[3]);
     gl.drawArrays(gl.TRIANGLES,0,6);
    }
    gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);return list.length;

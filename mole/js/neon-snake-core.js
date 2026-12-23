@@ -412,7 +412,7 @@
  // 1 불길 꼬리(3초 동안 지나간 칸에 4초 불) 2 돌풍(한 줄: 머리가 있으면 2칸 밀림, 막히면 꼬리 1마리) 3 번개 십자(가는 길 3칸 앞을 가로지르는 줄 + 옆으로 2칸 비킨 나란한 줄: 머리=1.5초 기절, 몸=줄마다 1마리) 4 독 별 3개(먹으면 꼬리 1마리, 15초 뒤 사라짐)
  // 5 얼음 바닥(3×3 두 곳 5초, 위에서는 방향 못 바꿈, 바로 앞이 내 몸이면 바꿀 수 있음) 6 물 벽(한 줄 4칸 4초, JUMP 로 넘음) 7 순간이동(내게 가장 가까운 별 옆으로) 8 황금 대왕 = 1~7 중 무작위
  const SKILLS=['fire','gust','bolt','poison','ice','water','shadow'];
- const SKILL_FIRST_MS=7000,SKILL_EVERY_MS=9000,SKILL_WARN_MS=1500,FIRE_TRAIL_MS=3000,FIRE_MS=4000,BOLT_STUN_MS=1500,POISON_MS=15000,ICE_MS=5000,WATER_MS=4000;
+ const SKILL_FIRST_MS=7000,SKILL_EVERY_MS=9000,SKILL_WARN_MS=1500,FIRE_TRAIL_MS=5000,FIRE_MS=6000,SPOT_FIRE_MS=5000,BOLT_STUN_MS=1500,POISON_MS=15000,ICE_MS=5000,WATER_MS=4000;
  function eatPoison(s,at){
   event(s,'poisonEat',{x:at.x,y:at.y});
   if(s.invincible){event(s,'invincibleBlock',at);return;}
@@ -427,16 +427,28 @@
   const clampIn=(p,m)=>({x:Math.max(m,Math.min(a.width-1-m,p.x)),y:Math.max(m,Math.min(a.height-1-m,p.y))});
   const stars=()=>s.foods.filter(f=>f.kind!=='poison').sort((p,q)=>dist2(p,head)-dist2(q,head));
   /* V2256 C 사용자: 주황 돌풍 = 나를 공격 — 내 머리 지나는 한 줄에 돌풍, 바람 방향으로 2칸 밀어냄 */
-  if(kind==='gust'){plan.axis=v.x?'row':'col';plan.line=plan.axis==='row'?head.y:head.x;const n=plan.axis==='row'?a.width:a.height;plan.dir=s.direction;for(let i=0;i<n;i++)plan.cells.push(plan.axis==='row'?{x:i,y:head.y}:{x:head.x,y:i});}
+  /* V2261 C 사용자: 스킬이 어렵지 않음 → 모든 스킬 개소 3배 */
+  const size=v.x?a.height:a.width,at=v.x?head.y:head.x,addLine=l=>{const n=l.axis==='row'?a.width:a.height;for(let i=0;i<n;i++){const p=l.axis==='row'?{x:i,y:l.line}:{x:l.line,y:i};if(!plan.cells.some(q=>same(q,p)))plan.cells.push(p);}};
+  if(kind==='fire'){const pool=emptyCells(s).filter(p=>freeCell(s,p)&&dist2(p,head)>=2&&dist2(p,head)<=6);while(plan.cells.length<9&&pool.length){const p=pool.splice(randomIndex(pool,random),1)[0];if(plan.cells.every(q=>dist2(p,q)>1))plan.cells.push(p);}}
+  else if(kind==='gust'){plan.axis=v.x?'row':'col';plan.dir=s.direction;plan.lines=[at,at-2,at+2].filter(l=>l>=0&&l<size);if(plan.lines.length<3){const extra=at-4>=0?at-4:at+4;if(extra<size)plan.lines.push(extra);}for(const line of plan.lines)addLine({axis:plan.axis,line});}
   else if(kind==='bolt'){
-   /* V2259 C 사용자: 번개도 쉬움 → 두 줄 십자. 가는 길을 막는 줄 + 옆으로 피할 때 걸리는 나란한 줄(왼쪽·오른쪽 무작위, 판 밖이면 반대쪽) */
-   const c=clampIn({x:head.x+v.x*3,y:head.y+v.y*3},0),across=v.x?{axis:'col',line:c.x}:{axis:'row',line:c.y},size=v.x?a.height:a.width,at=v.x?head.y:head.x,side=roll(random)<.5?2:-2,beside=at+side>=0&&at+side<size?at+side:at-side;
-   plan.lines=[across,v.x?{axis:'row',line:beside}:{axis:'col',line:beside}];const seen=new Set();
-   for(const l of plan.lines)for(let i=0;i<(l.axis==='row'?a.width:a.height);i++){const p=l.axis==='row'?{x:i,y:l.line}:{x:l.line,y:i},key=p.x+','+p.y;if(!seen.has(key)){seen.add(key);plan.cells.push(p);}}
+   // 여섯 줄: 가는 길을 가로막는 세 줄(앞 3·6칸, 뒤 3칸) + 나란한 세 줄(옆 2·-3·5칸). 사이 칸은 안전
+   const len=v.x?a.width:a.height,pos=v.x?head.x:head.y,sg=v.x||v.y,flip=roll(random)<.5?1:-1,uniq=l=>[...new Set(l)];
+   const cross=uniq([pos+3*sg,pos+6*sg,pos-3*sg].filter(l=>l>=0&&l<len)),side=uniq([at+2*flip,at-3*flip,at+5*flip].filter(l=>l>=0&&l<size));
+   plan.lines=[...cross.map(line=>({axis:v.x?'col':'row',line})),...side.map(line=>({axis:v.x?'row':'col',line}))];plan.lines.forEach(addLine);
   }
-  else if(kind==='poison'){const pool=emptyCells(s).filter(p=>freeCell(s,p)&&dist2(p,head)>=2&&dist2(p,head)<=7);for(let i=0;i<3&&pool.length;i++)plan.cells.push(pool.splice(randomIndex(pool,random),1)[0]);}
-  else if(kind==='ice'){const c1=clampIn({x:head.x+v.x*3,y:head.y+v.y*3},1),pool=emptyCells(s).filter(p=>p.x>0&&p.y>0&&p.x<a.width-1&&p.y<a.height-1&&dist2(p,c1)>4&&dist2(p,head)<=9),c2=pool.length?pool[randomIndex(pool,random)]:null;for(const c of [c1,c2])if(c)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)plan.cells.push({x:c.x+dx,y:c.y+dy});}
-  else if(kind==='water'){const px=-v.y,py=v.x,c={x:head.x+v.x*3,y:head.y+v.y*3};for(const k of [-2,-1,0,1]){const p={x:c.x+px*k,y:c.y+py*k};if(freeCell(s,p))plan.cells.push(p);}}
+  else if(kind==='poison'){const pool=emptyCells(s).filter(p=>freeCell(s,p)&&dist2(p,head)>=2&&dist2(p,head)<=7);for(let i=0;i<9&&pool.length;i++)plan.cells.push(pool.splice(randomIndex(pool,random),1)[0]);}
+  else if(kind==='ice'){
+   const centers=[clampIn({x:head.x+v.x*3,y:head.y+v.y*3},1)],pool=emptyCells(s).filter(p=>p.x>0&&p.y>0&&p.x<a.width-1&&p.y<a.height-1&&dist2(p,head)<=11&&(Math.abs(p.x-head.x)>1||Math.abs(p.y-head.y)>1));
+   while(centers.length<6&&pool.length){const p=pool.splice(randomIndex(pool,random),1)[0];if(centers.every(c=>Math.abs(c.x-p.x)>=3||Math.abs(c.y-p.y)>=3))centers.push(p);}
+   for(const c of centers)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)plan.cells.push({x:c.x+dx,y:c.y+dy});
+  }
+  else if(kind==='water'){
+   // 세 벽: 앞 3칸을 가로막는 벽 + 양옆 3칸의 나란한 벽
+   const px=-v.y,py=v.x,put=(x,y)=>{const p={x,y};if(freeCell(s,p)&&!plan.cells.some(q=>same(q,p)))plan.cells.push(p);};
+   for(const k of [-2,-1,0,1])put(head.x+v.x*3+px*k,head.y+v.y*3+py*k);
+   for(const sd of [-3,3])for(const k of [-1,0,1,2])put(head.x+px*sd+v.x*k,head.y+py*sd+v.y*k);
+  }
   else if(kind==='shadow'){for(const f of stars()){const n=Object.values(DIR).map(d=>({x:f.x+d.x,y:f.y+d.y})).find(p=>freeCell(s,p));if(n){plan.to=n;plan.cells=[n];break;}}}
   return plan;
  }
@@ -451,9 +463,9 @@
  }
  function skillFire(s,plan,random){
   const b=s.boss,r=b.rival,head=s.body[0],a=ARENAS[s.arenaId],k=plan.kind,guard=()=>{if(s.invincible){event(s,'invincibleBlock',head);return true;}if(s.shield){s.shield=false;event(s,'shieldBlock',head);return true;}return false;};
-  if(k==='fire'){b.skill.fireMs=FIRE_TRAIL_MS;event(s,'bossSkill',{kind:k,x:r.body[0].x,y:r.body[0].y});return;}
+  if(k==='fire'){b.skill.fireMs=FIRE_TRAIL_MS;for(const p of plan.cells)if(freeCell(s,p))s.rocks.push({x:p.x,y:p.y,hazard:'fire',ms:SPOT_FIRE_MS});event(s,'bossSkill',{kind:k,x:r.body[0].x,y:r.body[0].y});return;}
   if(k==='gust'){
-   const on=p=>plan.axis==='row'?p.y===plan.line:p.x===plan.line;
+   const on=p=>plan.lines.includes(plan.axis==='row'?p.y:p.x);
    event(s,'bossSkill',{kind:k,cells:plan.cells,axis:plan.axis,dir:plan.dir,x:r.body[0].x,y:r.body[0].y});
    if(!on(head)||guard())return;
    /* 머리가 바람 방향으로 최대 2칸 날려 가고 몸이 뒤따름. 벽·바위·보스·내 몸에 막히면 멈춤 + 꼬리 1마리 */
@@ -467,7 +479,7 @@
    const on=(l,p)=>l.axis==='row'?p.y===l.line:p.x===l.line;
    event(s,'bossSkill',{kind:k,cells:plan.cells,x:r.body[0].x,y:r.body[0].y});
    if(plan.lines.some(l=>on(l,head))){if(!guard()){b.stunMe=ticksFor(s,BOLT_STUN_MS);event(s,'meStunned',{...copy(head),kind:k});}return;}
-   for(const l of plan.lines){const hit=s.body.slice(1).find(p=>on(l,p));if(!hit)continue;if(s.invincible){event(s,'invincibleBlock',hit);break;}if(loseMine(s))event(s,'bossTailCut',{by:'rival',x:hit.x,y:hit.y,kind:k});}
+   let cut=0;for(const l of plan.lines){const hit=s.body.slice(1).find(p=>on(l,p));if(!hit||cut++>=3)continue;/* 한 번에 최대 3마리 */if(s.invincible){event(s,'invincibleBlock',hit);break;}if(loseMine(s))event(s,'bossTailCut',{by:'rival',x:hit.x,y:hit.y,kind:k});}
    return;
   }
   if(k==='poison'){const cells=plan.cells.filter(p=>freeCell(s,p));for(const p of cells)s.foods.push({x:p.x,y:p.y,kind:'poison',ms:POISON_MS});event(s,'bossSkill',{kind:k,cells,x:r.body[0].x,y:r.body[0].y});return;}
@@ -479,6 +491,7 @@
    r.body=path.map(copy);const h=r.body[0],n=r.body[1];r.direction=n?(h.x>n.x?'right':h.x<n.x?'left':h.y>n.y?'down':'up'):r.direction;
    r.facing=r.body.map((p,i)=>{const q=r.body[i+1];return q?(p.x>q.x?'right':p.x<q.x?'left':p.y>q.y?'down':'up'):r.direction;});
    event(s,'bossSkill',{kind:k,from,to:copy(h),x:h.x,y:h.y});
+   if((plan.hop||0)<2){const next=skillPlan(s,'shadow',random);if(next.to){b.skill.warn={...next,hop:(plan.hop||0)+1,ms:800};event(s,'bossSkillWarn',{kind:k,cells:next.cells.map(copy),x:h.x,y:h.y});}}/* 3번 연속 */
   }
  }
  function bossSkills(s,random){
@@ -504,6 +517,8 @@
   b.ms+=a.stepMs;if(b.punchCd>0)b.punchCd-=a.stepMs;
   let moved=false;
   bossSkills(s,random);
+  // V2261 C 사용자: 얼음을 그냥 지나감 → 밟으면 미끄러지며 꼬리 1마리(벗어났다 다시 밟으면 또, 실드 1번·무적 막음)
+  {const on=b.ice.some(c=>same(c,s.body[0]));if(on&&!b.slip){if(s.invincible)event(s,'invincibleBlock',s.body[0]);else if(s.shield){s.shield=false;event(s,'shieldBlock',s.body[0]);}else event(s,'iceSlip',{...copy(s.body[0]),lost:loseMine(s)});}b.slip=on;}
   if(b.stunMe>0){b.stunMe--;s.queued=null;s.jumpArmed=false;}
   else{
    if(!s.invincible&&b.ice.some(c=>same(c,s.body[0]))&&!s.body.slice(1,-1).some(p=>same(p,nextPoint(s,s.direction))))s.queued=null;/* V2256 C: 얼음 위에서는 방향을 못 바꿈(미끄러져 직진) */
