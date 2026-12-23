@@ -67,7 +67,7 @@
   const options={signal,headers:{'X-Mole-Asset-Preparation':'1'}};
   const [source,poses]=await Promise.all([
    fetch('assets/shop-models-v1509/kingpunch-stone.glb',options).then(r=>{if(!r.ok)throw Error('Snake stone fists '+r.status);return r.arrayBuffer();}),
-   fetch('assets/neon-snake-stone-fists.json',options).then(r=>{if(!r.ok)throw Error('Snake fist poses '+r.status);return r.json();})
+   fetch('assets/neon-snake-stone-fists-v3.json',options).then(r=>{if(!r.ok)throw Error('Snake fist poses '+r.status);return r.json();})
   ]);
   const R=root.StudioRig,model=R.parseGLB(source),{primitive}=R.instances(model)[0],a=primitive.attributes;
   const material=model.json.materials[primitive.material].pbrMetallicRoughness;
@@ -138,11 +138,12 @@
   mesh.indices=kept;mesh.wrists=pose.wrists.map(matrix=>turnLocal(turnLocal(Float32Array.from(matrix),'y',FIST_TWIST),FIST_BEND_AXIS,FIST_BEND));mesh.pivots=pose.pivots;
   return mesh;
  }
+ // V2260 C 사용자: 두더지 노이즈 심함 → 원본에서 다시 구운 v3(모든 동작이 같은 점·콧수염 굵게·옷 테두리 굵게·작은 장식 뺌, review/build-snake-moles-v3.cjs) + 윤곽선 판 계단 방지
  async function geometry(signal,fistsReady){
-  const [followers,lead,looks,fists]=await Promise.all([readGeometry('neon-snake-plaza-v2',signal),readGeometry('neon-snake-plaza-lead-v1',signal),fetch('assets/neon-snake-looks-v1.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake outfits '+r.status);return r.json();}),fistsReady]);
+  const [followers,lead,looks,fists]=await Promise.all([readGeometry('neon-snake-mole-followers-v3',signal),readGeometry('neon-snake-mole-lead-v3',signal),fetch('assets/neon-snake-looks-v3.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake outfits '+r.status);return r.json();}),fistsReady]);
   const poses=fists?.poses;
   // V2022 C: 선두 밀짚모자 꼭짓점 + 모자 밑 모히칸(없어도 게임은 그대로)
-  const hats=await fetch('assets/neon-snake-lead-hat-v1.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>r.ok?r.json():null).catch(error=>{if(signal?.aborted)throw error;console.warn('Snake lead hat',error);return null;});
+  const hats=await fetch('assets/neon-snake-lead-hat-v3.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>r.ok?r.json():null).catch(error=>{if(signal?.aborted)throw error;console.warn('Snake lead hat',error);return null;});
   const leadActor=lead.readActor(lead.manifest.cast[0],null,poses),leadId=lead.manifest.cast[0].id;
   if(hats){leadActor.walk.forEach((m,i)=>withHat(m,hats[leadId+'-walk-'+i]));withHat(leadActor.idle,hats[leadId+'-idle']);withHat(leadActor.happy,hats[leadId+'-happy']);}
   return {cast:[leadActor,...followers.manifest.cast.slice(1).map(actor=>followers.readActor(actor,looks))],eat:withHat(fitFists(lead.readMesh('leader-eat'),poses?.['leader-eat']),hats?.['leader-eat']),hurt:withHat(fitFists(lead.readMesh('leader-hurt'),poses?.['leader-hurt']),hats?.['leader-hurt'])};
@@ -182,6 +183,10 @@
   }
   return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
  }
+ // V2260 C 사용자: 게임판 색 라운드별 — [바닥, 격자선, 맵 가장자리 칸, 가장자리 선] (두더지 검은 테두리가 보이게 바닥을 밝힘, 그 라운드 보스·필살기 색과 겹치지 않게)
+ const BOARD=[['#22376f','#5cc8ff','#5a2a78','#ff7ad0'],['#0f5a60','#4ff0d0','#8a4a1c','#ffb45c'],['#4a2f86','#b58cff','#1d5b7e','#5fe0ff'],['#7a3a1f','#ffb45c','#6d2146','#ff7fae'],['#6d2350','#ff8ccf','#2f3a86','#9fb0ff'],['#1f6240','#7df08a','#7a5a18','#ffdc6a'],['#2a6a94','#9fe4ff','#1f5c4c','#74f0c0'],['#3a4156','#ffd35c','#6b1f2e','#ff7f7f']].map(row=>row.map(h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255)));
+ // V2260 C 사용자: 보스 줄 = 전체 물들이기(흑백처럼 보임) 대신 머리·옷만 보스 색 — [머리, 옷]
+ const BOSS_LOOK=[['#ff5a1f','#a80f12'],['#ffa02e','#6b3a14'],['#ffe23a','#1f2f8a'],['#9be83a','#6a2aa0'],['#86e6ff','#f2f8ff'],['#2f7dff','#0fa3a0'],['#a45cff','#2a2436'],['#ffc82e','#b01226']].map(row=>row.flatMap(h=>[1,3,5].map(k=>Math.pow(parseInt(h.slice(k,k+2),16)/255,2.2))));
  async function create(canvas,onLost,signal,options={}){const gl=canvas.getContext('webgl2',{alpha:true,antialias:true});if(!gl)throw Error('WebGL2 unavailable');gl.clearColor(.66,.86,.72,1);gl.clear(gl.COLOR_BUFFER_BIT);let disposed=false,stoneTexture=null;const buffers=[],vaos=[],shaders=[];
   // V2035 C: 광산 바위 그림 5장(기본 + 금 간 1~4단계, GPT 생성, 배경 지움)
   // V2037 C: 6번째 = AI 번개(공용 fx-v1) — 선두 몸 위 작은 번개를 3D 판에서(2번째 두더지 뒤)
@@ -203,7 +208,7 @@ point.yz=mix(point.yz,shoulder+turn*(point.yz-shoulder+reach.xy)+vec2(0.,attack.
 if(hull){float L=length(point.xz);if(L>1e-4)point.xz+=point.xz/L*hullWidth;}vec3 v=point*instance.w;v=vec3(c*v.x+s*v.z,v.y,-s*v.x+c*v.z);N=vec3(c*n.x+s*n.z,n.y,-s*n.x+c*n.z);C=color;stoneUV=uv;stoneLocal=p;
 if(colorRole>.5){vec3 tint=colorRole<1.5?hairTint:clothingTint;if(length(tint)>0.){float tone=sqrt(max(color.r,max(color.g,color.b)));C=tint*(.32+.68*tone);}}
 local=p.xz;cellCenter=instance.xy;v*=vec3(objectScale.x,objectScale.y,objectScale.y);v+=vec3(instance.x,height,instance.y);worldXZ=v.xz;vertMove=headingClip&&cos(a)>.7&&instance.y>-mapEdge.y+.05?1.:0.;/* V2060 C 사용자: 아래에서 맨 윗칸으로 올라오는 두더지는 (모든 칸) 도착하면 머리 앞, 맨 윗칸에서 아래로 내려가기 시작하면(아래를 보고 윗칸을 벗어나면) 위 테두리 뒤 */float row=v.z-v.y*${viewHeight};projRow=row;float depth=v.y*${groundDepth}+v.z*${viewHeight};float clipY=-(row-camera.y)*2./span.y;gl_Position=vec4((v.x-camera.x)*2./span.x*widthRatio,(clipY+1.)*fieldRatio-1.,.5-depth*.04+(hull?.03:0.),1.);}`));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV,worldXZ;in float projRow;flat in float vertMove;flat in vec2 cellCenter;uniform bool clipWorld,screenTop;uniform vec4 worldClip;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;uniform vec3 bossTint,hullColor;uniform float bossMix;uniform bool inkMole;layout(location=0) out vec4 frag;layout(location=1) out vec4 inkMask;
+precision highp float;in vec3 N,C,stoneLocal;in vec2 local,stoneUV,worldXZ;in float projRow;flat in float vertMove;flat in vec2 cellCenter;uniform bool clipWorld,screenTop;uniform vec4 worldClip;uniform bool shadow,neonTiles,stone;uniform sampler2D stoneBase;uniform vec2 mapEdge;uniform float stoneTime,fistSide,ghost,golden,hullAlpha;uniform vec3 ghostTint;uniform bool hull;uniform vec3 bossTint,hullColor;uniform float bossMix;uniform bool inkMole;uniform vec3 board[4];layout(location=0) out vec4 frag;layout(location=1) out vec4 inkMask;
 void paintScene(){
  /* V2057 C 사용자: 따라오는 두더지는 판 바깥(바닥 기준 칸 위치)에 있는 부분만 지움 → 판 칸에 선 두더지는 머리가 위로 다 보이고, 밖에서 들어오는 두더지는 테두리 뒤에서 나옴 */
  /* 사용자: 맨 윗줄(과 그 위)은 두더지가 모서리·테두리 앞으로(안 지움), 그 아래 좌우는 테두리 뒤로 — worldClip.z = 맨 윗줄 아래 선 */
@@ -220,11 +225,11 @@ void paintScene(){
   float feather=max(.03,max(fwidth(local.x),fwidth(local.y)));
   float light=smoothstep(.5-feather,.5,rim);
   // V2049 C 사용자: 리듬팡 네온 분위기 — 바닥 거의 검정, 격자선 하늘 네온 + 선 안쪽으로 은은한 빛 번짐(halo)
-  vec3 face=vec3(6.,8.,18.)/255.+vec3(.08,.32,.42)*smoothstep(.41,.5,rim)*.55;
-  vec3 edge=vec3(80.,210.,255.)/255.;
+  vec3 face=board[0]*(1.+.1*local.y)+board[1]*smoothstep(.41,.5,rim)*.2;
+  vec3 edge=board[1];
   if(any(greaterThanEqual(abs(cellCenter),mapEdge))){
-   face=mix(vec3(.28,.105,.29),vec3(.34,.12,.33),local.y+.5);
-   edge=vec3(1.,.43,.78);
+   face=board[2]*(1.+.12*local.y);
+   edge=board[3];
   }
   frag=vec4(mix(face,edge,light*.82),1.);return;
  }
@@ -252,7 +257,8 @@ void paintScene(){
  if(ghost>0.)frag=vec4(mix(frag.rgb,ghostTint,.88),ghost);
 }
 void main(){paintScene();bool actor=inkMole&&!hull&&ghost<=0.;inkMask=vec4(float(actor&&!stone),float(actor),0.,hull||ghost>0.?0.:frag.a);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));const span=gl.getUniformLocation(program,'span'),shadowUniform=gl.getUniformLocation(program,'shadow'),neonTiles=gl.getUniformLocation(program,'neonTiles');
-  try{outline=MG.MoleOutline?.createPass(gl,shader,true);}catch(e){console.warn('Snake outline unavailable',e);}
+  try{outline=MG.MoleOutline?.createPass(gl,shader,true,true);}catch(e){console.warn('Snake outline unavailable',e);}
+  const boardU=gl.getUniformLocation(program,'board[0]');
   const skillFx=MG.NeonSnakeSkillFx?.create(gl);/* V2256 C 사용자: 보스 필살기 입체 효과 */
   const inkMole=gl.getUniformLocation(program,'inkMole'),inkBounds=new Float32Array(4),emptyInk=new Float32Array(4);
   const sharedBuffers=new WeakMap();function buffer(array,usage=gl.STATIC_DRAW){if(sharedBuffers.has(array)){const b=sharedBuffers.get(array);gl.bindBuffer(gl.ARRAY_BUFFER,b);return b;}const b=gl.createBuffer();sharedBuffers.set(array,b);buffers.push(b);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,array,usage);return b;}
@@ -461,6 +467,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    for(let y=top;y<bottom;y++)for(let x=left;x<right;x++)tiles.push([x-centerX,y-centerZ,0,1,0]);
    gl.uniform2f(objectScale,1,1);
    // V2034 C: 바닥은 깊이를 남기지 않음(바닥 아래엔 아무것도 없음) — 실드 테두리 빛이 발 근처에서 바닥에 가려지던 문제
+   gl.uniform3fv(boardU,(BOARD[arena.id]||BOARD[0]).flat());
    gl.depthMask(false);gl.uniform1i(neonTiles,true);draw(floor,tiles);gl.uniform1i(neonTiles,false);gl.depthMask(true);
    // V2052 C 사용자: 7×10 판에서 두더지·돌·불덩이가 위아래로 찌그러짐 → 판 모양이 아니라 칸 한 개의 가로세로 비율로 보정(칸이 정사각이면 1,1)
    const cellRatio=(fieldHeight/view.height)/(fieldWidth/view.width),os=[Math.min(1,cellRatio),Math.min(1,1/cellRatio)];
@@ -536,7 +543,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
      const style=followers[(i+3)%followers.length],phase=(time/style.walkDuration+(i%4)*.25)%1;
      const pose=fx.walking&&!(r.stun>0)?style.walk[Math.floor(phase*style.walk.length)]:style.idle;
      const size=(i===0?characterScale:characterScale*.91)*warpSize(i),up=mine.has(point.x+','+point.y)?JUMP:0;
-     rivalItems.push({pose,instance:[x-centerX,z-centerZ,heading,size,.004+up],inView:x>=column-.02&&x<=column+view.width-1+.02&&z>=row-.02});
+     rivalItems.push({pose,head:i===0,instance:[x-centerX,z-centerZ,heading,size,.004+up,...BOSS_LOOK[s.boss.id]],inView:x>=column-.02&&x<=column+view.width-1+.02&&z>=row-.02});
      shadows.push([x-centerX,z-centerZ,0,i===0?.85:.74,.002]);
     }
    }
@@ -556,7 +563,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    for(const [pose,[clipped,free]] of groups){draw(pose,clipped);draw(pose,free);}
    if(rivalItems.length){
     const boss=MG.NeonSnakeCore.BOSSES[s.boss.id],hex=[1,3,5].map(k=>parseInt(boss.color.slice(k,k+2),16)/255),stunned=s.boss.rival.stun>0;
-    gl.uniform3f(bossTintU,...hex.map(v=>Math.pow(v,2.2)));gl.uniform1f(bossMixU,stunned?.45:.82);
+    gl.uniform3f(bossTintU,...hex.map(v=>Math.pow(v,2.2)));gl.uniform1f(bossMixU,stunned?.45:0);
     const rg=new Map();for(const it of rivalItems){if(!rg.has(it.pose))rg.set(it.pose,[[],[]]);rg.get(it.pose)[it.inView?1:0].push(it.instance);}
     for(const [pose,[clipped,free]] of rg){draw(pose,clipped);draw(pose,free);}
     gl.uniform1f(bossMixU,0);
@@ -565,6 +572,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     gl.uniform3f(hullColorU,...(stunned?[.62,.62,.68]:hex));gl.uniform1i(hullUniform,true);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
     for(const [w,a] of [[.09,(.14+.1*pulse)*blink],[.05,(.3+.2*pulse)*blink]]){gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);for(const [pose,[clipped,free]] of rg){draw(pose,clipped);draw(pose,free);}}
+    const chief=rivalItems.find(it=>it.head);if(chief)for(const [w,a] of [[.13,(.16+.12*pulse)*blink],[.07,(.35+.2*pulse)*blink]]){gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);draw(chief.pose,[chief.instance]);}/* 선두는 윤곽 빛을 더 밝게 */
     gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);gl.uniform3f(hullColorU,.45,.92,1.);
    }
    gl.uniform1i(headingClipU,0);gl.uniform1i(clipWorldU,0);fieldClip();
