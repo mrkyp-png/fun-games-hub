@@ -26,10 +26,12 @@
     return gain;
   }
   /* V2219 C 사용자: Lv50 팡팡 캐논, Lv75 골드 묠니르, Lv100 돌주먹 — 우편함으로 한 번씩(같은 id 는 다시 안 보냄) */
-  const REWARDS = [[50, 'cannon', '팡팡 캐논'], [75, 'goldhammer', '골드 묠니르'], [100, 'alipunch', '돌주먹']];
+  /* V2268 C 사용자: 레벨 창에 영어 적용 — 언어 설정을 바꾸면 refresh 때 함께 바뀜 */
+  const t = (ko, en) => root.FGH?.Settings?.get('lang') === 'en' ? en : ko;
+  const REWARDS = [[50, 'cannon', '팡팡 캐논', 'Pang Pang Cannon'], [75, 'goldhammer', '골드 묠니르', 'Gold Mjolnir'], [100, 'alipunch', '돌주먹', 'Stone Fist']];
   function rewards() {
     const M = MG.Mailbox; if (!M || !M.send) return;
-    for (const [lv, id, name] of REWARDS) if (st.lv >= lv) M.send({ id: 'growth-lv' + lv + '-' + id, title: '광장 두더지 Lv ' + lv + ' 달성!', description: '레벨 ' + lv + ' 달성 선물로 ' + name + '을(를) 드려요.', mailType: 'system', rewardType: 'item', rewardAmount: 1, rewardItem: { kind: 'weapon', id } });
+    for (const [lv, id, name, nameEn] of REWARDS) if (st.lv >= lv) M.send({ id: 'growth-lv' + lv + '-' + id, title: t('광장 두더지 Lv ' + lv + ' 달성!', 'Plaza Mole reached Lv ' + lv + '!'), description: t('레벨 ' + lv + ' 달성 선물로 ' + name + '을(를) 드려요.', 'Here is your Lv ' + lv + ' gift: ' + nameEn + '.'), mailType: 'system', rewardType: 'item', rewardAmount: 1, rewardItem: { kind: 'weapon', id } });
   }
   function login() { newDay(); if (st.loginDay === st.day) return 0; st.loginDay = st.day; return add(100, 'login'); }
   function gamePlayed(kind) { newDay(); let a = 30; if (kind && !st.played.includes(kind)) { st.played.push(kind); a += 50; } return add(a, 'game'); }
@@ -119,7 +121,7 @@
 .mg-burst .mg-lv{font-size:64px;font-weight:900;color:#ffd85a;-webkit-text-stroke:3px #7a3e00;text-shadow:0 5px 0 #7a3e00,0 8px 14px rgba(0,0,0,.4)}
 .mg-burst .mg-msg{display:inline-block;margin-top:6px;font-size:20px;font-weight:900;color:#fff;background:linear-gradient(#55c13a,#2f8f1f);border:3px solid #fff;border-radius:20px;padding:4px 16px;box-shadow:0 3px 0 #1f6a12}
 @keyframes mgSpin{to{transform:rotate(360deg)}}@keyframes mgPop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}`;
-  const STAGE_NAME = (lv) => lv < 10 ? '브론즈 꼬마' : lv < 30 ? '실버 꼬마' : lv < 50 ? '골드 꼬마' : lv < 80 ? '플래티넘' : lv < 100 ? '다이아' : '마스터'; /* 사용자: 두더지 빼기 */ /* 사용자: 랭크 티어형, Lv100 = 마스터 */ /* 사용자: '두더지' 빼기, 아기 아님 → 아주 어린 아이, Lv100 = 아빠 두더지·엄마 두더지(전설 안 씀) */
+  const STAGE_NAME = (lv) => lv < 10 ? t('브론즈 꼬마', 'Bronze Kid') : lv < 30 ? t('실버 꼬마', 'Silver Kid') : lv < 50 ? t('골드 꼬마', 'Gold Kid') : lv < 80 ? t('플래티넘', 'Platinum') : lv < 100 ? t('다이아', 'Diamond') : t('마스터', 'Master'); /* 사용자: 두더지 빼기 */ /* 사용자: 랭크 티어형, Lv100 = 마스터 */ /* 사용자: '두더지' 빼기, 아기 아님 → 아주 어린 아이, Lv100 = 아빠 두더지·엄마 두더지(전설 안 씀) */
   const fmt = (n) => Math.floor(n).toLocaleString('en-US');
   let ui = null;
   function el(tag, cls, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (parent) parent.append(e); return e; }
@@ -130,29 +132,29 @@
     const num = el('div', 'mg-num', badge), mid = el('div', '', badge), bar = el('div', 'mg-bar', mid), fill = el('i', '', bar), txt = el('div', 'mg-t', mid);
     const pop = el('div', 'mg-pop', wrap); pop.hidden = true;
     const win = el('div', 'mg-win', pop);
-    const close = el('button', 'mg-close game-close game-close--dialog', win); close.type = 'button'; close.setAttribute('aria-label', '닫기'); close.innerHTML = '<img src="assets/score/icon-close-red.svg" alt="">';
+    const close = el('button', 'mg-close game-close game-close--dialog', win); close.type = 'button'; close.innerHTML = '<img src="assets/score/icon-close-red.svg" alt="">';
     /* 사용자: 위 '광장 두더지' = 유저가 이름 등록(누르면 입력, 10자, 레벨 기록과 함께 저장) */
-    const title = el('button', 'mg-title', win); title.type = 'button'; title.setAttribute('aria-label', '이름 바꾸기');
-    const showName = () => { title.innerHTML = ''; title.append(st.name || '광장 두더지'); el('span', 'pen', title, '✏️'); };
+    const title = el('button', 'mg-title', win); title.type = 'button';
+    const showName = () => { title.innerHTML = ''; title.append(st.name || t('광장 두더지', 'Plaza Mole')); el('span', 'pen', title, '✏️'); };
     /* 사용자: 이름 바꾸기는 일주일에 한 번(처음 등록은 바로) */
     const WEEK = 7 * 864e5, wait = el('div', 'mg-wait', win); wait.hidden = true; win.insertBefore(wait, title.nextSibling); let waitT = 0;
     title.addEventListener('click', () => { const left = st.name && st.nameAt ? st.nameAt + WEEK - Date.now() : 0;
-      if (left > 0) { const hh = Math.ceil(left / 36e5), d = Math.floor(hh / 24), h = hh % 24; wait.textContent = '이름은 ' + [d ? d + '일' : '', h ? h + '시간' : ''].filter(Boolean).join(' ') + ' 뒤에 바꿀 수 있어요'; wait.hidden = false; clearTimeout(waitT); waitT = setTimeout(() => { wait.hidden = true; }, 2500); return; }
-      const inp = document.createElement('input'); inp.className = 'mg-name'; inp.maxLength = 10; inp.placeholder = '이름 입력'; inp.value = st.name; title.replaceWith(inp); inp.focus(); let done = false;
+      if (left > 0) { const hh = Math.ceil(left / 36e5), d = Math.floor(hh / 24), h = hh % 24; wait.textContent = t('이름은 ' + [d ? d + '일' : '', h ? h + '시간' : ''].filter(Boolean).join(' ') + ' 뒤에 바꿀 수 있어요', 'You can rename in ' + [d ? d + 'd' : '', h ? h + 'h' : ''].filter(Boolean).join(' ')); wait.hidden = false; clearTimeout(waitT); waitT = setTimeout(() => { wait.hidden = true; }, 2500); return; }
+      const inp = document.createElement('input'); inp.className = 'mg-name'; inp.maxLength = 10; inp.placeholder = t('이름 입력', 'Enter name'); inp.value = st.name; title.replaceWith(inp); inp.focus(); let done = false;
       const end = (ok) => { if (done) return; done = true; if (ok) { const v = inp.value.trim().slice(0, 10); if (v && v !== st.name) { st.name = v; st.nameAt = Date.now(); save(); } } inp.replaceWith(title); showName(); };
       inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); }); inp.addEventListener('keyup', (e) => e.stopPropagation()); inp.addEventListener('blur', () => end(true)); });
-    showName();
     const top = el('div', 'mg-top', win), pic = el('div', 'mg-pic', top), frame = el('div', 'mg-frame', pic), glow = el('i', 'mg-ray', el('i', 'mg-rbox', frame)), photo = el('img', '', frame), live = el('canvas', '', frame), fLv = el('b', '', pic), info = el('div', 'mg-info', top);
     const stageEl = el('div', 'mg-stage', info), next = el('div', 'mg-small', info), wbar = el('div', 'mg-bar', info), wfill = el('i', '', wbar), nums = el('div', 'mg-nums', info);
     const steps = el('div', 'mg-steps', win), stepEls = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => el('span', 'mg-st' + (n === 50 || n === 100 ? ' big' : ''), steps, String(n)));
     /* 사용자: 레벨 선물 = 경험치 바 아래 상자 안에 무기 그림 + 레벨 */
     const ICON = { cannon: 'assets/weapon-stills-v1509/cannon-front.png', goldhammer: 'assets/weapon-stills-v1509/goldhammer-15.png', alipunch: 'assets/weapons/kingpunch-ingame-pair-v2118.webp' };
-    const gifts = el('div', 'mg-gifts', info), giftRows = REWARDS.map(([lv, id, name]) => el('div', 'mg-gift', gifts, (id === 'alipunch' ? '<div class="mg-wm"><div class="inv-thumb inv-thumb--pair"><span class="king-glove"><img alt="" src="assets/weapons/kingpunch-ingame-idle-v2118.webp"></span><span class="king-glove inv-thumb-mirror"><img alt="" src="assets/weapons/kingpunch-ingame-idle-v2118.webp"></span></div></div>' : '<div class="mg-wm" data-w="' + id + '"><img src="' + ICON[id] + '" alt="' + name + '"></div>') + '<span>Lv ' + lv + '</span>'));
-    el('div', 'mg-sec', win, '경험치 얻기');
-    const loginRow = el('div', 'mg-row', win); el('div', 'mg-row', win, '<span>게임 한 판</span><b>+30</b>'); el('div', 'mg-row', win, '<span>오늘 처음 하는 게임</span><b>+50</b>'); el('div', 'mg-row', win, '<span>광고 보기 (무제한)</span><b>+30</b>');
-    if (PRE_RELEASE) { const rs = el('button', 'mg-reset', win, '초기화'); rs.type = 'button'; rs.addEventListener('click', testReset); const up = el('button', 'mg-reset mg-up', win, '+10'); up.type = 'button'; up.addEventListener('click', () => testLevels(10)); } /* V2243 C 사용자: 출시 전 시험용 초기화(아주 작게, 기본 UI 그대로) */
+    const gifts = el('div', 'mg-gifts', info), giftRows = REWARDS.map(([lv, id, name, nameEn]) => el('div', 'mg-gift', gifts, (id === 'alipunch' ? '<div class="mg-wm"><div class="inv-thumb inv-thumb--pair"><span class="king-glove"><img alt="" src="assets/weapons/kingpunch-ingame-idle-v2118.webp"></span><span class="king-glove inv-thumb-mirror"><img alt="" src="assets/weapons/kingpunch-ingame-idle-v2118.webp"></span></div></div>' : '<div class="mg-wm" data-w="' + id + '"><img src="' + ICON[id] + '" alt="' + t(name, nameEn) + '"></div>') + '<span>Lv ' + lv + '</span>'));
+    const sec = el('div', 'mg-sec', win);
+    const loginRow = el('div', 'mg-row', win), rows = [30, 50, 30].map((xp) => el('div', 'mg-row', win, '<span></span><b>+' + xp + '</b>').firstChild);
+    const label = () => { showName(); close.setAttribute('aria-label', t('닫기', 'Close')); title.setAttribute('aria-label', t('이름 바꾸기', 'Rename')); sec.textContent = t('경험치 얻기', 'Earn XP'); [t('게임 한 판', 'Play a game'), t('오늘 처음 하는 게임', 'First time playing a game today'), t('광고 보기 (무제한)', 'Watch an ad (unlimited)')].forEach((x, i) => { rows[i].textContent = x; }); gifts.querySelectorAll('.mg-wm[data-w] > img').forEach((im, i) => { im.alt = t(REWARDS[i][2], REWARDS[i][3]); }); const zero = win.querySelector('.mg-zero'); if (zero) zero.textContent = t('초기화', 'Reset'); };
+    if (PRE_RELEASE) { const rs = el('button', 'mg-reset mg-zero', win); rs.type = 'button'; rs.addEventListener('click', testReset); const up = el('button', 'mg-reset mg-up', win, '+10'); up.type = 'button'; up.addEventListener('click', () => testLevels(10)); } /* V2243 C 사용자: 출시 전 시험용 초기화(아주 작게, 기본 UI 그대로) */
     const fx = el('div', 'mg-fx', wrap); fx.hidden = true;
-    photo.alt = ''; ui = { wrap, badge, num, fill, txt, pop, fLv, photo, live, frame, stageEl, next, wfill, nums, stepEls, loginRow, fx, giftRows };
+    photo.alt = ''; ui = { wrap, badge, num, fill, txt, pop, fLv, photo, live, frame, stageEl, next, wfill, nums, stepEls, loginRow, fx, giftRows, label };
     /* 사용자: 선물 무기도 상점 애니메이션(팡팡 캐논·골드 묠니르 = 상점 3D, 돌주먹 = 상점 글러브 맞부딪힘) — 창 열 때만 3D 켜고 닫으면 끔 */
     /* 사용자: 모든 에셋 동시에 — 액자 그림 미리 받아 두고, 창은 두더지(실시간 그림)·액자·무기 3D 가 다 준비되면 한 번에 보임(최대 1.5초 기다림) */
     const FRAMES = {}; for (const k of ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'master']) { const im = new Image(); im.src = 'assets/growth-v2223/frame-' + k + '.webp'; FRAMES[k] = im; }
@@ -161,26 +163,27 @@
     badge.addEventListener('click', () => { refresh(); show(true); });
     close.addEventListener('click', () => show(false));
     pop.addEventListener('click', (e) => { if (e.target === pop) show(false); });
-    root.addEventListener('mole-growth', refresh);
+    root.addEventListener('mole-growth', refresh); root.FGH?.Settings?.onChange?.(refresh);
     refresh();
     setInterval(showPending, 700);
   }
   function refresh() {
     if (!ui) return;
-    const lv = st.lv, full = lv >= MAX, pct = full ? 100 : Math.min(100, st.exp / need(lv) * 100), t = full ? 'MAX' : fmt(st.exp) + ' / ' + fmt(need(lv));
-    ui.num.innerHTML = '<small>Lv</small>' + lv; ui.fill.style.width = pct + '%'; ui.txt.textContent = t;
-    ui.fLv.textContent = 'Lv ' + lv; { const c = current(), k = lv < 10 ? 1 : Math.floor(lv / 10) * 10; ui.photo.src = 'assets/growth-v2219/mole-' + c.sex + '-lv' + k + '.webp'; } /* 사용자: 사진 = 지금 두더지(10레벨 단위 그림), 레벨은 사진 아래 줄 */ ui.frame.firstChild.style.setProperty('--lm', "url('assets/growth-v2223/light-mask-" + (lv < 10 ? 'bronze' : lv < 30 ? 'silver' : lv < 50 ? 'gold' : lv < 80 ? 'platinum' : lv < 100 ? 'diamond' : 'master') + ".webp')"); ui.frame.style.backgroundImage = "url('assets/growth-v2223/frame-" + (lv < 10 ? 'bronze' : lv < 30 ? 'silver' : lv < 50 ? 'gold' : lv < 80 ? 'platinum' : lv < 100 ? 'diamond' : 'master') + ".webp')"; /* 사용자: 단계(티어)마다 액자 */ ui.stageEl.textContent = STAGE_NAME(lv); ui.next.textContent = full ? '다 자랐어요!' : '다음 성장 연출: Lv ' + (Math.floor(lv / 10) + 1) * 10;
-    ui.wfill.style.width = pct + '%'; ui.nums.innerHTML = '<span>경험치</span><span>' + t + '</span>';
+    const lv = st.lv, full = lv >= MAX, pct = full ? 100 : Math.min(100, st.exp / need(lv) * 100), xp = full ? 'MAX' : fmt(st.exp) + ' / ' + fmt(need(lv));
+    ui.label();
+    ui.num.innerHTML = '<small>Lv</small>' + lv; ui.fill.style.width = pct + '%'; ui.txt.textContent = xp;
+    ui.fLv.textContent = 'Lv ' + lv; { const c = current(), k = lv < 10 ? 1 : Math.floor(lv / 10) * 10; ui.photo.src = 'assets/growth-v2219/mole-' + c.sex + '-lv' + k + '.webp'; } /* 사용자: 사진 = 지금 두더지(10레벨 단위 그림), 레벨은 사진 아래 줄 */ ui.frame.firstChild.style.setProperty('--lm', "url('assets/growth-v2223/light-mask-" + (lv < 10 ? 'bronze' : lv < 30 ? 'silver' : lv < 50 ? 'gold' : lv < 80 ? 'platinum' : lv < 100 ? 'diamond' : 'master') + ".webp')"); ui.frame.style.backgroundImage = "url('assets/growth-v2223/frame-" + (lv < 10 ? 'bronze' : lv < 30 ? 'silver' : lv < 50 ? 'gold' : lv < 80 ? 'platinum' : lv < 100 ? 'diamond' : 'master') + ".webp')"; /* 사용자: 단계(티어)마다 액자 */ ui.stageEl.textContent = STAGE_NAME(lv); ui.next.textContent = full ? t('다 자랐어요!', 'Fully grown!') : t('다음 성장 연출: Lv ', 'Next growth: Lv ') + (Math.floor(lv / 10) + 1) * 10;
+    ui.wfill.style.width = pct + '%'; ui.nums.innerHTML = '<span>' + t('경험치', 'XP') + '</span><span>' + xp + '</span>';
     [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].forEach((n, i) => ui.stepEls[i].classList.toggle('on', lv >= n));
     REWARDS.forEach(([n], i) => ui.giftRows[i].classList.toggle('got', lv >= n));
-    newDay(); ui.loginRow.innerHTML = '<span>하루 첫 접속' + (st.loginDay === st.day ? '<span class="mg-done">받음</span>' : '') + '</span><b>+100</b>';
+    newDay(); ui.loginRow.innerHTML = '<span>' + t('하루 첫 접속', 'First login today') + (st.loginDay === st.day ? '<span class="mg-done">' + t('받음', 'Done') + '</span>' : '') + '</span><b>+100</b>';
   }
   /* 10레벨 연출: 광장이 보일 때 한 번 — 빛 + 글자 + 몸이 이전 단계에서 쑥 커짐 */
   let fxT = 0;
   function showPending() {
     if (!ui || !st.pending || !ui.wrap.isConnected || ui.wrap.hidden || !ui.wrap.getClientRects().length) return;
     const lv = st.pending; st.pending = 0; save();
-    ui.fx.innerHTML = '<div class="mg-rays"></div><div class="mg-glow"></div><div class="mg-burst"><div class="mg-lv">Lv ' + lv + '!</div><br><div class="mg-msg">쑥 컸어요!</div></div>';
+    ui.fx.innerHTML = '<div class="mg-rays"></div><div class="mg-glow"></div><div class="mg-burst"><div class="mg-lv">Lv ' + lv + '!</div><br><div class="mg-msg">' + t('쑥 컸어요!', 'You grew!') + '</div></div>';
     ui.fx.hidden = false; clearTimeout(fxT); fxT = setTimeout(() => { ui.fx.hidden = true; ui.fx.innerHTML = ''; }, 3200);
     root.dispatchEvent(new CustomEvent('mole-growth-fx', { detail: { lv } }));
   }

@@ -180,10 +180,10 @@ void whirl(){
  float side=1.-abs(dir.y);
  if(!front){vec2 g=vec2(q.x,(q.y+.12)*1.5);float l=length(g),a=atan(g.y,g.x);add(tint*smoothstep(.09,0.,abs(l-.95-.05*sin(t*30.)))*(.35+.65*smoothstep(.35,.9,noise(vec2(a*2.5+t*26.,3.))))*.75*(1.-gone));}
  float on=min(1.,age/.08)*(1.-gone)*mix(1.,.42,abs(dir.y));vec2 f=dir,sd=vec2(-f.y,f.x);vec3 hot=mix(tint,vec3(1.),.6);
- for(int s=0;s<2;s++){float k=s==0?-1.:1.,far=side*step(0.,k*sd.y);if(front?far>.5:far<.5)continue;float z=mix(1.,.8,far);
+ for(int s=0;s<2;s++){float k=s==0?-1.:1.,far=side*step(0.,k*sd.y);if(front?far>.5:far<.5)continue;float z=mix(1.,.9,far);
   for(int j=0;j<3;j++){float h0=t*34.+float(j)*2.0944+k*.4,best=9.,bu=0.,rr=(.84+.11*float(j))*z;
   vec2 prev=vec2(0.);for(int i=0;i<=9;i++){float u=float(i)/9.,ph=h0-u*2.6;vec2 c=sd*k*vec2(.82,0.)+f*cos(ph)*rr*.92+vec2(0.,mix(mix(.08,.80,far)+sin(ph)*rr*.68,max(.02,.40+sin(ph)*rr*.52),abs(dir.y)));if(i>0){vec2 e=c-prev,w=q-prev;float m=clamp(dot(w,e)/max(dot(e,e),1e-5),0.,1.),d=length(w-e*m);if(d<best){best=d;bu=u;}}prev=c;}
-  float w=(.085*(1.-bu)+.01)*z;add(hot*smoothstep(w,w*.2,best)*(1.-bu*.8)*1.5*on);add(tint*smoothstep(.26*z,0.,best)*(1.-bu*.7)*.5*on);}}}
+  /* V2268 C 사용자: 위아래로 갈 때는 빛을 부드럽게 퍼지게(가운데 선은 옅게, 번짐은 넓게) */float v=abs(dir.y),w=(.085*(1.-bu)+.01)*z*mix(1.,1.5,v);add(hot*smoothstep(w,w*mix(.2,0.,v),best)*(1.-bu*.8)*mix(1.5,.7,v)*on);float g=smoothstep(mix(.26,.42,v)*z,0.,best);add(tint*mix(g,g*g*1.7,v)*(1.-bu*.7)*mix(.5,.36,v)*on);}}}
 /* 실드로 막음: 육각 방패가 번쩍(0.17초) → 금이 가며 조각으로 흩어짐 */
 float hexIn(vec2 p){float d=0.;for(int i=0;i<3;i++){float a=float(i)*1.0472+.5236;d=max(d,abs(dot(p,vec2(cos(a),sin(a)))));}return d;}
 void guard(){
