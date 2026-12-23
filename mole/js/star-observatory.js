@@ -356,6 +356,10 @@
     meteor.setAttribute('aria-hidden', 'true');
     glints.setAttribute('aria-hidden', 'true');
     const arrow = element('span', 'star-observatory__arrow', lens, '↑');
+    // 사용자: 가운데 점 + 테두리 안쪽 방위(문제 힌트의 남쪽·북쪽을 찾는 기준). 올려다보는 하늘이라 북쪽을 위로 두면 동쪽이 왼쪽
+    const compass = element('div', 'star-observatory__compass', lens);
+    compass.setAttribute('aria-hidden', 'true');
+    [t('북', 'N'), t('서', 'W'), t('남', 'S'), t('동', 'E')].forEach((name, i) => { const mark = element('i', '', compass); mark.style.setProperty('--turn', i * 90 + 'deg'); element('b', '', mark, name); });
     arrow.hidden = true;
     arrow.setAttribute('aria-hidden', 'true');
     sky.tabIndex = 0;
@@ -710,6 +714,7 @@
       if (trace) drawTrace(project);
       // 하늘을 움직이면 테두리 눈금과 톱니가 함께 돌고, 방 안은 살짝 반대로 밀림
       ring.style.rotate = lon * .55 + 'rad';
+      compass.style.setProperty('--north', Math.atan2(-basis.right[2], -basis.up[2]) + 'rad'); // 하늘의 북극 방향
       gears.forEach((gear, i) => { gear.style.rotate = (lon * 1.6 + lat * 1.1 - Math.log(fov) * 2.4) * [1, -1.35, -1.8][i] + 'rad'; });
       scene.style.translate = Math.sin(lon) * -7 + 'px ' + lat * 5 + 'px';
       arrow.hidden = !(hint && quizMode && !solved && question);
@@ -925,6 +930,7 @@
         notes: [
           t('하늘을 끌어서 움직이고 −/+ 버튼으로 넓게 보거나 확대해요.', 'Drag to move the sky and use −/+ to zoom.'),
           t('오늘의 퀴즈는 하루 2문제예요. 광고 버튼으로 광고를 보면 1문제를 더 풀 수 있어요(볼 때마다 계속).', 'You get 2 quiz questions a day. Watch an ad for one more, as many times as you like.'),
+          t('문제에 나오는 동서남북은 관측 원 테두리의 글자를 보세요. 하늘을 움직이면 함께 돌아요.', 'For directions in a clue, use the N, E, S and W marks around the edge. They turn with the sky.'),
           t('틀릴 때마다 하트가 1개씩 줄어요.', 'Each wrong answer costs 1 heart.'),
           t('정답이면 별자리 카드를 받아요. 처음 받는 카드는 등급에 따라 하트·티켓을 N 1개 · R 2개 · SR 3개씩, 이미 가진 카드는 티켓 1장이에요.', 'Correct answers give constellation cards. New cards give hearts and tickets: N 1 · R 2 · SR 3 each; duplicates give 1 ticket.'),
           t('카드는 봄·여름·가을·겨울로 나뉘어요. 도감에서 카드 모음과 별자리 지도를 보고, 카드의 ⓘ로 신화·찾는 법 같은 자세한 이야기를 읽어요.', 'Cards are sorted by season. Browse them and the star map in the journal; tap ⓘ on a card for myths and viewing tips.'),
