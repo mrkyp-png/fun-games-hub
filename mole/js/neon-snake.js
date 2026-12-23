@@ -33,8 +33,8 @@
   let shieldOnAt=null;
   const reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
   const icons=MG.NeonSnakeRenderer.rewardIcons,objective=$('.ns-objective'),pauseButton=$('.ns-pause');
-  const moleIcon='assets/neon-snake-plaza-mole.png',moleCount=$('.ns-mole-count'),moleCountValue=$('.ns-mole-count-value');
-  const moleBlinkIcon='assets/neon-snake-plaza-mole-blink.png';
+  const moleIcon='assets/neon-snake-hud-v1/mole.webp'/* V2259 C 사용자: 별·두더지 = 하트와 같은 클레이 재질 */,moleCount=$('.ns-mole-count'),moleCountValue=$('.ns-mole-count-value');
+  const moleBlinkIcon='assets/neon-snake-hud-v1/mole-blink.webp';
   const candyIcon=$('.ns-candy-icon');
   pauseButton.setAttribute('aria-label',t('일시정지','Pause'));
   pauseButton.textContent='Ⅱ';
@@ -95,7 +95,7 @@
     value.className='ns-key-stat-value';value.textContent='0';
     // V2051 C 사용자: 두더지팡 게임 상황판 아이콘 그대로(SCORE 트로피·COMBO 불꽃, index.html .ms-ic 와 같은 그림)
     const icon=document.createElement('span');icon.className='ns-score-icon';icon.setAttribute('aria-hidden','true');
-    icon.innerHTML=stat==='score'?'<svg viewBox="0 0 24 24"><path fill="#ffcf4a" d="M7 2h10v3h4v3a6 6 0 0 1-5.3 6 6 6 0 0 1-2.2 1.7V19H18v3H6v-3h4.5v-3.3A6 6 0 0 1 8.3 14 6 6 0 0 1 3 8V5h4V2Zm0 5H5v1a4 4 0 0 0 2.3 3.6A13 13 0 0 1 7 9V7Zm10 0v2a13 13 0 0 1-.3 2.6A4 4 0 0 0 19 8V7h-2Z"/></svg>':'<svg viewBox="0 0 24 24"><path fill="#ff4b3e" d="M12 2c1 4 6 6.5 6 12a6 6 0 0 1-12 0c0-3 1.6-4.8 3-6 .2 2 1 3.2 2.3 3.7C11 8.5 10.8 5 12 2Z"/></svg>';
+    icon.innerHTML=stat==='score'?'<img alt="" src="assets/hud-clay-v2228/trophy.webp">':'<img alt="" src="assets/neon-snake-hud-v1/flame-outer.webp"><img class="ns-flame-inner" alt="" src="assets/neon-snake-hud-v1/flame-inner.webp">';/* V2259 C 사용자: 두더지팡 불꽃을 안팎으로 나눠 안쪽만 타오름 */
     box.append(icon,title,value);row.append(box);keypadStats[stat]=value;
    }
    const statusRow=$('.ns-status-row'),col=document.createElement('div');col.className='ns-hud-col';topBar.insertBefore(col,statusRow);col.append(statusRow,row);
@@ -467,7 +467,7 @@
   function bossSkillText(id){return [
    t('불길 꼬리 — 지나간 자리에 잠깐 불이 남아요. 부딪히면 꼬리 1마리, JUMP로 넘어요.','Flame Trail — leaves fire behind. Hitting it costs one tail; JUMP over it.'),
    t('돌풍 — 깜빡이는 줄에 머리가 있으면 2칸 밀려나요. 밀리다 막히면 꼬리 1마리를 잃어요.','Gust — if your head is on the flashing line you are pushed 2 cells. Get blocked and lose one tail.'),
-   t('번개 줄 — 깜빡이는 줄에 번개가 떨어져요. 머리는 1.5초 기절, 몸은 꼬리 1마리.','Thunder Line — lightning hits the flashing line. Head: stunned 1.5s, body: lose one tail.'),
+   t('번개 십자 — 깜빡이는 두 줄에 번개가 떨어져요. 머리는 1.5초 기절, 몸은 줄마다 꼬리 1마리.','Thunder Cross — lightning hits both flashing lines. Head: stunned 1.5s, body: lose one tail per line.'),
    t('독 별 — 보라 고리 별을 먹으면 꼬리 1마리를 잃어요(15초 뒤 사라짐).','Poison Stars — eating a purple-ringed star costs one tail (gone after 15s).'),
    t('얼음 바닥 — 얼음 위에서는 방향을 못 바꿔요(5초). 바로 앞이 내 몸이면 바꿀 수 있어요.','Ice Floor — you cannot turn on ice (5s), unless your own body is right ahead.'),
    t('물 벽 — 앞길에 물 벽 4칸이 생겨요. 부딪히면 꼬리 1마리, JUMP로 넘어요.','Water Wall — a 4-cell wall blocks your way. Hitting it costs one tail; JUMP over it.'),
@@ -478,7 +478,7 @@
    if(skip){go();return;}
    const boss=C.BOSSES[state.arenaId],box=document.createElement('div'),list=document.createElement('ol'),row=document.createElement('label'),check=document.createElement('input');
    box.className='ns-boss-rules';list.className='ns-tutorial';
-   for(const text of [t('판에 별이 가득해요. 먹은 별은 다시 생기지 않아요.','The board is full of stars. Eaten stars do not come back.'),t('라이벌 맨 끝 꼬리에 닿으면 1마리를 뺏어 와요.','Touch the rival\'s last tail mole to steal it.'),t('라이벌 몸 중간에 부딪히면 멈추고 내 꼬리 1마리를 잃어요. 라이벌도 같아요.','Bumping into the rival\'s body stops you and costs one tail mole. Same for the rival.'),t('JUMP로 라이벌 몸과 내 몸을 뛰어넘을 수 있어요.','JUMP over the rival\'s body or your own.'),t('돌주먹 PUNCH로 라이벌 머리를 치면 3초 기절해요. 로켓 펀치는 라이벌 끝꼬리를 없애요.','Stone Fist PUNCH on the rival\'s head stuns it for 3s. Rocket punch removes its last tail mole.'),t('보스는 12초마다 필살기를 써요. 보스 머리 위에 !가 뜨고 위험한 칸이 깜빡이면 피하세요. 이 보스의 필살기: ','The boss uses a special skill every 12s. When ! appears over its head and cells flash, get away. This boss: ')+bossSkillText(state.arenaId),t('별이 다 없어지거나 90초가 지나면 꼬리가 더 긴 쪽이 이겨요.','When the stars run out or 90s pass, the longer line wins.'),t('처음 이기면 코인을 받아요.','Win for the first time to get coins.')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}
+   for(const text of [t('판에 별이 가득해요. 먹은 별은 다시 생기지 않아요.','The board is full of stars. Eaten stars do not come back.'),t('라이벌 맨 끝 꼬리에 닿으면 1마리를 뺏어 와요.','Touch the rival\'s last tail mole to steal it.'),t('라이벌 몸 중간에 부딪히면 멈추고 내 꼬리 1마리를 잃어요. 라이벌도 같아요.','Bumping into the rival\'s body stops you and costs one tail mole. Same for the rival.'),t('JUMP로 라이벌 몸과 내 몸을 뛰어넘을 수 있어요.','JUMP over the rival\'s body or your own.'),t('돌주먹 PUNCH로 라이벌 머리를 치면 3초 기절해요. 로켓 펀치는 라이벌 끝꼬리를 없애요.','Stone Fist PUNCH on the rival\'s head stuns it for 3s. Rocket punch removes its last tail mole.'),t('보스는 9초마다 필살기를 써요. 보스 머리 위에 !가 뜨고 위험한 칸이 깜빡이면 피하세요. 이 보스의 필살기: ','The boss uses a special skill every 9s. When ! appears over its head and cells flash, get away. This boss: ')+bossSkillText(state.arenaId),t('별이 다 없어지거나 90초가 지나면 꼬리가 더 긴 쪽이 이겨요.','When the stars run out or 90s pass, the longer line wins.'),t('처음 이기면 코인을 받아요.','Win for the first time to get coins.')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}
    check.type='checkbox';row.className='ns-boss-skip';row.append(check,document.createTextNode(t('다시 보지 않기','Do not show again')));
    box.append(list,row);
    show(t('보스 대결','BOSS BATTLE')+' · '+t(boss.ko,boss.en),'',[[t('대결 시작','Start battle'),()=>{try{localStorage.setItem(BOSS_RULES_KEY,check.checked?'1':'0');}catch(e){}go();}],[t('광장 복귀','Back to plaza'),()=>finishGoal(),true]],box);
@@ -513,7 +513,7 @@
    myStars=star(myStars,b.stunMe>0,state.body[0]);
   }
   /* V2256 C 사용자: 보스 필살기 — 경고 칸 깜빡임·보스 머리 위 !, 불길·물 벽·얼음 바닥 칸, 독 별 보라 고리 */
-  const SKILL_NAMES={fire:['불길 꼬리','Flame Trail'],gust:['돌풍','Gust'],bolt:['번개 줄','Thunder Line'],poison:['독 별','Poison Stars'],ice:['얼음 바닥','Ice Floor'],water:['물 벽','Water Wall'],shadow:['순간이동','Shadow Warp']};
+  const SKILL_NAMES={fire:['불길 꼬리','Flame Trail'],gust:['돌풍','Gust'],bolt:['번개 십자','Thunder Cross'],poison:['독 별','Poison Stars'],ice:['얼음 바닥','Ice Floor'],water:['물 벽','Water Wall'],shadow:['순간이동','Shadow Warp']};
   const skillName=k=>t(...(SKILL_NAMES[k]||['','']));
   /* V2256 C 사용자: 필살기 = 움직이는 입체 효과, 두더지가 항상 앞 — 그리기는 3D 판(neon-snake-skill-fx.js), 여기서는 무엇이 어디 있는지만 넘김 */
   let bossWarnMark=null,skillShots=[],shotId=0,gustPlan=null,warpAt=-9;

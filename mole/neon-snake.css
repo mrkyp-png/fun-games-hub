@@ -80,16 +80,12 @@
 }
 .ns-board-layout .ns-mole-icon{
   position:relative;
-  width:calc(var(--hud-icon-size) * 1.245);
-  filter:drop-shadow(0 0 1px #a5ffff) drop-shadow(0 0 3px #56dcff95);
+  width:calc(var(--hud-icon-size) * 1.08);height:calc(var(--hud-icon-size) * 1.08);
 }
 .ns-mole-icon img{
-  position:absolute;top:50%;left:0;width:100%;height:124.5%;object-fit:contain;
-  /* Offset the transparent padding above the straw hat. */
-  transform:translateY(-60.75%);
+  position:absolute;inset:0;width:100%;height:100%;object-fit:contain;
 }
 .ns-mole-blink{
-  clip-path:inset(54% 28% 34% 29%);
   opacity:0;animation:ns-mole-blink 4.6s step-end infinite;
 }
 @keyframes ns-mole-blink{
@@ -98,12 +94,10 @@
 }
 @media(prefers-reduced-motion:reduce){.ns-mole-blink{animation:none}}
 .ns-board-layout .ns-candy-icon{
-  background:
-    radial-gradient(ellipse at 30% 18%,#fff7 0%,transparent 43%),
-    conic-gradient(at 50% 51%,#ff9ac5 0deg 34deg,#f974ad 34deg 73deg,#df4b93 73deg 108deg,
-      #ed65a7 108deg 145deg,#a52866 145deg 180deg,#ce3e82 180deg 215deg,
-      #f87db8 215deg 252deg,#dc549c 252deg 287deg,#ffc4df 287deg 326deg,#ffe3ef 326deg);
+  background:url('assets/neon-snake-hud-v1/star.webp') center/contain no-repeat;clip-path:none;
+  animation:ns-star-pulse 1.5s ease-in-out infinite;/* V2259 C 사용자: 별 수축 */
 }
+@keyframes ns-star-pulse{0%,100%{scale:1.06}50%{scale:.84}}
 .ns-board-layout .ns-playfield{
   /* V2051 C 사용자: 보이는 칸 7×10 → 세로로 긴 판 */
   width:min(100cqw,max(0px,calc((100cqh - var(--top-strip)) * .7)));height:auto;aspect-ratio:7/10;
@@ -405,7 +399,11 @@
 .ns-score-item :is(.ns-key-stat-label,.ns-key-stat-value){font-size:clamp(10px,6.5cqw,min(28px,55cqh))}
 .ns-score-item .ns-key-stat-label{opacity:1}
 .ns-score-icon{display:block;flex:none;width:var(--hud-icon-size);height:var(--hud-icon-size)}
-.ns-score-icon svg{display:block;width:100%;height:100%}/* V2164 C 사용자: 보스 대결 — 규칙 창, 등장 이름, 시간·길이 표시, 기절 별, 빨간 번쩍, 등장 흔들림 */
+.ns-score-icon{position:relative}.ns-score-icon img{display:block;width:100%;height:100%;object-fit:contain}
+.ns-score-icon .ns-flame-inner{position:absolute;inset:0;transform-origin:46.7% 93.0%;animation:ns-flame-burn 1.1s ease-in-out infinite}
+@keyframes ns-flame-burn{0%,100%{transform:scale(1)}18%{transform:scale(.9,1.2) skewX(-3deg)}36%{transform:scale(1.05,.86)}55%{transform:scale(.88,1.28) skewX(4deg)}76%{transform:scale(1.07,.8)}}
+@media(prefers-reduced-motion:reduce){.ns-board-layout .ns-candy-icon,.ns-score-icon .ns-flame-inner{animation:none}}
+/* V2164 C 사용자: 보스 대결 — 규칙 창, 등장 이름, 시간·길이 표시, 기절 별, 빨간 번쩍, 등장 흔들림 */
 .ns-boss-rules .ns-tutorial{font-size:14px}
 .ns-boss-skip{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px;font-size:14px}
 .ns-boss-skip input{width:18px;height:18px}

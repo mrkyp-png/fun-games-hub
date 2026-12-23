@@ -4,6 +4,8 @@
  // 칸 단위 좌표 q(가운데 0,0 · 한 칸 = ±.5 · 위가 +)로 칸마다 판 하나씩. 앞줄이 뒷줄을 가리게 위 → 아래 순서로 그림
  const KIND={warn:0,fire:1,water:2,ice:3,poison:4,bolt:5,gust:6,shadow:7,hit:8,charge:9,cast:10};
  const BOX={warn:[-.5,-.5,.5,.5],fire:[-.95,-.75,.95,1.4],water:[-.85,-.7,.85,1.5],ice:[-.55,-.52,.55,.9],poison:[-.7,-.55,.7,1],bolt:[-.9,-.75,.9,2.5],gust:[-1.25,-.95,1.25,2.1],shadow:[-1.05,-.75,1.05,1.1],hit:[-1.2,-.85,1.2,.85],charge:[-1.6,-1.15,1.6,1.5],cast:[-2.3,-1.6,2.3,2.8]};
+ // 두더지 뒤에 깔리는 쪽은 바닥 부분만 있으면 되므로 판을 낮게(그리는 넓이 줄임)
+ const BACK={bolt:[-.9,-.75,.9,.85],fire:[-.95,-.75,.95,.75],water:[-.85,-.7,.85,.5]};
  const OUT={warn:.12,fire:.5,water:.5,ice:.55,poison:.5,bolt:.01,gust:.3,shadow:.4,hit:.01,charge:.15,cast:.01};
  const VERTEX=`#version 300 es
 precision highp float;layout(location=0)in vec2 a;uniform vec4 box;uniform vec2 span,camera,center,objectScale;uniform float fieldRatio,widthRatio,stand;out vec2 q,world,edge;/* stand = 칸 가운데에서 앞으로 얼마나 나와 서 있는지, 음수 = 항상 맨 앞 */
@@ -26,7 +28,6 @@ vec3 voro(vec2 p){vec2 i=floor(p),f=fract(p);float a=9.,b=9.;vec2 id=vec2(0.);fo
 void warn(){
  float d=round>.5?length(q)*1.02:max(abs(q.x),abs(q.y)),beat=.65+.35*sin(t*(9.+prog*16.)),line=smoothstep(.055,.0,abs(d-.445)),in0=smoothstep(.49,.47,d);
  over(tint*.5,in0*(.2+.1*beat));over(tint*.8,in0*smoothstep(.5-.5*prog-.04,.5-.5*prog,d)*.34);
- float stripe=smoothstep(.36,.5,abs(fract((world.x+world.y)*2.2-t*1.1)-.5));over(tint,in0*stripe*.13*step(length(dir),.1));
  if(length(dir)>.1){vec2 p=vec2(dot(q,dir),dot(q,vec2(-dir.y,dir.x)));for(int i=0;i<2;i++){float f=fract(t*1.7+float(i)*.5),x=p.x-(f-.5)*.8+abs(p.y)*.75;float m=smoothstep(.085,.05,abs(x))*smoothstep(.27,.22,abs(p.y))*sin(f*3.1416);over(mix(tint,vec3(1.),.55),m*.95*in0);}}
  over(mix(tint,vec3(1.),.35),line*(.55+.45*beat));add(tint*exp(-abs(d-.445)*16.)*.4*beat);o*=1.-gone;}
 vec3 heat(float h){vec3 c=mix(vec3(.45,.03,.01),vec3(.95,.2,.02),smoothstep(.0,.35,h));c=mix(c,vec3(1.,.55,.06),smoothstep(.25,.6,h));c=mix(c,vec3(1.,.87,.3),smoothstep(.5,.85,h));return mix(c,vec3(1.,.99,.86),smoothstep(.85,1.2,h));}
@@ -90,8 +91,8 @@ float arc(float y,float s){return (noise(vec2(y*2.6,s))-.5)*.62+(noise(vec2(y*7.
 /* 번개: 위에서 내리꽂히는 갈라진 번개 + 바닥 충격 고리·불꽃 */
 void bolt(){
  const float B=-.12;float s=seed*31.+floor(age*22.)*3.3,y=q.y-B,down=2.62-age/.075*2.62;float fl=(age<.11?1.:.55+.45*step(.4,fract(age*13.)))*smoothstep(.5,.2,age);
- if(front&&y>max(0.,down)){float tip=smoothstep(0.,.35,y-down),taper=smoothstep(0.,.3,y),x=q.x-arc(y,s)*taper,w=.03+.022*sin(y*9.+s);float l=abs(x);add((tint*exp(-l*9.)*.75+mix(tint,vec3(1.),.4)*exp(-l*24.)*1.1+vec3(1.)*smoothstep(w,w*.35,l)*1.5)*fl*tip*smoothstep(2.6,2.,y));
-  for(int i=0;i<3;i++){float fi=float(i),y0=.55+fi*.55+h1(s+fi)*.3,len=.55;float k=(y0-y)/len;if(k>0.&&k<1.){float sg=h1(s+fi*7.)>.5?1.:-1.;float bx=q.x-arc(y0,s)-sg*k*.42-(noise(vec2(y*12.,s+fi))-.5)*.16;add((tint*exp(-abs(bx)*22.)*.7+vec3(1.)*smoothstep(.017,.004,abs(bx)))*fl*(1.-k));}}}
+ if(front&&fl>.002&&y>max(0.,down)){float tip=smoothstep(0.,.35,y-down),taper=smoothstep(0.,.3,y),x=q.x-arc(y,s)*taper,w=.03+.022*sin(y*9.+s);float l=abs(x);add((tint*exp(-l*9.)*.75+mix(tint,vec3(1.),.4)*exp(-l*24.)*1.1+vec3(1.)*smoothstep(w,w*.35,l)*1.5)*fl*tip*smoothstep(2.6,2.,y));
+  for(int i=0;i<3;i++){float fi=float(i),y0=.55+fi*.55+h1(s+fi)*.3,len=.55;float k=(y0-y)/len;if(k>0.&&k<1.&&l<1.05){float sg=h1(s+fi*7.)>.5?1.:-1.;float bx=q.x-arc(y0,s)-sg*k*.42-(noise(vec2(y*12.,s+fi))-.5)*.16;add((tint*exp(-abs(bx)*22.)*.7+vec3(1.)*smoothstep(.017,.004,abs(bx)))*fl*(1.-k));}}}
  float hit=age-.075;if(front&&hit>0.&&q.y<.85){
   for(int i=0;i<7;i++){float a=h1(float(i)+seed*9.),b=h1(a*77.),f=hit/(.35+.2*b);if(f>1.)continue;vec2 c=vec2((a-.5)*1.4*f,B+(.55+.8*b)*f*1.5-f*f*1.25);add(mix(tint,vec3(1.),.4)*smoothstep(.036,0.,length(q-c))*(1.-f)*2.2);}}
  if(!front&&hit>0.&&q.y<.85){vec2 p=vec2(q.x,(q.y-B)*1.8);float r=length(p);add(mix(tint,vec3(1.),.5)*exp(-r*r*7.)*2.1*exp(-hit*5.5));add(tint*exp(-r*2.6)*.6*exp(-hit*5.));for(int i=0;i<3;i++){float a0=h1(float(i)+floor(age*15.)*1.7+seed*3.)*6.28;vec2 dv=vec2(cos(a0),sin(a0));float al=dot(p,dv),ac=dot(p,vec2(-dv.y,dv.x))+(noise(vec2(al*11.,a0*9.))-.5)*.22;add(mix(tint,vec3(1.),.6)*smoothstep(.022,.0,abs(ac))*smoothstep(.0,.08,al)*smoothstep(.75,.3,al)*smoothstep(.5,.15,hit)*1.3);}add(tint*smoothstep(.07,0.,abs(r-hit*1.9))*max(0.,1.-hit*2.4)*1.1);
@@ -166,7 +167,7 @@ void main(){if(world.x<worldClip.x||world.x>worldClip.y||world.y<worldClip.z)dis
    const t=v.still?1:time%600;gl.uniform1f(u.t,t);
    for(const {it,born,goneAt} of list){
     const c=it.color||[1,1,1],d=it.dir||[0,0],l=it.link||[0,0,0,0];
-    gl.uniform1f(u.stand,front?STAND[it.kind]:0);gl.uniform1i(u.kind,KIND[it.kind]);gl.uniform4fv(u.box,BOX[it.kind]);gl.uniform2f(u.center,it.x-v.centerX,it.y-v.centerZ);gl.uniform2f(u.cell,it.x,it.y);
+    gl.uniform1f(u.stand,front?STAND[it.kind]:0);gl.uniform1i(u.kind,KIND[it.kind]);gl.uniform4fv(u.box,!front&&BACK[it.kind]||BOX[it.kind]);gl.uniform2f(u.center,it.x-v.centerX,it.y-v.centerZ);gl.uniform2f(u.cell,it.x,it.y);
     gl.uniform1f(u.age,time-born);gl.uniform1f(u.gone,goneAt==null?0:Math.min(1,(time-goneAt)/OUT[it.kind]));gl.uniform1f(u.seed,((Math.round(it.x)*7.13+Math.round(it.y)*3.71)%10+10)%10/10+.05);
     gl.uniform1f(u.prog,it.prog||0);gl.uniform1f(u.round,it.round?1:0);gl.uniform2f(u.dir,d[0],-d[1]);gl.uniform3f(u.tint,c[0],c[1],c[2]);gl.uniform4f(u.link,l[0],l[1],l[2],l[3]);
     gl.drawArrays(gl.TRIANGLES,0,6);

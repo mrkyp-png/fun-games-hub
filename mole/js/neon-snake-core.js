@@ -287,14 +287,14 @@
  // V2164 C 사용자: 보스 대결 — 목표 별을 다 먹으면(기록 도전 대신) 라이벌 두더지 줄과 대결. 판 30% 별(다시 안 생김), 끝꼬리에 닿으면 1마리 뺏음,
  // 몸 중간을 들이받으면 멈추고 1마리 잃음(벽과 같음), 머리끼리 = 둘 다 1마리씩, 별이 다 없어지거나 90초 → 꼬리가 더 긴 쪽 승리. 스테이지마다 보스 1명(8명)
  const BOSSES=Object.freeze([
-  {ko:'꼬마 불꽃',en:'Little Flame',color:'#ff4a3d',speed:.8,smart:.65},
-  {ko:'주황 돌풍',en:'Orange Gust',color:'#ff9a2e',speed:.8,smart:.7,dash:true},
-  {ko:'번개 두더지',en:'Thunder Mole',color:'#ffe03a',speed:1,smart:.8},
-  {ko:'독초 두더지',en:'Venom Mole',color:'#4fdc6a',speed:1,smart:.9,bigFirst:true},
-  {ko:'얼음 두더지',en:'Frost Mole',color:'#7fe0ff',speed:1,smart:.92,hunt:true},
-  {ko:'심해 두더지',en:'Abyss Mole',color:'#3d7bff',speed:1,smart:.95,hunt:true,jump:true},
-  {ko:'그림자 두더지',en:'Shadow Mole',color:'#a65cff',speed:1.05,smart:.97,hunt:true,jump:true},
-  {ko:'황금 대왕',en:'Golden King',color:'#ffc83a',speed:.9,smart:1,hunt:true,jump:true,attack:true}
+  {ko:'꼬마 불꽃',en:'Little Flame',color:'#ff4a3d',speed:.95,smart:.78},
+  {ko:'주황 돌풍',en:'Orange Gust',color:'#ff9a2e',speed:1,smart:.82,dash:true},
+  {ko:'번개 두더지',en:'Thunder Mole',color:'#ffe03a',speed:1.05,smart:.87},
+  {ko:'독초 두더지',en:'Venom Mole',color:'#4fdc6a',speed:1.1,smart:.92,bigFirst:true},
+  {ko:'얼음 두더지',en:'Frost Mole',color:'#7fe0ff',speed:1.12,smart:.94,hunt:true},
+  {ko:'심해 두더지',en:'Abyss Mole',color:'#3d7bff',speed:1.13,smart:.96,hunt:true,jump:true},
+  {ko:'그림자 두더지',en:'Shadow Mole',color:'#a65cff',speed:1.15,smart:.98,hunt:true,jump:true},
+  {ko:'황금 대왕',en:'Golden King',color:'#ffc83a',speed:.95,smart:1,hunt:true,jump:true,attack:true}
  ]);
  const BOSS_MS=90000,BOSS_FOOD=.3,STUN_MS=3000,STUN_IMMUNE_MS=2000,KING_STUN_MS=2000,KING_PUNCH_MS=4000,KING_FIST_MS=8000;
  const ticksFor=(s,ms)=>Math.max(1,Math.ceil(ms/ARENAS[s.arenaId].stepMs));
@@ -408,11 +408,11 @@
   while(r.acc>=1&&s.state==='playing'&&!s.finalResult){r.acc-=1;rivalMove(s,random);}
   if(boss.attack)kingAttack(s);
  }
- // V2256 C 사용자: 보스마다 필살기 — 시작 10초 뒤 첫 사용, 이후 12초마다, 쓰기 1.5초 전 경고(보스 머리 위 ! + 위험한 칸 깜빡임). 실드 1번·무적 막음.
- // 1 불길 꼬리(3초 동안 지나간 칸에 4초 불) 2 돌풍(한 줄: 머리가 있으면 2칸 밀림, 막히면 꼬리 1마리) 3 번개 줄(가는 길 3칸 앞을 가로지르는 한 줄, 피할 수 있게: 머리=1.5초 기절, 몸=1마리) 4 독 별 3개(먹으면 꼬리 1마리, 15초 뒤 사라짐)
+ // V2256 C 사용자: 보스마다 필살기 — 시작 7초 뒤 첫 사용, 이후 9초마다(V2259 C 사용자: 더 어렵게, 전엔 10초·12초), 쓰기 1.5초 전 경고(보스 머리 위 ! + 위험한 칸 깜빡임). 실드 1번·무적 막음.
+ // 1 불길 꼬리(3초 동안 지나간 칸에 4초 불) 2 돌풍(한 줄: 머리가 있으면 2칸 밀림, 막히면 꼬리 1마리) 3 번개 십자(가는 길 3칸 앞을 가로지르는 줄 + 옆으로 2칸 비킨 나란한 줄: 머리=1.5초 기절, 몸=줄마다 1마리) 4 독 별 3개(먹으면 꼬리 1마리, 15초 뒤 사라짐)
  // 5 얼음 바닥(3×3 두 곳 5초, 위에서는 방향 못 바꿈, 바로 앞이 내 몸이면 바꿀 수 있음) 6 물 벽(한 줄 4칸 4초, JUMP 로 넘음) 7 순간이동(내게 가장 가까운 별 옆으로) 8 황금 대왕 = 1~7 중 무작위
  const SKILLS=['fire','gust','bolt','poison','ice','water','shadow'];
- const SKILL_FIRST_MS=10000,SKILL_EVERY_MS=12000,SKILL_WARN_MS=1500,FIRE_TRAIL_MS=3000,FIRE_MS=4000,BOLT_STUN_MS=1500,POISON_MS=15000,ICE_MS=5000,WATER_MS=4000;
+ const SKILL_FIRST_MS=7000,SKILL_EVERY_MS=9000,SKILL_WARN_MS=1500,FIRE_TRAIL_MS=3000,FIRE_MS=4000,BOLT_STUN_MS=1500,POISON_MS=15000,ICE_MS=5000,WATER_MS=4000;
  function eatPoison(s,at){
   event(s,'poisonEat',{x:at.x,y:at.y});
   if(s.invincible){event(s,'invincibleBlock',at);return;}
@@ -428,7 +428,12 @@
   const stars=()=>s.foods.filter(f=>f.kind!=='poison').sort((p,q)=>dist2(p,head)-dist2(q,head));
   /* V2256 C 사용자: 주황 돌풍 = 나를 공격 — 내 머리 지나는 한 줄에 돌풍, 바람 방향으로 2칸 밀어냄 */
   if(kind==='gust'){plan.axis=v.x?'row':'col';plan.line=plan.axis==='row'?head.y:head.x;const n=plan.axis==='row'?a.width:a.height;plan.dir=s.direction;for(let i=0;i<n;i++)plan.cells.push(plan.axis==='row'?{x:i,y:head.y}:{x:head.x,y:i});}
-  else if(kind==='bolt'){const c=clampIn({x:head.x+v.x*3,y:head.y+v.y*3},0);plan.axis=v.x?'col':'row';plan.line=plan.axis==='row'?c.y:c.x;for(let i=0;i<(plan.axis==='row'?a.width:a.height);i++)plan.cells.push(plan.axis==='row'?{x:i,y:c.y}:{x:c.x,y:i});}
+  else if(kind==='bolt'){
+   /* V2259 C 사용자: 번개도 쉬움 → 두 줄 십자. 가는 길을 막는 줄 + 옆으로 피할 때 걸리는 나란한 줄(왼쪽·오른쪽 무작위, 판 밖이면 반대쪽) */
+   const c=clampIn({x:head.x+v.x*3,y:head.y+v.y*3},0),across=v.x?{axis:'col',line:c.x}:{axis:'row',line:c.y},size=v.x?a.height:a.width,at=v.x?head.y:head.x,side=roll(random)<.5?2:-2,beside=at+side>=0&&at+side<size?at+side:at-side;
+   plan.lines=[across,v.x?{axis:'row',line:beside}:{axis:'col',line:beside}];const seen=new Set();
+   for(const l of plan.lines)for(let i=0;i<(l.axis==='row'?a.width:a.height);i++){const p=l.axis==='row'?{x:i,y:l.line}:{x:l.line,y:i},key=p.x+','+p.y;if(!seen.has(key)){seen.add(key);plan.cells.push(p);}}
+  }
   else if(kind==='poison'){const pool=emptyCells(s).filter(p=>freeCell(s,p)&&dist2(p,head)>=2&&dist2(p,head)<=7);for(let i=0;i<3&&pool.length;i++)plan.cells.push(pool.splice(randomIndex(pool,random),1)[0]);}
   else if(kind==='ice'){const c1=clampIn({x:head.x+v.x*3,y:head.y+v.y*3},1),pool=emptyCells(s).filter(p=>p.x>0&&p.y>0&&p.x<a.width-1&&p.y<a.height-1&&dist2(p,c1)>4&&dist2(p,head)<=9),c2=pool.length?pool[randomIndex(pool,random)]:null;for(const c of [c1,c2])if(c)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)plan.cells.push({x:c.x+dx,y:c.y+dy});}
   else if(kind==='water'){const px=-v.y,py=v.x,c={x:head.x+v.x*3,y:head.y+v.y*3};for(const k of [-2,-1,0,1]){const p={x:c.x+px*k,y:c.y+py*k};if(freeCell(s,p))plan.cells.push(p);}}
@@ -459,10 +464,10 @@
    return;
   }
   if(k==='bolt'){
-   const on=p=>plan.axis==='row'?p.y===plan.line:p.x===plan.line;
-   event(s,'bossSkill',{kind:k,cells:plan.cells,axis:plan.axis,x:r.body[0].x,y:r.body[0].y});
-   if(on(head)){if(!guard()){b.stunMe=ticksFor(s,BOLT_STUN_MS);event(s,'meStunned',{...copy(head),kind:k});}}
-   else{const hit=s.body.slice(1).find(on);if(hit){if(s.invincible)event(s,'invincibleBlock',hit);else if(loseMine(s))event(s,'bossTailCut',{by:'rival',x:hit.x,y:hit.y,kind:k});}}
+   const on=(l,p)=>l.axis==='row'?p.y===l.line:p.x===l.line;
+   event(s,'bossSkill',{kind:k,cells:plan.cells,x:r.body[0].x,y:r.body[0].y});
+   if(plan.lines.some(l=>on(l,head))){if(!guard()){b.stunMe=ticksFor(s,BOLT_STUN_MS);event(s,'meStunned',{...copy(head),kind:k});}return;}
+   for(const l of plan.lines){const hit=s.body.slice(1).find(p=>on(l,p));if(!hit)continue;if(s.invincible){event(s,'invincibleBlock',hit);break;}if(loseMine(s))event(s,'bossTailCut',{by:'rival',x:hit.x,y:hit.y,kind:k});}
    return;
   }
   if(k==='poison'){const cells=plan.cells.filter(p=>freeCell(s,p));for(const p of cells)s.foods.push({x:p.x,y:p.y,kind:'poison',ms:POISON_MS});event(s,'bossSkill',{kind:k,cells,x:r.body[0].x,y:r.body[0].y});return;}
