@@ -28,7 +28,7 @@
    const ratio=Math.max(0,Math.min(1,value));
    // V 1131 G: traverse the two outlines consecutively across the whole song.
    // Opposing half-filled outlines must not look like a completed frame midway.
-   if(ratio!==lastProgress){for(let i=0;i<progressLines.length;i++){const lineRatio=Math.max(0,Math.min(1,ratio*2-i));const offset=100-lineRatio*100;if(progressOffsets[i]!==offset){progressLines[i].style.strokeDashoffset=String(offset);progressOffsets[i]=offset;}}lastProgress=ratio;}
+   if(ratio!==lastProgress){for(let i=0;i<progressLines.length;i++){const lineRatio=Math.max(0,Math.min(1,ratio*2-i));const step=perimeterWidth+perimeterHeight>0?100/(perimeterWidth+perimeterHeight):0;let offset=100-lineRatio*100;if(step&&lineRatio>0&&lineRatio<1)offset=Math.round(offset/step)*step;/* V2254 C 사용자: fps — 선이 약 2px 움직일 때만 새로 그림(매 프레임 큰 판 다시 그리기 없앰) */if(progressOffsets[i]!==offset){progressLines[i].style.strokeDashoffset=String(offset);progressOffsets[i]=offset;}}lastProgress=ratio;}
    const pct=Math.floor(ratio*100);if(pct!==lastPercent){progress.setAttribute('aria-valuenow',String(pct));lastPercent=pct;}
   }
 
