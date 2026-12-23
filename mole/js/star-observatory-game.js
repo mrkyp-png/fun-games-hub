@@ -483,6 +483,7 @@
       function changeZoom(direction) {
         const next = zoomIndex + direction;
         if (next < 0 || next >= zoomSteps.length) return;
+        sound('zoom', .6, 0, direction > 0 ? 1.12 : .84); // 사용자: 관측창 확대·축소와 같은 소리
         const ratio = zoomSteps[next] / zoomSteps[zoomIndex];
         const centerX = scroll.scrollLeft + scroll.clientWidth / 2;
         const centerY = scroll.scrollTop + scroll.clientHeight / 2;

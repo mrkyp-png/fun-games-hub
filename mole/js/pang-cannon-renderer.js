@@ -545,16 +545,29 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     /* V2206 C 사용자: 성곽이 그림처럼 보임 → 해 높이에 따라 밝기·색 온도가 바뀌게(낮은 해 = 따뜻하고 어둡게) */const sunK=Math.max(0,Math.min(1,(sun[1]-.4)/.35))/* 해 높이 범위 .4~.75 → 0~1 */;draw(quad,R.transform({translation:[0,1-2*(top+hn/2),0],scale:[2.04,2*hn,1]}),[1.43*(.86+.14*sunK)*(1.04-.04*sunK),1.43*(.86+.14*sunK),1.43*(.86+.14*sunK)*(.94+.06*sunK),1],null,wallTexture);
     // V1765 C: wall flags flap in a left-to-right wind (cloth only; the baked poles stay).
     for(const [left,k]of [[79,0],[1086,3]]){const fw=72,fh=72*145/256,c=px(left+fw/2,6.5+fh/2);draw(quad,R.transform({translation:[c[0],c[1],0],scale:[2.04*fw/1170,2*hn*fh/279,1]}),[1.43,1.43,1.43,1],null,wallFlagTextures[(Math.floor(time*10)+k)%wallFlagTextures.length],0,12);}gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(U.vp,false,camera.vp);}
-   function drawCrew(pose,place,palettes,variant){
+   /* V2271 C 사용자: 진형의 대장 두더지 = 네온 스네이크 보스 모자만 씌움(두더지·배는 그대로). [모자 번호, 배 번호] */
+   const BOSS_HATS={fireship:[0,1],wolfpack:[1,7],cheomja:[2,10],snake:[3,0],ram:[4,2],fish:[5,0],flank:[6,3],crane:[7,13]};let hatMeshes=null;
+   (async()=>{
+    const r=await fetch('assets/pang-cannon/boss-hats-v2271.bin',{signal:options.signal,headers:{'X-Mole-Asset-Preparation':'1'}});if(!r.ok)throw Error('Boss hats '+r.status);
+    const b=await r.arrayBuffer(),size=new DataView(b).getUint32(0,true),base=4+size,meta=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,size)));if(disposed)return;
+    // 네온 두더지 머리(가장 넓은 곳·꼭대기) → 팡팡캐논 두더지 머리로 크기 맞춤
+    const head=moleParts.find(p=>mole.json.materials[p.primitive.material].name==='Head smooth tone'),q=R.accessor(mole,head.primitive.attributes.POSITION);let wide=0,top=0;for(let i=0;i<q.length;i+=3){if(q[i]>q[wide])wide=i;if(q[i+1]>q[top+1])top=i;}
+    const sx=q[wide]/.28066,sy=(q[top+1]-q[wide+1])/.29773,skin=runtime.skins[mole.json.nodes[head.node].skin],k=skin.joints.findIndex(j=>mole.json.nodes[j].name==='Head');
+    const fit=R.multiply(skin.inverseBind.subarray(k*16,k*16+16),R.transform({translation:[0,q[wide+1]-(.65834-.01)*sy,q[wide+2]-(.03498-.025)*sx],scale:[sx,sy,sx]}));
+    hatMeshes={joint:skin.joints[k],fit,list:meta.map(h=>mesh({positions:Float32Array.from(new Int16Array(b,base+h.p,h.n),v=>v/8192),normals:Float32Array.from(new Int8Array(b,base+h.q,h.n),v=>v/127),colors:Float32Array.from(new Uint8Array(b,base+h.c,h.n),v=>(v/255)**2),colorWidth:3,indices:Uint32Array.from(new Uint16Array(b,base+h.x,h.m))}))};
+   })().catch(e=>{if(e.name!=='AbortError')console.warn('Cannon boss hats unavailable',e);});
+   function bossHat(i){const T=Fleet.state.tactic,h=T&&Fleet.isTactic(i)&&BOSS_HATS[T.kind];return h&&i-Fleet.tac0===h[1]?hatMeshes?.list[h[0]]:null;}
+   function drawCrew(pose,place,palettes,variant,hat=null){
     const camouflaged=variant===3;
     for(const part of moleParts){
-     if(part.style&&part.style!==pose.style)continue;
+     if(part.style&&(hat||part.style!==pose.style))continue;
      if(!palettes.has(part.node))palettes.set(part.node,R.palette(runtime,pose.worlds,part.node));
      const tint=part.crewColors[camouflaged?1:variant];
      if(outlinePass)gl.uniform1i(U.crewInk,MG.MoleOutline.skipMesh(mole.json.materials[part.primitive.material]?.name||'',mole.json.nodes[part.node].name||'')?2:1);
      draw(part.mesh,R.multiply(place,pose.worlds[part.node]),tint||part.color,
       palettes.get(part.node),null,camouflaged&&tint?11:0);
     }
+    if(hat){if(outlinePass)gl.uniform1i(U.crewInk,1);draw(hat,R.multiply(place,R.multiply(pose.worlds[hatMeshes.joint],hatMeshes.fit)),[1,1,1,1]);}
     if(outlinePass)gl.uniform1i(U.crewInk,0);
    }
    function bossWaterShadow(boat,alpha,kraken=false){
@@ -704,7 +717,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
      mid ? submarineSurface(3) : boss&&subBoss() ? submarineSurface(2) : boss&&rocketBoss() ? 10 : 0;
     draw(p.mesh,w,p.color,null,p.texture,6,surface);}if(boss&&!mid&&!subBoss()){const aim=cannonOrigin||cannonStart();for(let k=0;k<BOSS_SPOTS.length;k++){const tw=turretWorld(boat.world,k,aim);for(const p of rocketBoss()?bossLauncher:bossTurret)draw(p.mesh,R.multiply(tw,p.world),p.color,null,p.texture,6);}}if(outlinePass&&boss)gl.uniform1i(U.crewInk,0);flash(0);glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);if(!sk)wake(boat,time);if(boss){if(sk)foam(raw,st);continue;}{/* V1779 C 사용자: 깃발 = 배 뒷머리 가운데에 기둥이 갑판까지 이어지게(그림 속 주황 기둥과 같은 굵기·색), 침몰 땐 배와 같이 기울며 물속은 잘림 */const s=boat.scale*.66,deck=R.point(boat.world,[.42,.2,0]),sx=raw.flagDirection,fp=[deck[0],deck[1]+s*.86,deck[2]],e3=[flagBase[12],flagBase[13],flagBase[14]],dv=[fp[0]-e3[0],fp[1]-e3[1],fp[2]-e3[2]],dl=Math.hypot(...dv),kk=(dl+s*.5)/dl;let bb=R.multiply(new Float32Array(flagBase),R.transform({rotation:[0,0,Math.sin(-tilt*(boat.side||1)/2),Math.cos(-tilt*(boat.side||1)/2)]}));/* V1782 C 사용자: 겹침 우선순위 — 깃발·깃봉을 시선 방향으로 조금 뒤로(화면 위치·크기는 그대로) 보내 옆 배 두더지·몸통이 앞에 오게 */bb[12]=e3[0]+dv[0]*kk;bb[13]=e3[1]+dv[1]*kk;bb[14]=e3[2]+dv[2]*kk;bb=R.multiply(bb,R.transform({scale:[kk,kk,kk]}));if(sk)gl.uniform4fv(U.groundPlane,[0,1,0,-raw.waterY]);draw(quad,R.multiply(bb,R.transform({translation:[sx*s*.92*.39,0,0],scale:[sx*s*.92,s,s]})),[1,1,1,1],null,flagTextures[Math.floor(time*10+i*2)%flagTextures.length],0,[18,15,16][raw.flagColor]);const len=s*.42;draw(quad,R.multiply(bb,R.transform({translation:[0,-s*.44-len/2,.001],scale:[s*.075,len,1]})),[.78,.4,.13,1]);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);}if(sk){foam(raw,st);gl.uniform4fv(U.groundPlane,[0,1,0,-raw.waterY]);const pose=throwPose(i,sk.at);drawCrew(pose,R.multiply(R.multiply(boat.world,R.inverse(raw.world)),pose.placement),new Map(),paletteForCrew(state,i));gl.uniform4fv(U.groundPlane,[0,1,0,10000]);continue;}const released=time-(state?.throwers?.[i]?.lastRelease??-Infinity),busy=pending?.boat===i||released<.35;
      // V1769 C perf: far boats (small on screen) skip the mole; mid-distance idle moles re-pose every 2nd frame.
-     if(!busy&&!Fleet.isBoss(i)&&boat.z>330)continue; /* V1778 C 사용자: 235 는 아직 큰 배도 빈 배로 보임 → 수평선 가까이(점처럼 작을 때)만 생략 */const cached=poseCache[i];let pose,palettes;if(!busy&&boat.z>170&&cached&&frameNo-cached.f<2){pose=cached.pose;palettes=cached.palettes;}else{pose=throwPose(i,time,pending?.boat===i?pending.age:released<.35?released:null,released<.35&&pending?.boat!==i);palettes=pose.sharedPalettes||new Map();poseCache[i]={f:frameNo,pose,palettes};}const place=raw.mole;if(weatherCamera&&boat.z<145){addWeatherShape(weatherCamera,place,crewWeatherHead);addWeatherShape(weatherCamera,place,crewWeatherBody);}glow(1);drawCrew(pose,place,palettes,paletteForCrew(state,i));glow(0);if(pending?.boat===i){const p={kind:pending.kind,age:0,launchSeconds:MG.PangCannonConfig.rules.weaponLaunchSeconds,pos:pose.origin};projectile(p.kind,pose.origin,radiusForWeapon(p),time);}}}
+     if(!busy&&!Fleet.isBoss(i)&&boat.z>330)continue; /* V1778 C 사용자: 235 는 아직 큰 배도 빈 배로 보임 → 수평선 가까이(점처럼 작을 때)만 생략 */const cached=poseCache[i];let pose,palettes;if(!busy&&boat.z>170&&cached&&frameNo-cached.f<2){pose=cached.pose;palettes=cached.palettes;}else{pose=throwPose(i,time,pending?.boat===i?pending.age:released<.35?released:null,released<.35&&pending?.boat!==i);palettes=pose.sharedPalettes||new Map();poseCache[i]={f:frameNo,pose,palettes};}const place=raw.mole;if(weatherCamera&&boat.z<145){addWeatherShape(weatherCamera,place,crewWeatherHead);addWeatherShape(weatherCamera,place,crewWeatherBody);}glow(1);drawCrew(pose,place,palettes,paletteForCrew(state,i),bossHat(i));glow(0);if(pending?.boat===i){const p={kind:pending.kind,age:0,launchSeconds:MG.PangCannonConfig.rules.weaponLaunchSeconds,pos:pose.origin};projectile(p.kind,pose.origin,radiusForWeapon(p),time);}}}
    const actorShape=MG.PangCannonShapes.fromModel(mole,runtime,AP.pose(runtime,'Idle',0,true,AP.face(runtime),0,'mohawk'),moleParts.filter(p=>!p.style||p.style==='mohawk'),.8*MG.PangCannonConfig.visual.moleScale);
    const currentCamera=()=>M.camera((canvas.width||540)/(canvas.height||960));
    function aimRay(reticle,camera){

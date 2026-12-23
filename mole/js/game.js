@@ -457,7 +457,19 @@
   function bgmInactiveEl() { return bgmEls ? bgmEls[1 - bgmActiveIdx] : null; }
   // A media-ready or input event must retry the incoming track during a fade.
   function bgmRequestedEl() { return bgmFadeTimer ? bgmInactiveEl() : bgmActiveEl(); }
-  function bgmVolume(file) { return /\/bgm-home-\d/.test(file || '') ? HOME_BGM_VOL : BGM_VOL; }
+  // 다른 음악(첨성대 카드 가락)이 나오는 동안 바탕 음악을 작게(사용자)
+  let bgmDuck = 1, bgmDuckTimer = null;
+  function duckBgm(level) {
+    clearTimeout(bgmDuckTimer);
+    (function step() {
+      const gap = level - bgmDuck;
+      bgmDuck = Math.abs(gap) < .02 ? level : bgmDuck + gap * .22;
+      const el = bgmActiveEl();
+      if (el && !bgmFadeTimer) el.volume = bgmVolume(currentBgm);
+      if (bgmDuck !== level) bgmDuckTimer = setTimeout(step, 50);
+    })();
+  }
+  function bgmVolume(file) { return (/\/bgm-home-\d/.test(file || '') ? HOME_BGM_VOL : BGM_VOL) * bgmDuck; }
 
   // 홈/더보기 BGM 삭제(사용자 지정, 신규 트랙 삽입 예정) — 그 화면 진입 시 그냥 정지.
   // 어떤 경로로 나가든(홈/더보기 등) 피버 브금이 겹쳐 남지 않게 안전장치로 같이 정지.
@@ -538,7 +550,6 @@
     const to = bgmInactiveEl();
     if (bgmFadeTimer) { clearTimeout(bgmFadeTimer); bgmFadeTimer = null; }
     const previousFile = currentBgm;
-    const targetVolume = bgmVolume(file);
     currentBgm = file;
     to.loop = loop;
     if (to.src.indexOf(file) === -1) to.src = file;
@@ -552,7 +563,7 @@
       from.currentTime = 0;
       from.volume = bgmVolume(previousFile);
       to.pause();
-      to.volume = targetVolume;
+      to.volume = bgmVolume(file);
       bgmActiveIdx = 1 - bgmActiveIdx;
       return;
     }
@@ -567,7 +578,7 @@
     (function step() {
       const audible = bgmWantPlay && !document.hidden && window.FGH.Settings.get('music');
       const k = audible ? Math.min(1, (performance.now() - start) / BGM_FADE_MS) : 1;
-      to.volume = targetVolume * k;
+      to.volume = bgmVolume(file) * k;
       from.volume = fromStartVol * (1 - k);
       if (k < 1) { bgmFadeTimer = setTimeout(step, 50); return; }
       from.pause();
@@ -925,7 +936,7 @@
     if (action === 'profile') { editProfileAvatar(); return; }
     if (action === 'rhythm') { openRhythm(); return; } // 리듬팡(v807)
     if (action === 'starObservatory') {
-      return MG.StarObservatory?.open({ lang: I18N.lang, onClose: () => home3d?.homeShown() }) ?? false;
+      return MG.StarObservatory?.open({ lang: I18N.lang, duckMusic: duckBgm, onClose: () => home3d?.homeShown() }) ?? false;
     }
     if (action === 'pangCannon') {
       if(!MG.PangCannon) return false;

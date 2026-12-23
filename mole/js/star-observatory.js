@@ -298,14 +298,14 @@
     return node;
   };
 
-  function open({ lang = 'ko', onClose } = {}) {
+  function open({ lang = 'ko', onClose, duckMusic = () => {} } = {}) {
     if (document.querySelector('.star-observatory')) return false;
     const game = root.MoleGame.ObservatoryGame;
     if (!game) return false;
     const t = (ko, en) => lang === 'ko' ? ko : en;
     /* V2267 C 사용자: 첨성대 효과음(review/make-game-sfx.py) */
     const sfx = root.MoleGame.GameSfx('audio/star-sfx-v2270.mp3',{open:[0.05,1.6],question:[1.73,0.8],tap:[2.61,0.24],wrong:[2.93,0.6],hint:[3.61,1],correct:[4.69,1.15],cardN:[5.92,1.05],cardR:[7.05,1.5],cardSR:[8.63,2.4],reward:[11.11,0.5],page:[11.69,0.46],zoom:[12.23,0.32],lines:[12.63,0.85],complete:[13.56,3.3],danceN:[16.94,2.45],danceR:[19.47,2.95],danceSR:[22.5,4.45],charm:[27.03,5.6]});
-    let openedAt = 0;
+    let openedAt = 0, duckTimer = 0;
     const modal = document.createElement('dialog');
     modal.className = 'star-observatory';
     const title = t('첨성대 별자리 관측', 'Cheomseongdae Stargazing');
@@ -364,7 +364,7 @@
     message.setAttribute('role', 'status');
 
     const controls = element('div', 'star-observatory__controls', modal);
-    const journal = element('button', 'star-observatory__journal', controls, t('도감 (0/88)', 'Journal (0/88)'));
+    const journal = element('button', 'star-observatory__journal', controls, t('도감 (0/88)', 'Book (0/88)'));
     journal.type = 'button';
     /* V2153 C 사용자: 도감 오른쪽 광고 아이콘 — 광고를 끝까지 보면 오늘 1문제 더(볼 때마다 계속) */
     const adMore = element('button', 'star-observatory__ad', controls);
@@ -493,6 +493,7 @@
 
     function nextQuestion() {
       sfx.hush(); // 카드에서 넘어오면 춤 가락·피아노 멈춤
+      clearTimeout(duckTimer); duckMusic(1);
       if (!quizMode) return;
       if (!game.remainingToday()) {
         question = null;
@@ -558,6 +559,9 @@
         if (!modal.isConnected || !found) return;
         clearTimeout(found.timer); found = null; trace = null; scopeFrame.classList.remove('is-found');
         book.won(pattern, reward, nextQuestion, sky);
+        // 사용자: 카드 음악이 나오는 동안 바탕 음악은 작게(춤 + 클로즈업 피아노가 끝나면 되돌림)
+        duckMusic(.25);
+        duckTimer = setTimeout(() => duckMusic(1), { N: 8800, R: 9600, SR: 11600 }[reward.first ? pattern.rank : 'N']);
       };
       found = { reveal, timer: 0 };
       aim(pattern, () => {
@@ -567,7 +571,7 @@
         render();
         found.timer = setTimeout(() => { scopeFrame.classList.add('is-found'); if (found) found.timer = setTimeout(reveal, calm ? 0 : 620); }, calm ? 0 : 720);
       });
-      journal.textContent = t('도감', 'Journal') + ' (' + catalog.filter(p => game.owns(p.id)).length + '/88)';
+      journal.textContent = t('도감', 'Book') + ' (' + catalog.filter(p => game.owns(p.id)).length + '/88)';
     }
 
     function paintStars(basis, now) {
@@ -903,6 +907,7 @@
       cancelAnimationFrame(skyFrame);
       skyLayer?.dispose();
       book.dispose();
+      clearTimeout(duckTimer); duckMusic(1);
       sfx.close();
       modal.remove();
       returnToWindow();
@@ -947,7 +952,7 @@
       });
       rawStars = data.stars;
       applySky(plazaSky);
-      journal.textContent = t('도감', 'Journal') + ' (' + catalog.filter(p => game.owns(p.id)).length + '/88)';
+      journal.textContent = t('도감', 'Book') + ' (' + catalog.filter(p => game.owns(p.id)).length + '/88)';
       message.hidden = true;
       controls.hidden = false;
       if (clues) nextQuestion();
