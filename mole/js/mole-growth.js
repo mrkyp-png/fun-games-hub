@@ -1,5 +1,5 @@
 /* V2218 C 사용자: 광장 두더지 다마고치 — 레벨(1~100)로 몸이 자람.
-   경험치: 하루 첫 접속 +100, 게임 한 판 +30, 그날 처음 하는 게임 종류 +50, 광고 +150(한도 없음), 1만 원 결제마다 +10,000 + 영구 2배(출시 때 결제 연결).
+   경험치: 하루 첫 접속 +100, 게임 한 판 +30, 그날 처음 하는 게임 종류 +50, 어디서든 광고를 보면 +30(횟수 제한 없음), 현금 구매마다 +100(출시 때 결제 연결). V2263 C 사용자: 레벨 창의 광고·결제 버튼은 없앰.
    다음 레벨 필요 = 240 + 레벨×36 (접속+게임만 하면 약 1년에 Lv100). Lv50 = 원래 광장 두더지 모습. 겨드랑이털 Lv50부터. */
 (function (root) {
   'use strict';
@@ -7,14 +7,14 @@
   const KEY = 'mole.growth.v1', MAX = 100;
   const need = (lv) => 240 + 36 * lv;
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
-  function read() { let s = null; try { s = JSON.parse(root.localStorage.getItem(KEY) || 'null'); } catch (_) {} s = s && typeof s === 'object' ? s : {}; return { lv: Math.min(MAX, Math.max(1, s.lv | 0 || 1)), exp: Math.max(0, +s.exp || 0), boost: !!s.boost, sex: s.sex === 'f' ? 'f' : 'm', day: s.day || '', played: Array.isArray(s.played) ? s.played : [], loginDay: s.loginDay || '', pending: s.pending | 0, name: typeof s.name === 'string' ? s.name.slice(0, 10) : '', nameAt: +s.nameAt || 0 }; }
+  function read() { let s = null; try { s = JSON.parse(root.localStorage.getItem(KEY) || 'null'); } catch (_) {} s = s && typeof s === 'object' ? s : {}; return { lv: Math.min(MAX, Math.max(1, s.lv | 0 || 1)), exp: Math.max(0, +s.exp || 0), sex: s.sex === 'f' ? 'f' : 'm', day: s.day || '', played: Array.isArray(s.played) ? s.played : [], loginDay: s.loginDay || '', pending: s.pending | 0, name: typeof s.name === 'string' ? s.name.slice(0, 10) : '', nameAt: +s.nameAt || 0 }; }
   let st = read();
   function save() { try { root.localStorage.setItem(KEY, JSON.stringify(st)); } catch (_) {} }
   function newDay() { const d = today(); if (st.day !== d) { st.day = d; st.played = []; } }
-  /* 경험치 더하기 — 결제 2배는 여기서 한 번에 */
+  /* 경험치 더하기 */
   function add(amount, why) {
     newDay();
-    const from = st.lv; let gain = Math.round(amount * (st.boost ? 2 : 1));
+    const from = st.lv; const gain = Math.round(amount);
     if (st.lv >= MAX) { save(); return 0; }
     st.exp += gain;
     while (st.lv < MAX && st.exp >= need(st.lv)) { st.exp -= need(st.lv); st.lv++; }
@@ -33,13 +33,14 @@
   }
   function login() { newDay(); if (st.loginDay === st.day) return 0; st.loginDay = st.day; return add(100, 'login'); }
   function gamePlayed(kind) { newDay(); let a = 30; if (kind && !st.played.includes(kind)) { st.played.push(kind); a += 50; } return add(a, 'game'); }
-  /* V2243 C 사용자: 출시 전 시험용 — 광고 보기 한 번 = 10레벨 오름(광고 없이), 초기화 = Lv1. 출시 때 PRE_RELEASE = false */
+  /* V2243 C 사용자: 출시 전 시험용 — 작은 +10 = 10레벨 오름, 초기화 = Lv1. 출시 때 PRE_RELEASE = false */
   const PRE_RELEASE = true;
-  function testLevels(n) { newDay(); let a = -st.exp; for (let l = st.lv; l < Math.min(MAX, st.lv + n); l++) a += need(l); return add(Math.max(0, a) / (st.boost ? 2 : 1), 'ad'); }
-  function testReset() { st.lv = 1; st.exp = 0; st.pending = 0; st.boost = false; save(); root.dispatchEvent(new CustomEvent('mole-growth', { detail: { from: 1, to: 1, gain: 0, why: 'reset' } })); }
-  function watchAd() { if (PRE_RELEASE) return Promise.resolve(testLevels(10)); const A = MG.Ads; if (!A || !A.rewarded) return Promise.resolve(0); return A.rewarded().then((ok) => (ok ? add(150, 'ad') : 0)); }
+  function testLevels(n) { newDay(); let a = -st.exp; for (let l = st.lv; l < Math.min(MAX, st.lv + n); l++) a += need(l); return add(Math.max(0, a), 'test'); }
+  function testReset() { st.lv = 1; st.exp = 0; st.pending = 0; save(); root.dispatchEvent(new CustomEvent('mole-growth', { detail: { from: 1, to: 1, gain: 0, why: 'reset' } })); }
+  /* 상점·일일 선물 등 어디서든 광고를 끝까지 보면 ads.js 가 부름 */
+  function adWatched() { return add(30, 'ad'); }
   /* 출시(TWA) 때 구글 결제 성공 뒤 부를 자리 */
-  function purchased() { st.boost = true; save(); return add(10000, 'buy'); }
+  function purchased() { return add(100, 'buy'); }
   function testOverride() { const q = new URLSearchParams(root.location.search), g = +q.get('growth'); return g ? { stage: g, sex: q.get('sex') === 'f' ? 'f' : 'm' } : null; }
   /* 레벨 → 체형 단계(1~10): Lv1=1, Lv50=5, Lv100=10 — 매 레벨 조금씩 */
   function stageOf(lv) { return lv <= 50 ? 1 + (lv - 1) / 49 * 4 : 5 + (lv - 50) / 10; }
@@ -77,8 +78,7 @@
 .mg-bar{position:relative;height:12px;border-radius:7px;background:#e9dcc0;box-shadow:inset 0 1px 2px rgba(0,0,0,.25);overflow:hidden}
 .mg-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:linear-gradient(#8ee36b,#45b52f)}
 .mg-badge .mg-bar{width:92px}.mg-badge .mg-t{font-size:10px;font-weight:800;color:#5a3a10;margin-top:2px;text-align:left}
-.mg-x2{font-size:11px;font-weight:900;color:#fff;background:linear-gradient(#ff7a59,#e0402a);border-radius:8px;padding:1px 5px;border:1.5px solid #fff}
-.mg-x2[hidden],.mg-pop[hidden],.mg-fx[hidden],.mg-badge[hidden]{display:none!important}
+.mg-pop[hidden],.mg-fx[hidden],.mg-badge[hidden]{display:none!important}
 .mg-pop{position:absolute;inset:0;z-index:40;background:rgba(20,30,50,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
 .mg-win{position:absolute;left:11px;right:11px;top:50%;transform:translateY(-50%);max-height:calc(100% - 24px);overflow-y:auto;overflow-x:hidden;box-sizing:border-box;border-radius:24px;background:#fff6df;border:7px solid #d6ad63;box-shadow:inset 0 0 0 3px #f3e2bb,0 6px 18px rgba(0,0,0,.35);padding:14px 14px 16px;color:#6b3f12;font-weight:800}
 .mg-title{display:block;margin:2px auto 10px;padding:0 4px;font:inherit;font-size:22px;font-weight:900;text-align:center;color:inherit;background:none;border:0;cursor:pointer}
@@ -99,7 +99,6 @@
 .mg-info{flex:1;display:flex;flex-direction:column;gap:8px;min-width:0}
 .mg-stage{font-size:15px;font-weight:900}.mg-small{font-size:12px;color:#8a6a40}
 .mg-info .mg-bar{height:16px}.mg-nums{display:flex;justify-content:space-between;font-size:12px}
-.mg-boost{background:#ffe9e0;border:2px solid #ffb59e;border-radius:12px;padding:5px 8px;font-size:12px;color:#b3361d}
 .mg-steps{display:flex;justify-content:space-between;align-items:center;margin:10px 2px 2px}
 .mg-st{width:22px;height:22px;border-radius:50%;background:#fff;border:2.5px solid #d6ad63;font-size:9px;font-weight:900;color:#8a6a40;display:flex;align-items:center;justify-content:center}
 .mg-st.on{background:#45b52f;border-color:#fff;color:#fff}.mg-st.big{width:30px;height:30px;font-size:10px}.mg-st.big:not(.on){background:#ffd85a;border-color:#fff;color:#7a3e00}
@@ -113,15 +112,8 @@
 .mg-gift.got{border-color:#45b52f;background:#eefbe6}
 .mg-gift.got::after{content:'✓';position:absolute;top:-6px;right:-5px;width:16px;height:16px;border-radius:50%;background:#45b52f;color:#fff;font-size:11px;line-height:16px;text-align:center}
 .mg-row b{color:#2f8f1f}.mg-done{font-size:11px;color:#fff;background:#45b52f;border-radius:8px;padding:1px 6px;margin-left:6px}
-.mg-btns{display:flex;gap:8px;margin-top:10px}
-/* 사용자: 팡! 팡! 팡! 일시정지 창 버튼(.ppc-action)과 같은 초록 알약 버튼 */
-.mg-btn{flex:1;position:relative;isolation:isolate;min-height:48px;padding:6px 10px;border:0;border-radius:999px;background:none;color:#fff;box-shadow:none;font:900 16px/1.1 'Jua',sans-serif;text-shadow:0 1px 1px rgba(30,80,10,.35);display:flex;flex-direction:column;align-items:center;justify-content:center}
-.mg-btn::before{content:'';position:absolute;inset:0;z-index:-1;border:3px solid transparent;border-radius:999px;background:var(--popup-confirm-face) padding-box,var(--popup-confirm-rim) border-box}
-.mg-btn::after{content:'';position:absolute;inset:3px;z-index:-1;border:1px solid var(--popup-confirm-highlight);border-radius:999px;pointer-events:none}
-.mg-btn:active:not(:disabled)::after{background-color:rgba(235,255,235,.18);box-shadow:inset 0 0 8px rgba(218,255,218,.9),inset 0 0 18px rgba(110,233,148,.38)}
-.mg-btn small{font-size:12px}
-.mg-btn:disabled{opacity:.5}
 .mg-reset{position:absolute;left:8px;bottom:2px;z-index:2;padding:0 4px;border:1px solid #d9b98a;border-radius:5px;background:#fffaf0;color:#a07a4a;font:700 8px/12px sans-serif;opacity:.75}
+.mg-up{left:44px}
 .mg-fx{position:absolute;inset:0;z-index:30;pointer-events:none;overflow:hidden}
 .mg-rays{position:absolute;left:50%;top:46%;width:700px;height:700px;margin:-350px 0 0 -350px;background:repeating-conic-gradient(rgba(255,240,150,.55) 0 8deg,rgba(255,240,150,0) 8deg 20deg);-webkit-mask:radial-gradient(circle,#000 10%,transparent 60%);mask:radial-gradient(circle,#000 10%,transparent 60%);animation:mgSpin 6s linear infinite}
 .mg-glow{position:absolute;left:50%;top:46%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,220,.45),rgba(255,230,120,.2) 45%,transparent 70%)}
@@ -137,7 +129,7 @@
     if (ui) return;
     el('style', '', document.head, CSS);
     const badge = el('button', 'mg-badge', wrap); badge.type = 'button';
-    const num = el('div', 'mg-num', badge), mid = el('div', '', badge), bar = el('div', 'mg-bar', mid), fill = el('i', '', bar), txt = el('div', 'mg-t', mid), x2 = el('span', 'mg-x2', badge, '×2');
+    const num = el('div', 'mg-num', badge), mid = el('div', '', badge), bar = el('div', 'mg-bar', mid), fill = el('i', '', bar), txt = el('div', 'mg-t', mid);
     const pop = el('div', 'mg-pop', wrap); pop.hidden = true;
     const win = el('div', 'mg-win', pop);
     const close = el('button', 'mg-close game-close game-close--dialog', win); close.type = 'button'; close.setAttribute('aria-label', '닫기'); close.innerHTML = '<img src="assets/score/icon-close-red.svg" alt="">';
@@ -153,18 +145,16 @@
       inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); }); inp.addEventListener('keyup', (e) => e.stopPropagation()); inp.addEventListener('blur', () => end(true)); });
     showName();
     const top = el('div', 'mg-top', win), pic = el('div', 'mg-pic', top), frame = el('div', 'mg-frame', pic), glow = el('i', 'mg-ray', el('i', 'mg-rbox', frame)), photo = el('img', '', frame), live = el('canvas', '', frame), fLv = el('b', '', pic), info = el('div', 'mg-info', top);
-    const stageEl = el('div', 'mg-stage', info), next = el('div', 'mg-small', info), wbar = el('div', 'mg-bar', info), wfill = el('i', '', wbar), nums = el('div', 'mg-nums', info), boost = el('div', 'mg-boost', info, '⚡ 경험치 2배 (영구)');
+    const stageEl = el('div', 'mg-stage', info), next = el('div', 'mg-small', info), wbar = el('div', 'mg-bar', info), wfill = el('i', '', wbar), nums = el('div', 'mg-nums', info);
     const steps = el('div', 'mg-steps', win), stepEls = [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((n) => el('span', 'mg-st' + (n === 50 || n === 100 ? ' big' : ''), steps, String(n)));
     /* 사용자: 레벨 선물 = 경험치 바 아래 상자 안에 무기 그림 + 레벨 */
     const ICON = { cannon: 'assets/weapon-stills-v1509/cannon-front.png', goldhammer: 'assets/weapon-stills-v1509/goldhammer-15.png', alipunch: 'assets/weapons/kingpunch-ingame-pair-v2118.webp' };
     const gifts = el('div', 'mg-gifts', info), giftRows = REWARDS.map(([lv, id, name]) => el('div', 'mg-gift', gifts, (id === 'alipunch' ? '<div class="mg-wm"><div class="inv-thumb inv-thumb--pair"><span class="king-glove"><img alt="" src="assets/weapons/kingpunch-ingame-idle-v2118.webp"></span><span class="king-glove inv-thumb-mirror"><img alt="" src="assets/weapons/kingpunch-ingame-idle-v2118.webp"></span></div></div>' : '<div class="mg-wm" data-w="' + id + '"><img src="' + ICON[id] + '" alt="' + name + '"></div>') + '<span>Lv ' + lv + '</span>'));
     el('div', 'mg-sec', win, '경험치 얻기');
-    const loginRow = el('div', 'mg-row', win); el('div', 'mg-row', win, '<span>게임 한 판</span><b>+30</b>'); el('div', 'mg-row', win, '<span>오늘 처음 하는 게임</span><b>+50</b>'); el('div', 'mg-row', win, '<span>광고 보기</span><b>+150</b>');
-    const btns = el('div', 'mg-btns', win), adBtn = el('button', 'mg-btn ad', btns, '광고 보기<small>경험치 +150</small>'), payBtn = el('button', 'mg-btn pay', btns, '₩10,000<small>+10,000 · 영구 2배</small>'); adBtn.type = payBtn.type = 'button';
-    payBtn.disabled = true; /* 출시(TWA) 때 구글 결제 연결 */
-    if (PRE_RELEASE) { const rs = el('button', 'mg-reset', win, '초기화'); rs.type = 'button'; rs.addEventListener('click', testReset); } /* V2243 C 사용자: 출시 전 시험용 초기화(아주 작게, 기본 UI 그대로) */
+    const loginRow = el('div', 'mg-row', win); el('div', 'mg-row', win, '<span>게임 한 판</span><b>+30</b>'); el('div', 'mg-row', win, '<span>오늘 처음 하는 게임</span><b>+50</b>'); el('div', 'mg-row', win, '<span>광고 보기</span><b>+30</b>'); el('div', 'mg-row', win, '<span>현금 구매</span><b>+100</b>');
+    if (PRE_RELEASE) { const rs = el('button', 'mg-reset', win, '초기화'); rs.type = 'button'; rs.addEventListener('click', testReset); const up = el('button', 'mg-reset mg-up', win, '+10'); up.type = 'button'; up.addEventListener('click', () => testLevels(10)); } /* V2243 C 사용자: 출시 전 시험용 초기화(아주 작게, 기본 UI 그대로) */
     const fx = el('div', 'mg-fx', wrap); fx.hidden = true;
-    photo.alt = ''; ui = { wrap, badge, num, fill, txt, x2, pop, fLv, photo, live, frame, stageEl, next, wfill, nums, boost, stepEls, loginRow, adBtn, fx, giftRows };
+    photo.alt = ''; ui = { wrap, badge, num, fill, txt, pop, fLv, photo, live, frame, stageEl, next, wfill, nums, stepEls, loginRow, fx, giftRows };
     /* 사용자: 선물 무기도 상점 애니메이션(팡팡 캐논·골드 묠니르 = 상점 3D, 돌주먹 = 상점 글러브 맞부딪힘) — 창 열 때만 3D 켜고 닫으면 끔 */
     /* 사용자: 모든 에셋 동시에 — 액자 그림 미리 받아 두고, 창은 두더지(실시간 그림)·액자·무기 3D 가 다 준비되면 한 번에 보임(최대 1.5초 기다림) */
     const FRAMES = {}; for (const k of ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'master']) { const im = new Image(); im.src = 'assets/growth-v2223/frame-' + k + '.webp'; FRAMES[k] = im; }
@@ -173,8 +163,6 @@
     badge.addEventListener('click', () => { refresh(); show(true); });
     close.addEventListener('click', () => show(false));
     pop.addEventListener('click', (e) => { if (e.target === pop) show(false); });
-    let busy = false;
-    adBtn.addEventListener('click', () => { if (busy) return; busy = true; adBtn.disabled = true; watchAd().finally(() => { busy = false; adBtn.disabled = false; }); });
     root.addEventListener('mole-growth', refresh);
     refresh();
     setInterval(showPending, 700);
@@ -182,9 +170,9 @@
   function refresh() {
     if (!ui) return;
     const lv = st.lv, full = lv >= MAX, pct = full ? 100 : Math.min(100, st.exp / need(lv) * 100), t = full ? 'MAX' : fmt(st.exp) + ' / ' + fmt(need(lv));
-    ui.num.innerHTML = '<small>Lv</small>' + lv; ui.fill.style.width = pct + '%'; ui.txt.textContent = t; ui.x2.hidden = !st.boost;
+    ui.num.innerHTML = '<small>Lv</small>' + lv; ui.fill.style.width = pct + '%'; ui.txt.textContent = t;
     ui.fLv.textContent = 'Lv ' + lv; { const c = current(), k = lv < 10 ? 1 : Math.floor(lv / 10) * 10; ui.photo.src = 'assets/growth-v2219/mole-' + c.sex + '-lv' + k + '.webp'; } /* 사용자: 사진 = 지금 두더지(10레벨 단위 그림), 레벨은 사진 아래 줄 */ ui.frame.firstChild.style.setProperty('--lm', "url('assets/growth-v2223/light-mask-" + (lv < 10 ? 'bronze' : lv < 30 ? 'silver' : lv < 50 ? 'gold' : lv < 80 ? 'platinum' : lv < 100 ? 'diamond' : 'master') + ".webp')"); ui.frame.style.backgroundImage = "url('assets/growth-v2223/frame-" + (lv < 10 ? 'bronze' : lv < 30 ? 'silver' : lv < 50 ? 'gold' : lv < 80 ? 'platinum' : lv < 100 ? 'diamond' : 'master') + ".webp')"; /* 사용자: 단계(티어)마다 액자 */ ui.stageEl.textContent = STAGE_NAME(lv); ui.next.textContent = full ? '다 자랐어요!' : '다음 성장 연출: Lv ' + (Math.floor(lv / 10) + 1) * 10;
-    ui.wfill.style.width = pct + '%'; ui.nums.innerHTML = '<span>경험치</span><span>' + t + '</span>'; ui.boost.hidden = !st.boost;
+    ui.wfill.style.width = pct + '%'; ui.nums.innerHTML = '<span>경험치</span><span>' + t + '</span>';
     [1, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].forEach((n, i) => ui.stepEls[i].classList.toggle('on', lv >= n));
     REWARDS.forEach(([n], i) => ui.giftRows[i].classList.toggle('got', lv >= n));
     newDay(); ui.loginRow.innerHTML = '<span>하루 첫 접속' + (st.loginDay === st.day ? '<span class="mg-done">받음</span>' : '') + '</span><b>+100</b>';
@@ -200,6 +188,9 @@
   }
 
   /* 사용자: 레벨 창 두더지 = 움직이는 3D — 창이 열려 있으면 광장 그리기(home3d-renderer)가 이 캔버스에 지금 두더지를 그림(못 그리면 사진) */
-  MG.Growth = { need, state: () => ({ ...st }), add, login, gamePlayed, watchAd, purchased, stageOf, current, shape, mount, armpit: () => current().stage >= 5, glasses: () => { const s = current().stage; return s >= 10 ? 'square' : s >= 7.5 ? 'star' : s >= 5 ? 'round' : null; } /* 사용자: Lv50 동그라미·Lv75 별·Lv100 각진 안경 */, get portrait() { return ui && !ui.pop.hidden ? ui.live : null; }, portraitShown(on) { if (ui) ui.frame.classList.toggle('live', !!on); } };
+  MG.Growth = { need, state: () => ({ ...st }), add, login, gamePlayed, adWatched, purchased, stageOf, current, shape, mount, armpit: () => current().stage >= 5, glasses: () => { const s = current().stage; return s >= 10 ? 'square' : s >= 7.5 ? 'star' : s >= 5 ? 'round' : null; } /* 사용자: Lv50 동그라미·Lv75 별·Lv100 각진 안경 */, get portrait() { return ui && !ui.pop.hidden ? ui.live : null; }, portraitShown(on) { if (ui) ui.frame.classList.toggle('live', !!on); } };
   login();
+  /* V2263 C 사용자: 첫 접속은 날짜 기준 — 앱을 켜 둔 채 자정이 지나거나 다음 날 다시 돌아와도 +100 */
+  const daily = () => { if (!document.hidden && st.loginDay !== today()) login(); };
+  document.addEventListener('visibilitychange', daily); setInterval(daily, 30000);
 })(window);

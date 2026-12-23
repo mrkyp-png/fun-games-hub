@@ -37,7 +37,8 @@
     });
   }
   function interstitial(hint) { return fakeAd(false, hint); }
-  function rewarded() { return fakeAd(true); }
+  // V2263 C: 어디서 보든 끝까지 본 광고는 광장 두더지 경험치도 줌(mole-growth.js)
+  function rewarded() { return fakeAd(true).then(function (ok) { if (ok && root.MoleGame.Growth) root.MoleGame.Growth.adWatched(); return ok; }); }
 
   var api = { banner: banner, interstitial: interstitial, rewarded: rewarded };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.Ads = api; }
