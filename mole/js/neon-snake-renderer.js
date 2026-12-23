@@ -465,10 +465,11 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    // V2052 C 사용자: 7×10 판에서 두더지·돌·불덩이가 위아래로 찌그러짐 → 판 모양이 아니라 칸 한 개의 가로세로 비율로 보정(칸이 정사각이면 1,1)
    const cellRatio=(fieldHeight/view.height)/(fieldWidth/view.width),os=[Math.min(1,cellRatio),Math.min(1,1/cellRatio)];
    gl.uniform2f(objectScale,os[0],os[1]);
-   // V2256 C 사용자: 두더지가 항상 보스 필살기보다 앞 → 바닥 바로 다음, 두더지·별보다 먼저 그림(윤곽선 표시판에는 안 씀)
-   if(skillFx&&fx.skills){
+   // V2257 C 사용자: 필살기마다 앞뒤 나눔 — 여기(바닥 바로 다음)는 두더지·별 뒤에 깔리는 것(마법진·얼음·웅덩이·구멍·바닥 빛), 윤곽선 표시판에는 안 씀
+   const skillView=skillFx&&fx.skills?{view,camera,objectScale:os,fieldRatio:Math.min(1,fieldHeight/canvasHeight),widthRatio:Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,still:reduceMotion?.matches,worldClip:[column-.5-centerX,column+view.width-.5-centerX,row-.5-centerZ,1e9],inView:p=>p.x>=left-2&&p.x<=right+1&&p.y>=top-1&&p.y<=bottom+3}:null;
+   if(skillView){
     if(inkTarget)gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.NONE]);
-    drawCalls+=skillFx.draw(s,fx.skills,time,{view,camera,objectScale:os,fieldRatio:Math.min(1,fieldHeight/canvasHeight),widthRatio:Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,still:reduceMotion?.matches,worldClip:[column-.5-centerX,column+view.width-.5-centerX,row-.5-centerZ,1e9],inView:p=>p.x>=left-2&&p.x<=right+1&&p.y>=top-1&&p.y<=bottom+3});
+    drawCalls+=skillFx.draw(s,fx.skills,time,skillView);
     if(inkTarget)gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);gl.useProgram(program);
    }
    const warpSize=i=>{if(!fx.warp)return 1;const n=Math.min(i,14);if(fx.warp.out!=null){const k=Math.min(1,Math.max(0,(fx.warp.out*1.25-n*.055)/.45));return 1-k*k;}const k=Math.min(1,Math.max(0,(fx.warp.in-n*.035)/.28))-1;return Math.max(0,1+2.7*k*k*k+1.7*k*k);};
@@ -643,7 +644,10 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    // V2058 C 사용자: 별사탕도 두더지와 같은 테두리 규칙(맨 윗줄 = 앞, 그 아래 좌우 = 테두리 뒤)
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);gl.uniform1i(clipWorldU,1);
    gl.uniform1i(inkMole,0);onBoard.forEach((items,i)=>draw(candies[i],items));
-   gl.uniform1i(clipWorldU,0);fieldClip();
+   gl.uniform1i(clipWorldU,0);
+   // V2257 C 사용자: 두더지·별 앞에 오는 것 — 불·물 벽·회오리 앞면(거리 비교로 중첩), 번개·발동 빛기둥(맨 앞). 내 선두 자리는 비쳐 보임
+   if(skillView){const l=frontHead?.instance;skillView.lead=l?[l[0],l[1]-.3]:null;drawCalls+=skillFx.draw(s,fx.skills,time,skillView,true);gl.useProgram(program);}
+   fieldClip();
    drawBolts(frontHead?.instance,!!fx.aiBolts,time,view,camera,os,Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth));
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);/* 돌·화염돌은 셰이더에서 판 경계로 자름 */
    drawWeapons(s,time,progress,view,camera,os,Math.min(1,fieldHeight/canvasHeight),Math.min(1,fieldWidth/canvasWidth),centerX,centerZ,r=>r.x>=left-1&&r.x<=right&&r.y>=top-1&&r.y<=bottom);
