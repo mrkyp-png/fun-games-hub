@@ -61,9 +61,10 @@
       (function (current, wasBackground) {
         load(current).then(function () {
           current.state = 'ready'; current.resolve(true);
-          if (root.dispatchEvent) root.dispatchEvent(new Event('mole-assets-updated'));
+          // V2253 C 사용자: fps — 배경 미리 받기(841장)가 한 장 끝날 때마다 화면 전체 훑기 → 게임 중 계속 버벅임. 배경 그림은 다시 받아 성공했을 때(화면 고칠 일)만 알림
+          if (root.dispatchEvent && (!wasBackground || current.attempts > 1)) root.dispatchEvent(new Event('mole-assets-updated'));
           document.querySelectorAll('img[src]').forEach(function (im) {
-            if (absolute(im.getAttribute('src')) === current.url && im.complete && !im.naturalWidth) {
+            if (im.complete && !im.naturalWidth && absolute(im.getAttribute('src')) === current.url) { /* V2253 C: 가벼운 확인(깨진 그림인가) 먼저 — 결과 같음 */
               var u = new URL(current.url); u.searchParams.set('_asset_retry', Date.now()); im.src = u.href;
             }
           });

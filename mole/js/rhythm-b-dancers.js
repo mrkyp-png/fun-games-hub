@@ -30,17 +30,20 @@
   });
   // V1827 C 사용자: 조명은 나타난 두더지를 비췄다가 두더지가 사라지면 꺼짐 — 두더지마다 가까운 빈 조명이 고개를 돌려 비춤
   function aimFixtures(t, targets) {
-   const bw = board.clientWidth, bh = board.clientHeight; if (!bw) return; const used = new Set(), want = new Map();
+   if (gridObs && boardW == null) { boardW = board.clientWidth; boardH = board.clientHeight; } const bw = gridObs ? boardW : board.clientWidth, bh = gridObs ? boardH : board.clientHeight; if (!bw) { boardW = null; return; } /* V2253 C 사용자: fps — 판 크기는 바뀔 때만 읽음 */ const used = new Set(), want = new Map();
    targets.sort((a, b) => b.level - a.level);
    for (const tg of targets) { const cx = (26 + (tg.lane % 3) * 300 + 150) / 952 * bw; let best = -1, bd = 1e9; fixtures.forEach((f, i) => { if (used.has(i)) return; const d = Math.abs(f.x * bw - cx); if (d < bd) { bd = d; best = i; } }); if (best < 0) break; used.add(best); const py = (26 + Math.floor(tg.lane / 3) * 300 + 262) / 2078 * bh, ay = -.0044 * bh, dx = cx - fixtures[best].x * bw, dy = py - ay; want.set(best, { angle: -Math.atan2(dx, dy) * 180 / Math.PI, op: tg.level, len: Math.hypot(dx, dy) / .757, color: tg.color }); } /* V1827 C 사용자: 조명 렌즈 = 빛 꼭짓점, 빛 끝 = 두더지 발판(바닥 자국) */
    fixtures.forEach((f, i) => { const w = want.get(i), angle = w ? w.angle : (f.lastAngle ?? f.aim), op = w ? w.op : 0; if (w) f.lastAngle = w.angle; /* V1830 C 사용자 FPS: 쉬는 조명은 멈춤 */
     const a = angle.toFixed(1) + 'deg', o = op.toFixed(2); if (f.angle !== a) { f.angle = a; f.beam.style.rotate = a; f.fix.style.rotate = a; } if (f.op !== o) { f.op = o; f.beam.style.opacity = o; const vis = op > .005 ? 'visible' : 'hidden'; if (f.vis !== vis) { f.vis = vis; f.beam.style.visibility = vis; } } /* 꺼진 빛줄기는 그리지 않음 */ if (w) { const L = Math.round(w.len) + 'px'; if (f.len !== L) { f.len = L; f.beam.style.height = L; } if (f.color !== w.color) { f.color = w.color; f.beam.style.setProperty('--beam-color', w.color); } } }); /* 조명 색 = 비추는 칸 버튼 색 */
   }
   let shownStage = -1, gridKey = '';
+  /* V2253 C 사용자: fps — 판 크기는 바뀔 때만 다시 잼(매 프레임 위치 읽기 = 강제 화면 배치 없앰) */
+  let gridDirty = true, boardW = null, boardH = null; const gridObs = root.ResizeObserver ? new root.ResizeObserver(() => { gridDirty = true; boardW = null; }) : null; gridObs?.observe(board);
   function stageFor(combo) { return combo >= 50 ? 3 : combo >= 30 ? 2 : combo >= 10 ? 1 : 0; }
   function layoutGrid() {
+   if (gridObs && !gridDirty) return;
    const br = board.getBoundingClientRect(), hits = board.querySelectorAll('.rb-hit'); if (!br.width || hits.length < 9) return;
-   const key = br.width + 'x' + br.height; if (key === gridKey) return; gridKey = key;
+   gridDirty = false; const key = br.width + 'x' + br.height; if (key === gridKey) return; gridKey = key;
    hits.forEach((h, i) => { const r = h.getBoundingClientRect(), c = grid.children[i]; c.style.left = ((r.left - br.left) / br.width * 100) + '%'; c.style.top = ((r.top - br.top) / br.height * 100) + '%'; c.style.width = (r.width / br.width * 100) + '%'; c.style.height = (r.height / br.height * 100) + '%'; });
   }  let gl = null, glc = null, ctx2 = null, inkPass = null, spriteProgram = null, ready = false, R = null, AP = null, rig = null, parts = [], U = {}, A = {}, failed = false, lastMove = -1;
   const live = new Map(); // note id -> {n, lane, move, hitAt, grade, missAt}
@@ -237,7 +240,7 @@ void main(){paintMole();inkMask=vec4(float(uInk&&!uGlowOnly),0.,0.,frag.a);}`; /
    aimFixtures(t, targets);
    if (!ready || failed) return;
    const preHold = []; for (let id = renderCursor; id < notes.length; id++) { const n = notes[id]; if (n.spawnTime > t) break; if (n.hold > 0 && n.state === 'pending' && !live.has(n.id)) preHold.push(n); } /* V1886 C 사용자: HOLD 는 제일 먼저 — 노트가 출발하는 순간부터(두더지 나오기 전) 발판에 HOLD·빈 고리 */
-   const EXT = 480 /* V2067 C: 그림판 위쪽 여유(판 좌표 1.6칸 = 회오리 높이) — style.css .rb-dancers 와 같은 값 */, bw = board.clientWidth, bh = board.clientHeight, dpr = Math.min(root.devicePixelRatio || 1, 2), ch = bh * (936 + EXT) / 2078; /* V1831 C 사용자: 흐림 → 휴대폰 선명도(최대 2배) */
+   const EXT = 480 /* V2067 C: 그림판 위쪽 여유(판 좌표 1.6칸 = 회오리 높이) — style.css .rb-dancers 와 같은 값 */, bw = gridObs && boardW ? boardW : board.clientWidth, bh = gridObs && boardW ? boardH : board.clientHeight /* V2253 C 사용자: fps — 판 크기 바뀔 때만 읽은 값 */, dpr = Math.min(root.devicePixelRatio || 1, 2), ch = bh * (936 + EXT) / 2078; /* V1831 C 사용자: 흐림 → 휴대폰 선명도(최대 2배) */
    const w = Math.round(bw * dpr), h = Math.round(ch * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
    ctx2.clearRect(0, 0, w, h); makeBudget = 1; /* V1883 C 사용자 FPS: 한 화면에 새로 그리는 춤 그림은 1장까지 */
    const cell = 300 / 952 * w; ensureSprites(cell); /* V2112 C 사용자: 6번 곡 첫 두더지 때 느려짐 — 미리 그리기를 첫 두더지가 나올 때가 아니라 곡 시작부터 */
@@ -314,7 +317,7 @@ void main(){paintMole();inkMask=vec4(float(uInk&&!uGlowOnly),0.,0.,frag.a);}`; /
    gl.uniform1i(U.GlowOnly, 0); const blur = Math.max(2, Math.round(W * .02));
    cx2.filter = 'blur(' + blur + 'px)'; cx2.globalAlpha = .9; cx2.drawImage(glc, 0, 0); cx2.drawImage(glc, 0, 0); cx2.filter = 'none'; cx2.globalAlpha = 1; cx2.drawImage(body, 0, 0); sprites.set(key, c); return c;
   }  /* V1884 C 사용자: 곡 바꾸면 앞 곡 두더지 세트(3D 화면·미리 그린 그림 수백 장)를 지움 — 쌓이면 휴대폰 메모리 넘침 */
-  function dispose() { disposed = true; ready = false; warmJobs = null; sprites.clear(); poseCache.clear(); try { inkPass?.dispose(); gl && gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { /* 이미 사라진 화면 */ } }
+  function dispose() { disposed = true; ready = false; gridObs?.disconnect(); warmJobs = null; sprites.clear(); poseCache.clear(); try { inkPass?.dispose(); gl && gl.getExtension('WEBGL_lose_context')?.loseContext(); } catch (e) { /* 이미 사라진 화면 */ } }
   function zapAll(t) { live.forEach(d => { d.zapAt = t; }); } /* V2085 C 사용자: 피버 시작 = 보이는 두더지 전부 물듦 */
   return { render, hit, miss, clear, dispose, hold, unhold, loading, zapAll, ready: () => ready, debugSprite: (clip, time, cell, glass, gold) => { ensureSprites(cell); warmJobs = []; sprites.clear(); return makeSprite(clip, frameOf(clip, time), glass || GLASSES[0], !!gold); } /* 검토용: 춤 한 장면 그림 */ };
  }
