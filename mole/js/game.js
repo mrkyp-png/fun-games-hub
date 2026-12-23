@@ -1194,6 +1194,14 @@
   // V2276 C 사용자 승인: 두더지팡 전용 효과음(놀이공원 느낌, review/make-mole-sfx.py) — 스킬·콤보·황금 두더지·미션·러시
   let moleSfxPlayer = null;
   function moleSfx() { return moleSfxPlayer = moleSfxPlayer || MG.GameSfx('audio/mole-sfx-v2276.mp3', {shield:[0.05,0.5],ai:[0.63,0.553],targeting:[1.263,0.517],combo10:[1.86,0.428],combo20:[2.368,0.515],combo30:[2.962,0.767],golden:[3.81,0.79],mission:[4.679,0.996],rush:[5.755,0.743]}, { bus: ctx => MG.HitFx.effectBus(ctx) }); }
+  // 사용자: 10콤보마다 소리(40·50·60…은 30콤보 소리를 반음씩 높여서). 콤보가 2씩 올라 딱 10단위를 건너뛰어도 남
+  function comboCheer(board) {
+    const step = Math.floor(run.combo.combo / 10), before = run.comboStep || 0;
+    run.comboStep = step;
+    if (step <= before) return;
+    moleSfx().play('combo' + Math.min(30, step * 10), .8, 0, Math.pow(2, Math.min(7, Math.max(0, step - 3)) / 12));
+    if (step <= 3) MG.HitFx.skillWord(board, step * 10 + ' COMBO! ×' + comboTier(step * 10));
+  }
   function runSkillEffect(id, orderTarget) {
     moleSfx().play(id, .85);
     if (id === 'targeting') { activateTargeting(orderTarget); return; }
@@ -1803,7 +1811,7 @@
     if (opts && opts.fresh) {
       run = { combo: MG.ComboScore.create(), lives: MG.Economy.getHearts(), comboMilestone: 0, shield: false };
       const keep = opts.keepCombo | 0; // 사용자: 라운드 클리어 후 다음 라운드로 가면 콤보 이어감(목숨 보너스·피버는 이미 받은 단계부터)
-      if (keep > 0) { run.combo.restoreCombo(keep); run.comboMilestone = Math.floor(keep / COMBO_LIFE_STEP); run.feverStep = Math.floor(keep / FEVER_COMBO_STEP); }
+      if (keep > 0) { run.combo.restoreCombo(keep); run.comboMilestone = Math.floor(keep / COMBO_LIFE_STEP); run.feverStep = Math.floor(keep / FEVER_COMBO_STEP); run.comboStep = Math.floor(keep / 10); }
       else if(MG.HUD.resetComboColors)MG.HUD.resetComboColors();
     }
     updateShieldHud();
@@ -2425,6 +2433,7 @@
   // 피버타임 = 콤보 50 이상. 라운드1(구챕터1~3 병합)은 obstacles 게이트(40초부터, 구챕터3부터
   // 켜지던 것과 동일 시점) 이후부터만, 라운드2~8은 항상 가능.
   function isFever() {
+    if (state && state.feverEventActive) return true; // 피버 콤보가 0 부터라도 피버 배율은 그대로
     return !!(run && run.combo.combo >= 50 && (currentChapter() !== 1 || (state && state.config && state.config.obstacles)));
   }
   // ---------- V1710 C 사용자: 재미 요소 6종 ----------
@@ -2993,7 +3002,7 @@
               if (loot && !loot.error) MG.HitFx.skillWord(board, '🎁 ' + MG.GoldenRewards.name(loot,I18N.lang) + (I18N.lang === 'ko' ? ' 당첨! 메일함에 도착했습니다' : ' won! Sent to your mailbox'));
               else if (loot && loot.error && window.__saveDiag) window.__saveDiag('ERR GOLDEN_REWARD ' + loot.error + ' ' + loot.reward.id);
             }
-            const c = run.combo.combo; if (c === 10 || c === 20 || c === 30) moleSfx().play('combo' + c, .8), MG.HitFx.skillWord(board, c + ' COMBO! ×' + comboTier(c));
+            comboCheer(board);
             missionProgress(r);
           }
           // 처치(마지막) 타격에만: 대포면 폭발 흩뿌림, 알리 펀치면 별 이펙트(피격연출은 pop-elements.js
@@ -3004,8 +3013,8 @@
             MG.HitFx.shake(board, r.xFrac, r.yFrac);
             MG.HitFx.punch(); // 랜덤 타격음 (별 이펙트만으로는 소리가 안 남 — 버그 수정)
             MG.HitFx.punchStar(board, r.xFrac, r.yFrac);
-            // [공격력] 무적 발동 확률 20%, 5초(§7).
-            if (state.rng.next() < ALIPUNCH_INVINCIBLE_CHANCE + (MG.Workshop ? MG.Workshop.weaponChanceBonus('alipunch') : 0)) /* 제작소 강화 +단계×1%p */ {
+            // [공격력] 무적 발동 확률 20%, 5초(§7). 사용자: 피버타임에는 노란 주먹·POWER UP 필요 없음
+            if (!state.feverEventActive && state.rng.next() < ALIPUNCH_INVINCIBLE_CHANCE + (MG.Workshop ? MG.Workshop.weaponChanceBonus('alipunch') : 0)) /* 제작소 강화 +단계×1%p */ {
               state.alipunchInvincibleUntil = performance.now() + ALIPUNCH_INVINCIBLE_MS;
               MG.HitFx.powerUpWord(board); // "POWER UP" — 무적 발동 알림(보드 중앙)
               // 캐논과 동일한 골드 링(사용자 지정).
@@ -3220,6 +3229,9 @@
   }
   function startFeverEvent() {
     state.feverEventActive=true;state.pausedByFever=true;state.feverTransitioning=true;
+    // 사용자: 피버타임만의 콤보 — 원래 콤보는 넣어 두고 0부터 셈(끝나면 원래 콤보로 되돌아감)
+    state.feverComboStart = run.combo.combo; run.combo.restoreCombo(0); run.comboStep = 0;
+    document.querySelectorAll('.hit-fx-powerup-clip').forEach(el => el.remove()); // 직전에 뜬 POWER UP 글자가 도파민 업과 겹치지 않게
     { /* 사용자: 피버 동안 스킬 시간(AI·킹 판취 무적)은 멈췄다가 피버 끝나면 남은 만큼 이어짐 */ const now = performance.now(); state.feverSkillLeft = { ai: Math.max(0, (state.aiUntil || 0) - now), inv: Math.max(0, (state.alipunchInvincibleUntil || 0) - now) }; state.aiUntil = 0; state.alipunchInvincibleUntil = 0; }
     setHammerTargetRims(new Set());
     state.scheduler.forceRetreatAll?.({ preserveTargets: true });
@@ -3238,7 +3250,7 @@
           if(token!==sessionGen||!state||state.ended)return;
           document.getElementById('fever-weapon-layer').style.visibility='';
           state.feverScoreStart = run.combo.score;
-          state.feverComboStart = run.combo.combo;
+          run.combo.restoreCombo(0);
           state.feverTransitioning=false;state.feverEventUntil=performance.now()+20000;
           MG.HitFx.feverEmbers(true); // 사용자: 피버 20초 동안 아래에서 위로 불티
           feverLater(showFeverResult,20000,token);
@@ -3294,7 +3306,7 @@
     const token=sessionGen;
     sharedLaneControls.spinBoardBlank(false,()=>{
       if(token!==sessionGen||!state||state.ended)return;
-      if (state.feverComboStart != null) run.combo.restoreCombo(state.feverComboStart);
+      if (state.feverComboStart != null) { run.combo.restoreCombo(state.feverComboStart); run.comboStep = Math.floor(state.feverComboStart / 10); }
       state.feverComboStart = null;
       state.feverResultShown=false;state.feverReturning=false;state.feverTransitioning=false;
       state.pausedByFever=false;state.feverEventActive=false;state.feverEventUntil=0;
@@ -3315,8 +3327,9 @@
     // ⚠️ 아래 life-bonus 로직은 amount<=0 이면 중간에 return 해버려 그 뒤 코드가 실행 안 됨
     // (라이트 ON=easy 는 per=0 이라 매번 여기서 리턴) — 그래서 피버 트리거는 그 return 과
     // 무관하게 함수 맨 앞에서 항상 체크한다.
+    const step = Math.floor(run.combo.combo / COMBO_LIFE_STEP), inFever = state.feverEventActive; // 피버가 시작되면 콤보가 0 이 되므로 먼저 셈
     checkFeverEventTrigger();
-    const step = Math.floor(run.combo.combo / COMBO_LIFE_STEP);
+    if (inFever) return; // 피버만의 콤보는 목숨 보너스에 안 셈
     if (step > run.comboMilestone) {
       const blocks = step - run.comboMilestone;
       run.comboMilestone = step;
@@ -3995,8 +4008,12 @@
         window.FGH.revealWithWipe(result, () => showStartScreenNow({ keepResultDuringWipe: true }), hideMoleResult);
         return;
       }
+      if (document.getElementById('game-screen').classList.contains('is-start')) return;
+      if (state && !state.ended && !state.introActive) openMolePause(); // 사용자: 바로 나가지 않고 일시정지 창
+      else leaveToPlaza();
+    });
+    function leaveToPlaza() {
       const screen = document.getElementById('game-screen');
-      if (screen.classList.contains('is-start')) return;
       const plaza = document.getElementById('home3d');
       if (!home3d || !plaza || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         showStartScreen();
@@ -4013,7 +4030,38 @@
         showStartScreenNow();
         screen.classList.remove('plaza-return-live');
       }, true);
-    });
+    }
+    // 사용자: 홈 버튼 = 일시정지 창(팡팡캐논·네온 스네이크와 같은 모양). 계속하면 시간·콤보·스킬 남은 시간이 멈춘 그대로 이어짐
+    function openMolePause() {
+      if (state.paused || document.getElementById('mole-pause')) return;
+      const st = state, since = performance.now(), ko = I18N.lang === 'ko';
+      st.paused = true;
+      setHammerTargetRims(new Set());
+      bgmWantPlay = false; applyBgm();
+      const overlay = document.createElement('div');
+      overlay.id = 'mole-pause';
+      overlay.className = 'ppc-overlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      const dialog = document.createElement('div');
+      dialog.className = 'ppc-dialog';
+      overlay.appendChild(dialog);
+      const resume = () => {
+        overlay.remove();
+        if (state !== st || st.ended) return;
+        const away = performance.now() - since;
+        for (const key of ['aiUntil', 'aiNextAt', 'alipunchInvincibleUntil', 'quakeFxUntil', 'hitstopUntil']) if (st[key]) st[key] += away;
+        lastTime = performance.now();
+        st.paused = false;
+        bgmWantPlay = true; applyBgm();
+      };
+      MG.PangCannon.paintDialog(dialog, ko ? '일시정지' : 'PAUSED', '', [
+        [ko ? '▶ 계속하기' : '▶ Continue', resume],
+        [ko ? '광장 복귀' : 'Back to plaza', () => { overlay.remove(); leaveToPlaza(); }, false, 'ppc-action is-plaza']
+      ], null, action => action());
+      document.getElementById('game-screen').appendChild(overlay);
+      dialog.querySelector('button').focus({ preventScroll: true });
+    }
     // 앱 전체 버튼 탭음(버튼소리2 고정) — 게임 키패드(#lane-button-bar, 다이얼패드일 땐 버튼소리1을
     // 자체 처리, 플레이 중엔 무음)만 제외하고 전부. 더보기/설정/상점/일일/인벤토리 등을 화면마다
     // 일일이 지정하지 않아도 새 버튼이 생기면 자동으로 소리가 붙는다.

@@ -911,6 +911,7 @@
       if (found) { clearTimeout(found.timer); found = null; }
       cancelAnimationFrame(skyFrame);
       skyLayer?.dispose();
+      skyGL?.getExtension('WEBGL_lose_context')?.loseContext(); // 들어올 때마다 쌓이지 않게 돌려줌(한도를 넘으면 광장 화면이 꺼짐)
       book.dispose();
       clearTimeout(duckTimer); duckMusic(1);
       sfx.close();
@@ -980,6 +981,7 @@
         render();
       }).catch(error => console.warn('Telescope WebGL', error));
       paint.addEventListener('webglcontextlost', () => {
+        if (abort.signal.aborted) return;
         cancelAnimationFrame(skyFrame);
         skyLayer = null;
         render();

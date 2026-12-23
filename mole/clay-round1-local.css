@@ -804,3 +804,9 @@
   background:radial-gradient(circle at 50% 60%,color-mix(in srgb,var(--cap-top) 70%,white) 0,var(--cap-top) 35%,color-mix(in srgb,var(--cap-top) 75%,black) 72%,color-mix(in srgb,var(--cap-top) 45%,black) 100%);
   box-shadow:inset 0 0 12px 4px #0007,inset 0 6px 10px #0006,0 0 0 2px #000a;
 }
+/* 사용자: 홈 버튼 = 일시정지 창. 두더지·망치보다 앞, 광장 복귀는 다른 게임처럼 아이보리 */
+#mole-pause { position:fixed!important; inset:0; z-index:10050; }
+#mole-pause .ppc-dialog h2 { color:#5b3a1c; text-shadow:none; opacity:1; }
+#mole-pause .ppc-action.is-plaza { position:relative; color:#173d2e!important; text-shadow:none; }
+#mole-pause .ppc-action.is-plaza::before { background:linear-gradient(#fffaf0,#f3e6c4 46%,#e5d4aa) padding-box,linear-gradient(#fffdf5,#efdcae 24%,#a7956b 75%,#827552) border-box; }
+#mole-pause .ppc-action.is-plaza::after { border:1px solid #fffdf2; }
