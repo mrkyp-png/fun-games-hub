@@ -6809,6 +6809,7 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 .rb-circuit-reflection { position:absolute; z-index:2; pointer-events:none; transform:translate(-50%,-50%); overflow:hidden; mask:url('assets/rhythm-b/circuit-rim.svg') center/100% 100% no-repeat; -webkit-mask:url('assets/rhythm-b/circuit-rim.svg') center/100% 100% no-repeat; opacity:.6; transition:transform 70ms ease-out; }
 .rb-circuit-reflection.is-pressed { transform:translate(-50%,-50%) translateY(2px) scale(.94); }
 .rb-circuit-reflection.is-chord-active { opacity:1; }
+.rb-circuit--glass, .rb-circuit-reflection { will-change: transform; } /* V2255 C 사용자: fps — 회로판 눌림을 별도 층으로(누를 때마다 화면 전체 다시 칠하기 없앰, 보이는 모습 같음) */
 .rb-mini.is-chord-ready .rb-portal-rim { stroke:#fff; filter:drop-shadow(0 0 2px currentColor) drop-shadow(0 0 5px currentColor); opacity:1; }
 .rb-status--combo b, .rb-status--judge b { color:var(--combo-accent,#00cfff); }
 .rb-status--judge b { font-size:clamp(14px,4.6vw,26px); }
