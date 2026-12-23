@@ -523,7 +523,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
     }
     shadows.push([x-centerX,z-centerZ,0,i===0?.85:.74,.002]);
    }
-   // V2164 C 사용자: 보스 대결 라이벌 줄 — 지금 두더지 + 보스 색, 머리 1.3배, 내 몸 칸 위에 있으면 뛰어넘는 중(공중)
+   // V2164 C 사용자: 보스 대결 라이벌 줄 — 지금 두더지 + 보스 색, 머리는 내 선두와 같은 크기(V2258 C 사용자), 내 몸 칸 위에 있으면 뛰어넘는 중(공중)
    const rivalItems=[];
    if(s.boss){
     const r=s.boss.rival,prevR=fx.rivalPrevious,mine=new Set(s.body.map(p=>p.x+','+p.y));
@@ -535,9 +535,9 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
      const heading=oldFacing+Math.atan2(Math.sin(difference),Math.cos(difference))*turn;
      const style=followers[(i+3)%followers.length],phase=(time/style.walkDuration+(i%4)*.25)%1;
      const pose=fx.walking&&!(r.stun>0)?style.walk[Math.floor(phase*style.walk.length)]:style.idle;
-     const size=(i===0?characterScale*1.3:characterScale*.91)*warpSize(i),up=mine.has(point.x+','+point.y)?JUMP:0;
+     const size=(i===0?characterScale:characterScale*.91)*warpSize(i),up=mine.has(point.x+','+point.y)?JUMP:0;
      rivalItems.push({pose,instance:[x-centerX,z-centerZ,heading,size,.004+up],inView:x>=column-.02&&x<=column+view.width-1+.02&&z>=row-.02});
-     shadows.push([x-centerX,z-centerZ,0,i===0?1.05:.74,.002]);
+     shadows.push([x-centerX,z-centerZ,0,i===0?.85:.74,.002]);
     }
    }
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(shadowUniform,true);

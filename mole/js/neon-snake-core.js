@@ -287,7 +287,7 @@
  // V2164 C 사용자: 보스 대결 — 목표 별을 다 먹으면(기록 도전 대신) 라이벌 두더지 줄과 대결. 판 30% 별(다시 안 생김), 끝꼬리에 닿으면 1마리 뺏음,
  // 몸 중간을 들이받으면 멈추고 1마리 잃음(벽과 같음), 머리끼리 = 둘 다 1마리씩, 별이 다 없어지거나 90초 → 꼬리가 더 긴 쪽 승리. 스테이지마다 보스 1명(8명)
  const BOSSES=Object.freeze([
-  {ko:'꼬마 불꽃',en:'Little Flame',color:'#ff4a3d',speed:.7,smart:.55},
+  {ko:'꼬마 불꽃',en:'Little Flame',color:'#ff4a3d',speed:.8,smart:.65},
   {ko:'주황 돌풍',en:'Orange Gust',color:'#ff9a2e',speed:.8,smart:.7,dash:true},
   {ko:'번개 두더지',en:'Thunder Mole',color:'#ffe03a',speed:1,smart:.8},
   {ko:'독초 두더지',en:'Venom Mole',color:'#4fdc6a',speed:1,smart:.9,bigFirst:true},
@@ -356,7 +356,7 @@
   if(opts.length&&!through){const sized=opts.map(o=>({o,n:room(o)})),need=r.body.length+2,cur=sized.find(x=>x.o.k===d);
    if(!cur||cur.n<need){const ok=sized.filter(x=>x.n>=need),pool=ok.length?ok:[sized.reduce((m,x)=>x.n>m.n?x:m)];const plain=pool.filter(x=>!x.o.jump),pick=plain.length?plain:pool;d=pick[Math.floor(roll(random)*pick.length)].o.k;}}
   if(!d)return;
-  const v=DIR[d],next={x:head.x+v.x,y:head.y+v.y};
+  const now=r.body[0],v=DIR[d],next={x:now.x+v.x,y:now.y+v.y};/* V2258 C: 몸을 뒤집은 뒤엔 새 머리 자리에서 계산(줄이 끊기던 것) */
   r.direction=d;r.facing[0]=d;
   if(!valid(next,a))return;
   const mi=s.body.findIndex(p=>same(p,next));

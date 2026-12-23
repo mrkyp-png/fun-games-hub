@@ -437,7 +437,7 @@
     t('2라운드부터 바위와 굴러오는 불덩이가 나와요. 불덩이에 선두가 맞으면 끝, 뒤 두더지가 맞으면 그 두더지만 사라져요.','From round 2, rocks and rolling fireballs appear. A fireball on the leader ends the game; on a tail mole, that mole is lost.'),
     t('돌주먹을 착용하면 PUNCH로 바위·불덩이를 부숴 점수를 얻고, 별을 먹을 때 확률로 10초 무적이 돼요.','With Stone Fist equipped, PUNCH breaks rocks and fireballs for points, and candies can grant 10s of invincibility.'),
     t('스킬: 실드(공격 1번 막기) · 타겟팅(로켓 펀치) · AI(자동 조종).','Skills: Shield (blocks one hit) · Targeting (rocket punch) · AI (autopilot).'),
-    t('목표를 채운 뒤 보스 대결에 도전할 수 있어요. 보스를 이겨야 다음 라운드가 열려요. 보스를 이긴 스테이지에서도 \'기록 도전\'으로 계속 기록을 경신할 수 있어요.','After clearing the goal you can challenge the boss. Beat the boss to unlock the next round. Even after beating a boss, choose Record Challenge to keep setting new records.')];
+    t('목표를 채우면 바로 보스가 나타나요. 보스를 이겨야 다음 라운드로 갈 수 있어요.','Clear the goal and the boss appears right away. Beat the boss to move on to the next round.')];
    MG.GameGuide.showInfo({skipKey:GUIDE_KEY,title:t('네온 스네이크 게임 규칙','Neon Snake rules'),clearCondition:t('목표 개수만큼 별사탕을 먹으면 라운드 클리어','Eat the goal number of star candies to clear the round'),notes,onDone:()=>{S.tutorial();if(!state||closed)return;state.state='countdown';startCountdown();}});syncMusic();}
   function pause(){if(!state||!C.pause(state))return;input.clear();down.clear();last=0;arrow.hidden=true;pauseMenu();syncMusic();}
   function pauseMenu(){
@@ -457,10 +457,10 @@
    if(!settled){settled=S.settle(state);if(state.arenaId===0)heartBase=MG.Economy.getHearts();try{if(MG.Growth)MG.Growth.gamePlayed('neon-snake');}catch(e){/* 무시 */}}/* V2218 C 사용자: 게임 한 판 = 광장 두더지 경험치 */
    storageBlocked=false;
   }
-  function finishGoal(destination){
+  function finishGoal(){
    if(state.state==='clearChoice')C.choose(state,false);
-   try{settleResult();}catch(e){error(e,()=>finishGoal(destination));return;}
-   if(destination==='next')start(state.arenaId+1,state.combo,true);else close();
+   try{settleResult();}catch(e){error(e,finishGoal);return;}
+   close();
   }
   // V2164 C 사용자: 보스 대결 규칙 창(다시 보지 않기 전까지 매번), 등장 이름, 상황 표시
   const BOSS_RULES_KEY='mole.snakeBossRules.skip.v2';/* V2256 C: 필살기 규칙이 생겨 다시 보지 않기를 한 번 풀어 줌 */
@@ -481,7 +481,7 @@
    for(const text of [t('판에 별이 가득해요. 먹은 별은 다시 생기지 않아요.','The board is full of stars. Eaten stars do not come back.'),t('라이벌 맨 끝 꼬리에 닿으면 1마리를 뺏어 와요.','Touch the rival\'s last tail mole to steal it.'),t('라이벌 몸 중간에 부딪히면 멈추고 내 꼬리 1마리를 잃어요. 라이벌도 같아요.','Bumping into the rival\'s body stops you and costs one tail mole. Same for the rival.'),t('JUMP로 라이벌 몸과 내 몸을 뛰어넘을 수 있어요.','JUMP over the rival\'s body or your own.'),t('돌주먹 PUNCH로 라이벌 머리를 치면 3초 기절해요. 로켓 펀치는 라이벌 끝꼬리를 없애요.','Stone Fist PUNCH on the rival\'s head stuns it for 3s. Rocket punch removes its last tail mole.'),t('보스는 12초마다 필살기를 써요. 보스 머리 위에 !가 뜨고 위험한 칸이 깜빡이면 피하세요. 이 보스의 필살기: ','The boss uses a special skill every 12s. When ! appears over its head and cells flash, get away. This boss: ')+bossSkillText(state.arenaId),t('별이 다 없어지거나 90초가 지나면 꼬리가 더 긴 쪽이 이겨요.','When the stars run out or 90s pass, the longer line wins.'),t('처음 이기면 코인을 받아요.','Win for the first time to get coins.')]){const li=document.createElement('li');li.textContent=text;list.appendChild(li);}
    check.type='checkbox';row.className='ns-boss-skip';row.append(check,document.createTextNode(t('다시 보지 않기','Do not show again')));
    box.append(list,row);
-   show(t('보스 대결','BOSS BATTLE')+' · '+t(boss.ko,boss.en),'',[[t('대결 시작','Start battle'),()=>{try{localStorage.setItem(BOSS_RULES_KEY,check.checked?'1':'0');}catch(e){}go();}],[t('취소','Cancel'),choice,true]],box);
+   show(t('보스 대결','BOSS BATTLE')+' · '+t(boss.ko,boss.en),'',[[t('대결 시작','Start battle'),()=>{try{localStorage.setItem(BOSS_RULES_KEY,check.checked?'1':'0');}catch(e){}go();}],[t('광장 복귀','Back to plaza'),()=>finishGoal(),true]],box);
   }
   function bossIntro(){
    const boss=C.BOSSES[state.arenaId],el=document.createElement('div');
@@ -556,16 +556,10 @@
    else if(e.kind==='shadow'&&!e.fail){warpAt=clock;addShot({key:'warp-from',kind:'shadow',x:e.from.x,y:e.from.y,prog:1,dur:.12});addShot({key:'portal|'+e.to.x+','+e.to.y,kind:'shadow',x:e.to.x,y:e.to.y,prog:1,dur:.45});}
    if(!e.fail)notify(t(C.BOSSES[state.boss.id].ko,C.BOSSES[state.boss.id].en)+' · '+skillName(e.kind)+'!',1.3);
   }
+  /* V2258 C 사용자: 라운드 목표를 채우면 선택 창 없이 매번 바로 보스 등장(이미 이긴 라운드도) — 이겨야 결과 창에서 다음 라운드 */
   function choice(){
-   renderedState='clearChoice';
-   const buttons=[];
-   let beaten=false;try{beaten=JSON.parse(localStorage.getItem('mole.snake.bossWins')||'[]').includes(state.arenaId);}catch(e){}
-   /* V2256 C 사용자: 보스를 이겨야 다음 라운드 — 아직 못 이긴 스테이지엔 '다음 라운드' 없음 */
-   if(beaten&&state.arenaId<C.ARENAS.length-1)buttons.push([t('다음 라운드','Next round'),()=>finishGoal('next')]);
-   /* V2167 C 사용자: 보스를 이긴 스테이지 = 기록 도전(기록 경신) 버튼, 아직 못 이기면 보스 대결 */
-   buttons.push(beaten?[t('기록 도전','Record challenge'),()=>{if(C.choose(state,true,Math.random,true))startCountdown();}]:[t('보스 대결','Boss battle'),()=>bossRules(()=>{if(C.choose(state,true)){bossIntro();startCountdown();}})],[t('광장 복귀','Back to plaza'),()=>finishGoal('home')]);
-   showSharedResult({title:t('성공','SUCCESS'),score:C.finalScore(state),coins:C.coins(state,'stageClear'),win:true,buttons});
-   syncMusic();
+   renderedState='clearChoice';syncMusic();
+   bossRules(()=>{if(C.choose(state,true)){hide();bossIntro();startCountdown();}});
   }
   function clearConfirm(){renderedState='clearConfirm';show(t('클리어 종료','FINISH CLEAR'),t('현재 점수로 코인 2배 보상을 받고 클리어하시겠습니까?','Clear now and receive double coins for your current score?'),[[t('클리어 확정','Confirm clear'),()=>{C.clearDecision(state,true);transition();}],[t('취소','Cancel'),()=>{C.clearDecision(state,false);pauseMenu();},true]]);}
   function showRecordResult(buttons){
