@@ -653,9 +653,9 @@
 .star-card__dancer::before { content:''; position:absolute; left:50%; top:50%; width:74%; aspect-ratio:1; translate:-50% -50%; border-radius:50%; background:radial-gradient(var(--tone),transparent 68%); mix-blend-mode:screen; animation:star-aura 1s ease-in-out infinite alternate; }
 @keyframes star-outline { from { opacity:.84; } to { opacity:1; } }
 @keyframes star-aura { from { opacity:.28; transform:scale(.86); } to { opacity:.62; transform:scale(1.1); } }
-@property --edge { syntax:'<angle>'; inherits:false; initial-value:0deg; }
-.star-book__reveal--rewarded::after { content:''; position:absolute; inset:-4px; padding:4px; border-radius:19px; pointer-events:none; background:conic-gradient(from var(--edge),transparent 0 52%,var(--card-glow) 70%,#fff 78%,var(--card-glow) 84%,transparent 92%); -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0); filter:drop-shadow(0 0 7px var(--card-glow)); animation:star-edge 2.4s .55s linear infinite; }
-@keyframes star-edge { to { --edge:360deg; } }
+@property --star-edge { syntax:'<angle>'; inherits:false; initial-value:0deg; }
+.star-book__reveal--rewarded::after { content:''; position:absolute; inset:-4px; padding:4px; border-radius:19px; pointer-events:none; background:conic-gradient(from var(--star-edge),transparent 0 52%,var(--card-glow) 70%,#fff 78%,var(--card-glow) 84%,transparent 92%); -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0); filter:drop-shadow(0 0 7px var(--card-glow)); animation:star-edge 2.4s .55s linear infinite; }
+@keyframes star-edge { to { --star-edge:360deg; } }
 @media (prefers-reduced-motion:reduce) { .star-book__reveal--rewarded::after,.star-card__dancer::before,.star-party__glow { animation:none; } }
 /* V2270 C 사용자: 겨울 로맨스 주인공처럼 — 춤 뒤 정면 상반신 클로즈업(머리 쓸어 넘기는 손인사), 함박눈·안경 반짝·하트·뽀얀 빛 */
 .star-charm__snow,.star-charm__heart,.star-charm__glint { position:absolute; display:none; pointer-events:none; }
