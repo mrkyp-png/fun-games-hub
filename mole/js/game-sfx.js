@@ -2,8 +2,9 @@
   'use strict';
   // V2267 C 사용자: 첨성대·팡팡캐논·두더지팡·리듬팡에도 효과음 — 한 파일에서 [시작, 길이]로 잘라 내는 공용 재생기(소리 = review/make-*-sfx.py 로 직접 합성)
   root.MoleGame = root.MoleGame || {};
+  // bus = 다른 소리와 같은 통로로 보냄(두더지팡 타격음과 합쳐도 찢어지지 않게)
   // files = 낱개 소리 파일 {이름: 주소}, limit = 소리가 겹쳐도 찢어지지 않게 한 통로로 모아 눌러 줌(팡팡캐논)
-  root.MoleGame.GameSfx = function (url, map, { files = {}, limit = false } = {}) {
+  root.MoleGame.GameSfx = function (url, map, { files = {}, limit = false, bus = null } = {}) {
     let context = null, buffer = null, loading = null, closed = false, out = null, tail = null;
     const single = {}, sounding = new Set();
     const on = () => !closed && !document.hidden && root.FGH.Settings.get('sound');
@@ -36,7 +37,7 @@
         if (!sound || !context || !on() || late > 1.2) return; // 너무 늦게 준비된 소리는 내지 않음
         const source = context.createBufferSource(), gain = context.createGain();
         gain.gain.value = volume; source.buffer = sound; source.playbackRate.value = rate;
-        source.connect(gain); gain.connect(out);
+        source.connect(gain); gain.connect(bus ? bus(context) : out);
         const at = context.currentTime + Math.max(0, delay - late);
         if (cut) source.start(at, cut[0], cut[1]); else source.start(at);
         const voice = { source, gain }; sounding.add(voice); source.onended = () => sounding.delete(voice);

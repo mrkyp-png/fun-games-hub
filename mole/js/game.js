@@ -1191,7 +1191,11 @@
     const bad = handleCell(sp.regionId, { source: 'ai' });
     if (sharedLaneControls && sharedLaneControls.flashAi) sharedLaneControls.flashAi(sp.regionId, bad);
   }
+  // V2276 C 사용자 승인: 두더지팡 전용 효과음(놀이공원 느낌, review/make-mole-sfx.py) — 스킬·콤보·황금 두더지·미션·러시
+  let moleSfxPlayer = null;
+  function moleSfx() { return moleSfxPlayer = moleSfxPlayer || MG.GameSfx('audio/mole-sfx-v2276.mp3', {shield:[0.05,0.5],ai:[0.63,0.553],targeting:[1.263,0.517],combo10:[1.86,0.428],combo20:[2.368,0.515],combo30:[2.962,0.767],golden:[3.81,0.79],mission:[4.679,0.996],rush:[5.755,0.743]}, { bus: ctx => MG.HitFx.effectBus(ctx) }); }
   function runSkillEffect(id, orderTarget) {
+    moleSfx().play(id, .85);
     if (id === 'targeting') { activateTargeting(orderTarget); return; }
     // V1405 C 사용자: AI = 20초 동안 자동 공격, 남은 시간은 다이얼패드 가운데 카운트다운(킹 판취 무적처럼).
     if (id === 'ai' && state) { state.aiUntil = performance.now() + AI_SKILL_MS; state.aiNextAt = 0; return; }
@@ -1842,6 +1846,7 @@
       document.getElementById('more-menu').hidden = true;
     }
     MG.HitFx.warmup(); // 오디오 컨텍스트 + 타격음 파일 프리로드 (카운트다운 동안)
+    moleSfx(); // 전용 효과음도 미리 받음
 
     const rng = { next: MG.RNG.mulberry32(MG.RNG.hashSeed('mole-r' + currentChapter() + '-' + Date.now())) };
     const { regions, spawnPoints } = partitionWeaponBoard(roundGridSize(), clayRoundOne, weapon);
@@ -2452,7 +2457,7 @@
     if (ms.count >= ms.n) {
       ms.done = true; MG.Economy.addCoins(MISSION_REWARD);
       const board = document.getElementById('mole-board');
-      if (board) MG.HitFx.skillWord(board, (I18N.lang === 'ko' ? '미션 성공! +' : 'Mission clear! +') + MISSION_REWARD + '🪙');
+      moleSfx().play('mission', .85); if (board) MG.HitFx.skillWord(board, (I18N.lang === 'ko' ? '미션 성공! +' : 'Mission clear! +') + MISSION_REWARD + '🪙');
     }
   }
   function funTick() { // 루프에서 매 프레임: 미션 안내(시작 직후 1번)·러시 시작 알림
@@ -2460,7 +2465,7 @@
     const board = document.getElementById('mole-board'); if (!board) return;
     const elapsed = roundSeconds() - state.timeRemaining;
     const rush = isRush();
-    if (rush && !state.rushOn) { state.rushOn = true; MG.HitFx.skillWord(board, I18N.lang === 'ko' ? '⚡ 러시! 점수 ×2' : '⚡ RUSH! Score ×2'); document.getElementById('game-screen')?.classList.add('gs-rush'); setBgmRate(1.15); }
+    if (rush && !state.rushOn) { state.rushOn = true; moleSfx().play('rush', .85); MG.HitFx.skillWord(board, I18N.lang === 'ko' ? '⚡ 러시! 점수 ×2' : '⚡ RUSH! Score ×2'); document.getElementById('game-screen')?.classList.add('gs-rush'); setBgmRate(1.15); }
     if (!rush && state.rushOn && state.timeRemaining > RUSH_SECONDS) { state.rushOn = false; document.getElementById('game-screen')?.classList.remove('gs-rush'); setBgmRate(1); }
   }
   function showMission(done) {
@@ -2983,12 +2988,12 @@
             if (coin) { MG.Economy.addCoins(coin); funTextAt(board, r.xFrac, r.yFrac - 0.08, '+' + coin + '🪙'); }
             if (r.golden) {
               for (let i = 0; i < 14; i++) { /* 사용자: 황금 두더지 = 코인 분수 */ const c = MG.HitFx.spawnTop(board, 'hit-fx-coinf', r.xFrac, r.yFrac - 0.04, '🪙'); c.style.setProperty('--cx', Math.round((Math.random() - 0.5) * 150) + 'px'); c.style.setProperty('--cy', Math.round(70 + Math.random() * 70) + 'px'); c.style.animationDelay = Math.round(i * 22) + 'ms'; }
-              MG.HitFx.skillWord(board, I18N.lang === 'ko' ? '✨ 황금 두더지! ×5' : '✨ GOLDEN! ×5');
+              moleSfx().play('golden', .85); MG.HitFx.skillWord(board, I18N.lang === 'ko' ? '✨ 황금 두더지! ×5' : '✨ GOLDEN! ×5');
               const loot = MG.GoldenRewards.award(r);
               if (loot && !loot.error) MG.HitFx.skillWord(board, '🎁 ' + MG.GoldenRewards.name(loot,I18N.lang) + (I18N.lang === 'ko' ? ' 당첨! 메일함에 도착했습니다' : ' won! Sent to your mailbox'));
               else if (loot && loot.error && window.__saveDiag) window.__saveDiag('ERR GOLDEN_REWARD ' + loot.error + ' ' + loot.reward.id);
             }
-            const c = run.combo.combo; if (c === 10 || c === 20 || c === 30) MG.HitFx.skillWord(board, c + ' COMBO! ×' + comboTier(c));
+            const c = run.combo.combo; if (c === 10 || c === 20 || c === 30) moleSfx().play('combo' + c, .8), MG.HitFx.skillWord(board, c + ' COMBO! ×' + comboTier(c));
             missionProgress(r);
           }
           // 처치(마지막) 타격에만: 대포면 폭발 흩뿌림, 알리 펀치면 별 이펙트(피격연출은 pop-elements.js

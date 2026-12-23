@@ -487,11 +487,33 @@
     moleAudio = null;
   }
 
+  // 대포·묠니르 타격음 고르기: 파일마다 크기가 3배 넘게 다르고 앞에 빈 시간이 있음 → 가장 큰 0.1초 크기를 맞추고 첫소리부터 냄
+  const hitFit = new WeakMap();
+  function fitOf(buffer) {
+    let fit = hitFit.get(buffer);
+    if (fit) return fit;
+    const x = buffer.getChannelData(0), n = Math.round(buffer.sampleRate * .1);
+    let peak = 0, loud = 0, first = 0;
+    for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(x[i]));
+    while (first < x.length && Math.abs(x[first]) < peak * .08) first++;
+    for (let at = 0; at + n <= x.length; at += n >> 1) { let sum = 0; for (let i = at; i < at + n; i++) sum += x[i] * x[i]; loud = Math.max(loud, Math.sqrt(sum / n)); }
+    fit = { gain: Math.max(.5, Math.min(2, .6 / (loud || .6))), offset: Math.max(0, first / buffer.sampleRate - .004) };
+    hitFit.set(buffer, fit);
+    return fit;
+  }
+
   function effectDestination(ctx) {
     if (!moleAudio) return ctx.destination;
     if (!moleAudio.gain) {
       moleAudio.gain = ctx.createGain();
-      moleAudio.gain.connect(ctx.destination);
+      // 소리가 겹쳐도 찢어지지 않게 한 통로에서 큰 순간만 눌러 줌(.82 = 누름 장치가 저절로 키우는 만큼 되돌림)
+      const press = ctx.createDynamicsCompressor(), after = ctx.createGain();
+      press.threshold.value = -3; press.knee.value = 0; press.ratio.value = 20; press.attack.value = .001; press.release.value = .1; after.gain.value = .82;
+      // 누름 장치가 놓치는 아주 짧은 꼭대기는 .8 부터 둥글게 눌러 1 을 넘지 않게
+      const round = ctx.createWaveShaper(), half = ctx.createGain(), curve = new Float32Array(2049);
+      for (let i = 0; i < curve.length; i++) { const x = (i / 1024 - 1) * 3, a = Math.abs(x); curve[i] = Math.sign(x) * (a < .8 ? a : .8 + .19 * Math.tanh((a - .8) / .19)); }
+      round.curve = curve; half.gain.value = 1 / 3;
+      moleAudio.gain.connect(press); press.connect(after); after.connect(half); half.connect(round); round.connect(ctx.destination);
     }
     return moleAudio.gain;
   }
@@ -661,10 +683,11 @@
           const src = ctx.createBufferSource();
           src.buffer = pool[(Math.random() * pool.length) | 0];
           src.playbackRate.value = rate;
+          const fit = isCannon || isGold ? fitOf(src.buffer) : { gain: 1, offset: 0 };
           const g = ctx.createGain();
-          g.gain.value = gain;
+          g.gain.value = gain * fit.gain;
           src.connect(g).connect(effectDestination(ctx));
-          src.start();
+          src.start(0, fit.offset);
         });
         return;
       }
@@ -1155,7 +1178,7 @@
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
 
-  const api = { audioContext: getCtx, spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, crowFly, feverFlash, feverEmbers, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
+  const api = { audioContext: getCtx, effectBus: effectDestination, spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, crowFly, feverFlash, feverEmbers, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio, playCountdownVoice, clearRoundEffects }; }
 })(typeof window !== 'undefined' ? window : null);
 

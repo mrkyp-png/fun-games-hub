@@ -198,3 +198,4 @@ V1164 G calm beach: user supplied Desktop/Rhythm A UI assets/background PNG; cop
 
 ■ snake-sfx-v2266.mp3 · star-sfx-v2270.mp3 · pang-cannon/sea-v2270.mp3 — 직접 합성, 외부 소리 없음
 ■ cannon-sfx-v2270.mp3 — 직접 합성(review/make-war-sfx.py). 짧은 구호 "Lock on·Fire·Pang·Hit" 음성은 Kokoro-82M(Apache License 2.0, hexgrad/Kokoro-82M) 음성 합성으로 직접 만듦(review/war-voice/say.py) — 상업 이용 가능
+mole-sfx-v2276.mp3 — 직접 합성(review/make-mole-sfx.py), 외부 음원 없음
