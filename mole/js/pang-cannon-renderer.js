@@ -920,7 +920,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);
     aiCircle(state,time,camera,w,h,true);
     if(boomFx?.draw(w,h,rect.width,time)){gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);}
-    const shielded=!!shieldFx?.track(state,time),sb=shielded&&shieldBox(camera,w,h);if(sb)shieldFx.draw([sb.x-sb.hx,sb.y-sb.hy,sb.x+sb.hx,sb.y+sb.hy],time);
+    const shielded=!!shieldFx?.track(state,time),sb=shielded&&shieldBox(camera,w,h);if(sb)shieldFx.draw([sb.x-sb.hx,sb.y-sb.hy,sb.x+sb.hx,sb.y+sb.hy],time,Math.max(1,dpr/1.5));
     if(bossLine){inkBounds[1]=climbing?0:h*(1-MG.PangCannonViewMath.fortressFrame(camera).top-MG.PangCannonViewMath.fortressFrame(camera).height)-8;climbing=false;inkBounds[2]=w;inkBounds[3]=h;outlinePass.present(null,inkBounds,1,1,1.3*dpr,true);}else if(inkTarget)softPresent();
     if(sb){shieldFx.capture(()=>{gl.useProgram(program);gl.uniformMatrix4fv(U.vp,false,R.multiply(new Float32Array([1/sb.hx,0,0,0,0,1/sb.hy,0,0,0,0,1,0,-sb.x/sb.hx,-sb.y/sb.hy,0,1]),camera.vp));drawCannon(IDENT,[1,1,1,1]);});}
     const muzzle=R.point(muzzleWorld,[0,1.34,0]);
