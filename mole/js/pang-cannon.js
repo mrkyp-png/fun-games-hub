@@ -571,14 +571,14 @@
   function skillTarget(reach=false){const s=game.state,tg=game.autoTarget();if(tg&&(!reach||aimable(tg.target)))return{target:tg.target,id:tg.id,boat:null};const F=MG.PangCannonFleet;let best=null;for(let i=0;i<F.count;i++){if(s.sunk[i])continue;const b=F.sample(i,s.fleetSeconds||0,s.round);if(!b.visible)continue;if(!best||b.z<best.z){const pos=visibleHull(b);if(pos)best={i,z:b.z,pos};}}return best?{target:best.pos,id:null,boat:best.i}:null;}
   // V2284 C 사용자: 타겟팅 = 포구에서 나온 레이저가 적을 향해 훑어 가 고정되는 순간 발사(레이저는 조준점을 따라감)
   const LASER_LOCK=.22,LASER_END=.62;let laser=null,muzzleAt=null;
-  function startLaser(){laser?.el.remove();const el=document.createElement('i');el.className='ppc-laser';el.innerHTML='<b></b><u></u>';fxLayer.appendChild(el);laser={el,born:clock,locked:false};}
+  function startLaser(){laser?.el.remove();const el=document.createElement('i');el.className='ppc-laser';el.innerHTML='<b></b><s></s><u></u>';fxLayer.appendChild(el);laser={el,born:clock,locked:false};}
   function laserFx(dt){
    if(!laser)return;const age=clock-laser.born;
    if(age>LASER_END||!game||!COMBAT.has(game.state.phase)||!muzzleAt){laser.el.remove();laser=null;return;}
    if(age<LASER_LOCK){const t=skillTarget(true);if(t){const s=viewer.projectWorld(t.target);controls.steerTo(s[0],s[1],Math.min(1,dt/Math.max(dt,(LASER_LOCK-.05-age)*.6)));}}
    else if(!laser.locked){laser.locked=true;laser.el.classList.add('is-lock');}
    const [x,y]=at(muzzleAt),a=controls.aim(),dx=a.u*host.clientWidth-x,dy=a.v*host.clientHeight-y;
-   laser.el.style.left=x+'px';laser.el.style.top=y+'px';laser.el.style.width=Math.hypot(dx,dy)+'px';laser.el.style.rotate=Math.atan2(dy,dx)+'rad';laser.el.style.opacity=age<LASER_LOCK?.72+.28*Math.sin(age*90):Math.min(1,(LASER_END-age)/.2);
+   laser.el.style.setProperty('--r',Math.max(6,Math.abs(at([muzzleAt[0]+1,muzzleAt[1],muzzleAt[2]])[0]-x)*.92)+'px');/* 포구 반지름 */laser.el.style.left=x+'px';laser.el.style.top=y+'px';laser.el.style.width=Math.hypot(dx,dy)+'px';laser.el.style.rotate=Math.atan2(dy,dx)+'rad';laser.el.style.opacity=age<LASER_LOCK?.72+.28*Math.sin(age*90):Math.min(1,(LASER_END-age)/.2);
   }
   // Targeting = one automatic precise shot. AI = for 10 s the reticle glides to the target and the normal auto-fire shoots.
   let targetingDone=true;function skillFire(dt){const s=game?.state;if(!s||s.victoryCinematic||!COMBAT.has(s.phase)||blocked)return;const tgt=s.skills.find(k=>k.id==='targeting');if(tgt&&tgt.active>0&&!targetingDone){targetingDone=true;const t1=skillTarget(true);if(t1&&queueShot({automated:true,targetId:t1.id,boat:t1.boat})){pendingShot.started=clock+LASER_LOCK-chargeSeconds;startLaser();}}

@@ -737,7 +737,11 @@
 @keyframes ppc-muzzle-ring-up{0%{opacity:0;transform:scale(.4,.18)}8%{opacity:.52;transform:scale(.5,.23)}100%{opacity:0;transform:translateY(-230%) scale(1.4,.63)}}
 /* V2284 C 타겟팅 레이저 */
 .ppc-laser{position:absolute;height:0;transform-origin:0 0;pointer-events:none}
-.ppc-laser b{position:absolute;left:0;right:0;top:-9px;height:18px;clip-path:polygon(0 0,100% 20%,100% 80%,0 100%);background:linear-gradient(#ff102000,#ff1020d0 30%,#ff1020 42%,#fff 47%,#fff 53%,#ff1020 58%,#ff1020d0 70%,#ff102000)}
+/* V2286 C 사용자: 포신 안에서부터 빛이 차올라 나감 + 포구 가장자리 일부만 달아오름 */
+.ppc-laser s{position:absolute;left:0;top:0;width:calc(var(--r)*.86);height:calc(var(--r)*1.72);translate:-50% -50%}
+.ppc-laser s::before{content:'';position:absolute;left:78%;top:50%;width:calc(var(--r)*1.1);height:calc(var(--r)*1.5);translate:0 -50%;border-radius:0 50% 50% 0;background:radial-gradient(ellipse at 0 50%,#fff 0,#ff8a7acc 22%,#ff203066 48%,#ff102000 70%)}
+.ppc-laser s::after{content:'';position:absolute;inset:0;border-radius:50%;border:2px solid #ffe9dc;filter:drop-shadow(0 0 2px #ff3040);-webkit-mask:radial-gradient(ellipse 46% 40% at 100% 50%,#000 45%,#0000 100%);mask:radial-gradient(ellipse 46% 40% at 100% 50%,#000 45%,#0000 100%)}
+.ppc-laser b{position:absolute;left:calc(var(--r)*.40);right:0;top:calc(var(--r)*-.56);height:calc(var(--r)*1.12);clip-path:polygon(0 16%,100% 24%,100% 76%,0 84%);background:linear-gradient(#ff102000,#ff1020d0 30%,#ff1020 42%,#fff 47%,#fff 53%,#ff1020 58%,#ff1020d0 70%,#ff102000)}
 .ppc-laser b::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#fff0,#fff 50%,#fff0) 0 0/28% 100% no-repeat;animation:ppc-laser-run .2s linear infinite}
 .ppc-laser u{position:absolute;right:0;top:0;width:34px;height:34px;translate:50% -50%;border-radius:50%;background:radial-gradient(circle,#fff 0 10%,#ff3040 20%,#ff304055 42%,#ff304000 70%)}
 .ppc-laser u::after{content:'';position:absolute;inset:-10px;border:3px solid #ff3040;border-radius:50%;opacity:0}

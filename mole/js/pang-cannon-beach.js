@@ -116,11 +116,13 @@ float seaHash(vec2 i){i=mod(i,256.);vec3 q=fract(vec3(i.xyx)*.1031);q+=dot(q,q.y
 float seaNoise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(seaHash(i),seaHash(i+vec2(1,0)),f.x),mix(seaHash(i+vec2(0,1)),seaHash(i+vec2(1,1)),f.x),f.y);}
 // 큰 너울이 있는 짙은 바다 + 불빛 비침(seaLight = 화면x, 세기, 폭, 물가까지 거리)
 uniform vec4 seaLight[6];uniform vec3 seaLightColor[6];
-float swell(vec2 p,float t,float fine){float h=0.,a=1.,s=0.;mat2 m=mat2(.80,.60,-.60,.80);vec2 q=vec2(p.x*.62,p.y);
- for(int i=0;i<5;i++){float n=seaNoise(q+vec2(t*(.34+.10*float(i)),t*(.52-.06*float(i)))+float(i)*17.3),r=1.-abs(2.*n-1.);r=r*r*(1.6-.6*r);float k=i<2?1.:smoothstep(float(i-2)*.30,float(i-2)*.30+.34,fine);h+=a*r*k+a*.36*(1.-k);s+=a;a*=.42;q=m*q*1.86;}return h/s;}
+// 높이와 기울기(yz)를 한 번에 — 예전엔 기울기를 재려고 물결을 세 번 계산
+vec3 seaNoiseD(vec2 q){vec2 i=floor(q),f=fract(q),u=f*f*(3.-2.*f),du=6.*f*(1.-f);float a=seaHash(i),b=seaHash(i+vec2(1,0)),c=seaHash(i+vec2(0,1)),d=seaHash(i+vec2(1,1)),k=a-b-c+d;return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y,du*(vec2(b-a,c-a)+k*u.yx));}
+vec3 swell(vec2 p,float t,float fine){float h=0.,a=1.,s=0.;vec2 g=vec2(0.);mat2 m=mat2(.80,.60,-.60,.80),J=mat2(.62,0.,0.,1.);vec2 q=J*p;
+ for(int i=0;i<5;i++){float k=i<2?1.:smoothstep(float(i-2)*.30,float(i-2)*.30+.34,fine);if(k>0.){vec3 n=seaNoiseD(q+vec2(t*(.34+.10*float(i)),t*(.52-.06*float(i)))+float(i)*17.3);float v=2.*n.x-1.,r=1.-abs(v);g+=a*k*(3.2*r-1.8*r*r)*-sign(v)*2.*(n.yz*J);h+=a*r*r*(1.6-.6*r)*k;}h+=a*.36*(1.-k);s+=a;a*=.42;q=m*q*1.86;J=m*J*1.86;}return vec3(h,g)/s;}
 vec3 deepSea(vec2 p,vec2 size,float horizon,float shore){
- float y=clamp((p.y-horizon)/(shore-horizon),0.,1.),Z=1./(y+.050),t=sceneTime*.85,ax=p.x/size.x-.5;vec2 w=vec2(ax*Z*3.5,Z*5.4);float e=.045*(.6+Z*.16),fine=smoothstep(.03,.62,y);
- float h=swell(w,t,fine),hx=swell(w+vec2(e,0.),t,fine),hz=swell(w+vec2(0.,e),t,fine);vec2 g=vec2(hx-h,hz-h)/e*mix(.34,1.05,fine);
+ float y=clamp((p.y-horizon)/(shore-horizon),0.,1.),Z=1./(y+.050),t=sceneTime*.85,ax=p.x/size.x-.5;vec2 w=vec2(ax*Z*3.5,Z*5.4);float fine=smoothstep(.03,.62,y);
+ vec3 sw=swell(w,t,fine);float h=sw.x;vec2 g=sw.yz*mix(.34,1.05,fine);
  vec3 n=normalize(vec3(-g.x,1.25,-g.y));float face=clamp(g.y*.62+.5,0.,1.),crest=smoothstep(.50,.86,h);
  vec3 deep=mix(vec3(.020,.105,.285),vec3(.010,.185,.330),smoothstep(.45,1.,y)),mid=mix(vec3(.075,.300,.590),vec3(.055,.470,.610),smoothstep(.40,.95,y)),top=mix(vec3(.330,.610,.850),vec3(.340,.840,.860),smoothstep(.45,1.,y));
  vec3 c=mix(deep,mid,smoothstep(.16,.62,h*.62+face*.42));c=mix(c,top,crest*smoothstep(.42,.80,face)*.72);
@@ -128,7 +130,7 @@ vec3 deepSea(vec2 p,vec2 size,float horizon,float shore){
  float spec=pow(clamp(dot(n,normalize(vec3(.30,.80,.42))),0.,1.),60.);c+=vec3(1.,.97,.88)*spec*.16*fine;
  c+=vec3(.80,.93,1.)*smoothstep(.80,.93,h)*smoothstep(.55,.85,face)*.24*fine;
  // 불빛 비침: 물결 기울기가 빛 쪽을 향한 면만 반짝여 길게 이어짐
- for(int i=0;i<6;i++){vec4 L=seaLight[i];if(L.y<=0.)continue;float dx=(p.x-L.x)/size.x,from=smoothstep(L.w-.02,L.w+.03,(p.y-horizon)/(shore-horizon)),wide=L.z*(.55+1.5*y),k=exp(-pow(dx/wide+g.x*.55,2.)*2.2)*from*exp(-max(0.,y-L.w)/(L.z*2.6)),glint=smoothstep(.40,.72,h*.55+face*.62);float a=clamp(L.y*k*(.10+1.25*glint*glint)*(1.-.35*y),0.,1.);vec3 gold=mix(vec3(1.,.36,.05),vec3(1.,.80,.34),smoothstep(.45,1.,a*1.2));c=mix(c,mix(gold,seaLightColor[i]*1.6,.18),a);}
+ for(int i=0;i<6;i++){vec4 L=seaLight[i];if(L.y<=0.)continue;float dx=(p.x-L.x)/size.x,from=smoothstep(L.w-.02,L.w+.03,(p.y-horizon)/(shore-horizon)),wide=L.z*(.55+1.5*y),k=exp(-pow(dx/wide+g.x*.55,2.)*2.2)*from*exp(-max(0.,y-L.w)/(L.z*2.6)),glint=smoothstep(.40,.72,h*.55+face*.62);float a=clamp(L.y*k*(.20+1.25*glint*glint)*(1.-.35*y),0.,1.);vec3 gold=mix(vec3(1.,.36,.05),vec3(1.,.80,.34),smoothstep(.45,1.,a*1.2));c=mix(c,mix(gold,seaLightColor[i]*1.6,.18),a);}
  c=mix(mix(vec3(.470,.660,.820),c,.35),c,smoothstep(0.,.13,y));
  float x=p.x/size.x,d=(shore-p.y)/size.y,v=.016+.005*sin(x*21.+sceneTime*1.1)+.004*sin(x*47.-sceneTime*1.7),lace=seaNoise(vec2(x*46.,d*260.-sceneTime*.8));
  float foam=smoothstep(v,v-.006,d)*(.62+.38*lace)+smoothstep(.0035,.0,abs(d-v-.010-.003*sin(x*33.-sceneTime)))*smoothstep(.35,.6,lace)*.8;return mix(c,vec3(.95,.985,1.),clamp(foam,0.,1.)*.88);}
