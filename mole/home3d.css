@@ -610,7 +610,6 @@
   .star-observatory .star-observatory__zoom button:not(.star-book *) { width:52px; height:52px; font-size:30px; }
 }
 /* 사용자: 관측 원을 조금 아래로(창가 혼천의·토성이 안 가리게), 자유 관측은 더 여유 있게 */
-@media (min-height:701px) { .star-observatory__scope { translate:0 2.2vh; } .star-observatory:has(.star-observatory__problem[hidden]) .star-observatory__scope { translate:0 4.4vh; } }
 /* V2270 C 사용자: 틀릴 때마다 하트 -1 + 까마귀 — 남은 하트 표시, 하트가 반으로 갈라져 떨어짐 */
 .star-observatory__header { grid-template-columns:1fr auto auto; }
 .star-observatory__hearts { display:flex; align-items:center; gap:5px; padding:4px 11px 4px 6px; border:2px solid #f3d083; border-radius:99px; background:#2a1c5ce0; color:#fff; font-size:18px; box-shadow:0 3px 0 #1a1040; }

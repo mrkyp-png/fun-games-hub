@@ -119,7 +119,7 @@
           vLineHeight = min(direction.y, otherDirection.y);
           vec4 start = gl_Position, end = uProjection * vec4(otherDirection, 1.0);
           float nearStart = start.z + start.w, nearEnd = end.z + end.w;
-          if (vLineHeight <= .006 || max(nearStart, nearEnd) <= 0.0) {
+          if (vLineHeight <= 0.0 || max(nearStart, nearEnd) <= 0.0) {
             gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
             return;
           }
@@ -159,7 +159,7 @@
         vec2 edge = min(gl_FragCoord.xy, uViewport - gl_FragCoord.xy);
         float frameFade = smoothstep(.5, max(10., uViewport.y * .013), min(edge.x, edge.y));
         if(uLine){
-          float bothStarsVisible = smoothstep(.006, .05, vLineHeight);
+          float bothStarsVisible = smoothstep(0., .022, vLineHeight); // 별과 같은 높이에서 옅어짐
           float coverage = 1.0 - smoothstep(.25, 1.0, abs(vLineEdge));
           color = vec4(vTint, .64 * uNight * bothStarsVisible * frameFade * frameFade * coverage);
           return;
