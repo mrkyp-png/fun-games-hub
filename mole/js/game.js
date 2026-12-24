@@ -2920,6 +2920,7 @@
   function blockBombHit(board, hit) {
     run.shield = false;
     MG.HitFx.juggle(board, hit.xFrac, hit.yFrac);
+    if (sharedPopElements) sharedPopElements.guard(hit.popId);
     updateShieldHud();
   }
 
@@ -3723,6 +3724,7 @@
     const frameKey = sharedPopElements.frameKeyAt ? sharedPopElements.frameKeyAt(regionId) : null;
     st.laneHammer.strike(r.x, r.y, () => {
       if (state !== st || st.ended) return;
+      if (r.kind === 'blocked') sharedPopElements.guard(r.popId);
       o.impact(r.popId);
       MG.HitFx.shake(board, r.x, r.y); // V1723 C 사용자: 타격한 칸 흔들림(두더지팡과 같은 칸 흔들림)
       MG.HitFx.punch();

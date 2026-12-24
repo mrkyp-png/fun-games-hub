@@ -440,6 +440,7 @@ void main(){
  function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
  const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,vs));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
  let outlinePass=null;
+ const shieldFx=MG.PangCannonShield?.create(gl)||null;
  try{outlinePass=job.outline=createOutlinePass(gl,shader,false,true)/* V2201 C 사용자: 턱 잡은 손 선 계단 → 게임판도 계단 방지 */;}catch(e){console.warn('Mole outline unavailable',e);}
  const loc=Object.fromEntries(['uClaw','uMaskPart','uFaceJoints','uOutlineSlot','uWithdrawing','uEntering','uForegroundProp','uCarrying','uOutlinePass','uOutline','uJump','uViewportY','uRimJoint','uRim','uRimWidth','uRimHeight','uOffset','uHole','uModel','uVP','uJoints','uSkinned','uColor','uBase','uNormal','uHasBase','uHasNormal','uNormalScale','uFlash','uRoughness','uEye'].map(n=>[n,gl.getUniformLocation(program,n==='uJoints'?'uJoints[0]':n==='uRimJoint'?'uRimJoint[0]':n)]));
  const attr=Object.fromEntries(['aPosition','aColor','aNormal','aUV','aJoints','aWeights'].map(n=>[n,gl.getAttribLocation(program,n)]));
@@ -519,7 +520,7 @@ void main(){
   if(!active)return;
    if(outlineTarget){outlineBounds[0]=width;outlineBounds[1]=height;outlineBounds[2]=0;outlineBounds[3]=0;}
    let maskPart=-1;
-  const foregroundBombs=[];
+  const foregroundBombs=[],guarded=[];
   entries.forEach((m,el)=>{
    if(!el.isConnected){entries.delete(el);return}if(m.shownDepth>=3.999)return;
    if(m.dying&&m.killed&&m._clayKilledAt==null)m._clayKilledAt=clockTime;
@@ -528,7 +529,7 @@ void main(){
    const ox=horizontal&&lower?size:0,oy=feverField&&!horizontal&&!lower?size:0;
    const motion=clipFor(m);
     const act=behaviorActor(m,clockTime)||baseActor,{runtime,model,rimFlags,faceJoints}=act;
-   const worlds=act===baseActor?poseFor(runtime,m,motion):AP.pose(runtime,act.clip,behaviorTime(m,clockTime),true,null,clockTime,m._appearance||'mohawk'),palettes=new Map(),withdraw=withdrawProgress(m),instance=R.multiply(R.multiply(R.transform({translation:motion.appearing?[0,1.1*Math.sin(Math.PI*motion.progress),0]:retreatTranslation(m)}),spinUp(m,motion)),squashOf(m));
+   const worlds=act===baseActor?poseFor(runtime,m,motion):AP.pose(runtime,act.clip,behaviorTime(m,clockTime),true,null,clockTime,m._appearance||'mohawk'),palettes=new Map(),withdraw=withdrawProgress(m),instance=R.multiply(R.multiply(R.transform({translation:motion.appearing?[0,1.1*Math.sin(Math.PI*motion.progress),0]:retreatTranslation(m)}),spinUp(m,motion)),guardShrink(m,squashOf(m)));
    const region=lower?lowerRegion:upperRegion;
    const shake=lower?lowerShake:upperShake;
    const [sx,sy]=region==null||m.regionId===region?shake:[0,0];
@@ -548,6 +549,7 @@ void main(){
      outlineBounds[2]=Math.max(outlineBounds[2],holeX+3*scale);
      outlineBounds[3]=Math.max(outlineBounds[3],holeY+5*scale);
     }
+    if(m.guard)guarded.push([m,holeX,holeY,holeRadiusX,holeRadiusY]);
     let outlineSkin=-1;
    if(m.golden&&goldenEyes.every(index=>worlds[index])){
     const [left,right]=goldenEyes.map(index=>worlds[index]);
@@ -674,6 +676,17 @@ void main(){
     gl.enable(gl.DITHER);
     outlinePass.present(outlineHoles,outlineBounds,rimWidth,rimHeight,1.65*dpr);
    }
+   /* V2284 C 사용자: 두더지팡 실드도 원형이 아니라 두더지 몸 윤곽(머리 모양·든 폭탄까지)을 따라 감싸고, 함께 작아지며 구멍으로 내려감 */
+   if(guarded.length&&shieldFx){
+    gl.disable(gl.SCISSOR_TEST);gl.disable(gl.CULL_FACE);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    for(const [m,hx,hy,rx,ry] of guarded){
+     const side=1.5*rimWidth,x0=hx-side/2,y0=hy-.3*rimWidth,u=v=>v*rimWidth/side,age=clockTime-(m._guardAt??=clockTime);
+     shieldFx.captureScreen(x0,y0,side,[.5-u(.56),0,.5+u(.56),u(.3+.93)]);
+     gl.viewport(0,0,width,height);
+     shieldFx.paint([x0/width*2-1,y0/height*2-1,(x0+side)/width*2-1,(y0+side)/height*2-1],clockTime,age/.2,age/.5,0,[.5,u(.3),rx/side,ry/side]);
+    }
+    gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.DEPTH_TEST);
+   }
  };
  await Promise.all(['floor-mask.webp',...Array.from({length:9},(_,i)=>'cell-'+i+'.webp')].map(file=>{const img=new Image();img.src=base+file;return img.decode()}));
  signal.throwIfAborted();
@@ -751,6 +764,8 @@ function clock(now){if(lastClock)clockTime+=Math.min(.05,Math.max(0,(now-lastClo
 function clear(){stopBoardShake();entries.clear();lastClock=0;if(paint)paint()}
 function flash(m){if(active&&canRender(m)){m._clayFlashUntil=clockTime+.09;m._claySquashAt=clockTime}}
 /* 사용자: 눌림 탄성 — 맞으면 납작해졌다 띠용 튀며 돌아옴(0.24초) */
+/* V2284 C 사용자: 실드 막에 싸인 두더지는 막과 함께 작아지며 내려감 */
+function guardShrink(m,squash){if(!m.guard||!m.dying)return squash;const k=1-.5*Math.min(1,sinkDepth(m)/4*1.6);return R.multiply(R.transform({scale:[k,k,k]}),squash)}
 function squashOf(m){const k=(clockTime-(m._claySquashAt??-9))/.24;if(k<0||k>=1)return R.transform({});const s=Math.sin(k*Math.PI*2)*(1-k);return R.transform({scale:[1+.14*s,1-.2*s,1+.14*s]})}
 function goldenFace(regionId){
  for(const m of entries.values())if(m.regionId===regionId&&m.golden&&!m.dying)return m.goldenFace;

@@ -2,11 +2,11 @@
 (function(root){'use strict';const MG=root.MoleGame,R=root.StudioRig,AP=MG.MoleAppearances,M=MG.PangCannonViewMath,P=MG.PangCannonPhysics,A=MG.PangCannonArena;
  async function create(canvas,options={}){
   const FX=MG.PangCannonSceneFx,Themes=MG.PangCannonThemes,Beach=MG.PangCannonBeach,Throw=MG.PangCannonThrow,Fleet=MG.PangCannonFleet;
-  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,stencil:true});if(!gl)throw Error('WebGL2 unavailable');const outlineAvailable=gl.getContextAttributes()?.stencil===true;gl.clearColor(.76,.83,.96,1);gl.clear(gl.COLOR_BUFFER_BIT);const buffers=[],vaos=[],shaders=[],textures=[];let program=null,outlinePass=null,disposed=false,lastAim=null,drawCalls=0;
+  const gl=canvas.getContext('webgl2',{alpha:false,antialias:true,stencil:true});if(!gl)throw Error('WebGL2 unavailable');const outlineAvailable=gl.getContextAttributes()?.stencil===true;gl.clearColor(.76,.83,.96,1);gl.clear(gl.COLOR_BUFFER_BIT);const buffers=[],vaos=[],shaders=[],textures=[];let program=null,outlinePass=null,circleFx=null,shieldFx=null,disposed=false,lastAim=null,drawCalls=0;
   /* V2252 C 사용자: fps — 캔버스 화면 크기는 바뀔 때만 다시 읽음(매 프레임 getBoundingClientRect 없앰) */
   let cssRect=null;const sizeObs=root.ResizeObserver?new root.ResizeObserver(()=>{cssRect=null;}):null;sizeObs?.observe(canvas);const canvasRect=()=>sizeObs?(cssRect||(cssRect=canvas.getBoundingClientRect())):canvas.getBoundingClientRect();
   async function load(path){const response=await fetch(path,{signal:options.signal,headers:{'X-Mole-Asset-Preparation':'1'}});if(!response.ok)throw Error('Cannon scene asset '+response.status);return R.parseGLB(await response.arrayBuffer());}
-  function dispose(){if(disposed)return;disposed=true;sizeObs?.disconnect();outlinePass?.dispose();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));textures.forEach(x=>gl.deleteTexture(x));shaders.forEach(x=>gl.deleteShader(x));if(program)gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
+  function dispose(){if(disposed)return;disposed=true;sizeObs?.disconnect();outlinePass?.dispose();circleFx?.dispose();shieldFx?.dispose();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));textures.forEach(x=>gl.deleteTexture(x));shaders.forEach(x=>gl.deleteShader(x));if(program)gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
   function lost(e){e.preventDefault();options.onLost?.();}
   try{
    const [cannon,boatModel,backgroundSource]=await Promise.all([load(MG.PangCannonConfig.assets.cannon),load(MG.PangCannonConfig.assets.boat),load(MG.PangCannonConfig.assets.backgroundMole)]),mole=await AP.prepare(backgroundSource,AP.styles,MG.PangCannonConfig.assets.crewHairLite);if(options.signal?.aborted||!canvas.isConnected)throw Error('Cannon scene closed during load');
@@ -124,9 +124,12 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     }
     return mesh({positions,normals,joints:attribute('JOINTS_0',4),weights:attribute('WEIGHTS_0',4),colors:p.attributes.COLOR_0===undefined?null:style?AP.vertexColors(model,p,style):R.accessor(model,p.attributes.COLOR_0),uv:attribute('TEXCOORD_0',2),colorWidth:p.attributes.COLOR_0===undefined?4:model.json.accessors[p.attributes.COLOR_0].type==='VEC3'?3:4,indices:p.indices===undefined?null:new Uint32Array(R.accessor(model,p.indices))});}
    const muzzleBasisInv=R.inverse(rig.barrelBasis);
-   const cannonParts=rig.items.map(item=>{
-    const {name,primitive:part}=item;
-    const wheel=rig.wheelOf.get(name)||null;
+   // V2284 C 사용자: 포신 아래 파란 판을 옆으로 넓힘 — 판·가로대·바퀴 축은 늘리고, 바퀴·볼트는 모양 그대로 바깥으로 옮김(포신·포탑·조준은 그대로)
+   const CHASSIS_WIDEN=.15,stretch=R.transform({scale:[1+CHASSIS_WIDEN/.65,1,1]});
+   function widen(name,world){if(/^(Blue (rectangular chassis|front crossbar|rear crossbar)|Green wheel axle)/.test(name))return R.multiply(stretch,world);const out=/^Orange front bolt/.test(name)?.5:rig.wheelOf.has(name)?1:0;return out?R.multiply(R.transform({translation:[Math.sign(world[12])*CHASSIS_WIDEN*out,0,0]}),world):world;}
+   const cannonParts=rig.items.map(source=>{
+    const {name,primitive:part}=source,item={...source,world:widen(name,source.world)};
+    const wheel=rig.wheelOf.has(name)?widen(name,rig.wheelOf.get(name)):null;
     const muzzle=name==='Yellow hollow barrel and flared muzzle';
     const local=muzzle?R.multiply(muzzleBasisInv,item.world):null;
     return {...item,mesh:primitive(cannon,part,null,local),color:cannon.json.materials[part.material].pbrMetallicRoughness.baseColorFactor,wheel,wheelInv:wheel?R.inverse(wheel):null,muzzle};
@@ -791,6 +794,19 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
      gl.uniform4fv(U.holeShape,iceHoleShapes,0,holes.length*4);
     }
    }
+   // V2284 C 사용자: AI 스킬 = 네온 스네이크와 똑같은 청록 회로 마법진(같은 그림 코드) — 쓰는 동안 대포 발밑, 켤 때 빛 폭발, 끝나기 3초 전부터 깜빡임
+   const AI_COLOR=[.15,1,.82],CIRCLE_CELL=.2,CIRCLE_ROWS=20;circleFx=MG.NeonSnakeSkillFx?.create(gl)||null;circleFx?.begin('charge');circleFx?.begin('cast');
+   function aiCircle(state,time,camera,w,h,front){
+    if(!circleFx?.ready('charge')||!circleFx.ready('cast'))return;
+    const left=state&&!state.victoryCinematic&&state.skills?.find(s=>s.id==='ai')?.active||0,unit=h/CIRCLE_ROWS,g=cannonOrigin||cannonStart(),s=M.project(camera.vp,[g[0],g[1],g[2]]),at={x:s[0]*w/unit,y:s[1]*CIRCLE_ROWS},items=[];
+    if(left>0){items.push({key:'ai',kind:'charge',...at,color:AI_COLOR,round:3,prog:left<3?.35+.3*(Math.sin(time*14)>0):.6,dir:[.92,0]});if(MG.PangCannonConfig.rules.aiDuration-left<.75)items.push({key:'ai-burst',kind:'cast',...at,color:AI_COLOR});}
+    const cell=CIRCLE_CELL*w/unit;if(!front&&left>0&&shieldFx){const x=s[0]*2-1,y=1-s[1]*2,rx=1.24*.92*CIRCLE_CELL*2,ry=rx*w/h/1.5;shieldFx.floor([x-rx,y-ry,x+rx,y+ry],Math.min(1,(MG.PangCannonConfig.rules.aiDuration-left)/.2,left/.25));}if(front)gl.depthFunc(gl.ALWAYS);
+    circleFx.draw(circleFx,items,time,{view:{width:w/unit,height:CIRCLE_ROWS},camera:{x:w/unit/2,y:CIRCLE_ROWS/2},objectScale:[cell,cell],fieldRatio:1,widthRatio:1,worldClip:[-99,99,-99,0],centerX:0,centerZ:0,inView:()=>true},front);
+    gl.depthFunc(gl.LESS);gl.useProgram(program);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+   }
+   // V2284 C 사용자: 캐논 실드 = 대포 모양을 따라 감싸는 막(js/pang-cannon-shield.js). 대포 그림자꼴은 화면을 다 그린 뒤 떠서 다음 장면에 씀
+   shieldFx=MG.PangCannonShield?.create(gl)||null;
+   function shieldBox(camera,w,h){const g=cannonOrigin||cannonStart(),s=M.project(camera.vp,[g[0],g[1]+1.1,g[2]]),hx=.46,hy=hx*w/h;return{x:s[0]*2-1,y:1-s[1]*2,hx,hy};}
    function render(reticle,time=0,state=null,shotTarget=null,shotEffect=null){if(disposed)return null;const rect=canvasRect(),dpr=Math.min(root.devicePixelRatio||1,1.5),w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}const inkTarget=outlinePass?.prepare(w,h);gl.bindFramebuffer(gl.FRAMEBUFFER,inkTarget||null);gl.viewport(0,0,w,h);gl.clearColor(.76,.83,.96,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(inkTarget)gl.clearBufferfv(gl.COLOR,1,emptyInk);gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.disable(gl.CULL_FACE);gl.useProgram(program);const camera=M.camera(w/h),target=aimAt(reticle,state,time,camera),k=recoil(),drop=cannonDrop(state),pose=cannonPose(shotTarget||target,k,drop,camera);gl.uniformMatrix4fv(U.vp,false,camera.vp);gl.uniform4fv(U.beachFrame,[w,h,camera.beach.horizon/camera.beach.height*h,camera.beach.shore/camera.beach.height*h]);setIceHoles(state,camera,w,h);drawCalls=0;
     const nightMode=state?.round===2?1:state?.round===4?2:state?.round===6?3:0;
     const nf=nightMode&&MG.PangCannonNightFx?.mode===nightMode?MG.PangCannonNightFx:null;
@@ -835,6 +851,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
      gl.clear(gl.DEPTH_BUFFER_BIT);
      gl.uniform4fv(U.groundPlane,[0,1,0,-((cannonOrigin||cannonStart())[1]-.05)]);
     }else gl.uniform4fv(U.groundPlane,[0,1,0,-(cannonOrigin||cannonStart())[1]]);
+    aiCircle(state,time,camera,w,h,false);
     const enhancement=Math.max(0,Math.min(5,state?.cannonEnhancementLevel||0));
     const outline=outlineAvailable&&enhancement>0;
     gl.uniform1f(U.nightGlow,nightG);
@@ -880,7 +897,10 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     }
     gl.uniform3f(U.cannonEdge,0,0,0);
     glow(0);gl.uniform4fv(U.groundPlane,[0,1,0,10000]);
+    aiCircle(state,time,camera,w,h,true);
+    const shielded=!!shieldFx?.track(state,time),sb=shielded&&shieldBox(camera,w,h);if(sb)shieldFx.draw([sb.x-sb.hx,sb.y-sb.hy,sb.x+sb.hx,sb.y+sb.hy],time);
     if(inkTarget){inkBounds[2]=w;inkBounds[3]=h;outlinePass.present(null,inkBounds,1,1,1.3*dpr,true);}
+    if(sb){shieldFx.capture(()=>{gl.useProgram(program);gl.uniformMatrix4fv(U.vp,false,R.multiply(new Float32Array([1/sb.hx,0,0,0,0,1/sb.hy,0,0,0,0,1,0,-sb.x/sb.hx,-sb.y/sb.hy,0,1]),camera.vp));drawCannon(IDENT,[1,1,1,1]);});}
     const muzzle=R.point(muzzleWorld,[0,1.34,0]);
     lastAim={target,muzzle,pivot:P.add(pose.pivot,pose.mountOffset),yaw:pose.yaw,pitch:pose.pitch,projectedTarget:M.project(camera.vp,target)};return lastAim;
    }

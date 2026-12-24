@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v2283-C';
+const CACHE = 'mole-game-v2284-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -1237,6 +1237,11 @@ const SHELL = [
   './assets/pang-cannon/projectiles-v1756/dynamite.glb',
   './assets/pang-cannon/projectiles-v1756/spiked-ball.glb',
   './assets/pang-cannon/projectiles-v1756/gold-capsule.glb',
+  './assets/pang-cannon/food-v2284/tongdak.glb',
+  './assets/pang-cannon/food-v2284/gimbap.glb',
+  './assets/pang-cannon/food-v2284/frag-drumstick.webp',
+  './assets/pang-cannon/food-v2284/frag-crumb.webp',
+  './assets/pang-cannon/food-v2284/frag-slice.webp',
   './js/pang-cannon-core.js',
   './js/pang-cannon-store.js',
   './js/pang-cannon-beach.js',
@@ -1252,6 +1257,7 @@ const SHELL = [
   './assets/shop-models-v1509/cannon-v1-clean-v1509.glb',
   './js/pang-cannon-throw.js',
   './js/pang-cannon-renderer.js',
+  './js/pang-cannon-shield.js',
   './js/pang-cannon.js',
   './assets/home3d/pang-cannon-sign.glb',
   './assets/home3d/neon-snake-cabinet.glb',

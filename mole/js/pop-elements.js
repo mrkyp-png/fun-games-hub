@@ -239,13 +239,14 @@
           // 실제 타격당해 처치된 두더지만 대포 폭발 연출. 시간초과로 안 맞고 물러나는 건
           // 대포모드에서도 기존처럼 그냥 아래로 내려간다(pop.killed=false).
           // 폭탄 든 두더지는 무기 무관 항상 이 폭발 연출(사용자 지정 — 대포 처치 연출 재사용).
-          m.blast = pop.type === 'mole' && pop.killed && (isCannonEquipped() || !!pop.bombKind);
+          m.blast = pop.type === 'mole' && pop.killed && !m.guard && (isCannonEquipped() || !!pop.bombKind);
           // 무적 중엔 동물도 두더지와 동일한 펀치 연출(넉백·축소) — 무적 아닐 때 동물은 페널티라 제외.
           m.punch = pop.killed && isAlipunchEquipped() &&
             (pop.type === 'mole' || (pop.type === 'animal' && (isAlipunchInvincible() || pop.safeAlways)));
-          if (pop.type === 'mole' && pop.killed && !m.blast && !m.punch) m.holdUntil = now + FACE_HOLD_MS;
+          if (m.guard) m.punch = false;
+          if ((pop.type === 'mole' || m.guard) && pop.killed && !m.blast && !m.punch) m.holdUntil = now + FACE_HOLD_MS;
         }
-        m.killed = !!pop.killed; // Visual exit selection; scheduler/scoring remain unchanged.
+        m.killed = !!pop.killed && !m.guard; // Visual exit selection; scheduler/scoring remain unchanged.
         m.dying = !!pop.dying;
         m.targetDepth = targetFor(pop);
         if (m.kind === 'animal' && root.MoleGame.ClayRoundOne && root.MoleGame.ClayRoundOne.isActive()) {
@@ -268,6 +269,16 @@
       pops.forEach((m) => m.el.remove());
       pops.clear();
       lastNow = 0;
+    }
+
+    // V2284 C 사용자: 실드로 폭탄 두더지를 막으면 보호막이 두더지 몸을 감싸고(그리기 = clay-round1-local.js), 폭탄을 든 채 함께 작아지며 내려감
+    function guard(popId) {
+      const m = pops.get(popId);
+      if (!m || m.guard) return;
+      m.guard = true;
+      if (m.dying) { // 이미 내려가기 시작했으면 맞은 모습 대신 막에 싸인 모습으로
+        m.blast = m.punch = false; m.killed = false; m.holdUntil = lastNow + FACE_HOLD_MS; m.dyingFrom = m.shownDepth;
+      }
     }
 
     // 타격 순간 흰 플래시 (transform 을 안 건드려서 sink 애니메이션과 충돌 없음).
@@ -300,7 +311,7 @@
       return key;
     }
 
-    return { sync, clear, flash, setFace, frameKeyAt };
+    return { sync, clear, flash, guard, setFace, frameKeyAt };
   }
 
   const api = { create };
