@@ -3362,7 +3362,7 @@
   // + 무적 중 두더지 하강 딜레이 보너스 0.1초 → 0.4초(기본 0.1 + 무적 중 0.3 추가).
   // 매 프레임 갱신, 시간 만료로 자동 해제.
   /* V1739 C 사용자: 아래 버튼은 줄마다 다른 색(위치 짐작용) — 민트·하늘·라벤더·연두. 킹판취 금색·맞힘 분홍/빨강·주황과 겹치지 않게 */
-  const BUTTON_ROW_COLORS = ['#5FC8A0', '#5AA9E6', '#9F86DD', '#9CCB52'];
+  const BUTTON_ROW_COLORS = ['#5EDDB0', '#5CB9FF', '#B097FF', '#ABE056']; // V2281 C 사용자: 같은 색을 한 단계 밝게(입체감 그대로)
   function applyButtonRowColors(g) {
     const bar = document.getElementById('lane-button-bar'); if (!bar) return;
     const btns = [...bar.querySelectorAll('.lane-button')];

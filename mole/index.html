@@ -82,7 +82,7 @@ d.textContent=head.concat(['그리기 '+n+'회/초  계산 평균 '+(n?(js/n).to
 <link rel="stylesheet" href="../cosmic-theme.css">
 <link rel="stylesheet" href="../common/settings.css">
 <link rel="stylesheet" href="style.css?v=2262-C">
-<link rel="stylesheet" href="clay-round1-local.css?v=2279-C">
+<link rel="stylesheet" href="clay-round1-local.css?v=2281-C">
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="game-guide.css?v=2249-C">
 <link rel="stylesheet" href="neon-snake.css?v=2267-C">
@@ -597,7 +597,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
       <!-- 게임 중 상단 상태판(V1315 C, 사용자 지정): 리듬팡 비치 상태판 박스 — SCORE·COMBO | 홈버튼(카메라 구멍 아래) | TIME·HEART -->
       <div id="mole-status" class="ms-status" aria-hidden="true">
         <div class="ms-box ms-score"><img class="ms-ic ms-trophy hud-clay-ic" src="assets/hud-clay-v2228/trophy.webp" alt="" aria-hidden="true"><span class="ms-label">SCORE</span><b id="hud-score" class="ms-val">0</b></div>
-        <div class="ms-box ms-combo"><img class="ms-ic ms-combo-icon hud-clay-ic" src="assets/hud-clay-v2228/flame.webp" alt="" aria-hidden="true"><span class="ms-label">COMBO</span><b id="hud-combo" class="ms-val">0</b></div>
+        <div class="ms-box ms-combo"><span class="ms-ic ms-combo-icon" aria-hidden="true"><img src="assets/neon-snake-hud-v1/flame-outer.webp" alt=""><img class="ms-flame-inner" src="assets/neon-snake-hud-v1/flame-inner.webp" alt=""></span><span class="ms-label">COMBO</span><b id="hud-combo" class="ms-val">0</b></div>
         <i></i>
         <div id="hud-time" class="ms-box ms-time"><span class="ms-clock ms-clock--clean ms-clock--clay" aria-hidden="true"><img src="assets/hud-clay-v2228/clockface.webp" alt=""><i class="ms-clock-hand"><img src="assets/hud-clay-v2228/clockhand.webp" alt=""></i></span><span class="ms-label">TIME</span><b id="hud-time-val" class="ms-val">0:00</b></div>
         <div class="ms-box ms-heart"><img class="ms-ic ms-heart-icon hud-clay-ic" src="assets/shop-ui-v1450/11-heart.webp" alt="" aria-hidden="true"><span class="ms-label">HEART</span><b id="hud-hearts" class="ms-val">0</b></div>
@@ -1041,7 +1041,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2280 C</div>
+        <div id="build-tag" aria-hidden="true">V 2281 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1301,7 +1301,7 @@ try {
 <script src="js/weapon-pool.js?v=1910-G"></script>
 <script src="js/lane-controls.js?v=2189-G"></script>
 <script src="js/region-reveal.js"></script>
-<script src="js/hud.js?v=2228-C"></script>
+<script src="js/hud.js?v=2281-C"></script>
 <script src="js/sky.js"></script>
 <script src="js/fever-field.js?v=1910-G"></script>
 <script src="js/home3d-layout.js?v=2180-G"></script>
@@ -1339,7 +1339,7 @@ try {
 <script src="js/pang-cannon-controls.js?v=2252-C"></script>
 <script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-renderer.js?v=2271-C"></script>
 <script src="js/pang-cannon.js?v=2270-C"></script>
-<script src="js/game.js?v=2279-C"></script>
+<script src="js/game.js?v=2281-C"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=2253-C"></script>
 <script>

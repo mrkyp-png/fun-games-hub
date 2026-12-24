@@ -184,6 +184,7 @@
     var comboValue = Math.max(0, Math.trunc(Number(state.combo) || 0));
     setText(combo, String(comboValue));
     syncComboColors(comboValue);
+    document.getElementById('game-screen').classList.toggle('combo-burn', comboValue >= 10); // 사용자: 콤보 10 부터 안쪽 불꽃이 타오름
     // 사용자: 콤보가 오를 때마다 숫자가 톡 커졌다 돌아옴, 10콤보마다 글자색 바뀜(빛 없음), 100 이상 골드
     if (combo) {
       var prevCombo = +combo.dataset.prev || 0; combo.dataset.prev = comboValue;
