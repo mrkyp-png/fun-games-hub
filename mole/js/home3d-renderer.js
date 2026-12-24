@@ -1341,7 +1341,7 @@ void main(){
             glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {});
           }
         });
-        for (const m of actor) { m.armpit = m.matName === 'Armpit cocoa fur'; m.covered = m.armpit && hasOutfit; /* V2240 C 사용자: 코스튬 입으면 겨드랑이털은 옷 속 — 팔 들 때 옷 뚫고 나오지 않게 */ m.glasses = /^Glasses (\w+)$/.exec(m.matName || '')?.[1] || null; } /* V2218 C 사용자: 겨드랑이털은 Lv50부터 */
+        for (const m of actor) { m.armpit = m.matName === 'Armpit cocoa fur'; m.covered = m.armpit && hasOutfit; m.underHat = hasHat && m.matName === 'Eyebrow'; /* 첫 화면은 모자를 깊이 씌워 눈썹이 챙을 뚫음 → 그때만 숨김 */ /* V2240 C 사용자: 코스튬 입으면 겨드랑이털은 옷 속 — 팔 들 때 옷 뚫고 나오지 않게 */ m.glasses = /^Glasses (\w+)$/.exec(m.matName || '')?.[1] || null; } /* V2218 C 사용자: 겨드랑이털은 Lv50부터 */
         if (!actor.length) throw Error('Mole skin missing');
         let vestHem = null; /* V2240 C: 그림 마크도 조끼와 같은 밑단 흔들림(따로 계산하면 마크만 따로 놂) */
         for (const { joint, primitive } of hasOutfit ? [] : root.MoleGame.MoleAppearances.costumeParts(mole, playerCostume)) {
@@ -1438,7 +1438,7 @@ void main(){
           if (body >= 0) playerClothLag = stepClothLag(clothState ||= {}, R.multiply(inst, worlds[body]), now);
         }
         const drawMole = (visibleSurfaceOnly = false, writeOutline = false) => { if (pose.s === 0) return; if (pose.fade) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); for (const m of actor) { m.color0 = m.color0 || m.color; m.color = [m.color0[0], m.color0[1], m.color0[2], m.color0[3] * (1 - pose.fade * 0.85)]; } } const lift = vestLift ? (pose.clip === 'Flap' ? 0.7 : 0.5) /* V1841 C 사용자: 너무 올라감 → 팔꿈치 높이의 절반 / V1842 C 사용자: 날갯짓은 점프보다 약간 더(0.65 → 아주 조금 더 0.7) */ * Math.max(0, (worlds[vestLift.ids[1]][13] + worlds[vestLift.ids[2]][13]) / 2 - worlds[vestLift.ids[0]][13] - vestLift.base) : 0, vestInst = lift ? R.multiply(inst, R.transform({ translation: [0, lift, 0] })) : inst; const sc = 0.65 * (pose.s ?? 1), hn = rig.model.json.nodes.findIndex((n) => n.name === 'Head'), hatOff = hn >= 0 && pose.s !== 0 && !pose.intro ? root.MoleGame.MoleAppearances.hatHop(hatState, (pose.y || 0) + sc * worlds[hn][13], now, sc * 1.8) : 0, hatInst = R.multiply(R.transform({ translation: [0, hatOff, 0] }), pose.intro ? R.multiply(inst, HAT_SEAT) : inst); /* V1868 C 사용자: 첫 시작 화면(구멍에서 올라옴)에서만 모자를 더 깊이, 이후엔 원래대로(눈썹·뒤 챙 뚫림 없음) */ hatShadeK = 1 - Math.min(1, hatOff / (sc * 1.8 * .5)); hatLiftN = root.MoleGame.MoleAppearances.hairSpring(hairState, Math.min(1, hatOff / (sc * 1.8 * .35)), now); /* V1860 C 사용자: 점프 때 모자가 떴다 떨어져 다시 얹힘 */ const drawParts = () => {
-          for (const m of actor) { if (m.covered || (m.armpit && !(root.MoleGame.Growth?.armpit() ?? true))) continue; if (m.glasses && m.glasses !== root.MoleGame.Growth?.glasses?.()) continue;
+          for (const m of actor) { if (m.covered || (pose.intro && m.underHat) || (m.armpit && !(root.MoleGame.Growth?.armpit() ?? true))) continue; if (m.glasses && m.glasses !== root.MoleGame.Growth?.glasses?.()) continue;
             if (writeOutline) gl.uniform1i(U.PlayerMaskPart, m.skipOutline ? 2 : 1);
             draw(m, R.multiply(m.vest ? vestInst : m.hat ? hatInst : inst, worlds[m.node]), R.palette(rig, worlds, m.node), true, playerClothLag);
           }

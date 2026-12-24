@@ -199,3 +199,10 @@ V1164 G calm beach: user supplied Desktop/Rhythm A UI assets/background PNG; cop
 ■ snake-sfx-v2266.mp3 · star-sfx-v2270.mp3 · pang-cannon/sea-v2270.mp3 — 직접 합성, 외부 소리 없음
 ■ cannon-sfx-v2270.mp3 — 직접 합성(review/make-war-sfx.py). 짧은 구호 "Lock on·Fire·Pang·Hit" 음성은 Kokoro-82M(Apache License 2.0, hexgrad/Kokoro-82M) 음성 합성으로 직접 만듦(review/war-voice/say.py) — 상업 이용 가능
 mole-sfx-v2276.mp3 — 직접 합성(review/make-mole-sfx.py), 외부 음원 없음
+
+■ cannon-missile-v2283.mp3  (팡팡캐논 보스 미사일 발사음)
+  출처: 미 육군 실제 발사 영상 "IFPC Inc 2-I launch of an AIM-9X Sidewinder Missile" (2016-03-29), Wikimedia Commons
+  라이선스: Public domain (미국 연방정부 저작물). 두 번째 발사 장면의 소리를 잘라 크기만 맞춤.
+
+■ cannon-fleetdrum1-v2283.mp3, cannon-fleetdrum2-v2283.mp3  (팡팡캐논 함대 북)
+  직접 합성(review/make-cannon-fleet-sfx.py)

@@ -942,6 +942,15 @@
       if (overlay) modal.appendChild(overlay);
     }
     observer.observe(lens);
+    /* 관측창 = 화면 전체의 위아래 한가운데. 자리가 좁은 폰은 문제 상자·버튼에 닿기 직전까지만 */
+    const centering = new ResizeObserver(() => {
+      const box = stage.getBoundingClientRect(), view = modal.getBoundingClientRect();
+      const room = Math.max(0, box.height / 2 - scopeFrame.offsetWidth * .59);
+      const shift = view.top + view.height / 2 - (box.top + box.height / 2);
+      scopeFrame.style.translate = '0 ' + Math.max(-room, Math.min(room, shift)).toFixed(1) + 'px';
+    });
+    centering.observe(stage);
+    abort.signal.addEventListener('abort', () => centering.disconnect());
     resize();
 
     const questions = fetch('assets/home3d/observatory-questions.json').then(response => {
