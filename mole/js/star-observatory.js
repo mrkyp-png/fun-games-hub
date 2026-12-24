@@ -341,7 +341,7 @@
     const lens = element('div', 'star-observatory__lens', scopeFrame);
     const gears = [1, 2, 3].map(() => { const gear = element('i', 'star-observatory__gear', scopeFrame); element('b', '', gear); return gear; });
     const ring = element('img', 'star-observatory__ring', scopeFrame);
-    ring.src = 'assets/observatory-v2270/ring.webp'; ring.alt = ''; ring.draggable = false;
+    ring.src = 'assets/observatory-v2280/ring.webp'; ring.alt = ''; ring.draggable = false;
     element('i', 'star-observatory__shine', scopeFrame);
     const burst = element('div', 'star-observatory__burst', scopeFrame);
     for (let i = 0; i < 16; i++) element('i', '', burst).style.setProperty('--a', i * 22.5 + 'deg');
@@ -958,6 +958,8 @@
           ...game.metadata(pattern, clues, lang === 'ko') };
       });
       rawStars = data.stars;
+      // 드문 글자(뱀·큘·털 등)는 글꼴 조각이 늦게 와 다른 글꼴로 그려짐 → 이름 글꼴을 다 받은 뒤 다시 그림
+      document.fonts?.load?.('14px Jua', catalog.map(p => p.name).join('')).then(() => { if (!abort.signal.aborted) render(); }).catch(() => {});
       applySky(plazaSky);
       journal.textContent = t('도감', 'Book') + ' (' + catalog.filter(p => game.owns(p.id)).length + '/88)';
       message.hidden = true;

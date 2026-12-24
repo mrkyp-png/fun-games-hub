@@ -34,7 +34,7 @@
       load().then(() => {
         const late = (performance.now() - asked) / 1000;
         const sound = cut ? buffer : single[name];
-        if (!sound || !context || !on() || late > 1.2) return; // 너무 늦게 준비된 소리는 내지 않음
+        if (!sound || !context || !on() || late > 2.5) return; // 너무 늦게 준비된 소리는 내지 않음
         const source = context.createBufferSource(), gain = context.createGain();
         gain.gain.value = volume; source.buffer = sound; source.playbackRate.value = rate;
         source.connect(gain); gain.connect(bus ? bus(context) : out);

@@ -517,7 +517,7 @@
 .star-observatory button:not(.game-close,.star-book *,.star-info *):active { translate:0 4px; filter:brightness(.88); box-shadow:0 0 0 #251a5c,inset 0 3px 6px #0006; }
 .star-observatory .star-observatory__journal:not(.star-book *),.star-observatory .star-observatory__mode:not(.star-book *) { padding-left:46px; }
 .star-observatory__journal::before,.star-observatory__mode::before { content:''; position:absolute; left:3px; top:50%; width:42px; height:42px; translate:0 -54%; background:url('assets/observatory-v2270/icon-book.webp') center/contain no-repeat; }
-.star-observatory__mode::before { background-image:url('assets/observatory-v2270/icon-scope.webp'); }
+.star-observatory__mode::before { background-image:url('assets/observatory-v2280/icon-scope.webp'); }
 .star-observatory .star-observatory__mode:not(.star-book *) { background:linear-gradient(#35b7c4,#1c7f9a 62%,#176c87); box-shadow:0 4px 0 #0d4359,0 7px 12px #05041480,inset 0 2px 0 #ffffff45; }
 .star-observatory .star-observatory__guides[aria-pressed='true']:not(.star-book *) { background:linear-gradient(#ffd45c,#f0a424 62%,#df9017); color:#4a2a00; text-shadow:none; box-shadow:0 4px 0 #8a5208,0 7px 12px #05041480,inset 0 2px 0 #ffffff80; }
 .star-observatory__controls { justify-content:center; gap:9px; }
@@ -532,7 +532,7 @@
 /* ── V2270 C 사용자: 첨성대 안이라고 생각하고, 그림만 있지 말고 애니메이션이 돋보이게. 움직임은 전부 transform·opacity(화면 속도 영향 최소) ── */
 .star-scene { position:fixed; z-index:0; left:50%; bottom:-1.5%; width:max(104vw,58.6dvh); aspect-ratio:941/1672; margin-left:calc(max(104vw,58.6dvh) / -2); pointer-events:none; }
 .star-scene :is(i,b) { position:absolute; display:block; }
-.star-scene__room { inset:0; background:url('assets/observatory-v2270/room.webp') center/100% 100% no-repeat; }
+.star-scene__room { inset:0; background:url('assets/observatory-v2280/room.webp') center/100% 100% no-repeat; }
 .star-scene__beam { left:26%; top:4%; width:48%; height:58%; background:linear-gradient(#b9ccff40,#8fa8ff14 60%,transparent); clip-path:polygon(43% 0,57% 0,100% 100%,0 100%); mix-blend-mode:screen; transform-origin:50% 0; animation:star-beam 9s ease-in-out infinite alternate; }
 .star-scene__spark { width:4px; height:4px; margin:-2px; border-radius:50%; background:#fff; box-shadow:0 0 6px 1px #bcd5ff; animation:star-blink 1.9s ease-in-out infinite alternate; }
 .star-scene__sky { position:absolute; inset:0 0 auto; width:100%; height:10%; }
@@ -551,9 +551,9 @@
 .star-scene u { position:absolute; width:7px; height:7px; margin:-3.5px; border-radius:50%; background:radial-gradient(#fff,#ffd75e 45%,transparent 72%); box-shadow:0 0 7px 1px #ffc94aa0; animation:star-map-blink 5s ease-in-out infinite both; }
 @keyframes star-map-blink { 0%,24%,100% { opacity:0; transform:scale(.3); } 9% { opacity:1; transform:scale(1.35); } }
 .star-scene__hang { left:17%; top:-1%; width:2px; height:23.5%; background:linear-gradient(#0000,#caa45a 30%); transform-origin:50% 0; animation:star-swing 4.6s ease-in-out infinite alternate; }
-.star-scene__hang i { left:50%; top:98%; width:15vmin; max-width:84px; aspect-ratio:1; translate:-50% 0; background:url('assets/observatory-v2270/saturn.webp') center/contain no-repeat; filter:drop-shadow(0 6px 6px #0009); animation:star-bob 4.6s ease-in-out infinite alternate; }
+.star-scene__hang i { left:50%; top:98%; width:15vmin; max-width:84px; aspect-ratio:1; translate:-50% 0; background:url('assets/observatory-v2280/saturn.webp') center/contain no-repeat; filter:drop-shadow(0 6px 6px #0009); animation:star-bob 4.6s ease-in-out infinite alternate; }
 .star-scene__hang + .star-scene__hang { left:67%; height:2.6%; animation-duration:3.4s; animation-delay:-1s; }
-.star-scene__hang + .star-scene__hang i { width:12vmin; max-width:64px; background-image:url('assets/observatory-v2270/planet.webp'); }
+.star-scene__hang + .star-scene__hang i { width:12vmin; max-width:64px; background-image:url('assets/observatory-v2280/planet.webp'); }
 @keyframes star-turn { to { transform:rotate(360deg); } }
 @keyframes star-blink { from { opacity:.25; } to { opacity:1; } }
 @keyframes star-beam { from { opacity:.55; transform:rotate(-2.5deg); } to { opacity:1; transform:rotate(2.5deg); } }
@@ -571,7 +571,7 @@
 @keyframes star-iris { from { clip-path:circle(0 at 50% 50%); } to { clip-path:circle(50.5% at 50% 50%); } }
 .star-observatory__ring { transform-origin:49.59% 49.62%; }
 .star-observatory__gear { position:absolute; z-index:-1; display:block; width:38%; aspect-ratio:1; left:-15%; bottom:-16.5%; }
-.star-observatory__gear b { display:block; width:100%; height:100%; background:url('assets/observatory-v2270/gear.webp') center/contain no-repeat; filter:brightness(.82); animation:star-turn 26s linear infinite; }
+.star-observatory__gear b { display:block; width:100%; height:100%; background:url('assets/observatory-v2280/gear.webp') center/contain no-repeat; filter:brightness(.82); animation:star-turn 26s linear infinite; }
 .star-observatory__gear:nth-of-type(2) { width:34%; left:auto; right:-13%; bottom:-14.5%; } .star-observatory__gear:nth-of-type(2) b { animation-direction:reverse; animation-duration:22s; }
 .star-observatory__gear:nth-of-type(3) { width:21%; left:16%; bottom:-20%; } .star-observatory__gear:nth-of-type(3) b { animation-direction:reverse; animation-duration:15s; filter:brightness(.68); }
 .star-observatory__shine { position:absolute; z-index:2; inset:-6.6%; border-radius:50%; pointer-events:none; background:conic-gradient(transparent 0 78%,#fff6cf00 80%,#fffbe8c0 88%,#fff6cf00 96%); -webkit-mask:radial-gradient(closest-side,transparent 88.5%,#000 89.5% 99%,transparent 100%); mask:radial-gradient(closest-side,transparent 88.5%,#000 89.5% 99%,transparent 100%); mix-blend-mode:overlay; animation:star-turn 5.5s linear infinite; }
@@ -692,3 +692,11 @@
 .star-observatory__compass::before { content:""; position:absolute; left:50%; top:50%; width:5px; height:5px; margin:-2.5px; border-radius:50%; background:#ffd76a; box-shadow:0 0 0 3.5px #0a152c55,0 0 0 4.5px #ffd76a8c; }
 .star-observatory__compass i { position:absolute; inset:0; rotate:calc(var(--north,0rad) + var(--turn)); font-style:normal; color:#ffd76a; }
 .star-observatory__compass b { position:absolute; left:50%; top:3.4%; font-size:16px; line-height:1; text-shadow:0 0 3px #081227,0 0 6px #081227; translate:-50% -50%; rotate:calc(0rad - var(--north,0rad) - var(--turn)); }
+/* ── V2280 C 사용자: 첨성대 = 무광 클레이 재질(그림 = 이미지젠, assets/observatory-v2280). 움직임·연출은 그대로 ── */
+.star-observatory__gear b { filter:brightness(1.04) drop-shadow(0 3px 3px #3a1d0a80); } .star-observatory__gear:nth-of-type(3) b { filter:brightness(.9) drop-shadow(0 2px 2px #3a1d0a80); }
+.star-scene__hang + .star-scene__hang { left:57%; height:3.2%; } .star-scene__hang i { filter:drop-shadow(0 4px 4px #0007); } /* 지구·달 = 제목과 하트 사이(하트 뒤에 가려지던 것) */
+.star-observatory .star-observatory__ad.star-observatory__ad:not(.star-book *) { padding-inline:5px; } .star-observatory__ad img { width:46px; height:46px; margin-block:-6px; } /* 사용자: 광고 아이콘 조금 크게(버튼 크기는 그대로) */
+/* 사용자: 버튼 줄 위아래 간격 — 그림은 버튼 위아래 한가운데, 줄 사이는 그림자(4px) 빼고 좌우 간격과 같게 */
+.star-observatory__journal::before,.star-observatory__mode::before { translate:0 -51%; } .star-observatory__ad img { translate:0 -1px; }
+.star-observatory__controls:not([hidden]) { row-gap:11px; } .star-observatory__hint { margin-top:-1px; }
+@media (max-width:379px) { .star-observatory__controls:not([hidden]) { row-gap:10px; } .star-observatory__hint { margin-top:0; } }
