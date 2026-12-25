@@ -193,77 +193,25 @@
 .star-book .star-book__slot:disabled {
   position:relative; background:#0b1531; border:0; isolation:isolate;
 }
+/* V2293 C 뒷면: 앞면과 같은 심플한 테두리 + 수정 물음표 하나, 물음표만 은은하게 밝아짐 */
 .star-book__uncollected {
-  --card-art:url('assets/home3d/observatory-card-uncollected-clay.webp');
-  position:absolute; inset:-1.5% -7.8% -3%;
-  background:var(--card-art) center / 100% 100%;
-  pointer-events:none;
+  position:absolute; inset:0; pointer-events:none;
+  background:url('assets/observatory-v2293/cards-back.webp') 0 0 / 200% 200%;
 }
-.star-book__uncollected[data-season="0"] { --season-rim:#fca6c2; --season-aurora:#a8d57b; }
-.star-book__uncollected[data-season="1"] { --season-rim:#42c9ad; --season-aurora:#71d4ff; }
-.star-book__uncollected[data-season="2"] { --season-rim:#d78653; --season-aurora:#ffc163; }
-.star-book__season-tint {
-  position:absolute; inset:0; display:none;
-}
-.star-book__uncollected:is([data-season="0"],[data-season="1"],[data-season="2"]) .star-book__season-tint {
-  display:block;
-  background:
-    linear-gradient(140deg,var(--season-rim) 35%,var(--season-aurora) 82%),
-    var(--card-art) center / 100% 100%;
-  background-blend-mode:color;
-  /* Match the frame and aurora in the shared picture without tinting its center. */
-  mask-image:
-    linear-gradient(#000 9%,transparent 19%,transparent 84%,#000 94%),
-    linear-gradient(90deg,#000 10%,transparent 19%,transparent 81%,#000 90%),
-    radial-gradient(ellipse 57% 12% at 50% 73%,#000 55%,transparent 100%);
-}
-.star-book__uncollected::before,.star-book__uncollected::after {
-  content:''; position:absolute; inset:0; opacity:0;
-  animation:star-book-uncollected-twinkle 5s ease-in-out infinite paused;
-}
-.star-book__uncollected::before {
-  background:radial-gradient(circle closest-side,#ebfaffb3,transparent) 50% 4.6% / 9% 7% no-repeat;
-}
-.star-book__uncollected::after {
-  background:
-    radial-gradient(circle closest-side,#e0f5ff9c,transparent) 14.5% 6% / 8% 6% no-repeat,
-    radial-gradient(circle closest-side,#e0f5ff9c,transparent) 86% 6% / 8% 6% no-repeat;
-  animation-delay:-2.4s;
-}
-.star-book__compass {
-  position:absolute; inset:0; transform-origin:50% 45%;
-  animation:star-book-uncollected-compass 4.8s ease-in-out infinite paused;
-}
-.star-book__compass::before,.star-book__compass::after {
-  content:''; position:absolute; left:48.15%; width:3.7%; height:5.4%;
-  clip-path:polygon(50% 0,100% 67%,50% 100%,0 67%);
-  background:linear-gradient(90deg,#6495c8 50%,#c5e0fa 50%);
-}
-.star-book__compass::before { top:28.4%; }
-.star-book__compass::after { bottom:38.4%; transform:rotate(180deg); opacity:.7; }
+.star-book__uncollected[data-season="1"],.star-book__uncollected[data-season="3"] { background-position-x:100%; }
+.star-book__uncollected[data-season="2"],.star-book__uncollected[data-season="3"] { background-position-y:100%; }
 .star-book__question-glow {
   position:absolute; inset:0; opacity:0;
-  background:inherit; filter:brightness(1.65);
-  mask-image:radial-gradient(ellipse 18% 16% at 50% 45%,#000 52%,transparent 100%);
+  background:inherit; filter:brightness(1.5);
+  mask-image:radial-gradient(ellipse 24% 24% at 50% 50%,#000 52%,transparent 100%);
   animation:star-book-uncollected-question 6s -1.6s ease-in-out infinite paused;
 }
-.star-book__uncollected.is-visible::before,.star-book__uncollected.is-visible::after,
 .star-book__uncollected.is-visible > span { animation-play-state:running; }
-@keyframes star-book-uncollected-twinkle {
-  0%,100% { opacity:.07; }
-  48% { opacity:.85; }
-}
-@keyframes star-book-uncollected-compass {
-  0%,52%,100% { transform:rotate(0); }
-  18% { transform:rotate(-7deg); }
-  35% { transform:rotate(6deg); }
-}
 @keyframes star-book-uncollected-question {
   0%,100% { opacity:.1; }
   52% { opacity:.7; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .star-book__uncollected::before,.star-book__uncollected::after,
   .star-book__uncollected > span { animation:none; }
   .star-book__question-glow { opacity:.24; }
 }
@@ -699,3 +647,51 @@
 .star-observatory__journal::before,.star-observatory__mode::before { translate:0 -51%; } .star-observatory__ad img { translate:0 -1px; }
 .star-observatory__controls:not([hidden]) { row-gap:11px; } .star-observatory__hint { margin-top:-1px; }
 @media (max-width:379px) { .star-observatory__controls:not([hidden]) { row-gap:10px; } .star-observatory__hint { margin-top:0; } }
+/* ── V2293 C 사용자 선택: 첨성대 꼭대기(방 2번) + 수정 유리 카드(테두리는 심플하게). 그림 = 이미지젠 assets/observatory-v2293. 별 위치·문제·별자리 그림은 그대로 ── */
+.star-observatory { background:#081026; }
+.star-scene { --horizon:71.5%; bottom:0; width:max(100vw,46.2dvh); aspect-ratio:1300/2817; margin-left:calc(max(100vw,46.2dvh) / -2); }
+.star-scene__sky { inset:0 0 auto; height:var(--horizon); }
+.star-scene__sea { position:absolute; left:0; top:calc(var(--horizon) - .2%); width:100%; height:12.6%; }
+.star-scene__tower { inset:0; background:url('assets/observatory-v2293/tower-tall.webp') center/100% 100% no-repeat; }
+.star-scene__moon { left:74%; top:22.6%; width:9.5%; aspect-ratio:1; translate:-50% -50%; border-radius:50%; background:url('assets/observatory-v2293/moon.webp') center/contain no-repeat; box-shadow:0 0 18px 5px #dfe9ff70,0 0 70px 22px #8fb2ff40; filter:brightness(1.25); }
+.star-scene__cloud { left:-20%; top:13%; width:120%; aspect-ratio:3; background:url('assets/observatory-v2293/cloud.webp') center/contain no-repeat; opacity:.6; animation:star-cloud 90s linear infinite alternate; }
+.star-scene__cloud + .star-scene__cloud { left:-10%; top:54%; width:130%; opacity:.5; animation-duration:120s; animation-direction:alternate-reverse; scale:-1 1; }
+@keyframes star-cloud { from { transform:translateX(-22%); } to { transform:translateX(24%); } }
+.star-scene__meteor { left:70%; top:6%; width:24%; }
+.star-scene__lamp { left:10.4%; top:75.6%; bottom:auto; width:36%; translate:-50% -50%; }
+.star-scene__lamp + .star-scene__lamp { left:89%; right:auto; }
+.star-scene__mote { top:80%; }
+.star-scene__mote:nth-of-type(3n) { top:73%; } .star-scene__mote:nth-of-type(3n+1) { top:87%; }
+.star-book .star-card .star-card__info { right:13%; } /* 긴 이름과 물음표가 겹치던 것 */
+.star-scene__mote:nth-of-type(22) { --n:1; } .star-scene__mote:nth-of-type(23) { --n:2; } .star-scene__mote:nth-of-type(24) { --n:3; } .star-scene__mote:nth-of-type(25) { --n:4; } .star-scene__mote:nth-of-type(26) { --n:5; } .star-scene__mote:nth-of-type(27) { --n:6; } .star-scene__mote:nth-of-type(28) { --n:7; } .star-scene__mote:nth-of-type(29) { --n:8; } .star-scene__mote:nth-of-type(30) { --n:9; } .star-scene__mote:nth-of-type(31) { --n:10; } .star-scene__mote:nth-of-type(32) { --n:11; } .star-scene__mote:nth-of-type(33) { --n:12; } 
+@media (min-aspect-ratio:2/3) {
+  .star-scene { --horizon:73%; width:max(100vw,56.3dvh); margin-left:calc(max(100vw,56.3dvh) / -2); aspect-ratio:1500/2665; }
+  .star-scene__sea { height:10%; }
+  .star-scene__tower { background-image:url('assets/observatory-v2293/tower-wide.webp'); }
+  .star-scene__lamp { left:9%; top:73.8%; width:26%; } .star-scene__lamp + .star-scene__lamp { left:91.2%; }
+}
+.star-observatory__ring { left:-12.57%; top:-12.75%; width:125.99%; height:125.99%; transform-origin:49.66% 49.81%; }
+.star-observatory__gear { display:none; }
+/* 카드: 가로 900점 테두리(예전 384점), 칸막이는 카드 칸과 같은 자리 */
+.star-card__art { background:url(assets/observatory-v2293/cards-simple.webp) var(--card-column) calc(var(--card-row) * 100%) / 200% 200% no-repeat; }
+.star-card--compact .star-card__art { background-image:url(assets/observatory-v2293/cards-simple-small.webp); }
+.star-card__art > span { display:none; } /* 세 조각으로 나눠 붙이면 기울 때 이음선이 보여 한 장으로 */
+.star-card:not(.star-card--compact) .star-card__art::after { content:''; position:absolute; inset:28.8% 5.6% 28.8%; border-radius:0; background:radial-gradient(ellipse at 50% 108%,#5b6dff52,transparent 58%),radial-gradient(ellipse at 20% 0,#9a5cff38,transparent 52%); }
+.star-book__reveal .star-card { box-shadow:0 26px 34px -8px #000c,0 6px 12px #0008; }
+.star-book > .star-book__reveal { animation:star-card-sway 6s .7s ease-in-out infinite alternate; } /* 3D 로 기울이면 글자가 흐려져 평면으로만 떠다님. 빛 테두리·보상까지 한 몸으로 기욺 */
+.star-observatory:has(> .star-book:not([hidden])) > :is(.star-scene,.star-observatory__stage) { visibility:hidden; } /* 책·카드에 가려진 방은 안 그림 */
+.star-observatory:has(> .star-book:not([hidden])) > .star-scene { display:none; }
+@keyframes star-card-sway { from { transform:translate(-50%,-50%); } 45% { transform:translate(-50%,-50.9%) rotate(-.7deg); } to { transform:translate(-50%,-49.4%) rotate(.7deg); } }
+.star-book__reveal .star-card__art::before { content:''; position:absolute; z-index:1; inset:-10% -60%; background:linear-gradient(112deg,transparent 44%,#fff6d83d 49%,#ffffff57 50.5%,transparent 56%); transform:translateX(-70%); animation:star-card-glare 5.6s 1.2s ease-in-out infinite; }
+@keyframes star-card-glare { 0% { transform:translateX(-70%); } 34%,100% { transform:translateX(70%); } }
+.star-book:has(> .star-book__reveal) { background:#0b2a5e; }
+.star-back { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; } /* 카드 뒤: 은하수 하늘과 달빛 바다 */
+.star-back::before { content:''; position:absolute; inset:0 0 27.5%; background:url('assets/observatory-v2293/milky-way.webp') bottom/cover no-repeat; }
+.star-back canvas { position:absolute; left:0; top:72.3%; width:100%; height:27.7%; }
+.star-falls { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
+.star-falls i { position:absolute; left:var(--x); top:-12%; width:var(--s); aspect-ratio:1; background:url('assets/observatory-v2293/leaves.webp') calc(var(--k) * 100% / 7) 0/800% 100% no-repeat; animation:star-falls var(--t) linear var(--d) infinite; }
+.star-falls--1 i:nth-child(odd) { background:radial-gradient(#fffbd0,#ffe66b 22%,#c8ff5a55 45%,transparent 70%); animation-name:star-firefly; }
+@keyframes star-falls { to { transform:translate(var(--w),125dvh) rotate(var(--r)); } }
+@keyframes star-firefly { 0% { opacity:0; transform:translate(0,105dvh); } 20%,60% { opacity:1; } 40%,80% { opacity:.25; } 100% { opacity:0; transform:translate(var(--w),10dvh); } }
+@media (prefers-reduced-motion:reduce) { .star-book > .star-book__reveal,.star-book__reveal .star-card__art::before { animation:none; } .star-falls { display:none; } }
+.star-card:not(.star-card--compact) { border-radius:28px; background-color:transparent; } .star-book__reveal--rewarded::before { inset:0; border-radius:28px; } .star-book__reveal--rewarded::after { inset:-3px; padding:3.5px; border-radius:31px; } .star-card.star-card--compact { border-radius:11px; } /* 수정 테두리 모서리 둥글기 */

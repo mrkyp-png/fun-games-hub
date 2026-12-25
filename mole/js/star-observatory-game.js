@@ -249,7 +249,9 @@
       ? new IntersectionObserver(entries => {
         for (const entry of entries) entry.target.classList.toggle('is-visible', entry.isIntersecting);
       }, { root: panel }) : null;
+    let sea = null; // 정답 카드 뒤 바다(그림 장치는 카드를 치울 때 돌려줌)
     function clearPanel() {
+      sea?.dispose(); sea = null;
       visibleStars?.disconnect();
       panel.replaceChildren();
     }
@@ -609,8 +611,6 @@
             const art = add('span', 'star-book__uncollected', slot);
             art.dataset.season = pattern.season;
             art.setAttribute('aria-hidden', 'true');
-            add('span', 'star-book__season-tint', art);
-            add('span', 'star-book__compass', art);
             add('span', 'star-book__question-glow', art);
             art.classList.toggle('is-visible', !visibleStars);
             visibleStars?.observe(art);
@@ -635,6 +635,15 @@
       for (const item of modal.children) if (item !== panel) item.inert = true;
       clearPanel();
       header(t('정답!', 'Correct!'), dismissQuizResult);
+      const back = add('div', 'star-back', panel);
+      sea = root.MoleGame.StarSea?.create(add('canvas', '', back), { sharp: 1.3, calm: root.matchMedia?.('(prefers-reduced-motion: reduce)').matches });
+      // V2293 C 카드 뒤로 계절이 흩날림: 봄 꽃잎 · 여름 반딧불과 잎 · 가을 단풍과 은행 · 겨울 눈송이
+      const falls = add('div', 'star-falls star-falls--' + pattern.season, panel);
+      falls.setAttribute('aria-hidden', 'true');
+      for (let i = 0; i < 16; i++) {
+        const time = 7 + Math.random() * 6;
+        add('i', '', falls).style.cssText = '--k:' + (pattern.season * 2 + (pattern.season === 1 ? 1 : i % 2)) + ';--x:' + (i * 6.3 + Math.random() * 5 - 3).toFixed(1) + '%;--s:' + (i % 5 ? 14 + Math.random() * 14 : 40).toFixed(0) + 'px;--t:' + time.toFixed(1) + 's;--d:-' + (Math.random() * time).toFixed(1) + 's;--w:' + (Math.random() * 160 - 80).toFixed(0) + 'px;--r:' + (Math.random() * 900 - 450).toFixed(0) + 'deg';
+      }
       const output = add('div', 'star-book__reveal', panel);
       card(pattern, output, false, reward.first);
       sound(reward.first ? 'card' + pattern.rank : 'cardN', reward.first && pattern.rank === 'SR' ? .75 : .62);
@@ -684,7 +693,7 @@
       panel.focus();
     }
     return { open(opener) { restore = opener; show(); }, won, dismiss,
-      isOpen: () => !panel.hidden, dispose() { cardSize.disconnect(); visibleStars?.disconnect(); } };
+      isOpen: () => !panel.hidden, dispose() { sea?.dispose(); cardSize.disconnect(); visibleStars?.disconnect(); } };
   }
 
   root.MoleGame = root.MoleGame || {};
