@@ -117,8 +117,8 @@ if(sceneSurface==12){
  float luma=dot(detail,vec3(.2126,.7152,.0722));
  tex.rgb=clamp(mix(vec3(luma),detail,1.12),0.,1.);
 }/* V1787 C 사용자: 야광 미사일배 = 진한 파랑(모든 라운드) */if(sceneSurface==10&&tex.g>.8&&tex.r<.7&&tex.b<.5)tex.rgb=vec3(.05,.14,.48);if(sceneSurface==13||sceneSurface==14)tex.rgb=submarinePaint(tex.rgb);if(paletteRole>=8&&paletteRole<=10)tex.rgb=hullMoss(tex.rgb);if(tex.a*material.a<.03)discard;vec3 n=normalize(N);if(!gl_FrontFacing)n=-n;if(paletteRole==12||paletteRole==6||clayKind>=4||(clayKind>0&&paletteRole<7)){frag=clayLit(tex.rgb,n);frag.rgb+=nightRim(n);return;}float light=.45+.55*max(0.,dot(n,normalize(vec3(-.4,.9,-.5))));frag=vec4(pow(max(sceneAlbedo(C.rgb)*material.rgb*pow(tex.rgb,vec3(2.2))*light,vec3(0.)),vec3(1./2.2)),C.a*material.a*tex.a);if(paletteRole>=7&&paletteRole<=10)frag.rgb=min(vec3(1.),frag.rgb+weaponGloss(n)*(paletteRole>=8?.72:1.));frag.rgb+=nightRim(n);}
-uniform float hitFlash;uniform int incoming;void paintScene(){if(enhancementShell>0.){if(dot(vec4(W,1.),groundPlane)<-.005)discard;float pulse=.82+.18*sin(sceneTime*4.2);frag=vec4(enhancementColor,enhancementShell*pulse);return;}main0();if(sceneSurface==19)return;if(sceneSurface!=7&&sceneSurface!=9&&sceneSurface!=11&&sceneSurface!=21&&sceneSurface!=22){vec4 plain=frag;frag=nightPost(frag,sceneSurface==4||sceneSurface==5);if(nightA.x>.5&&incoming>0)frag.rgb=mix(frag.rgb,min(plain.rgb*1.12,1.),.78);/* V2286 C 사용자: 밤에 날아오는 무기 식별 */}if(sceneSurface==13||sceneSurface==14){float facing=abs(dot(normalize(N),normalize(eyePosition-W)));float edge=pow(1.-clamp(facing,0.,1.),1.8);frag.rgb+=vec3(.15,.22,.34)*edge*(nightA.x>.5?1.15:.7);}/* V1926: keep a cool readable submarine silhouette at night *//* V1788 C 사용자: 보스 맞으면 번쩍 */frag.rgb=mix(frag.rgb,vec3(1.,.98,.86),hitFlash);}
-void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||paletteRole==6||paletteRole==7),inkOrder,frag.a);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['clayKind','incoming','seaLight','seaLightColor','crewInk','inkOrder','model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','holeCount','trackMap','nightGlow','nightEye','sunDirection','eyePosition','nightA','hitFlash','muzzleSqueeze','hurtMouth','shoutMouth','roarFaceLift','enhancementShell','enhancementColor','cannonEdge','bombEdge','roarView','roarTiming'].map(n=>[n,gl.getUniformLocation(program,n)]));
+uniform float hitFlash;uniform int incoming;void paintScene(){if(enhancementShell>0.){if(dot(vec4(W,1.),groundPlane)<-.005)discard;float pulse=.82+.18*sin(sceneTime*4.2);frag=vec4(enhancementColor,enhancementShell*pulse);return;}main0();if(sceneSurface==19)return;if(sceneSurface!=7&&sceneSurface!=9&&sceneSurface!=11&&sceneSurface!=21&&sceneSurface!=22){vec4 plain=frag;frag=nightPost(frag,sceneSurface==4||sceneSurface==5);if(nightA.x>.5&&(sceneSurface==0||sceneSurface>5)){vec3 bn=normalize(N);if(dot(bn,eyePosition-W)<0.)bn=-bn;frag.rgb=beamOnObject(frag.rgb,plain.rgb,bn);}if(nightA.x>.5&&incoming>0)frag.rgb=mix(frag.rgb,min(plain.rgb*1.12,1.),.78);/* V2286 C 사용자: 밤에 날아오는 무기 식별 */}if(sceneSurface==13||sceneSurface==14){float facing=abs(dot(normalize(N),normalize(eyePosition-W)));float edge=pow(1.-clamp(facing,0.,1.),1.8);frag.rgb+=vec3(.15,.22,.34)*edge*(nightA.x>.5?1.15:.7);}/* V1926: keep a cool readable submarine silhouette at night *//* V1788 C 사용자: 보스 맞으면 번쩍 */frag.rgb=mix(frag.rgb,vec3(1.,.98,.86),hitFlash);}
+void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||paletteRole==6||paletteRole==7),inkOrder,frag.a);}`));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);const U=Object.fromEntries(['clayKind','incoming','seaLight','seaLightColor','crewInk','inkOrder','model','vp','mossModel','bones[0]','normalMatrix','skinned','material','textured','image','groundPlane','sceneTime','sceneSurface','sceneTheme','paletteRole','groundTint','rockTint','bankTint','capTint','skyTint','farTint','beachFrame','holes','holeShape','holeCount','trackMap','nightGlow','nightEye','sunDirection','eyePosition','nightA','beamBlock[0]','beamBlocks','hitFlash','muzzleSqueeze','hurtMouth','shoutMouth','roarFaceLift','enhancementShell','enhancementColor','cannonEdge','bombEdge','roarView','roarTiming'].map(n=>[n,gl.getUniformLocation(program,n)]));
    function buffer(a,target=gl.ARRAY_BUFFER){const b=gl.createBuffer();buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,a,gl.STATIC_DRAW);return b;}
    function mesh(data){const vao=gl.createVertexArray();vaos.push(vao);gl.bindVertexArray(vao);const count=data.positions.length/3;for(const [location,array,width]of [[0,data.positions,3],[1,data.normals,3],[2,data.colors||new Float32Array(count*4).fill(1),data.colorWidth||4],[3,data.joints||new Float32Array(count*4),4],[4,data.weights||new Float32Array(count*4),4],[5,data.uv||new Float32Array(count*2),2]]){buffer(array);gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,width,gl.FLOAT,false,0,0);}if(data.indices)buffer(data.indices,gl.ELEMENT_ARRAY_BUFFER);return{vao,count:data.indices?data.indices.length:count,indexed:!!data.indices};}
    function primitive(model,p,style,local){const count=R.accessor(model,p.attributes.POSITION).length/3,attribute=(name,n)=>p.attributes[name]===undefined?new Float32Array(count*n):R.accessor(model,p.attributes[name]);const positions=attribute('POSITION',3),normals=attribute('NORMAL',3);
@@ -643,6 +643,18 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
    const poseCache=[];let frameNo=0,flagBase=null,nightG=0;const glow=on=>gl.uniform1f(U.nightGlow,on?nightG:0);/* V1788 C 사용자: 보스(라운드 보스배·잠수함·중간보스·크라켄) 맞으면 .3초 하얗게 번쩍 */const bossHitAt={},flash=v=>gl.uniform1f(U.hitFlash,v),hitFx=(i,time)=>{const d=time-(bossHitAt[i]??-9);return d>=0&&d<.3?.75*(1-d/.3):0;};
    // V1782 C 사용자: 2라운드 보름달 = 3D 화면 안(별 앞, 연기 뒤), 크기 절반(지름 23px). 자리 = 예전 CSS 달 가운데(오른쪽 14%, 수평선 높이 .35).
    function moon(camera,w,h){if(!MG.PangCannonNightFx)return;const r=w/Math.max(1,canvasRect().width),d=23*r,S=d*3,cx=.86*w-23*r,cy=camera.beach.horizon/camera.beach.height*.35*h+23*r;gl.uniformMatrix4fv(U.vp,false,IDENT);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);draw(quad,new Float32Array([2/w*S,0,0,0,0,2/h*S,0,0,0,0,1,0,2/w*cx-1,1-2/h*cy,0,1]),[1,1,1,1],null,null,0,7);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.uniformMatrix4fv(U.vp,false,camera.vp);}
+   // 탐조등을 막는 것 = 떠 있는 배와 크라켄이 던진 배(화면에서 큰 것부터 여섯)
+   const beamBlock=new Float32Array(24);
+   function placeBeamBlocks(state,camera){
+    const list=[],add=(x,y,z,half,tall)=>{const a=M.project(camera.vp,[x,y,z]),b=M.project(camera.vp,[x+half,y,z]),c=M.project(camera.vp,[x,y+tall,z]);list.push([a[0],a[1],Math.abs(b[0]-a[0]),Math.abs(c[1]-a[1])]);};
+    if(state){
+     for(let i=0;i<Fleet.count;i++){if(state.sunk[i]||Fleet.bossKind(i,state.round)==='kraken')continue;const b=Fleet.sample(i,state.fleetSeconds||0,state.round);if(b.visible&&!(b.dive>.3))add(b.x,b.waterY+b.scale*.2,b.z,b.scale*.46,b.scale*.24);}
+     for(const p of state.enemyShots)if(p.alive&&p.kind==='ship'){const r=p.visualRadius||p.radius;add(p.pos[0],p.pos[1]-r*.2,p.pos[2],r*.85,r*.42);}
+    }
+    const near=list.filter(b=>b[2]>.02&&b[0]+b[2]>0&&b[0]-b[2]<1).sort((a,b)=>b[2]-a[2]).slice(0,6);
+    near.forEach((b,i)=>beamBlock.set(b,i*4));
+    gl.uniform4fv(U['beamBlock[0]'],beamBlock);gl.uniform1i(U.beamBlocks,near.length);
+   }
    function wallSearchlights(camera){
     gl.uniformMatrix4fv(U.vp,false,IDENT);
     gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
@@ -871,6 +883,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     gl.uniform3fv(U.sunDirection,sun);
     gl.uniform3fv(U.eyePosition,camera.eye);
     setSeaPressure(state,camera);
+    if(nf)placeBeamBlocks(state,camera);
     gl.uniform4fv(U.groundPlane,[0,1,0,10000]);environment(state,time);
     if(nf?.mode===1)moon(camera,w,h);
     smokeColumns(time,w,h,nightMode);
@@ -878,7 +891,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     drawDriftingWreckage(state,time);
     /* V2205 C 사용자: 2라운드 성곽 탐조등도 4라운드처럼 성곽 뒤 → 성곽보다 먼저 그림 */
     if(nf?.mode===1)wallSearchlights(camera);
-    iceWall(camera,w,h,time,sun);
+    gl.uniform1i(U.beamBlocks,-1);/* 성벽은 탐조등 뒤라 비추지 않음 */iceWall(camera,w,h,time,sun);gl.uniform1i(U.beamBlocks,0);
     if(state&&Fleet.bossKind(Fleet.boss,state.round)==='kraken'&&!state.sunk?.[Fleet.boss])krClimb(state,state.fleetSeconds,true);/* V1786 C 사용자: 성벽 위로 올라와 앞면에 걸친 부분은 성벽보다 앞 */
     if(outlinePass)gl.uniform1f(U.inkOrder,1);fleet(state,weatherCamera,nf?camera:null);if(outlinePass)gl.uniform1f(U.inkOrder,1)/* V2207 C: 배 밖 물체는 맨 앞 취급(기존 동작) */;
     const krakenFight=!!state?.bossPhase&&Fleet.bossKind(Fleet.boss,state.round)==='kraken';

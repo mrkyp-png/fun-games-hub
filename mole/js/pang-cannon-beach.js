@@ -20,7 +20,19 @@ vec4 nightLayer(vec2 p,vec2 size,float hz){float ty=p.y/size.y,th=hz/size.y;vec4
  float A=rad.a+lin.a*(1.-rad.a);vec3 col=(rad.rgb*rad.a+lin.rgb*lin.a*(1.-rad.a))/max(A,.001);return vec4(col,A*(1.-nightA.y*.85));}
 vec3 nightStars(vec2 p,vec2 size,float hz){float cs=size.x/14.,dpr=size.x/390.;vec3 acc=vec3(0.);vec2 g=floor(p/cs);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 cell=g+vec2(i,j);float h=nHash(cell);if(h>.62)continue;vec2 sp=(cell+vec2(nHash(cell+3.1),nHash(cell+7.7)))*cs;if(sp.y>hz*.96)continue;float s=mix(.5,1.4,nHash(cell+1.3))*dpr,tw=.3+.7*(.5+.5*sin(sceneTime*(2.4+nHash(cell+9.)*1.6)+h*40.)),r=length(p-sp);
   float core=smoothstep(1.6*s,.4*s,r),glow=exp(-r/(4.5*s))*.55;vec3 c=core*vec3(1.,.98,.9)+glow*vec3(1.,.95,.8);if(nHash(cell+5.5)<.2){vec2 q=abs(p-sp);float k=.5+.5*sin(sceneTime*2.9+h*30.);c+=vec3(1.,.97,.88)*k*(exp(-q.y/(.7*dpr))*smoothstep(9.*s,0.,q.x)+exp(-q.x/(.7*dpr))*smoothstep(9.*s,0.,q.y))*.9;}acc+=c*tw;}return acc;}
-float searchlight(vec2 pixel,vec2 origin,vec2 size,float angle){
+// V2289 C 사용자: 탐조등은 배에 막힘 — 배 뒤로는 빛줄기가 끊겨 그림자가 짐. beamBlock = (가운데 x, y, 반폭, 반높이), 화면 비율
+uniform vec4 beamBlock[6];uniform int beamBlocks;
+float beamShade(vec2 pixel,vec2 origin,vec2 size){
+ float open=1.;
+ for(int i=0;i<beamBlocks;i++){
+  vec4 b=beamBlock[i];vec2 r=b.zw*size,to=(pixel-origin)/r,c=(b.xy*size-origin)/r;
+  float far=length(to);vec2 d=to/max(far,.001);
+  float along=dot(c,d),aside=abs(c.x*d.y-c.y*d.x);
+  open*=1.-.9*(1.-smoothstep(.72,1.08,aside))*smoothstep(along-.35,along+.35,far)*step(0.,along);
+ }
+ return open;
+}
+float searchlight(vec2 pixel,vec2 origin,vec2 size,float angle,bool blocked){
  vec2 direction=vec2(sin(angle),-cos(angle));
  vec2 offset=pixel-origin;
  float along=dot(offset,direction);
@@ -31,17 +43,31 @@ float searchlight(vec2 pixel,vec2 origin,vec2 size,float angle){
  float t=clamp(along/lengthPx,0.,1.);
  float alpha=t<.18?mix(225.,145.,t/.18):t<.6
   ?mix(145.,62.,(t-.18)/.42):mix(62.,0.,(t-.6)/.4);
- return sides*(alpha/255.)*smoothstep(-.006*size.y,.012*size.y,along);
+ float light=sides*(alpha/255.)*smoothstep(-.006*size.y,.012*size.y,along);
+ return blocked&&light>.002?light*beamShade(pixel,origin,size):light;
 }
 vec3 plazaSearchlights(vec2 pixel,vec2 size){
  float wallHeight=size.x*1.02*(279./1170.);
  float towerY=beachFrame.w+.045*size.y-.22*wallHeight;
  if(pixel.y>towerY+.006*size.y)return vec3(0.);
  float angle=radians(18.+sin(sceneTime*.5)*22.);
- float left=searchlight(pixel,vec2(.07*size.x,towerY),size,angle);
- float right=searchlight(pixel,vec2(.93*size.x,towerY),size,-angle);
+ float left=searchlight(pixel,vec2(.07*size.x,towerY),size,angle,true);
+ float right=searchlight(pixel,vec2(.93*size.x,towerY),size,-angle,true);
  float opacity=.92-clamp(nightA.y,0.,1.)*.35;
  return vec3(1.,247./255.,208./255.)*(1.-(1.-left*opacity)*(1.-right*opacity));
+}
+// 빛줄기에 든 물체: 탐조등을 향한 면만 환해짐. n = 물체 면 방향, plain = 어둡게 하기 전 색
+vec3 beamOnObject(vec3 night,vec3 plain,vec3 n){
+ vec2 size=beachFrame.xy,p=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y);
+ float towerY=beachFrame.w+.045*size.y-.22*size.x*1.02*(279./1170.);
+ if(p.y>towerY||beamBlocks<0)return night;
+ float angle=radians(18.+sin(sceneTime*.5)*22.),lit=0.;
+ for(int i=0;i<2;i++){
+  float s=i==0?1.:-1.;vec2 o=vec2((.5-.43*s)*size.x,towerY),to=(o-p)/size.y;
+  float beam=searchlight(p,o,size,angle*s,false);
+  if(beam>.004)lit+=smoothstep(0.,.17,beam)*(.12+.88*smoothstep(-.05,.75,dot(n,normalize(vec3(-to.x*1.6,-to.y,-.30)))));
+ }
+ return mix(night,min(plain*vec3(1.50,1.40,1.15)+vec3(.13,.11,.05),1.),min(lit,1.)*.95);
 }
 vec4 nightPost(vec4 frag,bool sky){
  if(nightA.x<.5)return frag;
