@@ -47,10 +47,12 @@ void main(){float a=0.,w=0.;vec3 c=vC.rgb;float r=length(q);
    if(list.length>5){e.flow=e.flow.slice(-1);e.sparks.length=Math.min(e.sparks.length,26);}if(list.length>9)list.shift();list.push(e);return e;}
   /* 보스 배: 뱃머리에서 뒤로 작은 폭발이 연달아 → 숨 고르듯 멈칫 → 선체가 갈라지며 큰 폭발 둘 → 잔폭발. hull=[왼쪽x,오른쪽x,y,높이] */
   function bossBlast({hull:[x0,x1,y,h],at}){const w=x1-x0;[.10,.34,.82,.56,.22,.70].forEach((f,i)=>burst({x:x0+w*f,y:y-h*(.25+.35*R()),s:w*(.11+.05*R()),kind:'boss',at:at+i*.17}));const T=at+1.32;burst({x:x0+w*.46,y:y-h*.45,s:w*.42,kind:'boss',at:T});burst({x:x0+w*.63,y:y-h*.7,s:w*.28,kind:'dynamite',at:T+.13});burst({x:x0+w*.28,y:y-h*.5,s:w*.24,kind:'boss',at:T+.24});[.15,.8,.5].forEach((f,i)=>burst({x:x0+w*f,y:y-h*.2,s:w*.10,kind:'boss',at:T+.62+i*.2}));return T;}
+  /* 보스가 쏠 때 포구: 짧은 섬광 뒤 뭉게 연기. 같은 id 로 매 프레임 자리만 옮김(배를 따라감). up = 미사일(발사관 위로 솟는 연기) */
+  const muzzles=[];function muzzle({id,x,y,s,at,up}){let m=muzzles.find(q=>q.id===id);if(!m){m={id,at,up,seed:R(),x0:x,puffs:Array.from({length:12},(_,i)=>{const an=i/12*6.283+rr(-.25,.25),v=up?rr(.25,.75):rr(.45,1.05);return{vx:Math.cos(an)*v*(up?1.25:1),vy:up?Math.abs(Math.sin(an))*.35+rr(0,.75):Math.sin(an)*v*.8,r:rr(.36,.62),t0:rr(0,.05),life:rr(.85,1.4),seed:R()};})};muzzles.push(m);}m.x=x;m.y=y;m.s=s;}
   let n=0;const put=(x,y,w,h,...r)=>{if(n>=MAX)return;data.set([x,y,w,h,...r],n*16);n++;};
   function flush(p,u,W,H){if(!n)return;gl.useProgram(p);gl.uniform2f(u,W,H);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,data.subarray(0,n*16));gl.drawArraysInstanced(gl.TRIANGLES,0,6,n);gl.bindVertexArray(null);n=0;}
   function draw(W,H,css,now){
-   for(let i=list.length-1;i>=0;i--)if(now-list[i].at>2.6)list.splice(i,1);if(!list.length)return 0;const d=W/css,Y=.42;/* 바닥은 비스듬히 보이므로 세로 .42 */
+   for(let i=list.length-1;i>=0;i--)if(now-list[i].at>2.6)list.splice(i,1);for(let i=muzzles.length-1;i>=0;i--)if(now-muzzles[i].at>1.45||now<muzzles[i].at-.5)muzzles.splice(i,1);if(!list.length&&!muzzles.length)return 0;const d=W/css,Y=.42;/* 바닥은 비스듬히 보이므로 세로 .42 */
    gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.DEPTH_TEST);
    // ① 뒤에 깔리는 빛: 바닥·물을 물들이는 빛, 충격 고리
    for(const e of list){const t=now-e.at,s=e.s*d,x=e.x*d,y=e.y*d;if(t<0)continue;const glow=sm(0,.03,t)*(1-sm(.12,.95,t));
@@ -63,10 +65,12 @@ void main(){float a=0.,w=0.;vec3 c=vC.rgb;float r=length(q);
    gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.depthFunc(gl.LESS);gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.BLEND);
    for(const e of list)for(const p of e.puffs){const t=now-e.at-p.t0;if(t<0||t>p.life)continue;const k=t/p.life,s=e.s*d;
     {const g=(1-Math.exp(-.9*t))/.9,h=Math.max(0,p.vy*g-3.6*t*t),r=p.r*s*(1-sm(.8,1,k));put((e.x)*d+p.vx*g*s,e.y*d+p.vz*g*s*Y-h*s,r,r*.85,t*9+p.seed*6,p.seed,-p.vz*g*s*.5,0,...hex('#cfd3de'),-1.2,...hex('#6d7488'),0);continue;}}
+   for(const m of muzzles)for(const p of m.puffs){const t=now-m.at-p.t0;if(t<0||t>p.life)continue;const k=t/p.life,g=(1-Math.exp(-4.2*t))/4.2*2.6,s=m.s*d,r=p.r*s*(.45+.75*out(t/.4)),X=m.x*d+p.vx*g*s-(m.x-m.x0)*d*.25*k,Yp=m.y*d-p.vy*g*s-t*s*.42;put(X,Yp,r,r*.94,0,p.seed,p.vy*s*.4,sm(.30,1,k),...hex('#e4e8f0'),1.15-t*7.5,...hex('#5d6478'),0);}
    flush(P,uP,W,H);
    flow(W,H,d,now);frags(W,H,d,now);
    // ③ 앞에서 반짝이는 빛: 섬광, 불티, 별
    gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+   for(const m of muzzles){const t=now-m.at,s=m.s*d;if(t<0||t>.16)continue;const k=1-t/.16;put(m.x*d,m.y*d,s*2.6,s*2.6,0,m.seed,0,0,...hex('#ffb04a'),k*.8,2,0,0,.1);put(m.x*d,m.y*d,s*1.7*(.6+.4*out(t/.06)),s*1.7*(.6+.4*out(t/.06)),0,m.seed,0,0,...hex('#ffe08a'),k,4,0,0,.35);}
    for(const e of list){const T=now-e.at,s=e.s*d,x=e.x*d,y=e.y*d;for(const [t0,bx,by,bs] of e.pops){const t=T-t0;if(t<0||t>.15)continue;const k=1-t/.15;put(x+bx*s,y+by*s-(e.ground?s*.35:0),s*1.75*bs*(.55+.45*out(t/.08)),s*1.75*bs*(e.ground?1.15:1)*(.55+.45*out(t/.08)),0,e.seed+bs,0,0,...hex('#ffe08a'),k*k,4,0,0,.35);}
     for(const p of e.sparks){const t=T-p.t0;if(t<0||t>p.life)continue;const at=q=>{const g=(1-Math.exp(-2.1*q))/2.1;return[p.x+p.vx*g,p.y+p.vy*g-1.35*q*q*.62];},a=at(t),b=at(Math.max(0,t-.055)),X=x+a[0]*s,Yp=y-a[1]*s,dx=(a[0]-b[0])*s,dy=-(a[1]-b[1])*s,l=Math.hypot(dx,dy),k=t/p.life,f=(1-sm(.55,1,k))*(.62+.38*Math.sin(T*46+p.ph));if(e.ground&&a[1]<-.35)continue;
      put(X-dx*.5,Yp-dy*.5,Math.max(l*.95,3.4*d),2.5*d*p.w*(1-.45*k),Math.atan2(dy,dx),p.ph,0,0,...p.c,f,0,0,0,.95);if(p.star&&k>.18){const z=(6.5+9*Math.abs(Math.sin(T*17+p.ph)))*d*p.w*(1-k*.4);put(X,Yp,z,z,0,p.ph,0,0,...p.c,f,1,0,0,.80);}}}
@@ -122,6 +126,6 @@ void main(){vec2 u=q*.5+.5;if(vB.z>.5)u.x=1.-u.x;vec2 half1=vec2(1.,.5);vec4 c=t
   /* 바다에 비칠 불빛 목록: 지금 터지는 것과 수평선 불 */
   function lights(cols,css,H0,H1,now){const l=[],c=[];const add=(x,s,w,y,k)=>{if(l.length<24&&s>.02){l.push(x,s,w,y);c.push(...k);}};for(const e of list){const t=now-e.at;if(t<0||t>1.3||e.ground)continue;const f=sm(0,.04,t)*(1-sm(.18,1.2,t));add(e.x/css,f*(1.9+.9*(1-sky[0])),.125*e.s/60,(e.y+e.s*.25-H0)/(H1-H0),e.G);}for(const q of cols)add(q.x/css,.50+.12*Math.sin(now*11+q.seed*9)+.08*Math.sin(now*23+q.seed),.030,0,hex('#ff8a34'));while(l.length<24){l.push(0,0,1,0);c.push(0,0,0);}return[new Float32Array(l),new Float32Array(c)];}
   function setAir(v){sky=v;gl.useProgram(P);gl.uniform3fv(gl.getUniformLocation(P,'air'),v);}
-  return{wallGlow(x,y,rx,ry,k,color,W,H){gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);put(x,y,rx,ry,0,0,0,0,...color,k,2,0,0,.12);put(x,y,rx*.7,ry*.45,0,0,0,0,...color,k*.8,2,0,0,.10);flush(Q,uQ,W,H);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);},halos,burst,bossBlast,draw,columns,holes,setAir,setSky,lights,clear(){list.length=0;},dispose(){[P,Q,Fp,Rp,Hp].forEach(p=>gl.deleteProgram(p));for(const x of [sheet.air,sheet.ground,fragTex,...hole])if(x.t)gl.deleteTexture(x.t);gl.deleteBuffer(vb);gl.deleteBuffer(ib);gl.deleteVertexArray(vao);}};}
+  return{muzzle,wallGlow(x,y,rx,ry,k,color,W,H){gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);put(x,y,rx,ry,0,0,0,0,...color,k,2,0,0,.12);put(x,y,rx*.7,ry*.45,0,0,0,0,...color,k*.8,2,0,0,.10);flush(Q,uQ,W,H);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);},halos,burst,bossBlast,draw,columns,holes,setAir,setSky,lights,clear(){list.length=0;muzzles.length=0;},dispose(){[P,Q,Fp,Rp,Hp].forEach(p=>gl.deleteProgram(p));for(const x of [sheet.air,sheet.ground,fragTex,...hole])if(x.t)gl.deleteTexture(x.t);gl.deleteBuffer(vb);gl.deleteBuffer(ib);gl.deleteVertexArray(vao);}};}
  MG.PangCannonBoom={create};
 })(window);
