@@ -124,6 +124,12 @@
       onReturnFrame = null;
       done?.();
     }
+    /* V2294 C 사용자: 첨성대 창가 먹통 — 관측창이 없는데 열린 줄 알고 입력을 막고 있으면 풀어 줌 */
+    function freeWindow() {
+      if (st.state !== 'FEATURE' || st.feature !== 'starObservatory' || document.querySelector('.star-observatory[open]')) return;
+      document.querySelector('.star-observatory')?.remove();
+      api.homeShown();
+    }
     const api = {
       state: () => st.state,
       introDone() { const ok = st.introDone(); if (ok) wake(); return ok; },      open(action, returnView) {
@@ -135,7 +141,10 @@
         const enter = () => {
           cancelPortraitEntry = null;
           if (ui) ui.setFeature(true, root.FGH.I18N.lang === 'ko' ? '닫기' : 'Close', action);
-          if (opts.homeAction(action) === false) { api.homeShown(); return false; }
+          let opened;
+          try { opened = opts.homeAction(action); } catch (error) { api.homeShown(); throw error; } /* V2294 C: 여는 중 오류가 나도 광장이 멈춘 채 남지 않게 */
+          if (opened === false) { api.homeShown(); return false; }
+          if (action === 'starObservatory') setTimeout(freeWindow, 1500);
           return true;
         };
         // The Mole Pang game also supports landscape. Plaza menus and the other games use portrait.
@@ -818,8 +827,8 @@
         onMail() { if (!doorEntry && (st.state === 'INTRO' || st.inputEnabled())) { ui.input.reset(); ui.showMail(); } }, /* 대기 화면에서도 기존 CSS 메일 팝업 열기 */
         onMailChanged() { refreshHud(); badges = claimables(MG); ui.setMailDot(badges.includes('mail')); },
         onClose() { if (st.state === 'FEATURE') opts.homeAction('home'); },
-        onExit() { if (lookout) descendFromWindow(); else if (dockIsland && onBoat) disembark(); else exitArcade(); },
-        onObservatoryClimb() { if (!lookout?.resting || descendingObservatory) return; observatoryRoof = !observatoryRoof; if (observatoryRoof) { view.x = observatory.x; view.z = observatory.z; view.heading = observatory.faceYaw; view.yaw = observatory.faceYaw; view.pitch = .3; } ui.setObservatoryClimb(observatoryRoof ? null : observatoryClimbLabel()); ui.setObservatoryRoof(observatoryRoof); ui.setWindowFade(0); },
+        onExit() { freeWindow(); if (lookout) descendFromWindow(); else if (dockIsland && onBoat) disembark(); else exitArcade(); },
+        onObservatoryClimb() { freeWindow(); if (!lookout?.resting || descendingObservatory) return; observatoryRoof = !observatoryRoof; if (observatoryRoof) { view.x = observatory.x; view.z = observatory.z; view.heading = observatory.faceYaw; view.yaw = observatory.faceYaw; view.pitch = .3; } ui.setObservatoryClimb(observatoryRoof ? null : observatoryClimbLabel()); ui.setObservatoryRoof(observatoryRoof); ui.setWindowFade(0); },
         onSpin() { if (riding === 'disco' && !discoPostRide && spinLeft > 0) { spinLeft--; discoSpin = Math.min(6, discoSpin + 0.6); grip -= 2; } },
         onBounce() {
           if (riding !== 'disco') return;

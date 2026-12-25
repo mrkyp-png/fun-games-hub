@@ -1,4 +1,4 @@
-/* V2293 C 첨성대 꼭대기에서 보이는 밤바다 — 달빛 길이 물결 따라 부서짐. 띠만큼만 그려 가벼움 */
+/* V2293 C 정답 카드 뒤 밤바다 — 달빛 길이 물결 따라 부서짐. 띠만큼만 그려 가벼움 */
 (function (root) {
   'use strict';
   const vertex = '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0.,1.);}';
@@ -26,36 +26,40 @@ void main(){
  c+=vec3(.45,.70,1.)*smoothstep(.10,.30,slope)*.24*(1.-.5*uv.y);
  float lamps=exp(-pow((uv.x-.12)*7.,2.))+exp(-pow((uv.x-.88)*7.,2.));
  c+=vec3(1.,.55,.18)*lamps*uv.y*(.10+.5*smoothstep(.02,.2,slope));  // 등불이 물에 비침
- color=vec4(c,smoothstep(0.,.02,uv.y));
+ color=vec4(mix(vec3(.035,.16,.40),c,smoothstep(0.,.02,uv.y)),1.);
 }`;
-  function create(canvas, { moon = .5, calm = false, sharp = 2 } = {}) {
-    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false, antialias: false, powerPreference: 'low-power' });
-    if (!gl) return null;
-    const program = gl.createProgram();
+  /* 휴대폰이 감당할 그림 장치 수가 적어 새로 만들지 않음 — 카드가 뜬 동안 쉬는 망원경의 장치(gl)로 그려 카드 뒤 캔버스에 옮김 */
+  function create(canvas, gl, { moon = .5, calm = false } = {}) {
+    const view = canvas.getContext('2d');
+    if (!view || !gl || gl.isContextLost()) return null;
+    const program = gl.createProgram(), shaders = [];
     for (const [type, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
       const shader = gl.createShader(type);
-      gl.shaderSource(shader, text); gl.compileShader(shader); gl.attachShader(program, shader);
+      if (!program || !shader) return null;
+      gl.shaderSource(shader, text); gl.compileShader(shader); gl.attachShader(program, shader); shaders.push(shader);
     }
     gl.linkProgram(program);
+    shaders.forEach(shader => gl.deleteShader(shader));
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) { console.warn('Star sea', gl.getProgramInfoLog(program)); return null; }
-    gl.useProgram(program);
-    const at = name => gl.getUniformLocation(program, name), size = at('size'), time = at('time');
-    gl.uniform1f(at('moon'), moon);
+    const at = name => gl.getUniformLocation(program, name), size = at('size'), time = at('time'), lane = at('moon');
     let frame = 0, last = -Infinity;
     function draw(now) {
+      if (gl.isContextLost()) return;
       frame = calm ? 0 : root.requestAnimationFrame(draw);
-      if (now - last < 32 || !canvas.clientWidth) return; // 물결은 초당 30번이면 충분
+      if (now - last < 45 || !canvas.clientWidth) return; // 느린 물결이라 초당 20번이면 충분
       last = now;
-      const ratio = Math.min(root.devicePixelRatio || 1, sharp), w = Math.round(Math.min(canvas.clientWidth, 900) * ratio), h = Math.round(w * canvas.clientHeight / canvas.clientWidth);
-      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
-      gl.uniform2f(size, w, h); gl.uniform1f(time, now / 1000 % 3600);
+      const w = Math.min(gl.drawingBufferWidth, Math.round(canvas.clientWidth * 1.3), 760), h = Math.min(gl.drawingBufferHeight, Math.round(w * canvas.clientHeight / canvas.clientWidth));
+      if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+      gl.disable(gl.BLEND);
+      gl.viewport(0, 0, w, h);
+      gl.useProgram(program);
+      gl.uniform2f(size, w, h); gl.uniform1f(lane, moon); gl.uniform1f(time, now / 1000 % 3600 * .38);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.BLEND);
+      view.drawImage(gl.canvas, 0, gl.drawingBufferHeight - h, w, h, 0, 0, w, h);
     }
     frame = root.requestAnimationFrame(draw);
-    return {
-      pause(on) { root.cancelAnimationFrame(frame); frame = on ? 0 : root.requestAnimationFrame(draw); },
-      dispose() { root.cancelAnimationFrame(frame); gl.getExtension('WEBGL_lose_context')?.loseContext(); }
-    };
+    return { dispose() { root.cancelAnimationFrame(frame); if (!gl.isContextLost()) gl.deleteProgram(program); } };
   }
   root.MoleGame = root.MoleGame || {};
   root.MoleGame.StarSea = { create };

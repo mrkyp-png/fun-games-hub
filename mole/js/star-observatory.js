@@ -336,18 +336,16 @@
     /* V2270 C 사용자: 첨성대 안 관측실 — 돌벽·井자 천장(바깥 하늘), 선반 위 혼천의, 톱니바퀴, 매달린 행성. 그림만 두지 말고 전부 움직이게 */
     const scene = element('div', 'star-scene', modal);
     scene.setAttribute('aria-hidden', 'true');
-    /* V2293 C 사용자 선택(방 2번): 첨성대 꼭대기 — 뒤에서부터 진짜 별하늘 · 달 · 구름 · 달빛 바다 · 돌난간과 등불 */
-    scene.innerHTML = '<canvas class="star-scene__sky"></canvas>' + '<i class="star-scene__spark"></i>'.repeat(14) + '<i class="star-scene__meteor"></i><i class="star-scene__moon"></i><i class="star-scene__cloud"></i><i class="star-scene__cloud"></i><canvas class="star-scene__sea"></canvas><i class="star-scene__tower"></i>' + '<i class="star-scene__lamp"></i>'.repeat(2) + '<i class="star-scene__mote"></i>'.repeat(12);
+    scene.innerHTML = '<canvas class="star-scene__sky"></canvas><i class="star-scene__meteor"></i><i class="star-scene__room"></i><i class="star-scene__beam"></i>' + '<i class="star-scene__spark"></i>'.repeat(9) + '<i class="star-scene__lamp"></i><i class="star-scene__lamp"></i>' + '<i class="star-scene__mote"></i>'.repeat(12) + '<u style="left:23.3%;top:23.8%;animation-delay:0.00s"></u><u style="left:16.9%;top:28.2%;animation-delay:0.42s"></u><u style="left:21.1%;top:25.3%;animation-delay:0.84s"></u><u style="left:17.0%;top:26.2%;animation-delay:1.26s"></u><u style="left:24.4%;top:25.1%;animation-delay:1.68s"></u><u style="left:21.7%;top:29.7%;animation-delay:2.10s"></u><u style="left:31.6%;top:30.4%;animation-delay:2.52s"></u><u style="left:31.2%;top:25.7%;animation-delay:2.94s"></u><u style="left:28.9%;top:26.9%;animation-delay:3.36s"></u><u style="left:28.6%;top:25.4%;animation-delay:3.78s"></u><u style="left:27.4%;top:30.7%;animation-delay:4.20s"></u><u style="left:25.2%;top:27.9%;animation-delay:4.62s"></u><b class="star-scene__globe"><i></i><i></i><i></i></b><b class="star-scene__hang"><i></i></b><b class="star-scene__hang"><i></i></b>';
     const scopeFrame = element('div', 'star-observatory__scope', stage);
     const lens = element('div', 'star-observatory__lens', scopeFrame);
     const gears = [1, 2, 3].map(() => { const gear = element('i', 'star-observatory__gear', scopeFrame); element('b', '', gear); return gear; });
     const ring = element('img', 'star-observatory__ring', scopeFrame);
-    ring.src = 'assets/observatory-v2293/ring.webp'; ring.alt = ''; ring.draggable = false;
+    ring.src = 'assets/observatory-v2294/ring.webp'; ring.alt = ''; ring.draggable = false;
     element('i', 'star-observatory__shine', scopeFrame);
     const burst = element('div', 'star-observatory__burst', scopeFrame);
     for (let i = 0; i < 16; i++) element('i', '', burst).style.setProperty('--a', i * 22.5 + 'deg');
     const calm = root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const sea = root.MoleGame.StarSea?.create(scene.querySelector('.star-scene__sea'), { moon: .72, calm });
     const paint = element('canvas', 'star-observatory__paint', lens);
     paint.setAttribute('aria-hidden', 'true');
     const sky = element('canvas', 'star-observatory__sky', lens);
@@ -403,7 +401,7 @@
     let size = 0, scale = 1, frame = 0, gliding = 0, zoomTo = 0, trace = null, found = null;
     let rawStars = [], question = null, quizMode = true, solved = false, hint = false, misses = 0;
     let hitLabels = [], skyLayer = null, skyGL = null, skyFrame = 0, skyTick = -Infinity;
-    const book = game.createBook(modal, t, () => catalog, drawCardPattern, render, sfx.play);
+    const book = game.createBook(modal, t, () => catalog, drawCardPattern, render, sfx.play, () => skyGL);
 
     function drawCardPattern(pattern, canvas, color) {
       const drawing = canvas.getContext('2d');
@@ -473,47 +471,28 @@
       drawOutside();
     }
 
-    // V2293 C 꼭대기에서 보이는 바깥 하늘 — 망원경과 같은 별 자료, 은하수도 진짜 은하면 자리(수평선 아래 별은 안 그림)
+    // V2270 C 사용자: 천장은 바깥 하늘(첨성대는 뚫린 곳이 하나) — 망원경과 같은 별 자료로 머리 위 진짜 하늘을 그림
     function drawOutside() {
-      const canvas = scene.querySelector('.star-scene__sky'), ctx = canvas.getContext('2d'), w = canvas.width = 1080, h = canvas.height = Math.round(1080 * canvas.clientHeight / Math.max(1, canvas.clientWidth)) || 1700;
-      const focal = w / 2 / Math.tan(31 * RAD), pitch = Math.atan(h / 2 / focal), basis = orientation(-(scope?.scopeYaw ?? 0), pitch);
+      const canvas = scene.querySelector('.star-scene__sky'), ctx = canvas.getContext('2d'), w = canvas.width = 720, h = canvas.height = Math.round(720 * 1672 / 941 * .1);
       const night = ctx.createLinearGradient(0, 0, 0, h);
-      night.addColorStop(0, '#050b22'); night.addColorStop(.55, '#0d1d48'); night.addColorStop(.9, '#1d3a72'); night.addColorStop(1, '#31558c');
+      night.addColorStop(0, '#0a1530'); night.addColorStop(1, '#15275a');
       ctx.fillStyle = night; ctx.fillRect(0, 0, w, h);
-      const pole = pointInPlaza(skyVector(192.8595, 27.1283), plazaSky), core = pointInPlaza(skyVector(266.405, -28.936), plazaSky);
-      const mw = 216, mh = Math.round(mw * h / w), small = document.createElement('canvas'); small.width = mw; small.height = mh;
-      const soft = small.getContext('2d'), image = soft.createImageData(mw, mh);
-      const hash = (x, y, z) => { const v = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return v - Math.floor(v); };
-      const noise = (x, y, z) => {
-        const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), f = v => v * v * (3 - 2 * v), a = f(x - i), b = f(y - j), c = f(z - k), mix = (p, q, t) => p + (q - p) * t;
-        const layer = n => mix(mix(hash(i, j, n), hash(i + 1, j, n), a), mix(hash(i, j + 1, n), hash(i + 1, j + 1, n), a), b);
-        return mix(layer(k), layer(k + 1), c);
-      };
-      for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
-        const u = (x / mw - .5) * w / focal, v = (.5 - y / mh) * h / focal, n = 1 / Math.hypot(1, u, v);
-        const d = basis.forward.map((f, i) => (f + basis.right[i] * u + basis.up[i] * v) * n), away = dot(d, pole);
-        if (Math.abs(away) > .5) continue;
-        const cloud = noise(d[0] * 7, d[1] * 7, d[2] * 7) * .6 + noise(d[0] * 17, d[1] * 17, d[2] * 17) * .4;
-        const near = .5 + .5 * Math.max(0, dot(d, core)), dust = clamp((noise(d[0] * 11 + 9, d[1] * 11, d[2] * 11) - .42) * 3, 0, 1) * Math.exp(-(away * away) / .006);
-        const glow = Math.exp(-(away * away) / .022) * (.25 + cloud * 1.25) * near * (1 - dust * .6) * clamp((mh - y) / (mh * .22), 0, 1);
-        image.data.set([150 + 70 * cloud, 160 + 30 * cloud, 235, clamp(glow * 190, 0, 215)], (y * mw + x) * 4);
-      }
-      soft.putImageData(image, 0, 0);
-      ctx.imageSmoothingQuality = 'high'; ctx.globalAlpha = .8; ctx.drawImage(small, 0, 0, w, h); ctx.globalAlpha = 1;
       const bright = [];
-      for (const { point, magnitude } of stars) {
-        const depth = dot(basis.forward, point);
-        if (depth < .15 || point[1] < .02) continue;
-        const x = w / 2 + dot(basis.right, point) / depth * focal, y = h / 2 - dot(basis.up, point) / depth * focal;
-        if (x < 0 || x > w || y < 0 || y > h) continue;
-        const power = clamp((6 - magnitude) / 5.5, .08, 1), r = .8 + 2.3 * power * power;
-        ctx.globalAlpha = (.3 + .7 * power) * clamp(point[1] * 6, .2, 1); ctx.fillStyle = '#eef5ff'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-        if (power > .45) { ctx.globalAlpha *= .22; ctx.fillStyle = '#9cc4ff'; ctx.beginPath(); ctx.arc(x, y, r * 3, 0, Math.PI * 2); ctx.fill(); }
-        bright.push([magnitude, x / w * 100, y / h * 100]);
+      {
+        const basis = orientation(-(scope?.scopeYaw ?? 0), 66 * RAD), focal = w / 2 / Math.tan(31 * RAD);
+        for (const { point, magnitude } of stars) {
+          const depth = dot(basis.forward, point);
+          if (depth < .3) continue;
+          const x = w / 2 + dot(basis.right, point) / depth * focal, y = h / 2 - dot(basis.up, point) / depth * focal;
+          if (x < 0 || x > w || y < 0 || y > h) continue;
+          const power = clamp((6 - magnitude) / 5.5, .08, 1), r = .7 + 2 * power * power;
+          ctx.globalAlpha = .35 + .65 * power; ctx.fillStyle = '#eef5ff'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+          if (power > .45) { ctx.globalAlpha = .2; ctx.fillStyle = '#9cc4ff'; ctx.beginPath(); ctx.arc(x, y, r * 3, 0, Math.PI * 2); ctx.fill(); }
+          bright.push([magnitude, x / w * 100, y / h * 10]);
+        }
       }
-      ctx.globalAlpha = 1;
       bright.sort((a, b) => a[0] - b[0]);
-      scene.querySelectorAll('.star-scene__spark').forEach((spark, i) => { spark.hidden = !bright[i]; if (bright[i]) { spark.style.left = bright[i][1] + '%'; spark.style.top = 'calc(var(--horizon) * ' + bright[i][2] / 100 + ')'; } });
+      scene.querySelectorAll('.star-scene__spark').forEach((spark, i) => { spark.hidden = !bright[i]; if (bright[i]) { spark.style.left = bright[i][1] + '%'; spark.style.top = bright[i][2] + '%'; } });
     }
 
     function nextQuestion() {
@@ -932,7 +911,6 @@
       if (found) { clearTimeout(found.timer); found = null; }
       cancelAnimationFrame(skyFrame);
       skyLayer?.dispose();
-      sea?.dispose();
       skyGL?.getExtension('WEBGL_lose_context')?.loseContext(); // 들어올 때마다 쌓이지 않게 돌려줌(한도를 넘으면 광장 화면이 꺼짐)
       book.dispose();
       clearTimeout(duckTimer); duckMusic(1);

@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v2293-C';
+const CACHE = 'mole-game-v2294-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -362,13 +362,13 @@ const SHELL = [
   './assets/observatory-v2293/cards-back.webp',
   './assets/observatory-v2293/cards-simple-small.webp',
   './assets/observatory-v2293/cards-simple.webp',
-  './assets/observatory-v2293/cloud.webp',
   './assets/observatory-v2293/leaves.webp',
   './assets/observatory-v2293/milky-way.webp',
-  './assets/observatory-v2293/moon.webp',
-  './assets/observatory-v2293/ring.webp',
-  './assets/observatory-v2293/tower-tall.webp',
-  './assets/observatory-v2293/tower-wide.webp',
+  './assets/observatory-v2294/gear.webp',
+  './assets/observatory-v2294/planet.webp',
+  './assets/observatory-v2294/ring.webp',
+  './assets/observatory-v2294/room.webp',
+  './assets/observatory-v2294/saturn.webp',
   './js/star-sea.js',
   './js/star-observatory.js',
   './js/star-observatory-game.js',

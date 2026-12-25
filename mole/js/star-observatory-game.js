@@ -229,7 +229,7 @@
     return button;
   }
 
-  function createBook(modal, t, catalog, drawPattern, onResume, sound = () => {}) {
+  function createBook(modal, t, catalog, drawPattern, onResume, sound = () => {}, borrowGL) {
     const ko = t(true, false);
     const panel = document.createElement('section');
     panel.className = 'star-book';
@@ -636,7 +636,7 @@
       clearPanel();
       header(t('정답!', 'Correct!'), dismissQuizResult);
       const back = add('div', 'star-back', panel);
-      sea = root.MoleGame.StarSea?.create(add('canvas', '', back), { sharp: 1.3, calm: root.matchMedia?.('(prefers-reduced-motion: reduce)').matches });
+      sea = root.MoleGame.StarSea?.create(add('canvas', '', back), borrowGL?.(), { calm: root.matchMedia?.('(prefers-reduced-motion: reduce)').matches });
       // V2293 C 카드 뒤로 계절이 흩날림: 봄 꽃잎 · 여름 반딧불과 잎 · 가을 단풍과 은행 · 겨울 눈송이
       const falls = add('div', 'star-falls star-falls--' + pattern.season, panel);
       falls.setAttribute('aria-hidden', 'true');

@@ -480,7 +480,7 @@
 /* ── V2270 C 사용자: 첨성대 안이라고 생각하고, 그림만 있지 말고 애니메이션이 돋보이게. 움직임은 전부 transform·opacity(화면 속도 영향 최소) ── */
 .star-scene { position:fixed; z-index:0; left:50%; bottom:-1.5%; width:max(104vw,58.6dvh); aspect-ratio:941/1672; margin-left:calc(max(104vw,58.6dvh) / -2); pointer-events:none; }
 .star-scene :is(i,b) { position:absolute; display:block; }
-.star-scene__room { inset:0; background:url('assets/observatory-v2280/room.webp') center/100% 100% no-repeat; }
+.star-scene__room { inset:0; background:url('assets/observatory-v2294/room.webp') center/100% 100% no-repeat; }
 .star-scene__beam { left:26%; top:4%; width:48%; height:58%; background:linear-gradient(#b9ccff40,#8fa8ff14 60%,transparent); clip-path:polygon(43% 0,57% 0,100% 100%,0 100%); mix-blend-mode:screen; transform-origin:50% 0; animation:star-beam 9s ease-in-out infinite alternate; }
 .star-scene__spark { width:4px; height:4px; margin:-2px; border-radius:50%; background:#fff; box-shadow:0 0 6px 1px #bcd5ff; animation:star-blink 1.9s ease-in-out infinite alternate; }
 .star-scene__sky { position:absolute; inset:0 0 auto; width:100%; height:10%; }
@@ -499,9 +499,9 @@
 .star-scene u { position:absolute; width:7px; height:7px; margin:-3.5px; border-radius:50%; background:radial-gradient(#fff,#ffd75e 45%,transparent 72%); box-shadow:0 0 7px 1px #ffc94aa0; animation:star-map-blink 5s ease-in-out infinite both; }
 @keyframes star-map-blink { 0%,24%,100% { opacity:0; transform:scale(.3); } 9% { opacity:1; transform:scale(1.35); } }
 .star-scene__hang { left:17%; top:-1%; width:2px; height:23.5%; background:linear-gradient(#0000,#caa45a 30%); transform-origin:50% 0; animation:star-swing 4.6s ease-in-out infinite alternate; }
-.star-scene__hang i { left:50%; top:98%; width:15vmin; max-width:84px; aspect-ratio:1; translate:-50% 0; background:url('assets/observatory-v2280/saturn.webp') center/contain no-repeat; filter:drop-shadow(0 6px 6px #0009); animation:star-bob 4.6s ease-in-out infinite alternate; }
+.star-scene__hang i { left:50%; top:98%; width:15vmin; max-width:84px; aspect-ratio:1; translate:-50% 0; background:url('assets/observatory-v2294/saturn.webp') center/contain no-repeat; filter:drop-shadow(0 6px 6px #0009); animation:star-bob 4.6s ease-in-out infinite alternate; }
 .star-scene__hang + .star-scene__hang { left:67%; height:2.6%; animation-duration:3.4s; animation-delay:-1s; }
-.star-scene__hang + .star-scene__hang i { width:12vmin; max-width:64px; background-image:url('assets/observatory-v2280/planet.webp'); }
+.star-scene__hang + .star-scene__hang i { width:12vmin; max-width:64px; background-image:url('assets/observatory-v2294/planet.webp'); }
 @keyframes star-turn { to { transform:rotate(360deg); } }
 @keyframes star-blink { from { opacity:.25; } to { opacity:1; } }
 @keyframes star-beam { from { opacity:.55; transform:rotate(-2.5deg); } to { opacity:1; transform:rotate(2.5deg); } }
@@ -519,7 +519,7 @@
 @keyframes star-iris { from { clip-path:circle(0 at 50% 50%); } to { clip-path:circle(50.5% at 50% 50%); } }
 .star-observatory__ring { transform-origin:49.59% 49.62%; }
 .star-observatory__gear { position:absolute; z-index:-1; display:block; width:38%; aspect-ratio:1; left:-15%; bottom:-16.5%; }
-.star-observatory__gear b { display:block; width:100%; height:100%; background:url('assets/observatory-v2280/gear.webp') center/contain no-repeat; filter:brightness(.82); animation:star-turn 26s linear infinite; }
+.star-observatory__gear b { display:block; width:100%; height:100%; background:url('assets/observatory-v2294/gear.webp') center/contain no-repeat; filter:brightness(.82); animation:star-turn 26s linear infinite; }
 .star-observatory__gear:nth-of-type(2) { width:34%; left:auto; right:-13%; bottom:-14.5%; } .star-observatory__gear:nth-of-type(2) b { animation-direction:reverse; animation-duration:22s; }
 .star-observatory__gear:nth-of-type(3) { width:21%; left:16%; bottom:-20%; } .star-observatory__gear:nth-of-type(3) b { animation-direction:reverse; animation-duration:15s; filter:brightness(.68); }
 .star-observatory__shine { position:absolute; z-index:2; inset:-6.6%; border-radius:50%; pointer-events:none; background:conic-gradient(transparent 0 78%,#fff6cf00 80%,#fffbe8c0 88%,#fff6cf00 96%); -webkit-mask:radial-gradient(closest-side,transparent 88.5%,#000 89.5% 99%,transparent 100%); mask:radial-gradient(closest-side,transparent 88.5%,#000 89.5% 99%,transparent 100%); mix-blend-mode:overlay; animation:star-turn 5.5s linear infinite; }
@@ -647,31 +647,7 @@
 .star-observatory__journal::before,.star-observatory__mode::before { translate:0 -51%; } .star-observatory__ad img { translate:0 -1px; }
 .star-observatory__controls:not([hidden]) { row-gap:11px; } .star-observatory__hint { margin-top:-1px; }
 @media (max-width:379px) { .star-observatory__controls:not([hidden]) { row-gap:10px; } .star-observatory__hint { margin-top:0; } }
-/* ── V2293 C 사용자 선택: 첨성대 꼭대기(방 2번) + 수정 유리 카드(테두리는 심플하게). 그림 = 이미지젠 assets/observatory-v2293. 별 위치·문제·별자리 그림은 그대로 ── */
-.star-observatory { background:#081026; }
-.star-scene { --horizon:71.5%; bottom:0; width:max(100vw,46.2dvh); aspect-ratio:1300/2817; margin-left:calc(max(100vw,46.2dvh) / -2); }
-.star-scene__sky { inset:0 0 auto; height:var(--horizon); }
-.star-scene__sea { position:absolute; left:0; top:calc(var(--horizon) - .2%); width:100%; height:12.6%; }
-.star-scene__tower { inset:0; background:url('assets/observatory-v2293/tower-tall.webp') center/100% 100% no-repeat; }
-.star-scene__moon { left:74%; top:22.6%; width:9.5%; aspect-ratio:1; translate:-50% -50%; border-radius:50%; background:url('assets/observatory-v2293/moon.webp') center/contain no-repeat; box-shadow:0 0 18px 5px #dfe9ff70,0 0 70px 22px #8fb2ff40; filter:brightness(1.25); }
-.star-scene__cloud { left:-20%; top:13%; width:120%; aspect-ratio:3; background:url('assets/observatory-v2293/cloud.webp') center/contain no-repeat; opacity:.6; animation:star-cloud 90s linear infinite alternate; }
-.star-scene__cloud + .star-scene__cloud { left:-10%; top:54%; width:130%; opacity:.5; animation-duration:120s; animation-direction:alternate-reverse; scale:-1 1; }
-@keyframes star-cloud { from { transform:translateX(-22%); } to { transform:translateX(24%); } }
-.star-scene__meteor { left:70%; top:6%; width:24%; }
-.star-scene__lamp { left:10.4%; top:75.6%; bottom:auto; width:36%; translate:-50% -50%; }
-.star-scene__lamp + .star-scene__lamp { left:89%; right:auto; }
-.star-scene__mote { top:80%; }
-.star-scene__mote:nth-of-type(3n) { top:73%; } .star-scene__mote:nth-of-type(3n+1) { top:87%; }
-.star-book .star-card .star-card__info { right:13%; } /* 긴 이름과 물음표가 겹치던 것 */
-.star-scene__mote:nth-of-type(22) { --n:1; } .star-scene__mote:nth-of-type(23) { --n:2; } .star-scene__mote:nth-of-type(24) { --n:3; } .star-scene__mote:nth-of-type(25) { --n:4; } .star-scene__mote:nth-of-type(26) { --n:5; } .star-scene__mote:nth-of-type(27) { --n:6; } .star-scene__mote:nth-of-type(28) { --n:7; } .star-scene__mote:nth-of-type(29) { --n:8; } .star-scene__mote:nth-of-type(30) { --n:9; } .star-scene__mote:nth-of-type(31) { --n:10; } .star-scene__mote:nth-of-type(32) { --n:11; } .star-scene__mote:nth-of-type(33) { --n:12; } 
-@media (min-aspect-ratio:2/3) {
-  .star-scene { --horizon:73%; width:max(100vw,56.3dvh); margin-left:calc(max(100vw,56.3dvh) / -2); aspect-ratio:1500/2665; }
-  .star-scene__sea { height:10%; }
-  .star-scene__tower { background-image:url('assets/observatory-v2293/tower-wide.webp'); }
-  .star-scene__lamp { left:9%; top:73.8%; width:26%; } .star-scene__lamp + .star-scene__lamp { left:91.2%; }
-}
-.star-observatory__ring { left:-12.57%; top:-12.75%; width:125.99%; height:125.99%; transform-origin:49.66% 49.81%; }
-.star-observatory__gear { display:none; }
+/* ── V2294 C 사용자: 관측 안쪽은 기존 돌방 그대로, 그림만 선명하게(assets/observatory-v2294). 카드 = 심플한 유리 테두리(assets/observatory-v2293) ── */
 /* 카드: 가로 900점 테두리(예전 384점), 칸막이는 카드 칸과 같은 자리 */
 .star-card__art { background:url(assets/observatory-v2293/cards-simple.webp) var(--card-column) calc(var(--card-row) * 100%) / 200% 200% no-repeat; }
 .star-card--compact .star-card__art { background-image:url(assets/observatory-v2293/cards-simple-small.webp); }
@@ -695,3 +671,6 @@
 @keyframes star-firefly { 0% { opacity:0; transform:translate(0,105dvh); } 20%,60% { opacity:1; } 40%,80% { opacity:.25; } 100% { opacity:0; transform:translate(var(--w),10dvh); } }
 @media (prefers-reduced-motion:reduce) { .star-book > .star-book__reveal,.star-book__reveal .star-card__art::before { animation:none; } .star-falls { display:none; } }
 .star-card:not(.star-card--compact) { border-radius:28px; background-color:transparent; } .star-book__reveal--rewarded::before { inset:0; border-radius:28px; } .star-book__reveal--rewarded::after { inset:-3px; padding:3.5px; border-radius:31px; } .star-card.star-card--compact { border-radius:11px; } /* 수정 테두리 모서리 둥글기 */
+/* 카드 창 안 그림(춤·빛살·클로즈업)이 금선 앞에서 네모나게 잘려 보이던 것 → 금선까지 채움 */
+.star-card__dancer,.star-card__dancer.is-charm { inset:28.7% 5.5% 28.6%; border-radius:0; }
+.star-book .star-card .star-card__info { right:9%; width:9%; } /* 긴 이름과 물음표가 겹치던 것 */
