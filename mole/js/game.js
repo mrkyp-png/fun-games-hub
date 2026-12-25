@@ -685,8 +685,8 @@
     const round = currentChapter();
     const palette = 'red'; // One shared idle-button palette; board tones vary by round.
     const tones = [
-      ['black', '#303237'], ['red', '#8a3e40'], ['orange', '#9f6735'], ['yellow', '#ab9337'],
-      ['green', '#428257'], ['blue', '#3d6ca1'], ['indigo', '#4a4b82'], ['purple', '#774c94']
+      ['black', '#2a2f6b'], ['red', '#a3202c'], ['orange', '#c2560c'], ['yellow', '#d69a00'],
+      ['green', '#15743d'], ['blue', '#155fb5'], ['indigo', '#4636a8'], ['purple', '#7c229f']
     ];
     const tone = tones[Math.max(0, Math.min(tones.length - 1, round - 1))];
     const gameScreen = document.getElementById('game-screen');
@@ -1787,6 +1787,7 @@
     const clayRoundOne = true;
     if (MG.ClayRoundOne) MG.ClayRoundOne.setActive(clayRoundOne);
     if (MG.ClayRoundOne) MG.ClayRoundOne.setGridSize(roundGridSize());
+    MG.ClayRoundOne?.setHat(currentChapter() === 1 ? 'captain' : null); // V2290 C 사용자: 1라운드 = 네온 스네이크 선두 두더지의 선장 모자
     applyButtonRowColors(roundGridSize());
     sessionGen++;
     gameStarting = false; // 라운드 진입 성공 — 이후 재진입은 state 존재로 차단됨
@@ -3363,7 +3364,7 @@
   // + 무적 중 두더지 하강 딜레이 보너스 0.1초 → 0.4초(기본 0.1 + 무적 중 0.3 추가).
   // 매 프레임 갱신, 시간 만료로 자동 해제.
   /* V1739 C 사용자: 아래 버튼은 줄마다 다른 색(위치 짐작용) — 민트·하늘·라벤더·연두. 킹판취 금색·맞힘 분홍/빨강·주황과 겹치지 않게 */
-  const BUTTON_ROW_COLORS = ['#5EDDB0', '#5CB9FF', '#B097FF', '#ABE056']; // V2281 C 사용자: 같은 색을 한 단계 밝게(입체감 그대로)
+  const BUTTON_ROW_COLORS = ['#22bd7d', '#2484ea', '#8b4be0', '#80be22']; // V2281 C 사용자: 같은 색을 한 단계 밝게(입체감 그대로)
   function applyButtonRowColors(g) {
     const bar = document.getElementById('lane-button-bar'); if (!bar) return;
     const btns = [...bar.querySelectorAll('.lane-button')];
@@ -3553,6 +3554,7 @@
     pauseMoleEntryBgm();
     unmountFeverField();
     MG.ClayRoundOne.setActive(true);
+    MG.ClayRoundOne.setHat(null);
     MG.ClayRoundOne.setGridSize(GRID_SIZE);
     sessionGen++;
     gameStarting = false;

@@ -1,6 +1,14 @@
 ## 최신 버전 작업 기준 — Codex / Claude Code
 - 작업을 시작하기 전에 원격 기본 브랜치의 최신 버전과 공개 사이트의 배포 버전을 확인하고, 원래 로컬 작업 폴더를 그 최신 작업 기준과 대조한다. 로컬의 미배포 수정과 사용자 파일은 보존하며, 오래된 커밋이나 별도 프로젝트 복사본을 작업 기준으로 삼지 않는다. 로컬 Git 이력과 실제 제품 파일의 기준이 다르면 변경 전에 확인 결과를 기록한다.
 
+## 2026-12-25 · V2290 C (배포, 2026-12-25 사용자 허락) · 두더지팡 새 모습(점토 오락기)
+- 판·구멍·버튼·점수판 그림 = assets/arcade-v2290(이미지젠, 만드는 법 review/arcade-skin/build.py), 스타일은 arcade-skin.css 한 파일. 자리·크기·누르는 곳은 그대로. 라운드 색은 game.js applyRoundButtonPalette
+- 버튼 = 테두리(rim)와 누름쇠(cap) 두 장, 누르면 누름쇠만 내려감(--arc-push). 맞힘 = 금색, 줄 색 4가지는 game.js BUTTON_ROW_COLORS 와 arcade-skin.css 의 data-row-color 가 짝(둘 다 바꿔야 함)
+- js/arcade-lights.js: 테두리 전구(콤보 5·10·20·30 에서 빨라짐), 맞힌 자리 금빛. 두더지 몸의 금빛은 clay-round1-local.js uHitLight
+- 두더지 모델을 가볍게(assets/round-moles-lite, 삼각형 약 1/4) → 화질 1.5배 → 최대 3배, 느리면 스스로 내려감(autoRes). 1라운드 두더지 40% 는 선장 모자(setHat), 맞으면 모자가 날아감
+- 태블릿 가로에서 점수판이 눌리던 것, 가로에서 불꽃이 COMBO 글자를 가리던 것 고침
+- 노트북 fps: 16칸 56→58, 순서대로 잡아라 27→33, 피버 24→26(두 모드는 전부터 느림, 다음 과제)
+
 ## 2026-12-25 · V2289 C (배포, 2026-12-25 사용자 허락) · 팡팡캐논 AI 타격음·야간 탐조등
 - AI 스킬 타격음: 전자 신호음 → 짧은 레이저 3개(audio/cannon-aihit1~3-v2289.mp3, 사용자 선택). 원본 = opengameart.org sci-fi-sounds(Kenney, CC0) laserSmall 을 낮춰 몸통 소리와 섞음
 - 야간 탐조등: 배·던진 배에 막혀 뒤로 끊김(pang-cannon-beach.js beamShade, 렌더러 placeBeamBlocks 최대 6척), 빛에 든 배·크라켄은 탐조등을 향한 면이 환해짐(beamOnObject). 크라켄 밤 그래픽 시간 약 1ms 늘어남

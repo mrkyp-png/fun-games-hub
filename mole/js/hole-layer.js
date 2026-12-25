@@ -52,7 +52,7 @@
       const art = document.createElement('img');
       art.className = 'checkerboard-cell-art';
       art.alt = '';
-      art.src = 'assets/checkerboard-v1590/cell-' + (gridSize === 3 && !control ? sp.regionId : (cell.dataset.checkerTone === 'dark' ? 1 : 0)) + '.webp';
+      art.src = 'assets/arcade-v2290/hole.webp'; // V2290 C: 타일은 CSS(arcade-skin.css), 여기는 구멍만
       if (available.has(sp.regionId)) {
         cell.appendChild(art);
         cellsWithHoles.set(tileOffset + sp.regionId, cell);

@@ -1,0 +1,84 @@
+/* V2290 C 사용자 선택(시안 3번): 두더지팡 판·버튼·점수판 = 점토 오락기. 자리·크기·누르는 곳은 그대로, 그림만 바꿈.
+   타일·버튼은 회색 그림에 CSS 색을 입혀 라운드 색·맞힘/틀림 색이 그대로 살아 있음. 만드는 법 review/arcade-skin/build.py */
+#game-screen#game-screen.clay-round-one:not(.is-start) {
+  --arc:url(assets/arcade-v2290/tile.webp); --arc-gold:#f7b51c; --arc-line:#0b0e28;
+  background:#1b2050; border:0;
+}
+#game-screen#game-screen.clay-round-one:not(.is-start)::before {
+  content:''; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  border:14px solid transparent; border-image:url(assets/arcade-v2290/cabinet.webp) 46 fill / 14px stretch; opacity:1;
+}
+#game-screen#game-screen.clay-round-one:not(.is-start) :is(#mole-board,.dialpad,#lane-button-bar,#fever-hole-board) { background-color:var(--arc-line) !important; }
+/* 타일 */
+#game-screen#game-screen.clay-round-one:not(.is-start) :is(.checkerboard-cell,.lane-button) { --checker-rim:color-mix(in srgb,var(--board-accent) 38%,#767dc8); --cell-stroke:var(--arc-line); --cell-bezel:0px; }
+#game-screen#game-screen.clay-round-one:not(.is-start) :is(.checkerboard-cell,.lane-button)[data-checker-tone="dark"] { --checker-rim:var(--board-accent); }
+#game-screen#game-screen.clay-round-one:not(.is-start) :is(.checkerboard-cell,.lane-cell-surface) {
+  background:var(--arc) center/100% 100% no-repeat,var(--checker-rim); background-blend-mode:hard-light;
+}
+#game-screen#game-screen.clay-round-one:not(.is-start) .checkerboard-cell .checkerboard-cell-art { -webkit-mask-image:none; mask-image:none; filter:none; }
+/* 2라운드부터: 밝은 칸도 라운드 색의 밝은 짝(남색을 섞으면 노랑·주황이 탁해짐) */
+#game-screen#game-screen.clay-round-one:not(.is-start):not([data-board-tone="black"]) :is(.checkerboard-cell,.lane-button):not([data-checker-tone="dark"]) { --checker-rim:color-mix(in srgb,var(--board-accent) 70%,#fff); }
+/* 두더지가 나온 구멍 알림 = 테두리에 불이 들어옴(노란 테두리와 구분되게 하늘빛) */
+#game-screen#game-screen.clay-round-one:not(.is-start):not(.gs-order) .checkerboard-cell.is-hammer-target::before { background:#19c8f5; mix-blend-mode:color; opacity:1; }
+/* 버튼: 테두리(::after)는 가만히, 누름쇠(::before)만 테두리 안으로 내려감 */
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button { --arc-push:calc(var(--sq) * .0115); }
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-cap-well { background:radial-gradient(circle,#05071c 0 69%,transparent 70%); box-shadow:0 5px 7px #04061ab0; overflow:visible; }
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-cap-well::before {
+  inset:0; box-shadow:none;
+  background:url(assets/arcade-v2290/cap-any.webp) center/100% 100% no-repeat,var(--cap-top); background-blend-mode:hard-light;
+  -webkit-mask:url(assets/arcade-v2290/cap-any.webp) center/100% 100% no-repeat; mask:url(assets/arcade-v2290/cap-any.webp) center/100% 100% no-repeat;
+}
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-cap-well::after { content:''; position:absolute; inset:0; border-radius:50%; background:var(--arc-rim,url(assets/arcade-v2290/rim-blue.webp)) center/100% 100% no-repeat; pointer-events:none; }
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button:active .lane-cap-well::before {
+  background:url(assets/arcade-v2290/cap-any.webp) center/100% 100% no-repeat,var(--cap-top); background-blend-mode:hard-light;
+  box-shadow:none; filter:brightness(1.12) saturate(1.1); transform:translateY(var(--arc-push));
+}
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button:active .lane-cap-well::after { box-shadow:inset 0 7px 6px -2px #02041699; }
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button:active .lane-face--key > *,
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button--simple:active > .lane-num,
+#game-screen#game-screen.clay-round-one:not(.is-start):not(.gs-laneskill) .lane-button--call:active > :is(.lane-ico,.lane-lbl) { transform:translateY(var(--arc-push)); }
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button.is-cap-rebound:not(:active) .lane-cap-well::before,
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button.is-cap-rebound:not(:active) .lane-face--key > *,
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button--simple.is-cap-rebound:not(:active) > .lane-num,
+#game-screen#game-screen.clay-round-one:not(.is-start):not(.gs-laneskill) .lane-button--call.is-cap-rebound:not(:active) > :is(.lane-ico,.lane-lbl) { animation:arc-cap-up 130ms ease-out !important; }
+@keyframes arc-cap-up { 0% { transform:translateY(var(--arc-push)); } 60% { transform:translateY(calc(var(--arc-push) * -.3)); } 100% { transform:none; } }
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button[data-row-color]:not(.lane-button--hot,.lane-button--hot-safe,.is-tint-hit,.is-tint-miss) .lane-cap-well::before { background:var(--arc-cap) center/100% 100% no-repeat; }
+#game-screen .lane-button[data-row-color="#22bd7d"] { --arc-cap:url(assets/arcade-v2290/cap-mint.webp); --arc-rim:url(assets/arcade-v2290/rim-mint.webp); }
+#game-screen .lane-button[data-row-color="#2484ea"] { --arc-cap:url(assets/arcade-v2290/cap-blue.webp); --arc-rim:url(assets/arcade-v2290/rim-blue.webp); }
+#game-screen .lane-button[data-row-color="#8b4be0"] { --arc-cap:url(assets/arcade-v2290/cap-violet.webp); --arc-rim:url(assets/arcade-v2290/rim-violet.webp); }
+#game-screen .lane-button[data-row-color="#80be22"] { --arc-cap:url(assets/arcade-v2290/cap-lime.webp); --arc-rim:url(assets/arcade-v2290/rim-lime.webp); }
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button .lane-num { text-shadow:0 2px 3px #0a0d2c80; }
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button[data-row-color]:not(.lane-button--hot,.lane-button--hot-safe,.is-tint-hit,.is-tint-miss) .lane-cap-well::before { background:var(--arc-cap) center/100% 100% no-repeat; }
+#game-screen#game-screen.clay-round-one:not(.is-start) .lane-button--simple > .lane-num { font-size:calc(var(--sq) * .115); }
+/* 맞힌 버튼 = 밝은 금색(판 색과 섞이지 않게) */
+#game-screen#game-screen.clay-round-one:not(.is-start):where(:not(.diff-mid):not(.diff-legend)) .lane-button.is-tint-hit { --cap-top:#ffc928; }
+#game-screen#game-screen.clay-round-one:not(.is-start):where(:not(.diff-mid):not(.diff-legend)) .lane-button.is-tint-hit :is(.lane-num,.lane-ai-bit,.lane-ico) { color:#4a2c00; }
+/* 점수판 */
+#game-screen#game-screen.clay-round-one.game-status-rails:not(.is-start) .hud-panel { border:2px solid var(--arc-gold); background:var(--arc-line); box-shadow:inset 0 0 0 1px #7a4d00,0 2px 4px #0a0d2c80; border-radius:10px; }
+#game-screen#game-screen.clay-round-one.game-status-rails:not(.is-start) .hud-rail > :is(.ms-box,#btn-back-to-hub) { --arc-paper:#f3ecdc; }
+#game-screen#game-screen.clay-round-one.game-status-rails:not(.is-start) .hud-rail--leading > :nth-child(even),
+#game-screen#game-screen.clay-round-one.game-status-rails:not(.is-start) .hud-rail--trailing:not([data-combo-swapped="true"]) > :nth-child(even),
+#game-screen#game-screen.clay-round-one.game-status-rails:not(.is-start) .hud-rail--trailing[data-combo-swapped="true"] > :nth-child(odd) { --hud-cell-bg:var(--arc-paper); background:var(--arc-paper); }
+/* 가로 화면: 불꽃 그림이 칸 전체로 커져 COMBO 글자를 가리던 것 */
+#game-screen#game-screen.clay-round-one.game-status-rails:not(.is-start) .hud-rail .ms-combo-icon { position:relative; }
+/* 테두리 전구 */
+.arc-bulbs { display:none; }
+#game-screen#game-screen.clay-round-one:not(.is-start) > .arc-bulbs { display:block; position:absolute; inset:0; z-index:24; pointer-events:none; overflow:hidden; contain:strict; }
+.arc-bulbs > i { position:absolute; display:block; background:radial-gradient(circle,#c98a1c 0 1.4px,#6b3f04 2.6px,transparent 3.2px) 0 0/var(--step) 14px; }
+.arc-bulbs > :is(.is-top,.is-bottom) { left:0; right:0; height:14px; }
+.arc-bulbs > :is(.is-left,.is-right) { top:0; bottom:0; width:14px; background-size:14px var(--step); }
+.arc-bulbs > .is-top { top:-2px; } .arc-bulbs > .is-bottom { bottom:-2px; } .arc-bulbs > .is-left { left:-2px; } .arc-bulbs > .is-right { right:-2px; }
+.arc-bulbs b { position:absolute; inset:0; opacity:.1; will-change:opacity; animation:arc-bulb 1.8s linear infinite; --o:0;
+  background:radial-gradient(circle,#fffdf0 0 1.7px,#ffe272 2.8px,#ffb92a99 4.2px,#ff9d0000 7px) calc(var(--o) * var(--step) - var(--step)) 0/calc(3 * var(--step)) 14px; }
+.arc-bulbs > :is(.is-left,.is-right) b { background-size:14px calc(3 * var(--step)); background-position:0 calc(var(--o) * var(--step) - var(--step)); }
+.arc-bulbs b:nth-child(2) { --o:1; } .arc-bulbs b:nth-child(3) { --o:2; }
+/* 불이 시계 방향으로 돎: 위·오른쪽은 앞 전구부터, 아래·왼쪽은 뒤 전구부터 */
+.arc-bulbs > :is(.is-top,.is-right) b:nth-child(2) { animation-delay:-1.2s; } .arc-bulbs > :is(.is-top,.is-right) b:nth-child(3) { animation-delay:-.6s; }
+.arc-bulbs > :is(.is-bottom,.is-left) b:nth-child(1) { animation-delay:-.6s; } .arc-bulbs > :is(.is-bottom,.is-left) b:nth-child(2) { animation-delay:-1.2s; }
+@keyframes arc-bulb { 0%,100% { opacity:.1; } 14%,30% { opacity:1; } 62% { opacity:.1; } }
+/* 맞힌 자리의 금빛 */
+.arc-hit-glow { position:absolute; aspect-ratio:1; opacity:0; pointer-events:none; z-index:8; mix-blend-mode:color-dodge; background:radial-gradient(circle,#d8bc18 0,#c9a80e 18%,#96780acc 38%,#4f3e0566 55%,#2a200000 70%); }
+@media(prefers-reduced-motion:reduce) { .arc-bulbs b { animation:none; opacity:.8; } }
+/* 사용자: 전광판 모서리가 큰 테두리 모서리와 겹치던 것 — 판과의 사이 여백을 써서 안쪽으로 들임(판 자리는 그대로) */
+#game-screen.clay-round-one.game-status-rails:not(.is-start) .hud-panel { --arc-in:min(6px,max(0px,calc(var(--rail-gap) - 5px))); translate:0 var(--arc-in); }
+@media(orientation:landscape) { #game-screen.clay-round-one.game-status-rails:not(.is-start) .hud-panel { translate:var(--arc-in) 0; } }
