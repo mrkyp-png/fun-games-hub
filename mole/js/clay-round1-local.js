@@ -518,6 +518,7 @@ void main(){
   observedFeverBoard=lowerBoard;
  };
  const cw=el=>{if(!el)return 0;let s=elSize.get(el);if(!s||!sizeRO){s=[el.clientWidth,el.clientHeight];elSize.set(el,s);sizeRO?.observe(el)}return s[0]},ch=el=>{cw(el);return elSize.get(el)[1]};
+  clayFx=MG.ClayFx?.create(gl)||null;const shadows=[];
   const outlineHoles=new Float32Array(OUTLINE_HOLE_COUNT*2),outlineBounds=new Float32Array(4);
   const render=()=>{
   syncBoardShake();
@@ -548,7 +549,7 @@ void main(){
   if(!active)return;
    if(outlineTarget){outlineBounds[0]=width;outlineBounds[1]=height;outlineBounds[2]=0;outlineBounds[3]=0;}
    let maskPart=-1;
-  const foregroundBombs=[],guarded=[];
+  const foregroundBombs=[],guarded=[];shadows.length=0;
   entries.forEach((m,el)=>{
    if(!el.isConnected){entries.delete(el);return}if(m.shownDepth>=3.999)return;
    if(m.dying&&m.killed&&m._clayKilledAt==null)m._clayKilledAt=clockTime;
@@ -577,6 +578,7 @@ void main(){
      outlineBounds[2]=Math.max(outlineBounds[2],holeX+3*scale);
      outlineBounds[3]=Math.max(outlineBounds[3],holeY+5*scale);
     }
+    shadows.push([holeX,holeY,motion.appearing?Math.min(1,motion.progress*1.6):Math.max(0,1-sinkDepth(m)/3.2)]);
     if(m.guard)guarded.push([m,holeX,holeY,holeRadiusX,holeRadiusY]);
     let outlineSkin=-1;
    if(m.golden&&goldenEyes.every(index=>worlds[index])){
@@ -719,6 +721,7 @@ void main(){
     gl.enable(gl.DITHER);
     outlinePass.present(outlineHoles,outlineBounds,rimWidth,rimHeight,1.65*dpr);
    }
+   clayFx?.draw(width,height,rimWidth,clockTime,shadows,b=>[(horizontal&&b.lower?size:0)+b.x*size,(feverField&&!horizontal&&!b.lower?size:0)+footroom+(1-b.y)*size]);
    /* V2284 C 사용자: 두더지팡 실드도 원형이 아니라 두더지 몸 윤곽(머리 모양·든 폭탄까지)을 따라 감싸고, 함께 작아지며 구멍으로 내려감 */
    if(guarded.length&&shieldFx){
     gl.disable(gl.SCISSOR_TEST);gl.disable(gl.CULL_FACE);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -806,9 +809,9 @@ function renderPop(m){
 
 function clock(now){if(lastClock)clockTime+=Math.min(.05,Math.max(0,(now-lastClock)/1000));lastClock=now}
 function clear(){stopBoardShake();entries.clear();lastClock=0;if(paint)paint()}
-function flash(m){if(active&&canRender(m)){m._clayFlashUntil=clockTime+.09;m._claySquashAt=clockTime;const x=parseFloat(m.el.style.left)/100,y=parseFloat(m.el.style.top)/100,lower=feverField&&m.regionId>=gridSize*gridSize;hits.push([x,y+(lower?1:0),clockTime]);if(hits.length>6)hits.shift();MG.ArcadeLights?.hit(document.getElementById(lower?'fever-hole-board':'mole-board'),x,y,gridSize);}}
+function flash(m){if(active&&canRender(m)){m._clayFlashUntil=clockTime+.09;m._claySquashAt=clockTime;const x=parseFloat(m.el.style.left)/100,y=parseFloat(m.el.style.top)/100,lower=feverField&&m.regionId>=gridSize*gridSize;hits.push([x,y+(lower?1:0),clockTime]);if(hits.length>6)hits.shift();clayFx?.burst(x,y,lower,clockTime,MG.ArcadeLights?.combo()||0,!!m.golden);MG.ArcadeLights?.hit(document.getElementById(lower?'fever-hole-board':'mole-board'),x,y,gridSize);}}
 /* V2290 C 사용자: 맞힌 자리의 금빛이 둘레 두더지 몸에도 비침(0.38초) — 가장 센 빛 하나만 계산 */
-const hits=[],NO_LIGHT=[0,0,0];
+const hits=[],NO_LIGHT=[0,0,0];let clayFx=null;
 function hitLight(x,y,span){let best=NO_LIGHT,top=0;for(const [hx,hy,t] of hits){const k=(clockTime-t)/.38;if(k<0||k>=1)continue;const dx=(hx-x)*span,dy=(y-hy)*span,i=(1-k)*(1-k),w=i/(1+dx*dx+dy*dy);if(w>top){top=w;best=[dx,dy,i];}}return best;}
 /* 사용자: 눌림 탄성 — 맞으면 납작해졌다 띠용 튀며 돌아옴(0.24초) */
 /* V2284 C 사용자: 실드 막에 싸인 두더지는 막과 함께 작아지며 내려감 */

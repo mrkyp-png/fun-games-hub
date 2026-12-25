@@ -82,3 +82,13 @@
 /* 사용자: 전광판 모서리가 큰 테두리 모서리와 겹치던 것 — 판과의 사이 여백을 써서 안쪽으로 들임(판 자리는 그대로) */
 #game-screen.clay-round-one.game-status-rails:not(.is-start) .hud-panel { --arc-in:min(6px,max(0px,calc(var(--rail-gap) - 5px))); translate:0 var(--arc-in); }
 @media(orientation:landscape) { #game-screen.clay-round-one.game-status-rails:not(.is-start) .hud-panel { translate:var(--arc-in) 0; } }
+/* V2291 C 사용자: 입체감 — 두더지 판은 안으로 들어간 상자, 버튼판은 앞으로 나온 조작대. 사이 = 두꺼운 턱(누르는 곳은 그대로) */
+.arc-well,.arc-lip { display:none; pointer-events:none; }
+#game-screen#game-screen.clay-round-one:not(.is-start) .arc-well { display:block; position:absolute; inset:0; z-index:8; border-radius:var(--cell-radius);
+  box-shadow:inset 0 13px 12px -4px #02041cd9,inset 9px 0 10px -5px #02041ca6,inset -9px 0 10px -5px #02041ca6; }
+#game-screen#game-screen.clay-round-one:not(.is-start) > .arc-lip { display:block; position:absolute; z-index:23; left:calc(var(--board-left) - 1px); top:calc(var(--layout-top) + var(--sq) - 6px); width:calc(var(--sq) + 2px); height:10px; border-radius:5px;
+  background:linear-gradient(#ffe48a,#f7b51c 34%,#b87407 72%,#6b3f04); box-shadow:0 7px 8px -1px #02041cb8,0 -1px 2px #02041c99; }
+@media(orientation:landscape) {
+  #game-screen#game-screen.clay-round-one:not(.is-start) > .arc-lip { left:calc(var(--board-left) + var(--sq) - 6px); top:calc(var(--layout-top) - 1px); width:10px; height:calc(var(--sq) + 2px);
+    background:linear-gradient(90deg,#ffe48a,#f7b51c 34%,#b87407 72%,#6b3f04); box-shadow:7px 0 8px -1px #02041cb8,-1px 0 2px #02041c99; }
+}
