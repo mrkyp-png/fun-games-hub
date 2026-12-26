@@ -76,6 +76,13 @@
     });
     applySeason(season);
 
+    // V2296 C 사용자: 구멍은 두더지가 있는 동안만 — 올라올 때 흙이 벌어져 열리고, 들어가면 닫혀 사라짐(모양은 cyber-skin.css)
+    function setOpenHoles(regions) {
+      cellsWithHoles.forEach((cell, id) => {
+        const on = regions.has(id), was = cell.classList.contains('has-mole'); if (on === was) return;
+        cell.classList.toggle('has-mole', on); cell.classList.toggle('mole-left', !on); // 닫히는 움직임은 한 번 열렸던 구멍만
+      });
+    }
     function setTargetRims(regions) {
       cellsWithHoles.forEach((cell, id) => cell.classList.toggle('is-hammer-target', regions.has(id)));
     }
@@ -89,7 +96,7 @@
 
     // 피버타임 나이트 구멍(사용자 지정) — 보드 슬라이딩 시작 시 'night', 복귀 시작 시
     // 라운드 시즌으로 전환(game.js swapBoardPositions 에서 호출).
-    return { clear, setSeason: applySeason, setTargetRims };
+    return { clear, setSeason: applySeason, setTargetRims, setOpenHoles };
   }
 
   const api = { create };

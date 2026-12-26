@@ -2588,21 +2588,28 @@
   function syncPops() {
     const pops = state.scheduler.getActivePops();
     sharedPopElements.sync(pops);
+    { const open = new Set(pops.map((p) => p.regionId)); state.holeLayer?.setOpenHoles?.(open); state.feverHoles?.setOpenHoles?.(open); }
     if (!showsTargetRims()) return;
 
-    const targets = new Set();
+    const targets = new Set(), avoid = new Set();
     const impacted = targetRimImpacts.get(state.scheduler);
     if (!state.paused && !state.ended && !state.introActive && !state.feverTransitioning && !state.feverResultShown) {
       for (const pop of pops) {
         // Hit resolution can happen before the animation reaches the target.
-        if (pop.good || pop.bombKind || (pop.dying && !pop.killed) || impacted?.has(pop.id)) continue;
-        if (effectiveHitType(state.config, pop.type) === 'mole') targets.add(pop.regionId);
+        if ((pop.dying && !pop.killed) || impacted?.has(pop.id)) continue;
+        const kind = effectiveHitType(state.config, pop.type);
+        // V2296 C 사용자: 치면 안 되는 것 = 빨간 외곽선(무적 중에는 쳐도 괜찮으니 빼 줌)
+        if (pop.good || pop.bombKind || kind === 'animal' || kind === 'bomb') { if (!pop.killed && !pop.safeAlways && !alipunchInvincible()) avoid.add(pop.regionId); continue; }
+        if (kind === 'mole') targets.add(pop.regionId);
       }
     }
-    setHammerTargetRims(targets);
+    setHammerTargetRims(targets, avoid);
   }
 
-  function setHammerTargetRims(targets) {
+  function setHammerTargetRims(targets, avoid) {
+    // V2296 C 사용자: 두더지 외곽선 색으로 알림 — 금색 = 칠 것, 빨강 = 치지 말 것(그리기는 clay-round1-local.js)
+    const bits = (set) => { let n = 0; set?.forEach((id) => { if (id >= 0 && id < 31) n |= 1 << id; }); return n; };
+    MG.moleLit = bits(targets); MG.moleBad = bits(avoid);
     state?.holeLayer?.setTargetRims?.(targets);
     state?.feverHoles?.setTargetRims?.(targets);
   }

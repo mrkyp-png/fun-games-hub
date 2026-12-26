@@ -55,7 +55,7 @@ void main(){vec3 c=tint.rgb;float a=0.;
     const r=s*(.5+.75*g);put(x,y,r,r,2,.07+.10*(1-k),0,0,b.ring,(1-k)*(1-k)*.95);
     const e=Math.min(1,k/.75);if(e<1){const q=s*(.45+.6*(1-Math.pow(1-e,3)));put(x,y,q,q,3,e<.35?-.2:(e-.35)/.65*.95,b.seed,11+b.tier*2,b.star,1-e*e*e);}
    }
-   for(const [x,y,up] of shadows)if(up>.04)put(x+.07*W,y+.02*W,W*.95,W*.95,0,.56*up,.32*up,.33,[.01,.01,.07],.68*Math.min(1,up*2.5));
+   for(const [x,y,up] of shadows)if(up>.04)put(x+.07*W,y+.02*W,W*.95,W*.95,0,.56*up,.32*up,.33,[.01,.01,.07],.34*Math.min(1,up*2.5));
    flush(w,h,true);
    for(const b of bursts){const t=now-b.t,k=t/LIFE,[x,y0]=at(b),fade=Math.min(1,(1-k)/.3);for(const [vx,vy,r,a,spin,seed,col] of b.bits){const q=r*W*fade;put(x+vx*t*W,y0+.3*W+(vy*t-5.5*t*t)*W,q,q,1,a+spin*t,seed,0,col,1);}}
    flush(w,h,false);

@@ -604,28 +604,8 @@
 .star-book__reveal--rewarded::after { content:''; position:absolute; inset:-4px; padding:4px; border-radius:19px; pointer-events:none; background:conic-gradient(from var(--star-edge),transparent 0 52%,var(--card-glow) 70%,#fff 78%,var(--card-glow) 84%,transparent 92%); -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0); filter:drop-shadow(0 0 7px var(--card-glow)); animation:star-edge 2.4s .55s linear infinite; }
 @keyframes star-edge { to { --star-edge:360deg; } }
 @media (prefers-reduced-motion:reduce) { .star-book__reveal--rewarded::after,.star-card__dancer::before,.star-party__glow { animation:none; } }
-/* V2270 C 사용자: 겨울 로맨스 주인공처럼 — 춤 뒤 정면 상반신 클로즈업(머리 쓸어 넘기는 손인사), 함박눈·안경 반짝·하트·뽀얀 빛 */
-.star-charm__snow,.star-charm__heart,.star-charm__glint { position:absolute; display:none; pointer-events:none; }
-.is-charm > :is(.star-charm__snow,.star-charm__heart,.star-charm__glint) { display:block; }
-.star-card__dancer.is-charm { inset:29.6% 9.6% 29.9%; opacity:1!important; border-radius:14px; animation:star-charm-in .9s ease-out both!important; }
-.star-card__dancer.is-charm .star-party__rays { display:none; }
-.star-card__dancer.is-charm .star-party__glow { filter:brightness(1.1) drop-shadow(1.6px 0 0 #fff) drop-shadow(-1.6px 0 0 #fff) drop-shadow(0 -1.6px 0 #fff) drop-shadow(0 0 5px var(--tone)) drop-shadow(0 0 13px var(--tone)); animation:star-charm-sway 4s ease-in-out infinite alternate; }
-.star-card__dancer.is-charm .star-party__view { inset:3% auto auto 50%; height:134%; clip-path:none; }
-.star-card__dancer.is-charm .star-party__view b { height:300%; background-image:url('assets/observatory-v2270/dance-charm.webp'); animation:star-frame-x .8s steps(8) infinite,star-frame-y 2.4s steps(3) infinite; }
-.star-card:has(> .star-card__dancer.is-charm) > :is(.star-card__pattern,.star-card__sparkles) { opacity:.16; transition:opacity 1s; }
-.star-card:has(> .star-card__dancer.is-charm) > .star-card__figure { opacity:0; }
-.star-charm__snow { left:var(--x); top:-8%; width:var(--s); height:var(--s); border-radius:50%; background:#fff; box-shadow:0 0 5px #fff; animation:star-snow var(--t) linear var(--d) infinite; }
-.star-charm__heart { left:var(--x); bottom:-4%; width:var(--s); height:var(--s); background:#ff6fa3; filter:drop-shadow(0 0 4px #ff9cc3); clip-path:polygon(50% 100%,8% 56%,0 32%,8% 12%,26% 2%,42% 8%,50% 22%,58% 8%,74% 2%,92% 12%,100% 32%,92% 56%); animation:star-heart-up 3.3s ease-in var(--d) infinite both; }
-.star-charm__glint { left:33%; top:40%; width:46px; height:46px; margin:-23px; background:radial-gradient(#fff,#fff8 10%,transparent 26%),linear-gradient(transparent 48%,#fff 49% 51%,transparent 52%),linear-gradient(90deg,transparent 48%,#fff 49% 51%,transparent 52%); -webkit-mask:radial-gradient(#000,transparent 70%); mask:radial-gradient(#000,transparent 70%); animation:star-glint 3.2s ease-in-out .7s infinite both; }
-@keyframes star-snow { 0% { opacity:0; transform:translate(0,0); } 8% { opacity:.95; } 100% { opacity:.8; transform:translate(var(--w),215px); } }
-@keyframes star-heart-up { 0% { opacity:0; transform:translate(0,0) scale(.4); } 18% { opacity:1; } 50% { transform:translate(9px,-70px) scale(1.05); } 100% { opacity:0; transform:translate(-7px,-155px) scale(1.2); } }
-@keyframes star-glint { 0%,62%,100% { opacity:0; transform:scale(.2) rotate(0); } 72% { opacity:1; transform:scale(1.5) rotate(35deg); } 84% { opacity:0; transform:scale(.4) rotate(70deg); } }
-@keyframes star-charm-in { 0% { filter:brightness(3) blur(5px); transform:scale(1.12); } 100% { filter:none; transform:none; } }
-@keyframes star-charm-sway { from { transform:rotate(-1.3deg) scale(1); } to { transform:rotate(1.3deg) scale(1.035); } }
-@media (prefers-reduced-motion:reduce) { .star-charm__snow,.star-charm__heart,.star-charm__glint { display:none!important; } }
 /* 사용자: 두더지는 몸(코) 기준으로 가운데 */
 .star-card__dancer.star-party--N .star-party__view { translate:-50.0% 0; } .star-card__dancer.star-party--R .star-party__view { translate:-49.9% 0; } .star-card__dancer.star-party--SR .star-party__view { translate:-47.0% 0; }
-.star-card__dancer.is-charm .star-party__view { translate:-46.8% 0!important; }
 /* 사용자: 확대·축소 기호가 위로 치우침 → 글자 대신 막대로 버튼 한가운데 */
 .star-observatory .star-observatory__zoom button:not(.star-book *) { position:relative; padding:0; font-size:0; }
 .star-observatory__zoom button::before,.star-observatory__zoom button:last-child::after { content:""; position:absolute; inset:0; margin:auto; width:38%; height:4px; border-radius:2px; background:#fff; opacity:1; transform:none; box-shadow:none; }
@@ -672,5 +652,5 @@
 @media (prefers-reduced-motion:reduce) { .star-book > .star-book__reveal,.star-book__reveal .star-card__art::before { animation:none; } .star-falls { display:none; } }
 .star-card:not(.star-card--compact) { border-radius:28px; background-color:transparent; } .star-book__reveal--rewarded::before { inset:0; border-radius:28px; } .star-book__reveal--rewarded::after { inset:-3px; padding:3.5px; border-radius:31px; } .star-card.star-card--compact { border-radius:11px; } /* 수정 테두리 모서리 둥글기 */
 /* 카드 창 안 그림(춤·빛살·클로즈업)이 금선 앞에서 네모나게 잘려 보이던 것 → 금선까지 채움 */
-.star-card__dancer,.star-card__dancer.is-charm { inset:28.7% 5.5% 28.6%; border-radius:0; }
+.star-card__dancer { inset:28.7% 5.5% 28.6%; border-radius:0; }
 .star-book .star-card .star-card__info { right:9%; width:9%; } /* 긴 이름과 물음표가 겹치던 것 */

@@ -661,13 +661,6 @@
       mole.setAttribute('aria-hidden', 'true');
       add('i', 'star-party__rays', mole);
       add('b', '', add('span', 'star-party__view', add('span', 'star-party__glow', mole)));
-      // 춤이 끝나면 정면 상반신 클로즈업: 함박눈 · 안경 반짝 · 하트 · 잔잔한 피아노
-      for (let i = 0; i < 16; i++) add('i', 'star-charm__snow', mole).style.cssText = '--x:' + (i * 6.4 + Math.random() * 5).toFixed(1) + '%;--s:' + (3 + Math.random() * 5).toFixed(1) + 'px;--t:' + (3 + Math.random() * 2.6).toFixed(2) + 's;--d:-' + (Math.random() * 5).toFixed(2) + 's;--w:' + (Math.random() * 30 - 15).toFixed(0) + 'px';
-      for (let i = 0; i < 6; i++) add('i', 'star-charm__heart', mole).style.cssText = '--x:' + [12, 82, 24, 90, 5, 72][i] + '%;--s:' + [17, 13, 11, 18, 13, 10][i] + 'px;--d:' + (i * .55 + .5).toFixed(2) + 's';
-      add('i', 'star-charm__glint', mole);
-      const dance = { N: 3.1, R: 3.9, SR: 5.9 }[party];
-      sound('charm', .55, dance + .1);
-      setTimeout(() => mole.classList.add('is-charm'), dance * 1000);
       sound('dance' + party, .62, { N: .75, R: .95, SR: 1.45 }[party]);
       const actions = add('div', 'star-book__reveal-actions', panel);
       if (reward.tickets || reward.hearts) {

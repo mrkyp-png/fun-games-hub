@@ -46,7 +46,7 @@ function behaviorTime(m,now){const t=(now-m._clayRestTime)*(m._behRate||1);retur
 const PROP_SCALE=1.3,PROP_PIVOT={drink:'FrontHeldBottle',smoke:'Cigarette',thief:'Money sack'};
 function propSized(model,worlds,node,beh){const pn=PROP_PIVOT[beh];if(!pn)return worlds[node];if(model._propPivot===undefined)model._propPivot=model.json.nodes.findIndex(n=>n.name===pn);const w=worlds[model._propPivot];if(!w)return worlds[node];const P=[w[12],w[13],w[14]];return R.multiply(R.multiply(R.transform({translation:P,scale:[PROP_SCALE,PROP_SCALE,PROP_SCALE]}),R.transform({translation:P.map(v=>-v)})),worlds[node]);}
 const PROP_RE=/^(Bottle|Open bottle|Dark open|Curved cream|Alcohol|Cigarette|Ember|Landscape phone|Phone|Rear camera|Sack|Money)/,MASK_RE=/^(Thief mask|Mask |Eye hole patch|Angry brow|Round pupil|Eye highlight|Dazed ivory eye)/;
-const OUTLINE_DETAIL_MATERIAL=/^(Eyebrow|Eye espresso|Clay squeezed eyes|Nose red|Tongue pink|Smile interior|Cheek rose|Armpit cocoa fur|Espresso|Warm ivory|Surprise |Eye highlight|Eye hole peach|Pupil black|Angry brow|Mask black knit|Fart gas)/;
+const OUTLINE_DETAIL_MATERIAL=/^(Eyebrow|Eye espresso|Clay squeezed eyes|Nose red|Tongue pink|Smile interior|Cheek rose|Armpit cocoa fur|Espresso|Warm ivory|Surprise |Eye highlight|Eye hole peach|Pupil black|Angry brow|Fart gas)/;
 const OUTLINE_DETAIL_BONE=/^(Brow|Eye|HappyEye|PainEye|Whisker|Nose|Jaw|Tongue|Mouth)/;
 const OUTLINE_HOLE_COUNT=32;
 const PROP_FLY=.8;
@@ -254,7 +254,7 @@ function poseForBase(runtime,m,motion,now=clockTime){
 }
 function skipOutline(materialName,nodeName){
  return OUTLINE_DETAIL_MATERIAL.test(materialName)||materialName.startsWith('Carry bomb ')||
-  PROP_RE.test(nodeName)||MASK_RE.test(nodeName)||nodeName.startsWith('Surprise ');
+  PROP_RE.test(nodeName)||MASK_RE.test(nodeName)&&!/^(Thief mask|Mask neck)/.test(nodeName)||nodeName.startsWith('Surprise ');
 }
 function outlineFaceJoints(runtime,model){
  return runtime.skins.map(skeleton=>{
@@ -265,6 +265,7 @@ function outlineFaceJoints(runtime,model){
   return face;
  });
 }
+let litSlots=0,badSlots=0; // 외곽선 알림: 금색(칠 것)·빨강(치지 말 것), 자리마다 1칸
 function createOutlinePass(gl,shader,opaque=false,msaa=false){
  // Write the silhouette alongside the normal color without drawing the moles twice.
  // The mask's second channel identifies the source hole.
@@ -282,6 +283,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
  uniform vec2 uSize,uRimSize;
  uniform float uRadius;
  uniform bool uUseRim,uOpaque,uOrder;
+ uniform highp int uLit,uBad;
  out vec4 color;
  float edgeSample(vec2 samplePx,vec2 targetPx,float side){
   if(any(lessThan(samplePx,vec2(0.)))||any(greaterThanEqual(samplePx,uSize)))return 0.;
@@ -323,7 +325,9 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
    float inner=0.;
    vec2 own=texelFetch(uMask,ivec2(pixel),0).rg;
    // V2200 C 사용자: 손톱도 몸, 손가락 선과 자연스럽게 이어지게 — 같은 안쪽 선, 가는 손톱은 절반 굵기
-   float reach=(own.r>.5&&own.g/own.r>.75)?uRadius*.5:uRadius;
+   // V2296 C 사용자: 링 대신 두더지 외곽선 색으로 칠 두더지 알림(uLit = 자리마다 1칸)
+   int seat=own.r>.01?clamp(int(own.g*31.875/own.r),0,30):0;bool bad=own.r>.01&&((uBad>>seat)&1)==1,lit=bad||own.r>.01&&((uLit>>seat)&1)==1;if(lit)ink=bad?vec3(1.,.13,.16):vec3(1.,.80,.16);
+   float reach=((own.r>.5&&own.g/own.r>.75)?uRadius*.5:uRadius)*(lit?1.9:1.);
    if(scene.a>.01&&own.r>.01&&all(greaterThanEqual(pixel,uBounds.xy))&&all(lessThanEqual(pixel,uBounds.zw))){
     for(int i=0;i<16;i++){
      float a=float(i)*.39269908;
@@ -364,7 +368,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){
   const message=gl.getProgramInfoLog(program);gl.deleteProgram(program);throw Error(message);
  }
- const u=Object.fromEntries(['Scene','Mask','Rim','Bounds','Holes','Size','RimSize','Radius','UseRim','Opaque','Order'].map(name=>[name,gl.getUniformLocation(program,'u'+name+(name==='Holes'?'[0]':''))]));
+ const u=Object.fromEntries(['Scene','Mask','Rim','Bounds','Holes','Size','RimSize','Radius','UseRim','Opaque','Order','Lit','Bad'].map(name=>[name,gl.getUniformLocation(program,'u'+name+(name==='Holes'?'[0]':''))]));
  const framebuffer=gl.createFramebuffer(),scene=gl.createTexture(),mask=gl.createTexture(),depth=gl.createRenderbuffer();
  let width=0,height=0,failed=false;
  // V2196 C 사용자: 리듬팡 진입 두더지 가장자리 계단 현상 → 계단 방지(여러 점 샘플) 화면에 그린 뒤 합침
@@ -425,7 +429,7 @@ function createOutlinePass(gl,shader,opaque=false,msaa=false){
   gl.useProgram(program);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,scene);gl.uniform1i(u.Scene,0);
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,mask);gl.uniform1i(u.Mask,1);
-  gl.uniform1i(u.UseRim,!!holes);gl.uniform1i(u.Opaque,opaque);gl.uniform1i(u.Order,order);gl.uniform1i(u.Rim,holes?2:0);
+  gl.uniform1i(u.UseRim,!!holes);gl.uniform1i(u.Opaque,opaque);gl.uniform1i(u.Order,order);gl.uniform1i(u.Lit,holes?litSlots:0);gl.uniform1i(u.Bad,holes?badSlots:0);gl.uniform1i(u.Rim,holes?2:0);
   if(holes)gl.uniform2fv(u.Holes,holes);
   gl.uniform4fv(u.Bounds,bounds);
   gl.uniform2f(u.Size,width,height);gl.uniform2f(u.RimSize,rimWidth,rimHeight);gl.uniform1f(u.Radius,radius);
@@ -533,7 +537,7 @@ void main(){
   const width=size*(horizontal?2:1),height=size*(feverField&&!horizontal?2:1)+headroom+footroom;
   if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height}
    const pass=dpr<2.25?outlineSmooth:outlineSharp;if(pass&&pass!==outlinePass){outlinePass.prepare(4,4);outlinePass=pass;}/* 2.5배부터는 픽셀이 작아 여러 점 샘플 없이도 매끈함 */
-   const outlineTarget=active&&entries.size&&outlinePass?.prepare(width,height);
+   litSlots=badSlots=0;const outlineTarget=active&&entries.size&&outlinePass?.prepare(width,height);
    gl.bindFramebuffer(gl.FRAMEBUFFER,outlineTarget||null);gl.useProgram(program);
    if(outlineTarget)gl.disable(gl.DITHER);
    else gl.uniform1i(loc.uMaskPart,0);
@@ -596,7 +600,7 @@ void main(){
     gl.uniform1i(loc.uEntering,false);gl.uniform1i(loc.uForegroundProp,false);gl.uniform1i(loc.uJump,!!motion.appearing);gl.uniform1i(loc.uCarrying,!!isBombCarrier(m)||act!==baseActor);
     // The same pixel anchor is restored for the final foreground prop pass.
      gl.uniform2f(loc.uOffset,offsetX,offsetY);gl.uniform4f(loc.uHole,holeX,holeY,holeRadiusX,holeRadiusY);
-     if(outlineTarget)gl.uniform1i(loc.uOutlineSlot,slot);
+     if(outlineTarget){gl.uniform1i(loc.uOutlineSlot,slot);if(!lower&&slot>=0&&slot<31){if((MG.moleLit>>slot)&1)litSlots|=1<<slot;if((MG.moleBad>>slot)&1)badSlots|=1<<slot;}}
     const glow=hitLight(x,y-(lower?-1:0),span);gl.uniform3f(loc.uHitLight,glow[0],glow[1],glow[2]);
     gl.uniform1f(loc.uFlash,Math.max(0,Math.min(1,((m._clayFlashUntil||0)-clockTime)/.09))*.8);
    }

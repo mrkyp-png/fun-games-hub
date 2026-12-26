@@ -379,7 +379,7 @@ function discoTopMatrix() { const D = root.MoleGame.Home3DLayout.DISCO, s = D.to
 uniform vec4 uObservatoryAxis;
 precision highp float;
 in vec3 aPosition;in vec3 aNormal;in vec4 aColor;in vec4 aJoints;in vec4 aWeights;in vec2 aUV;
-uniform mat4 uVP,uModel,uBones[56];uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate,uCloth,uHem;uniform float uHairWind,uInflate,uHideTop;uniform bool uShrink;uniform float uLift,uHatShade;
+uniform mat4 uVP,uModel;uniform mat3x4 uBones[56]; /* V2296 C: 뼈마다 4칸 → 3칸(마지막 줄은 늘 0,0,0,1) — 휴대폰 한도 256칸을 넘어 광장이 안 열리던 것 */uniform mat3 uNormal;uniform bool uSkin,uSea,uRhythmBars;uniform float uTime,uBarBase;uniform bool uNotes,uGlass;uniform float uGlassOpen;uniform vec4 uNoteGate,uCloth,uHem;uniform float uHairWind,uInflate,uHideTop;uniform bool uShrink;uniform float uLift,uHatShade;
 uniform bool uSkyPass;uniform mat3 uSkyRay;uniform float uOutline;
 uniform highp int uPlayerMaskPart;uniform highp uvec2 uFaceJoints;
 out vec3 vWorld,vNormal;out vec4 vColor;out vec2 vUV;out float vRestY,vFaceDetail;
@@ -392,7 +392,7 @@ if(uSkyPass){
  gl_Position=vec4(corner,1.,1.);
  return;
 }
-vRestY=aPosition.y;mat4 skin=mat4(1.);if(uSkin)skin=uBones[int(aJoints.x)]*aWeights.x+uBones[int(aJoints.y)]*aWeights.y+uBones[int(aJoints.z)]*aWeights.z+uBones[int(aJoints.w)]*aWeights.w;vec3 P0=aPosition;
+vRestY=aPosition.y;mat4 skin=mat4(1.);if(uSkin){mat3x4 b=uBones[int(aJoints.x)]*aWeights.x+uBones[int(aJoints.y)]*aWeights.y+uBones[int(aJoints.z)]*aWeights.z+uBones[int(aJoints.w)]*aWeights.w;skin=transpose(mat4(b[0],b[1],b[2],vec4(0.,0.,0.,aWeights.x+aWeights.y+aWeights.z+aWeights.w)));}vec3 P0=aPosition;
 if(uPlayerMaskPart==1&&uSkin){
  for(int i=0;i<4;i++){
   uint joint=uint(aJoints[i]);
@@ -1137,10 +1137,12 @@ void main(){
       }
       if (pc.width !== cw || pc.height !== ch) { pc.width = cw; pc.height = ch; } pc.getContext('2d').putImageData(P.img, 0, 0);
     }
+    const boneRows = new Float32Array(56 * 12);
+    function packBones(b) { const n = Math.min(56, b.length >> 4); for (let i = 0; i < n; i++) for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) boneRows[i * 12 + r * 4 + c] = b[i * 16 + c * 4 + r]; return boneRows.subarray(0, n * 12); }
     function draw(m, world, bones, isActor = !!bones, clothLag = null) {
       gl.bindVertexArray(m.vao);
       gl.uniformMatrix4fv(U.Model, false, world); gl.uniformMatrix3fv(U.Normal, false, R.normals(world));
-      gl.uniform1i(U.Skin, !!bones); gl.uniform1i(U.Actor, isActor); gl.uniform1f(U.HatShade, m.hatShade ? hatShadeK : 0); gl.uniform1f(U.HairWind, m.hairWind ? 1 : 0); gl.uniform1f(U.Inflate, m.inflate ? (m.emblem ? -wornInflate : wornInflate) : (m.vest || m.worn) && vestPuff > 0 ? 10 + vestPuff : 0); gl.uniform1f(U.HideTop, m.goggles && gogglesOff ? 1.9 : 0); gl.uniform1i(U.Shrink, !!m.shrink); gl.uniform1f(U.Lift, m.shrink ? hatLiftN : 0); if (m.hem && clothLag) { gl.uniform4fv(U.Hem, m.hem); gl.uniform4f(U.Cloth, clothLag[0], clothLag[1], clothLag[2], 1); } else gl.uniform4f(U.Cloth, 0, 0, 0, 0); if (bones) gl.uniformMatrix4fv(U.Bones, false, bones);
+      gl.uniform1i(U.Skin, !!bones); gl.uniform1i(U.Actor, isActor); gl.uniform1f(U.HatShade, m.hatShade ? hatShadeK : 0); gl.uniform1f(U.HairWind, m.hairWind ? 1 : 0); gl.uniform1f(U.Inflate, m.inflate ? (m.emblem ? -wornInflate : wornInflate) : (m.vest || m.worn) && vestPuff > 0 ? 10 + vestPuff : 0); gl.uniform1f(U.HideTop, m.goggles && gogglesOff ? 1.9 : 0); gl.uniform1i(U.Shrink, !!m.shrink); gl.uniform1f(U.Lift, m.shrink ? hatLiftN : 0); if (m.hem && clothLag) { gl.uniform4fv(U.Hem, m.hem); gl.uniform4f(U.Cloth, clothLag[0], clothLag[1], clothLag[2], 1); } else gl.uniform4f(U.Cloth, 0, 0, 0, 0); if (bones) gl.uniformMatrix3x4fv(U.Bones, false, packBones(bones));
       gl.uniform1i(U.RhythmSign,false);gl.uniform1i(U.CandySign,m.sign==='shop'||m.sign==='lightMode'||m.sign==='rhythm'||!!m.candyBand); /* V1731 C: 리듬팡도 테두리 있는 사탕 글씨 → 무지개는 글자 안쪽에만(테두리 유지) */gl.uniform2f(U.CandyBand,...(m.candyBand||[0,1]));gl.uniform1i(U.GlintOnly,!!m.candyBand);
       gl.uniform1i(U.Floor, m.floor); gl.uniform1i(U.Sea, !!m.sea); gl.uniform4fv(U.Color, m.color);
       if (m.texBase) { gl.uniform1i(U.TexBase, 1); gl.uniform1i(U.Sign, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, m.texBase); gl.uniform1i(U.Tex, 0); if (m.indexed) gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.count); gl.uniform1i(U.TexBase, 0); return; } /* 그림 질감 + 보통 조명(Tripo 배) */
