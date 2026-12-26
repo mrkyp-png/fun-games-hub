@@ -18,9 +18,10 @@ function autoRes(){
  return RES.levels[RES.at];
 }
 /* V2290 C 사용자: 라운드마다 같은 모자를 쓴 두더지 — 겉모습만(점수·맞는 횟수 그대로). 머리카락 대신 그려서 더 가벼움. 폭탄·황금·색깔·도둑 두더지는 알아보기 쉽게 안 씌움 */
-const HAT_FILES={captain:'assets/round-hats/captain-v2290.bin'},HAT_SHARE=.4,HAT_SIZE=.89,HAT_SEAT=.80,HAT_DOWN=.075/* 사용자: 처음 크기보다 조금 작게, 이마까지 눌러쓰게 */,HAT_FLY=.9,hatMeshes=new Map();let roundHat=null,askHat=null;
-function setHat(id){roundHat=id;if(id)askHat?.(id)}
-function wearsHat(m){return !!roundHat&&hatMeshes.has(roundHat)&&m.kind==='mole'&&!m.golden&&!m.bald&&!m.appearance&&!isBombCarrier(m)&&!isRed(m)&&!hasTint(m)&&m._behavior!=='thief'&&Math.random()<HAT_SHARE}
+/* V2297 C 사용자: 두더지 모두 모자, 라운드마다 네온 스네이크 보스 모자(0~7 = 1~8라운드: 불꽃·바람개비·선장·컵케이크·문어·마술사·팝콘통·황금 대왕, review/cyber/hats.py). 번개·버섯은 사용자가 뺌 */
+const HAT_PACK='assets/round-hats/hats-v2297.bin',HAT_SIZE=.89,HAT_SEAT=.80,HAT_DOWN=.075/* 사용자: 처음 크기보다 조금 작게, 이마까지 눌러쓰게 */,hatMeshes=new Map();let roundHat=null,askHat=null;
+function setHat(id){roundHat=id;if(id!=null)askHat?.(id)}
+function wearsHat(m){return roundHat!=null&&canRender(m)&&m._behavior!=='thief'/* 사용자: 도둑은 모자 안 씀 */}
 const BEHAVIORS=['drink','smoke','phone','thief'],behaviorActors=new Map();
 // 일반 두더지 자리: 기본·술·담배·휴대폰·도둑 5가지 중 무작위(폭탄 든 두더지는 폭탄 동작 유지)
 /* V2216 C 사용자: 턱 잡은 왼손이 방귀 두더지와 다름 — 도둑 동작 파일만 왼손 손목이 앞으로 약 40° 꺾여 있음 → 방귀 두더지 손목 각도로 맞춤(나머지 동작 그대로) */
@@ -492,11 +493,11 @@ void main(){
  const hatFit=(()=>{const g=model.json,node=g.nodes.findIndex(n=>n.name==='Mole_Clay_Skin'),prim=g.meshes[g.nodes[node].mesh].primitives.find(p=>g.materials[p.material].name==='Head smooth tone'),q=R.accessor(model,prim.attributes.POSITION);let wide=0,top=0;for(let i=0;i<q.length;i+=3){if(q[i]>q[wide])wide=i;if(q[i+1]>q[top+1])top=i;}
   const sx=q[wide]/.28066,sy=(q[top+1]-q[wide+1])/.29773,skin=runtime.skins[g.nodes[node].skin],k=skin.joints.findIndex(j=>g.nodes[j].name==='Head');
   return R.multiply(skin.inverseBind.subarray(k*16,k*16+16),R.multiply(R.transform({translation:[0,q[wide+1]-.64834*sy,q[wide+2]-.00998*sx],scale:[sx,sy,sx]}),R.transform({translation:[0,HAT_SEAT*(1-HAT_SIZE)-HAT_DOWN,0],scale:[HAT_SIZE,HAT_SIZE,HAT_SIZE]})))})();
- askHat=id=>{if(hatMeshes.has(id)||!HAT_FILES[id])return;fetch(HAT_FILES[id],{signal}).then(r=>{if(!r.ok)throw Error('Hat '+r.status);return r.arrayBuffer()}).then(b=>{
-  const size=new DataView(b).getUint32(0,true),at=4+size,h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,size)))[0],n=h.n/3;
+ askHat=id=>{if(hatMeshes.has(id))return;fetch(HAT_PACK,{signal}).then(r=>{if(!r.ok)throw Error('Hat '+r.status);return r.arrayBuffer()}).then(b=>{
+  const size=new DataView(b).getUint32(0,true),at=4+size,h=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,size)))[id],n=h.n/3;
   hatMeshes.set(id,{node:0,count:n,material:{},materialName:'Round hat',skipMoleOutline:false,claw:false,vertexColors:buffer(Float32Array.from(new Uint8Array(b,at+h.c,h.n),v=>(v/255)**2)),colorSize:3,positions:buffer(Float32Array.from(new Int16Array(b,at+h.p,h.n),v=>v/8192)),normals:buffer(Float32Array.from(new Int8Array(b,at+h.q,h.n),v=>v/127)),uv:buffer(zero(n,2)),joints:buffer(zero(n,4)),weights:buffer(zero(n,4)),indices:buffer(Uint32Array.from(new Uint16Array(b,at+h.x,h.m)),gl.ELEMENT_ARRAY_BUFFER),indexCount:h.m,color:[1,1,1,1],roughness:.5,base:white,normal:normalWhite,hasBase:false,hasNormal:false,normalScale:1,double:true})
  }).catch(e=>{if(!signal.aborted)console.warn('Round hat',e)})};
- if(roundHat)askHat(roundHat);
+ if(roundHat!=null)askHat(roundHat);
 
  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1i(loc.uBase,0);gl.uniform1i(loc.uNormal,1);
  const rimResponse=await fetch(base+'floor-mask.webp',{signal});if(!rimResponse.ok)throw Error('Hole rim load failed');const rimBitmap=await createImageBitmap(await rimResponse.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'}),rimTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE0+2);gl.bindTexture(gl.TEXTURE_2D,rimTexture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,rimBitmap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);rimBitmap.close();gl.uniform1i(loc.uRim,2);
@@ -628,7 +629,7 @@ void main(){
    }
    bindActor();const props=[];
    for(const d of act.draws){
-    if(d.appearance&&(m._hat||m.bald||m.kind!=='mole'||d.appearance!==(m._appearance||'mohawk')))continue; /* V1722 C: m.bald = 대머리(머리카락 안 그림) */
+    if(d.appearance&&(m._hat!=null||m.bald||m.kind!=='mole'||d.appearance!==(m._appearance||'mohawk')))continue; /* V1722 C: m.bald = 대머리(머리카락 안 그림) */
     // 도둑: 복면 눈 구멍으로 몸의 원래 갈색 눈썹이 비치지 않게
     if(m._behavior==='thief'&&d.materialName==='Eyebrow')continue;
     const carriedObject=d.materialName.startsWith('Carry bomb '),meshName=model.json.nodes[d.node].name;
@@ -646,19 +647,10 @@ void main(){
     }
     drawMesh(d);
    }
-   const hat=m._hat&&hatMeshes.get(m._hat);
+   const hat=m._hat!=null&&hatMeshes.get(m._hat);
    if(hat){
     const head=model.json.nodes.findIndex(n=>n.name==='Head');
-    if(m.hits>0||m.dying&&m.killed){
-     // 맞으면 모자가 빙글 돌며 날아감
-     const f=m._hatFly??={t0:clockTime,at:R.multiply(instance,R.multiply(worlds[head],hatFit)),vx:(Math.random()<.5?-1:1)*(1.4+Math.random()*1.6),vy:7+Math.random()*1.5,spin:(Math.random()<.5?-1:1)*(7+Math.random()*4),tilt:Math.random()*Math.PI};
-     const age=clockTime-f.t0;
-     if(age<HAT_FLY){
-      const c=[f.at[12],f.at[13],f.at[14]],s=Math.sin(f.spin*age/2),q=[Math.cos(f.tilt)*s*.5,Math.sin(f.tilt)*s*.3,s*.81,Math.cos(f.spin*age/2)],l=Math.hypot(...q);
-      const move=R.multiply(R.transform({translation:[c[0]+f.vx*age,c[1]+f.vy*age-9*age*age,c[2]+1.2*age],rotation:q.map(v=>v/l)}),R.transform({translation:c.map(v=>-v)}));
-      gl.uniform1i(loc.uForegroundProp,true);gl.uniform1i(loc.uJump,false);gl.depthRange(0,.2);/* 날아가는 모자는 다른 두더지보다 앞 */drawMesh(hat,false,R.multiply(move,f.at));gl.depthRange(0,1);gl.uniform1i(loc.uForegroundProp,false);
-     }
-    }else drawMesh(hat,false,R.multiply(instance,R.multiply(worlds[head],hatFit)));
+    drawMesh(hat,false,R.multiply(instance,R.multiply(worlds[head],hatFit))); /* V2297 C 사용자: 맞아도 모자는 안 날아감 */
    }
    const bActor=m._behavior&&behaviorActors.get(m._behavior);
    if(bActor&&act===baseActor){

@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v2296-C';
+const CACHE = 'mole-game-v2297-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -277,6 +277,7 @@ const SHELL = [
   './js/arcade-lights.js',
   './js/clay-fx.js',
   './assets/cyber-v2296/dirt-hole.webp',
+  './assets/cyber-v2296/fart-smoke.webp',
   './assets/cyber-v2296/key.webp',
   './assets/cyber-v2296/key-hit.webp',
   './assets/cyber-v2296/key-miss.webp',
@@ -292,7 +293,7 @@ const SHELL = [
   './assets/arcade-v2290/rim-mint.webp',
   './assets/arcade-v2290/rim-violet.webp',
   './assets/arcade-v2290/tile.webp',
-  './assets/round-hats/captain-v2290.bin',
+  './assets/round-hats/hats-v2297.bin',
   './assets/round-moles-lite/curly-old-v2290.glb',
   './assets/round-moles-lite/drink-v2290.glb',
   './assets/round-moles-lite/mole-v2290.glb',

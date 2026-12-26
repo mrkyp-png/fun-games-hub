@@ -33,6 +33,7 @@
   const FACE_HOLD_MS = 150;       // V1542 C 사용자: 처치된 두더지는 맞은 표정을 0.15초 보여준 뒤
   const FACE_HOLD_STEP_SEC = 0.1125; // 남은 0.45초에 내려간다(전체 0.6초 그대로)
 
+  const HOLE_SHUT_DEPTH = 3; // 0 다 올라옴 ~ 4 다 내려감
   function create({ container, onEmerge, faceMap }) {
     const pops = new Map();  // popId -> { el, img, kind, poseIndex, shownDepth, targetDepth, shownFile }
     let lastNow = 0;
@@ -296,6 +297,12 @@
     // 동물(전신/빠끔1/빠끔2)도 두더지와 동일한 포즈별 값을 그대로 공유(사용자 지정:
     // "빠끔도 두더지와 동일하게" — 무기별 gripOff 는 이미 따로라 뿅망치/골드묠니르
     // 각자 자기 조합으로 적용됨. 동물별 실제 높이가 조금씩 달라도 미세 오차는 허용).
+    // V2297 C 사용자: 구멍은 두더지가 내려가면 바로 사라짐 — 머리까지 들어간 두더지는 이미 없는 것으로 침
+    function openRegions() {
+      const clay = root.MoleGame.ClayRoundOne, open = new Set();
+      pops.forEach((m) => { if (!(m.dying && clay && clay.sinkDepth(m) >= HOLE_SHUT_DEPTH)) open.add(m.regionId); });
+      return open;
+    }
     function frameKeyAt(regionId) {
       let key = null;
       pops.forEach((m) => {
@@ -311,7 +318,7 @@
       return key;
     }
 
-    return { sync, clear, flash, guard, setFace, frameKeyAt };
+    return { sync, clear, flash, guard, setFace, openRegions, frameKeyAt };
   }
 
   const api = { create };

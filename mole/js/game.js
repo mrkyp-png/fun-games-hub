@@ -1787,7 +1787,7 @@
     const clayRoundOne = true;
     if (MG.ClayRoundOne) MG.ClayRoundOne.setActive(clayRoundOne);
     if (MG.ClayRoundOne) MG.ClayRoundOne.setGridSize(roundGridSize());
-    MG.ClayRoundOne?.setHat(currentChapter() === 1 ? 'captain' : null); // V2290 C 사용자: 1라운드 = 네온 스네이크 선두 두더지의 선장 모자
+    MG.ClayRoundOne?.setHat((currentChapter() - 1) % 8); // V2297 C 사용자: 모든 두더지 모자, 라운드마다 네온 스네이크 보스 모자 하나씩(0~7)
     applyButtonRowColors(roundGridSize());
     sessionGen++;
     gameStarting = false; // 라운드 진입 성공 — 이후 재진입은 state 존재로 차단됨
@@ -2532,7 +2532,13 @@
       d.style.width = cw + 'px';
       d.style.height = ch + 'px';
       if (cellRadius) d.style.setProperty('--cell-radius', cellRadius);
-      document.body.appendChild(d); setTimeout(() => d.remove(), SMOKE_MS + 150);
+      // V2297 C 사용자: 진짜 연기처럼 — 연기 조각 3개가 방귀 뀐 칸 쪽에서 밀려와 돌며 부풀고 위로 흩어짐(모양은 cyber-skin.css)
+      for (let i = 0; i < 3; i++) {
+        const p = document.createElement('i'), r = (n) => (Math.random() - 0.5) * n, far = dr || dc;
+        p.style.cssText = `--k:${(i + r2 + c2) % 3};--x0:${(-dc * 62 + r(24)).toFixed(0)}%;--y0:${(-dr * 62 + r(20) + 12).toFixed(0)}%;--x1:${((i % 2 ? 1 : -1) * (8 + Math.random() * 18)).toFixed(0)}%;--y1:${(r(36) + (i - 1) * 16).toFixed(0)}%;--x2:${r(70).toFixed(0)}%;--r0:${r(120).toFixed(0)}deg;--r1:${((i % 2 ? 1 : -1) * (35 + Math.random() * 55)).toFixed(0)}deg;--s:${(0.78 + Math.random() * 0.34).toFixed(2)};--d:${((far ? 110 : 0) + i * 90)}ms`;
+        d.appendChild(p);
+      }
+      document.body.appendChild(d); setTimeout(() => d.remove(), SMOKE_MS + 450);
     }
   }
   function currentScoreMult() {
@@ -2588,7 +2594,7 @@
   function syncPops() {
     const pops = state.scheduler.getActivePops();
     sharedPopElements.sync(pops);
-    { const open = new Set(pops.map((p) => p.regionId)); state.holeLayer?.setOpenHoles?.(open); state.feverHoles?.setOpenHoles?.(open); }
+    { const open = sharedPopElements.openRegions(); state.holeLayer?.setOpenHoles?.(open); state.feverHoles?.setOpenHoles?.(open); }
     if (!showsTargetRims()) return;
 
     const targets = new Set(), avoid = new Set();
