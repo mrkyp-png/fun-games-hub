@@ -3567,7 +3567,7 @@
     pauseMoleEntryBgm();
     unmountFeverField();
     MG.ClayRoundOne.setActive(true);
-    MG.ClayRoundOne.setHat(null);
+    MG.ClayRoundOne.setHat('mixed'); // V2298 C 사용자: 보스전 = 두더지마다 무작위 모자(pop.hat)
     MG.ClayRoundOne.setGridSize(GRID_SIZE);
     sessionGen++;
     gameStarting = false;

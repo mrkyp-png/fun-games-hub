@@ -100,7 +100,7 @@
  }
  function showRules(options={}){
   const light=options.light||'easy',mode=light==='easy'?'prankster':options.mode||'prankster',difficulty=light==='easy'?t('아마추어','Amateur'):light==='legend'?t('프로','Pro'):t('노말','Normal');
-  const notes=[t('두더지는 대머리, 모히칸, 한 가닥, 파마, 가시머리의 다섯 가지 헤어스타일로 등장해요. 헤어스타일이 달라도 행동을 보고 구분하세요.','Moles appear with five hairstyles: bald, mohawk, a single strand, curls, or spikes. Identify them by their actions, whatever their hairstyle.')];
+  const notes=[t('두더지는 라운드마다 다른 모자를 쓰고 등장해요. 금색 테두리는 칠 두더지, 빨간 테두리는 치면 안 되는 두더지예요.','Moles wear a different hat each round. A gold outline means hit it; a red outline means leave it alone.')];
   const catchSamples=samplesFor(mode);
   if(mode!=='colored'){
    catchSamples.push({kind:'mole',tint:0,label:t('연타 두더지','Multi-hit mole')});
