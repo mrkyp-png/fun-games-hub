@@ -6,6 +6,8 @@ function load(){if(!modelPromise)modelPromise=fetch('assets/characters-v1692/mol
 // V1851 C 사용자: 3번(파마머리)은 도복 대신 네온 기본 코스튬(검정 조끼·형광 테두리·금목걸이·반지) — 도복 전용 팔 자세 끔
 const DOJO3=false;
 // V2299 C 사용자: 왼쪽 1번·오른쪽 4번 조끼 = 네온 스네이크 주인공(선장) 의상: 흰 천·금테·견장(review/beach-hats/captain-vest.cjs). 옛 주황·세이프찬스 조끼로 돌리려면 false
+// V2300 C 사용자: 파마머리(3번) 위에는 장식 8개 가운데 무작위(판마다) — 오리·꽃게·파라솔·아이스크림·수박·파인애플·갈매기·문어. 만드는 도구 review/beach-hats/toppers.py
+const TOPPER_PACK='assets/rhythm/afro-toppers-v2300.bin',TOPPER_COUNT=8,TOPPER_SIZE=1.7,TOPPER_AT=[0,3.27,-.05];let topperPack=null;
 const CAPTAIN_VESTS=true,VEST_PACK='assets/rhythm/captain-vest-v2299.bin';let vestPack=null;
 function lensBlack(c,w){const out=new Float32Array(c);for(let i=0;i<out.length;i+=w){out[i]=.012;out[i+1]=.012;out[i+2]=.018;}return out;}
 function vestPink(c,w){const out=new Float32Array(c);for(let i=0;i<out.length;i+=w)if(out[i]<.03&&out[i+1]<.03&&out[i+2]<.03){out[i]=1;out[i+1]=.30;out[i+2]=.60;}return out;} /* 검정(16161D) → 밝은 분홍 */
@@ -19,7 +21,7 @@ function create(stage){
  let ink=null,holeTextures=[];const inkBounds=new Float32Array(4);
  let canvas,gl,rig,parts=[],program,U,A,ready=false,loading=null,lost=false,geometry=null,lastHandError=0,permReady=false,windBoost=0,windStartAt=-9;
  const holeBase='assets/rhythm/beach-sand-hole-v1690/';
- function prepare(){if(ready&&!lost)return Promise.resolve(true);if(!loading)loading=Promise.all([load(),fetch(holeBase+'geometry.json').then(r=>{if(!r.ok)throw Error('Hole geometry '+r.status);return r.json()}),CAPTAIN_VESTS?null:AP.arcadeRepair(),AP.wornCostume('hold-time'),AP.wornCostume('double-hit'),CAPTAIN_VESTS?null:AP.wornCostume('safe-chance'),AP.wornCostume('base-vest-v1852'),fetch('assets/characters-v1727/mole-game-smile.glb').then(r=>r.ok?r.arrayBuffer():null).then(b=>b?R.parseGLB(b):null).catch(()=>null),AP.wornCostume('perm-hair-v1855').catch(()=>null),hatPack?hatPack:HATS.load().then(b=>hatPack=b),!CAPTAIN_VESTS||vestPack?null:HATS.load(VEST_PACK).then(b=>vestPack=b),AP.wornCostume('suit-tie-v1900').catch(()=>null)]).then(([model,data,costume,...others])=>{const tie=others.pop();others.length-=2;const perm=others.pop(),surprise=others.pop(),glasses=others.pop();geometry=data;return initialize(model,costume,others,surprise,glasses,perm,tie)}).catch(e=>{loading=null;canvas?.remove();canvas=null;throw e});return loading}
+ function prepare(){if(ready&&!lost)return Promise.resolve(true);if(!loading)loading=Promise.all([load(),fetch(holeBase+'geometry.json').then(r=>{if(!r.ok)throw Error('Hole geometry '+r.status);return r.json()}),CAPTAIN_VESTS?null:AP.arcadeRepair(),AP.wornCostume('hold-time'),AP.wornCostume('double-hit'),CAPTAIN_VESTS?null:AP.wornCostume('safe-chance'),AP.wornCostume('base-vest-v1852'),fetch('assets/characters-v1727/mole-game-smile.glb').then(r=>r.ok?r.arrayBuffer():null).then(b=>b?R.parseGLB(b):null).catch(()=>null),AP.wornCostume('perm-hair-v1855').catch(()=>null),hatPack?hatPack:HATS.load().then(b=>hatPack=b),!CAPTAIN_VESTS||vestPack?null:HATS.load(VEST_PACK).then(b=>vestPack=b),AP.wornCostume('suit-tie-v1900').catch(()=>null),topperPack?topperPack:HATS.load(TOPPER_PACK).then(b=>topperPack=b)]).then(([model,data,costume,...others])=>{others.pop();const tie=others.pop();others.length-=2;const perm=others.pop(),surprise=others.pop(),glasses=others.pop();geometry=data;return initialize(model,costume,others,surprise,glasses,perm,tie)}).catch(e=>{loading=null;canvas?.remove();canvas=null;throw e});return loading}
  async function initialize(model,costume,others=[],surprise=null,glasses=null,perm=null,tie=null){
   if(canvas)canvas.remove();parts=[];
   canvas=document.createElement('canvas');canvas.className='rp-beach-moles-3d';canvas.setAttribute('aria-hidden','true');canvas.hidden=true;
@@ -75,7 +77,7 @@ precision highp float;in vec3 vNormal,vRest;in vec4 vColor;in float vHand;unifor
   if(CAPTAIN_VESTS&&vestPack){for(const [style,cloth] of [[AP.styles[0],[.018,.05,.24]],[AP.styles[3],null]]){const P=packParts(vestPack,0,'Body',{style,vest:true},cloth);parts[parts.length-1].hem=hemOf(P);}/* 사용자: 좌우 옷이 같음 → 왼쪽은 남색 천(금테·견장 그대로) */}
   // 사용자: 우측(4번) = 넥타이(리듬팡 네온 양복 두더지 것). 옷자락 전용 뼈는 몸통으로
   if(tie&&skinNode>=0){const jn=model.json.skins[model.json.nodes[skinNode].skin].joints,body=jn.findIndex(n=>model.json.nodes[n].name==='Body');for(const {primitive} of R.instances(tie)){addPart(tie,primitive,skinNode,AP.styles[3],false,null,null,v=>v>=jn.length?body:v);parts[parts.length-1].vest=true;}}
-  hatFit=HATS.fit(R,rig);buildHats();
+  hatFit=HATS.fit(R,rig);{const sk=rig.skins[model.json.nodes[skinNode].skin],k=sk.joints.findIndex(n=>model.json.nodes[n].name==='Head');headInverse=sk.inverseBind.subarray(k*16,k*16+16);}buildHats();
   // V1855 C 사용자: 3번 파마머리 새로(review/beach-hair 블렌더) — 옛 알갱이 머리(털모자 같음)는 3번에서 숨김
   permReady=!!(perm&&skinNode>=0);if(permReady)for(const {primitive} of R.instances(perm)){addPart(perm,primitive,skinNode,AP.styles[2],false);parts[parts.length-1].perm=true;}
   for(const [slot,file] of [[0,'hole-occlusion.png'],[1,'hole-front.png']]){
@@ -88,11 +90,12 @@ precision highp float;in vec3 vNormal,vRest;in vec4 vColor;in float vHand;unifor
   gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);stage.classList.add('rp-use-3d');ready=true;return true;
  }
  function attribute(name,data,width){const loc=A[name];if(loc<0)return null;const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,width,gl.FLOAT,false,0,0);return b}
- let hatTurn=Math.floor(Math.random()*HAT_PAIRS.length),hatPair=HAT_PAIRS[hatTurn%HAT_PAIRS.length],hatFit=null;
- function nextHats(){hatPair=HAT_PAIRS[hatTurn++%HAT_PAIRS.length];if(ready)buildHats();}
+ let topper=Math.floor(Math.random()*TOPPER_COUNT),headInverse=null,hatTurn=Math.floor(Math.random()*HAT_PAIRS.length),hatPair=HAT_PAIRS[hatTurn%HAT_PAIRS.length],hatFit=null;
+ function nextHats(){topper=(topper+1+Math.floor(Math.random()*(TOPPER_COUNT-1)))%TOPPER_COUNT;/* 바로 앞 판과는 다르게 */hatPair=HAT_PAIRS[hatTurn++%HAT_PAIRS.length];if(ready)buildHats();}
  function buildHats(){
   for(const p of parts)if(p.roundHat){gl.deleteVertexArray(p.vao);p.buffers.forEach(b=>gl.deleteBuffer(b));}parts=parts.filter(p=>!p.roundHat);if(!hatPack||!hatFit)return;
   [...hatPair,null,BOSS_HAT].forEach((id,mole)=>id!==null&&packParts(hatPack,id,'Head',{style:AP.styles[mole],roundHat:true}));
+  if(topperPack)packParts(topperPack,topper,'Head',{style:AP.styles[2],roundHat:true});
  }
  // 라운드 모자·선장 조끼 묶음(위치 int16/8192·색 제곱) → 머리나 몸통 뼈에 붙는 부품
  function packParts(b,id,bone,extra,cloth=null){
@@ -171,7 +174,9 @@ precision highp float;in vec3 vNormal,vRest;in vec4 vColor;in float vHand;unifor
    const worldsBase=worlds,vestWorlds=jumping?AP.vestLift(rig,worlds,clip).worlds:worlds; // V1842 C 사용자: 광장 조끼 기준 — 점프 때 팔꿈치 높이 따라 조끼만 위로
    // V1854 C 사용자: 4번 밀짚모자 — 점프하면 머리에서 붕 떠(살짝 기울며) 늦게 내려와 다시 얹힘(얹힐 때 살짝 눌림). 뜬 동안만 한 가닥 머리카락 보임
    const permJump=i===2&&permReady?permBounce(dt,jumpDuration).map(v=>v*1.8):[0,0];/* V1860 C 사용자: 파마 흔들림이 작음 → 바람 약 1.9배, 점프 1.8배, 맞았을 때 출렁임 추가 */if(i===2&&permReady){const u=time-state.hurtAt;if(u>=0&&u<.9){const e=Math.exp(-4.5*u);permJump[0]+=.16*e*Math.sin(u*32);permJump[1]+=.07*e*Math.abs(Math.sin(u*22));}}let hatLift=0;
-   let roundM=null,hairCut=0;if(i!==2&&hatFit&&hatPack){const fly=i===3&&windBoost>.5?(time-windStartAt)/2.6:-1,flying=fly>0&&fly<1,q=jumping?Math.max(0,Math.min(1,(dt/jumpDuration-.08)/.92)):0,k=hatLift=Math.sin(Math.PI*(flying?fly:q)),a=flying?-1.2*k:(i===1?.16:-.16)*k/2-.02*windR,sy=!flying&&q>.85?1-.12*Math.sin(Math.PI*(q-.85)/.15):1,c=[0,.95,0];
+   let roundM=null,hairCut=0;if(i===2&&headInverse){/* 머리카락 꼭대기에 얹혀 바람·점프·맞을 때 파마와 같이 흔들리고, 점프하면 톡 떠오름 */const q=jumping?Math.max(0,Math.min(1,(dt/jumpDuration-.1)/.9)):0,k=Math.sin(Math.PI*q),a=(-.10*windR+.22*k+permJump[0]*.8)/2,sy=1+permJump[1]*1.2;
+    roundM=R.multiply(worlds[headNode],R.multiply(headInverse,R.transform({translation:[TOPPER_AT[0]+.10*windR,TOPPER_AT[1]+.45*k+permJump[0]*.55,TOPPER_AT[2]],rotation:[0,0,Math.sin(a),Math.cos(a)],scale:[TOPPER_SIZE,TOPPER_SIZE*sy,TOPPER_SIZE]})));}
+   if(i!==2&&hatFit&&hatPack){const fly=i===3&&windBoost>.5?(time-windStartAt)/2.6:-1,flying=fly>0&&fly<1,q=jumping?Math.max(0,Math.min(1,(dt/jumpDuration-.08)/.92)):0,k=hatLift=Math.sin(Math.PI*(flying?fly:q)),a=flying?-1.2*k:(i===1?.16:-.16)*k/2-.02*windR,sy=!flying&&q>.85?1-.12*Math.sin(Math.PI*(q-.85)/.15):1,c=[0,.95,0];
     roundM=R.multiply(R.multiply(worlds[headNode],hatFit),R.multiply(R.transform({translation:[c[0]+(flying?.19*k:0),c[1]+HAT_UP[i]+(flying?.66:.42)*k,0],rotation:[0,0,Math.sin(a),Math.cos(a)],scale:[1,sy,1]}),R.transform({translation:c.map(v=>-v)})));hairCut=HAIR_CUT+k*.9;} // 점프하면 모자가 떴다 얹힘. V1857 C 사용자: 센 바람에는 4번 모자가 오른쪽으로 날아갔다 돌아옴
    for(const part of parts){if(part.style&&part.style!==id)continue;if(part.browFlat&&i!==0||part.browNormal&&i===0)continue;if(i===2&&part.hair&&permReady)continue;const worlds=part.vest?vestWorlds:worldsBase;if(part.surprise!==undefined&&part.surprise!==jumping)continue;if(jumping&&/^(Eye espresso|Clay squeezed eyes)$/.test(part.material.name||''))continue;if((!DOJO3&&i===2||CAPTAIN_VESTS&&(i===0||i===3))&&part.material.name==='Armpit cocoa fur')continue;/* 3번 네온 조끼: 겨드랑이 털 숨김(네온과 같게) */gl.uniform1i(U.Ink,!!inkTarget&&!part.skipInk&&!part.lens);gl.bindVertexArray(part.vao);const b=part.variants[id]||part.colorBuffer;gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.vertexAttribPointer(A.Color,part.colorSize,gl.FLOAT,false,0,0);
     gl.uniform4fv(U.Color,part.plain?[1,1,1,1]:part.hair&&BEACH_HAIR[id]?BEACH_HAIR[id]:AP.materialColor(part.material,id));let hatAt=roundM;if(part.blades)hatAt=R.multiply(roundM,HATS.blade(R,part.blades,time));gl.uniformMatrix4fv(U.Model,false,part.roundHat?R.multiply(instance,hatAt):part.local?R.multiply(instance,R.multiply(worlds[part.node],part.local)):R.multiply(instance,worlds[part.node]));
