@@ -7159,7 +7159,7 @@ img { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
 #rhythm-screen:not(.is-type-b) .rp-a-timing-gauge .rb-timing-caption--center { top:34%; transform:translate(-50%,-50%); } /* 사용자: 작은 RHYTHM 글자를 리듬 바 안으로 */
 
 /* User-supplied calm beach; retain its original proportions. */
-#rhythm-screen.rp-screen:not(.is-type-b) { background-image:url('assets/rhythm/bg-beach-calm-v1164.png'); }
+#rhythm-screen.rp-screen:not(.is-type-b) { background-image:url('assets/rhythm/bg-beach-calm-v2299.webp'); }
 
 /* Static color-matched triangle bevels follow the original whole-button press. */
 .rp-a-triangle { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; transform-origin:50% 50%; transition:transform .06s; }

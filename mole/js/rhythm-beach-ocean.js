@@ -1,37 +1,36 @@
-/* Plaza ocean equations, projected toward a straight beach shoreline. Audio-clock driven. */
+/* 리듬팡 비치 바다: 팡팡캐논과 같은 바다 식, 노래 시계로 움직임 */
 (function(root){
  'use strict';
  const VS=`#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}`;
  const FS=`#version 300 es
 precision highp float;
-uniform vec2 uSize;uniform float uTime;uniform vec3 uSun;out vec4 frag;
-uniform float uSunset; // V1860 C: 팡팡캐논(pang-cannon-beach.js)이 윗줄을 그대로 찾아 바꿔 씀 — 윗줄은 건드리지 말 것
-float seaH(vec2 p,float t){return .06*sin(.55*p.x+1.1*t)+.04*sin(.8*p.y-.9*t+1.3)+.02*sin(.37*(p.x+p.y)+1.7*t);}
+uniform vec2 uSize;uniform float uTime;out vec4 frag;
+uniform float uSunset;
+// V2299 C 사용자: 팡팡캐논 바다(pang-cannon-beach.js swell·deepSea) 그대로 — 큰 너울·물마루 빛·가는 잔물결·물가 거품. 포탄 불빛 비침만 뺌
+float seaHash(vec2 i){i=mod(i,256.);vec3 q=fract(vec3(i.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float seaNoise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(seaHash(i),seaHash(i+vec2(1,0)),f.x),mix(seaHash(i+vec2(0,1)),seaHash(i+vec2(1,1)),f.x),f.y);}
+vec3 seaNoiseD(vec2 q){vec2 i=floor(q),f=fract(q),u=f*f*(3.-2.*f),du=6.*f*(1.-f);float a=seaHash(i),b=seaHash(i+vec2(1,0)),c=seaHash(i+vec2(0,1)),d=seaHash(i+vec2(1,1)),k=a-b-c+d;return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y,du*(vec2(b-a,c-a)+k*u.yx));}
+vec3 swell(vec2 p,float t,float fine){float h=0.,a=1.,s=0.;vec2 g=vec2(0.);mat2 m=mat2(.80,.60,-.60,.80),J=mat2(.62,0.,0.,1.);vec2 q=J*p;
+ for(int i=0;i<5;i++){float w=.10+min(.9,fwidth(q.y)*1.6+fwidth(q.x)*.8);/* 물마루가 계단처럼 깨지지 않게 화면 한 점 너비만큼 부드럽게 */float k=i<2?1.:smoothstep(float(i-2)*.30,float(i-2)*.30+.34,fine);if(k>0.){vec3 n=seaNoiseD(q+vec2(t*(.34+.10*float(i)),t*(.52-.06*float(i)))+float(i)*17.3);float v=2.*n.x-1.,r=1.-abs(v);g+=a*k*(3.2*r-1.8*r*r)*-clamp(v/w,-1.,1.)*2.*(n.yz*J);h+=a*r*r*(1.6-.6*r)*k;}h+=a*.36*(1.-k);s+=a;a*=.42;q=m*q*1.86;J=m*J*1.86;}return vec3(h,g)/s;}
+vec3 deepSea(vec2 p,vec2 size,float horizon,float shore){
+ float y=clamp((p.y-horizon)/(shore-horizon),0.,1.),Z=1./(y+.050),t=uTime*.85,ax=p.x/size.x-.5;vec2 w=vec2(ax*Z*3.5,Z*5.4);float fine=smoothstep(.03,.62,y);
+ vec3 sw=swell(w,t,fine);float h=sw.x;vec2 g=sw.yz*mix(.34,1.05,fine);
+ vec3 n=normalize(vec3(-g.x,1.25,-g.y));float face=clamp(g.y*.62+.5,0.,1.),crest=smoothstep(.50,.86,h);
+ vec3 deep=mix(vec3(.020,.105,.285),vec3(.010,.185,.330),smoothstep(.45,1.,y)),mid=mix(vec3(.075,.300,.590),vec3(.055,.470,.610),smoothstep(.40,.95,y)),top=mix(vec3(.330,.610,.850),vec3(.340,.840,.860),smoothstep(.45,1.,y));
+ vec3 c=mix(deep,mid,smoothstep(.16,.62,h*.62+face*.42));c=mix(c,top,crest*smoothstep(.42,.80,face)*.72);
+ float fr=pow(1.-clamp(n.y,0.,1.),1.6);c+=vec3(.32,.50,.66)*fr*.30;
+ float spec=pow(clamp(dot(n,normalize(vec3(.30,.80,.42))),0.,1.),60.);c+=vec3(1.,.97,.88)*spec*.16*fine;
+ c+=vec3(.80,.93,1.)*smoothstep(.80,.93,h)*smoothstep(.55,.85,face)*.24*fine;
+ c=mix(mix(vec3(.470,.660,.820),c,.35),c,smoothstep(0.,.13,y));
+ float x=p.x/size.x,d=(shore-p.y)/size.y,v=.016+.005*sin(x*21.+uTime*1.1)+.004*sin(x*47.-uTime*1.7),lace=seaNoise(vec2(x*46.,d*260.-uTime*.8));
+ float foam=smoothstep(v,v-.006,d)*(.62+.38*lace)+smoothstep(.0035,.0,abs(d-v-.010-.003*sin(x*33.-uTime)))*smoothstep(.35,.6,lace)*.8;return mix(c,vec3(.95,.985,1.),clamp(foam,0.,1.)*.88);}
 void main(){
- vec2 uv=vec2(gl_FragCoord.x/uSize.x,1.-gl_FragCoord.y/uSize.y);
- vec3 eye=vec3(0.,4.,0.),ray=vec3((uv.x-.5)*1.6,-(.045+uv.y*.55),-1.);
- float distance=-eye.y/ray.y;
- for(int j=0;j<2;j++){vec3 hit=eye+ray*distance;distance=(seaH(hit.xz,uTime)-eye.y)/ray.y;}
- vec3 world=eye+ray*distance;vec2 p=world.xz;float t=uTime;vec2 g=vec2(0.);
- const vec3 W[6]=vec3[6](vec3(.90,.42,.45),vec3(-.55,.83,.62),vec3(.20,-.98,.85),vec3(-.94,-.33,1.4),vec3(.70,.71,2.1),vec3(-.15,.99,3.0));
- for(int i=0;i<6;i++){vec2 dir=normalize(W[i].xy);float k=W[i].z,amp=.09/k;float ph=dot(dir,p)*k*1.3+t*sqrt(9.8*k)*.55+float(i)*1.7;float resolved=1.-smoothstep(1.,3.14159,fwidth(ph));g+=dir*cos(ph)*amp*k*1.3*resolved;}
- vec3 n=normalize(vec3(-g.x,1.,-g.y)),V=normalize(eye-world),Ls=uSun;
- // Only the shore-distance mapping differs from the plaza's circular island.
- float d=max(0.,(1.-uv.y)*22.);
- vec3 deep=vec3(.05,.34,.64),shallow=vec3(.18,.69,.78),body=mix(shallow,deep,smoothstep(.5,9.,d));
- vec3 sky=mix(vec3(.65,.83,.98),vec3(.36,.66,.94),clamp(reflect(-V,n).y,0.,1.));
- float fres=min(.38,.06+.94*pow(1.-max(0.,dot(n,V)),5.));vec3 c=mix(body,sky,fres);
- c+=vec3(1.,.97,.9)*pow(max(0.,dot(reflect(-Ls,n),V)),180.)*.32;
- float foam=smoothstep(0.,.9,.9-d)*(.6+.4*sin(d*6.-t*1.8+g.x*8.));
- c=mix(c,vec3(.96,.98,1.),clamp(foam,0.,1.)*.7);
- // Keep the plaza's blue/turquoise water rather than a broad sky-coloured band.
- float fog=smoothstep(26.,100.,length(eye-world))*.26;c=mix(clamp(c,0.,1.),vec3(.45,.72,.94),fog);
- c=mix(vec3(.51,.72,.86),c,smoothstep(0.,.10,uv.y));
+ vec2 p=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y),size=vec2(uSize.x,uSize.x*2.16); // size = 화면 전체로 본 크기(물가 거품 굵기 기준)
+ float shore=uSize.y*.955+size.y*(.0035*sin(p.x/size.x*13.+uTime*.7)+.002*sin(p.x/size.x*31.-uTime*1.1)); // 모래에 닿는 물가가 물결처럼 드나듦
+ vec3 c=deepSea(p,size,0.,shore);
  c=mix(c,c*vec3(1.18,.82,.72)+vec3(.10,.03,0.),uSunset*.75);/* V1857 C 사용자: 콤보 높을수록 노을빛 바다 */
- // Fade wholly inside the original sand, so no old photographic water leaks through.
- float horizonAlpha=smoothstep(0.,5./uSize.y,uv.y);
- float alpha=horizonAlpha*(1.-smoothstep(.94,1.,uv.y));frag=vec4(c,alpha);
+ frag=vec4(c,1.-smoothstep(shore-size.y*.002,shore+size.y*.0015,p.y));
 }`;
  function create(holder){
   let sunset=0,canvas=null,gl=null,program=null,vao=null,U=null,ready=false,lost=false,failed=false,lastTime=0,lastDraw=-Infinity,width=1,height=1;
@@ -45,11 +44,11 @@ void main(){
     try{for(const [type,source] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));}
      program=gl.createProgram();for(const s of shaders)gl.attachShader(program,s);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     }finally{for(const s of shaders)gl.deleteShader(s);}
-    vao=gl.createVertexArray();U=Object.fromEntries(['Size','Time','Sun','Sunset'].map(n=>[n,gl.getUniformLocation(program,'u'+n)]));ready=true;failed=false;canvas.hidden=false;
+    vao=gl.createVertexArray();U=Object.fromEntries(['Size','Time','Sunset'].map(n=>[n,gl.getUniformLocation(program,'u'+n)]));ready=true;failed=false;canvas.hidden=false;
    }catch(e){failed=true;ready=false;if(canvas)canvas.hidden=true;console.warn('Beach ocean: static water fallback',e);}
   }
   function resize(w,h){width=Math.max(1,w);height=Math.max(1,h);if(!ready)return;
-   const ratio=Math.min(root.devicePixelRatio||1,1.25,800/width),pw=Math.max(1,Math.round(width*ratio)),ph=Math.max(1,Math.round(height*ratio));
+   const ratio=Math.min(root.devicePixelRatio||1,1.5,900/width)/* V2299 C 사용자: 바다 선명하게(1.25배 → 1.5배. 2배는 더 느려 뺌) */,pw=Math.max(1,Math.round(width*ratio)),ph=Math.max(1,Math.round(height*ratio));
    if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;lastDraw=-Infinity;}
   }
   function render(time,force=false){
@@ -57,7 +56,7 @@ void main(){
    if(!force&&lastTime>=lastDraw&&lastTime-lastDraw<1/30)return;lastDraw=lastTime;
    gl.viewport(0,0,canvas.width,canvas.height);gl.disable(gl.BLEND);gl.useProgram(program);gl.bindVertexArray(vao);
    gl.uniform2f(U.Size,canvas.width,canvas.height);gl.uniform1f(U.Time,lastTime);gl.uniform1f(U.Sunset,sunset);
-   const sun=root.MoleGame.Home3DRenderer?.sunDir(lastTime)||[.819152,.573576,0];gl.uniform3fv(U.Sun,sun);gl.drawArrays(gl.TRIANGLES,0,3);
+   gl.drawArrays(gl.TRIANGLES,0,3);
   }
   function stop(){lastDraw=-Infinity;}
   return {resize,render,stop,setSunset(s){sunset=s;},dbg:()=>({ready,lost,failed,time:lastTime,width,height})};

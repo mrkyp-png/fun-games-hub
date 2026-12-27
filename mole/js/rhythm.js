@@ -627,7 +627,7 @@
         if (melBuf) { s2 = ctx.createBufferSource(); s2.buffer = melBuf; melGain = ctx.createGain(); melGain.gain.value = 1; s2.connect(melGain); melGain.connect(gameMusicGain); s2.start(musicAt); }
         src = { stop: function (w) { s1.stop(w); if (s2) s2.stop(w); } };
         resetBoss(); clearAGauge();
-        beachVisual.start(song&&song.bpm); beachMoles.setBeat(song); if (beachExtras) beachExtras.start(st.notes, buffer && buffer.duration, diff, song && { index: CONFIG.bSongs.findIndex(function (s) { return s.id === song.id; }), bpm: song.bpm, firstBeat: song.firstBeat }); /* V1886 C: 비치볼 랠리는 4번째 곡부터 */ // V1813 C: 두더지 박자 끄덕임
+        beachVisual.start(song&&song.bpm); beachMoles.setBeat(song); beachMoles.nextHats(); if (beachExtras) beachExtras.start(st.notes, buffer && buffer.duration, diff, song && { index: CONFIG.bSongs.findIndex(function (s) { return s.id === song.id; }), bpm: song.bpm, firstBeat: song.firstBeat }); /* V1886 C: 비치볼 랠리는 4번째 곡부터 */ // V1813 C: 두더지 박자 끄덕임
         statusJudge.textContent = 'READY'; statusSeconds = -1; updateStatusTime(0);
         hud(); // (무기 풀은 위에서 생성 — 여기서 비우지 않음)
         el.querySelector('[data-rp-result]').hidden = true;
