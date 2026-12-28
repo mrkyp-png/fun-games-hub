@@ -598,14 +598,11 @@
     var SPIN_BLANK_MS = 900;
     function spinBoardBlank(toBlank, onComplete, opts) {
       if (!buttonBar) { if (onComplete) onComplete(); return; }
-      var spinDeg = (opts && opts.spinDeg) || 3600;
-      var durationMs = (opts && opts.durationMs) || SPIN_BLANK_MS;
+      var durationMs = (opts && opts.durationMs) || SPIN_BLANK_MS, half = durationMs / 2;
       var scoreboard = document.getElementById('fever-scoreboard');
-      buttonBar.style.transition = 'none';
-      buttonBar.style.transform = 'perspective(1200px) rotateY(0deg)';
-      void buttonBar.offsetWidth;
-      buttonBar.style.transition = 'transform ' + (durationMs / 1000) + 's cubic-bezier(.2, .7, .3, 1)';
-      buttonBar.style.transform = 'perspective(1200px) rotateY(' + spinDeg + 'deg)';
+      // 사용자: 피버 진입 때 아래 화면이 흐림 — 입체 회전(위쪽 잘림·글자 흐려짐) 대신 가로로만 접었다 폄
+      var fold = function (from, to, ease) { buttonBar.style.transition = 'none'; buttonBar.style.transform = 'scaleX(' + from + ')'; void buttonBar.offsetWidth; buttonBar.style.transition = 'transform ' + (half / 1000) + 's ' + ease; buttonBar.style.transform = 'scaleX(' + to + ')'; };
+      fold(1, 0, 'cubic-bezier(.5, 0, .9, .5)');
       setTimeout(function () {
         if (opts && opts.isCurrent && !opts.isCurrent()) return;
         if (scoreboard) scoreboard.hidden = true;
@@ -613,7 +610,8 @@
           b.style.visibility = toBlank ? 'hidden' : '';
         });
         if (opts && opts.onMidpoint) opts.onMidpoint();
-      }, durationMs / 2); // 회전 절반(뒤집힌 순간) 시점에 얼굴 전환 — 정면에서 전환이 안 보이게
+        fold(0, 1, 'cubic-bezier(.1, .6, .4, 1)');
+      }, durationMs / 2); // 완전히 접힌 순간에 얼굴 전환 — 바뀌는 것이 안 보이게
       setTimeout(function () {
         if (opts && opts.isCurrent && !opts.isCurrent()) return;
         buttonBar.style.transition = '';

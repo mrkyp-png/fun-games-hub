@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base href="../../mole/">
+<meta name="robots" content="noindex">
+<script>/* 시험판 저장은 메모리에만: 실제 게임 기록 보호 */(function(){var P=Storage.prototype,g=P.getItem,m={};P.getItem=function(k){k=String(k);return k in m?m[k]:g.call(this,k)};P.setItem=function(k,v){m[String(k)]=String(v)};P.removeItem=function(k){m[String(k)]=null};P.clear=function(){}})()</script>
+<meta charset="UTF-8">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MOLE PANG">
+<meta property="og:title" content="MOLE PANG">
+<meta property="og:description" content="귀여운 동물들과 함께 즐기는 MOLE PANG 리듬 액션 게임입니다.">
+<meta property="og:image" content="https://mrkyp-png.github.io/fun-games-hub/mole/assets/share/loading-stage-v1579-2efcd9f68423.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MOLE PANG 현재 로딩 화면의 무대와 네 캐릭터">
+<meta property="og:url" content="https://mrkyp-png.github.io/fun-games-hub/mole/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MOLE PANG">
+<meta name="twitter:description" content="귀여운 동물들과 함께 즐기는 MOLE PANG 리듬 액션 게임입니다.">
+<meta name="twitter:image" content="https://mrkyp-png.github.io/fun-games-hub/mole/assets/share/loading-stage-v1579-2efcd9f68423.jpg">
+<script>/* V2133 C 사용자: 태블릿에서 아이콘·상황판 크기가 폰과 다르고 fps 낮음 — 앱은 폰 폭(390) 기준이라, 태블릿(짧은 쪽 600 이상 터치 화면)만 화면 폭을 390 으로 알려 폰과 같은 배치를 화면에 맞게 키움(그릴 점 수도 폰 수준). 폰은 그대로
+   V2134 C: 실제 태블릿은 열린 뒤 바꾼 화면 폭 설정을 무시함 → 처음부터 기기에 맞는 설정 하나만 적음 */
+(function(){var tab=false;try{tab=Math.min(screen.width,screen.height)>=600&&(navigator.maxTouchPoints>0||(window.matchMedia&&matchMedia('(pointer: coarse)').matches));}catch(e){}
+document.write('<meta name="viewport" content="'+(tab?'width=390, user-scalable=no, viewport-fit=cover':'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover')+'">');window.__vpTab=tab;})();
+/* V2135 C 사용자: 태블릿 화면 폭 점검 — 주소에 ?diag=1 일 때만 가운데 상자로 숫자 표시(평소엔 없음) */
+/* V2137 C 사용자: 태블릿 리듬팡 10fps 아래 — 점검 상자를 위쪽 작게, 1초마다 갱신: 화면 그리기 횟수, 한 장면 계산 시간(평균·최대 ms), 0.05초 넘는 멈춤 수, 3D·그림판 수와 점 수(만) */
+if(/[?&]diag=1/.test(location.search))(function(){var raf=window.requestAnimationFrame.bind(window),n=0,js=0,mx=0,lt=0,busy=false;window.requestAnimationFrame=function(cb){return raf(function(t){var s=performance.now();try{cb(t)}finally{var e=performance.now()-s;js+=e;if(e>mx)mx=e;}});};
+(function tick(){raf(function(){n++;tick();});})();try{new PerformanceObserver(function(l){lt+=l.getEntries().length;}).observe({entryTypes:['longtask']});}catch(e){lt=-1;}
+/* V2140 C 사용자: 원인 찾기 — 브라우저가 0.05초 넘게 붙잡은 장면을 나눠 잼: 게임 코드 / 화면 맞추기(스타일·배치) / 나머지(그리기 준비). 이런 장면이 0인데 fps 낮으면 = 브라우저 그래픽 단계(칠하기·합치기) */
+var lf={n:0,dur:0,scr:0,lay:0,rend:0};try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){lf.n++;lf.dur+=e.duration;var s=0;(e.scripts||[]).forEach(function(x){s+=x.duration;});lf.scr+=s;var end=e.startTime+e.duration;if(e.styleAndLayoutStart)lf.lay+=end-e.styleAndLayoutStart;if(e.renderStart&&e.styleAndLayoutStart)lf.rend+=e.styleAndLayoutStart-e.renderStart;});}).observe({type:'long-animation-frame',buffered:false});}catch(e){lf.n=-1;}window.__dgLf=lf;
+/* V2144 C 사용자: 3D 그리기 명령 수 — 판을 숨겨도 뒤에서 그림, 명령 처리는 점검 표시에 안 잡힘 → 1초 동안 명령 수·명령 보낸 3D 판 수 */
+var dc={n:0,s:new Set()};function dgWrap(P){if(!P)return;['drawElements','drawArrays','drawElementsInstanced','drawArraysInstanced','drawRangeElements'].forEach(function(k){var o=P[k];if(typeof o!=='function')return;P[k]=function(){dc.n++;dc.s.add(this);if(dc.stop)return;return o.apply(this,arguments);};});}try{dgWrap(window.WebGLRenderingContext&&WebGLRenderingContext.prototype);dgWrap(window.WebGL2RenderingContext&&WebGL2RenderingContext.prototype);}catch(e){}
+/* V2146 C 사용자: 평면 그림판 명령 수 + [그리기 멈춤](평면·3D 그림판에 그리는 일 통째로 건너뜀) — 멈추면 60 오르면 그림판 그리기가 원인, 그대로면 화면 꾸밈·겹침 */
+dc.c2=0;dc.stop=false;window.__dgDc=dc;try{var C2=window.CanvasRenderingContext2D&&CanvasRenderingContext2D.prototype;['drawImage','fillRect','clearRect','strokeRect','fill','stroke','fillText','strokeText','putImageData'].forEach(function(k){var o=C2&&C2[k];if(typeof o!=='function')return;C2[k]=function(){dc.c2++;if(dc.stop)return;return o.apply(this,arguments);};});}catch(e){}
+addEventListener('load',function(){var m=document.querySelector('meta[name="viewport"]'),mq=function(q){try{return matchMedia(q).matches}catch(e){return '?'}},d=document.createElement('pre');d.style.cssText='position:fixed;left:2%;right:2%;top:46px;z-index:2147483647;pointer-events:none;background:#000c;color:#7f7;font:11px/1.35 monospace;padding:6px;white-space:pre-wrap;word-break:break-all;border:1px solid #7f7;border-radius:6px';document.body.appendChild(d);var head=['기기 '+screen.width+'x'+screen.height+' 앱 '+innerWidth+'x'+innerHeight+' 선명도 '+devicePixelRatio,'터치 '+navigator.maxTouchPoints+' 손가락 '+mq('(pointer: coarse)')+' 태블릿 '+window.__vpTab+' 틀 안 '+(window.top!==window),'화면폭 '+(m?m.content:'없음'),((document.getElementById('build-tag')||{}).textContent||'')+' '+navigator.userAgent.replace(/^Mozilla\/5\.0 /,'')];
+/* V2142 C 사용자: 3D를 그리는 장치 이름 — 그래픽 장치(예: Adreno)인지, CPU가 대신 그리는지(예: SwiftShader) */
+try{var tc=document.createElement('canvas'),tg=tc.getContext('webgl2')||tc.getContext('webgl'),gi=tg&&tg.getExtension('WEBGL_debug_renderer_info');head.push('3D 장치: '+(tg?(gi?tg.getParameter(gi.UNMASKED_RENDERER_WEBGL):tg.getParameter(tg.RENDERER)):'3D 안 됨'));if(tg&&tg.getExtension('WEBGL_lose_context'))tg.getExtension('WEBGL_lose_context').loseContext();}catch(e){head.push('3D 장치: 확인 실패');}
+/* V2138 C 사용자: 판 끄기 버튼 3개 — 누를 때마다 그 판만 숨김/보임(범인 찾기용) */
+var offs={},PL=[['레이저','.rb-laser-canvas'],['두더지 춤','.rb-dancers'],['광장 판','#home3d canvas.h3-canvas']],apply=function(){PL.forEach(function(q){[].forEach.call(document.querySelectorAll(q[1]),function(c){if(offs[q[0]]){c.style.setProperty('visibility','hidden','important');c.__dgOff=1;}else if(c.__dgOff){c.style.removeProperty('visibility');c.__dgOff=0;}});});};setInterval(apply,500);var bar=document.createElement('div');bar.style.cssText='position:fixed;right:2%;top:8px;z-index:2147483647;display:flex;gap:6px';PL.forEach(function(p){var b=document.createElement('button');b.type='button';b.style.cssText='font:bold 12px sans-serif;padding:6px 8px;border-radius:6px;border:1px solid #7f7;background:#000c;color:#7f7';var paint=function(){b.textContent=p[0]+(offs[p[0]]?' 꺼짐':' 켜짐');b.style.color=offs[p[0]]?'#f77':'#7f7';};paint();b.addEventListener('click',function(e){e.stopPropagation();offs[p[0]]=!offs[p[0]];paint();apply();});['pointerdown','touchstart','mousedown'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});bar.appendChild(b);});document.body.appendChild(bar);
+/* V2141 C 사용자: 마지막 가르기 — [빛 효과] 화면 전체 빛 테두리·그림자·흐림 끄기, [틀 확대] 틀 키우기 끄기(틀 안일 때만) */
+var bar2=document.createElement('div');bar2.style.cssText='position:fixed;right:2%;top:42px;z-index:2147483647;display:flex;gap:6px';d.style.top='84px';var fx=document.createElement('style');document.head.appendChild(fx);var mk=function(name,on,toggle){var b=document.createElement('button');b.type='button';b.style.cssText='font:bold 12px sans-serif;padding:6px 8px;border-radius:6px;border:1px solid #7f7;background:#000c;color:#7f7';var paint=function(){var o=on();b.textContent=name+(o?' 켜짐':' 꺼짐');b.style.color=o?'#7f7':'#f77';};paint();b.addEventListener('click',function(e){e.stopPropagation();toggle();paint();});['pointerdown','touchstart','mousedown'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});bar2.appendChild(b);};
+mk('빛 효과',function(){return !fx.textContent;},function(){fx.textContent=fx.textContent?'':'*,*::before,*::after{filter:none!important;-webkit-filter:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important}';});
+mk('그리기',function(){return !dc.stop;},function(){dc.stop=!dc.stop;});if(window.top!==window)mk('틀 확대',function(){try{return !top.__dgScale1;}catch(e){return true;}},function(){try{top.__dgScale1=!top.__dgScale1;top.fitPhone();}catch(e){}});document.body.appendChild(bar2);
+setInterval(function(){var cs=[].slice.call(document.querySelectorAll('canvas')).filter(function(c){return c.offsetParent!==null&&c.width>1;}),px=0;cs.forEach(function(c){px+=c.width*c.height;});var big=cs.slice().sort(function(a,b){return b.width*b.height-a.width*a.height;}).slice(0,3).map(function(c){return (c.id||c.className||'캔버스').toString().slice(0,18)+' '+c.width+'x'+c.height;});
+d.textContent=head.concat(['그리기 '+n+'회/초  계산 평균 '+(n?(js/n).toFixed(1):0)+'ms 최대 '+mx.toFixed(0)+'ms  멈춤 '+lt+'번','보이는 그림판 '+cs.length+'개 점 '+(px/1e4).toFixed(0)+'만','큰 것: '+big.join(' / '),'3D 그리기 명령 '+dc.n+'회/초 (한 장면 '+(n?Math.round(dc.n/n):0)+'개), 명령 보낸 3D 판 '+dc.s.size+'개','평면 그림 명령 '+dc.c2+'회/초 (한 장면 '+(n?Math.round(dc.c2/n):0)+'개)'+(dc.stop?'  ※ 그리기 멈춤 중':''),(lf.n<0?'긴 장면: 이 브라우저는 못 잼':'긴 장면 '+lf.n+'번'+(lf.n>0?' 평균 '+(lf.dur/lf.n).toFixed(0)+'ms = 코드 '+(lf.scr/lf.n).toFixed(0)+' + 화면맞추기 '+(lf.lay/lf.n).toFixed(0)+' + 그리기 '+(lf.rend/lf.n).toFixed(0)+' (ms)':''))]).join('\n');dc.n=0;dc.c2=0;dc.s.clear();n=0;js=0;mx=0;lt=0;if(lf.n>0)lf.n=lf.dur=lf.scr=lf.lay=lf.rend=0;},1000);});})();</script>
+<style id="loading-first-paint">
+  /* Keep the initial canvas black before external styles and artwork arrive. */
+  html { background:#000; }
+  body.has-splash { background:#000!important; }
+  #splash { position:fixed; inset:0; z-index:9999; background:#000; }
+  #splash:not(.is-art) { background:#000!important; }
+</style>
+<script>
+  // V2056 C 사용자: 메신저로 받은 링크가 메신저 안 작은 브라우저로 열리면 주소창·노치 때문에 앱처럼 안 느껴짐 → 휴대폰 기본 브라우저로 다시 열기
+  // 카카오톡(안드로이드·아이폰 공식 openExternal), 라인(openExternalBrowser=1), 그 밖의 안드로이드 메신저 브라우저 = 크롬 intent. 아이폰 기타 메신저는 자동 불가 → install-guide.js 가 'Safari로 열기' 안내
+  (function () {
+    var ua = navigator.userAgent, url = location.href;
+    try {
+      if (/KAKAOTALK/i.test(ua)) { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url); return; }
+      if (/\bLine\//i.test(ua) && !/openExternalBrowser=1/.test(location.search)) { location.replace(url.replace(/(#.*)?$/, function (h) { return (location.search ? '&' : '?') + 'openExternalBrowser=1' + (h || ''); })); return; }
+      if (/Android/i.test(ua) && /Instagram|FBAN|FBAV|BAND\/|everytimeApp|DaumApps|KAKAOSTORY/i.test(ua)) {
+        location.href = 'intent://' + location.host + location.pathname + location.search + location.hash + '#Intent;scheme=https;package=com.android.chrome;end';
+      }
+    } catch (e) { /* 넘기기 실패해도 게임은 그대로 열림 */ }
+  })();
+  // v986(사용자 지정): PC(마우스·넓은 화면)에선 게임판이 화면 폭 100%로 커지므로 폰 폭 액자(pc.html)에 담아 띄움. 폰은 해당 없음.
+  // V2136 C 사용자: 삼성 인터넷 태블릿은 데스크톱 모드(X11 Linux)로 열려 화면 폭 설정을 무시 → 안드로이드·아이폰이라고 안 밝히는 터치 태블릿(짧은 쪽 600+)도 같은 폰 크기 틀로(틀이 화면 높이에 맞게 키움)
+  if (window.top === window.self && ((innerWidth > 600 && matchMedia('(hover: hover) and (pointer: fine)').matches) || (!/Android|iPhone|iPod/i.test(navigator.userAgent) && navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) >= 600 && matchMedia('(pointer: coarse)').matches))) location.replace('pc.html' + location.search + location.hash);
+</script>
+<meta name="color-scheme" content="light">
+<title data-i18n="mole.title">두더지팡!</title>
+<link rel="preload" as="image" href="assets/home2/wide-purple.png">
+<link rel="manifest" href="manifest.json?v=2078-C">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="icons/icon-192-duo.png">
+<link rel="apple-touch-icon" href="icons/icon-192-duo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dongle:wght@700&family=Jua&family=Lilita+One&display=swap" rel="stylesheet">
+<script>/* V1820 C 사용자: 모양(css) 파일이 받아지지 않으면(빠지면 몇 달 전 버튼이 보임) 바로 한 번 더 받음 */document.addEventListener("error",function(e){var l=e.target;if(l&&l.tagName==="IMG"){var s=l.currentSrc||l.src;if(!s||l.dataset.retry||/^(data|blob):/.test(s))return;l.dataset.retry="1";setTimeout(function(){l.src=s+(s.indexOf("?")<0?"?":"&")+"r="+Date.now();},500);return;}if(!l||l.tagName!=="LINK"||l.rel!=="stylesheet"||l.dataset.retry)return;var n=l.cloneNode();n.dataset.retry="1";n.href=l.href+(l.href.indexOf("?")<0?"?":"&")+"r="+Date.now();l.parentNode.insertBefore(n,l.nextSibling);},true);/* V1822 C 사용자: 깨진 그림(IMG)도 0.5초 뒤 한 번 더 받음 */</script>
+<link rel="stylesheet" href="../cosmic-theme.css">
+<link rel="stylesheet" href="../common/settings.css">
+<link rel="stylesheet" href="style.css?v=2299-C">
+<link rel="stylesheet" href="clay-round1-local.css?v=2290-C">
+<link rel="stylesheet" href="order-game.css?v=1910-G">
+<link rel="stylesheet" href="arcade-skin.css?v=2291-C">
+<link rel="stylesheet" href="cyber-skin.css?v=2301-C">
+<link rel="stylesheet" href="game-guide.css?v=2249-C">
+<link rel="stylesheet" href="neon-snake.css?v=2267-C">
+<link rel="stylesheet" href="pang-cannon.css?v=2286-C">
+<link rel="stylesheet" href="rhythm-buttons-v1568.css?v=1910-G">
+<link rel="stylesheet" href="rhythm-type-lighting-v1569.css?v=1910-G">
+<style>
+  /* 로딩 스플래시 — style.css 로딩 전에도 바로 뜨게 인라인. */
+  #splash {
+    position: fixed; inset: 0; z-index: 9999;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh;
+    background: radial-gradient(circle at 50% 42%, #ffffff 0%, #fdf3e0 70%);
+    transition: opacity 0.45s ease;
+  }
+  #splash img {
+    width: min(78vw, 60vh); height: auto;
+    filter: drop-shadow(0 8px 22px rgba(0, 0, 0, 0.18));
+    animation: splash-in 0.5s ease both;
+    border-radius: 18px; /* v927: 사각 사진이라 모서리 둥글게 */
+  }
+  .splash-cta { position: relative; opacity: 0; transition: opacity 0.3s; }
+  #splash.is-ready .splash-cta { opacity: 1; }
+  /* V 1150 G: visible immediately, until the existing load gate is ready. */
+  .splash-loading { position:absolute; left:50%; bottom:max(5vh,env(safe-area-inset-bottom)); transform:translateX(-50%); width:min(68vw,300px); color:#fff; text-align:center; pointer-events:none; }
+  .splash-loading-label { display:block; margin-bottom:10px; font:700 15px/1.4 'Jua',sans-serif; text-shadow:0 2px 4px #000; }
+  .splash-loading-track { display:block; height:8px; overflow:hidden; border:1px solid #ffffff80; border-radius:999px; background:#00152b99; }
+  .splash-loading-fill { display:block; width:35%; height:100%; border-radius:inherit; background:linear-gradient(90deg,#30cfff,#b8f5ff,#30cfff); animation:splash-loading-slide 1.3s ease-in-out infinite alternate; }
+  #splash.is-ready .splash-loading { display:none; }
+  #splash.is-ready[data-asset-state="partial"] .splash-loading { display:block; }
+  #splash[data-asset-state="partial"] .splash-loading-track { display:none; }
+  #splash:not(.is-art) .splash-loading { display:block; }
+  @keyframes splash-loading-slide { from { transform:translateX(0); } to { transform:translateX(186%); } }
+  @media(prefers-reduced-motion:reduce) { .splash-loading-fill { animation:none; width:100%; opacity:.7; } }
+  .splash-hint {
+    position: relative;
+    padding: 16px 50px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #74e389 0%, #47cc6a 46%, #2ea951 100%);
+    box-shadow:
+      0 9px 0 #1c8340,                        /* 두꺼운 아래 단차 (눌리는 3D 버튼) */
+      0 9px 2px rgba(0, 0, 0, 0.18),
+      0 17px 22px rgba(0, 0, 0, 0.32),         /* 바닥 그림자 */
+      inset 0 3px 3px rgba(255, 255, 255, 0.8),   /* 위쪽 안쪽 하이라이트 */
+      inset 0 -7px 9px rgba(0, 80, 35, 0.4);      /* 아래쪽 안쪽 음영 */
+    color: #fff;
+    font: 900 clamp(18px, 5.4vw, 26px)/1 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+    letter-spacing: 0.09em;
+    text-shadow: 0 2px 0 rgba(0, 60, 25, 0.45), 0 1px 1px rgba(0, 0, 0, 0.3);
+  }
+  /* 윗면 광택 (사탕 버튼 느낌) */
+  .splash-hint::before {
+    content: '';
+    position: absolute;
+    left: 7%; right: 7%; top: 4px;
+    height: 44%;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0));
+    pointer-events: none;
+  }
+  #splash.is-ready .splash-hint { animation: splash-cta-pulse 1.2s ease-in-out infinite; }
+  @keyframes splash-cta-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+  /* 누르면 쑥 들어간다 — 아래 단차(0 9px 0)가 줄고 버튼이 내려앉음.
+     #splash 를 붙여 위 펄스 규칙(#splash.is-ready, ID 셀렉터)보다 우선순위를 높인다 —
+     안 그러면 펄스의 animation(transform: scale) 이 계속 이겨서 translateY 가 무시되고,
+     그림자만 줄어들어 "아래 진한 초록이 올라오는" 것처럼 보이는 버그가 있었다. */
+  #splash .splash-cta.is-pressed .splash-hint {
+    animation: none;
+    transform: translateY(7px);
+    box-shadow:
+      0 2px 0 #1c8340,
+      0 3px 3px rgba(0, 0, 0, 0.2),
+      0 6px 9px rgba(0, 0, 0, 0.26),
+      inset 0 3px 3px rgba(255, 255, 255, 0.7),
+      inset 0 -5px 8px rgba(0, 80, 35, 0.45);
+    transition: transform 0.09s ease, box-shadow 0.09s ease;
+  }
+  .splash-hand {
+    position: absolute;
+    right: -8px; bottom: -24px;
+    font-size: clamp(45px, 13.5vw, 69px); /* v967(사용자 지정): 손 아이콘 1.5배 */
+    filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.35));
+    pointer-events: none;
+  }
+  #splash.is-ready .splash-hand { animation: splash-tap 1.2s ease-in-out infinite; }
+  @keyframes splash-tap {
+    0%, 100% { transform: rotate(-22deg) translate(7px, 9px) scale(1); }
+    50%      { transform: rotate(-22deg) translate(0, 0) scale(0.88); }
+  }
+  /* v928(사용자 지정): 크림 바탕 삭제 — 그림을 화면 가득, GET NOW 는 홈 리듬팡 보라 버튼 모양(캐릭터 없이), 누름 효과 */
+  #splash { background: #000; justify-content: flex-end; padding-bottom: 12vh; }
+  /* v930(사용자 지정): MOLE PANG 글자가 좌우로 잘리지 않게 — 그림은 가로 전체가 보이게(contain), 남는 위아래는 같은 그림을 흐리게 깔아 채움 */
+  /* v931(사용자 지정): 오락실 배경 삭제 — 광고판·캐릭터만 남긴 그림, 바탕은 앱 흙 톤 */
+  #splash { background: #0d3b66 url('assets/rhythm/bg-beach.jpg') center / cover no-repeat; } /* v934(사용자 지정): 로딩 바탕 = 리듬팡 바닷가 */
+  #splash > img { position: absolute; left: 0; right: 0; top: 49%; width: 100%; height: auto; max-height: 100%; object-fit: contain; transform: translateY(-62%); border-radius: 0; filter: none; animation: none; }
+  #splash .splash-hint { display: flex; align-items: center; justify-content: center; width: min(74vw, 340px); aspect-ratio: 520 / 220; padding: 0; box-sizing: border-box;
+    border-radius: 0; background: url('assets/home2/wide-purple.png') center / 100% 100% no-repeat; box-shadow: none; filter: drop-shadow(0 8px 10px rgba(0, 0, 0, 0.45));
+    font: 400 clamp(22px, 7vw, 34px)/1 'Jua', 'Lilita One', sans-serif; letter-spacing: 0.02em; color: #fff; -webkit-text-stroke: 4px rgba(50, 10, 130, 0.8); paint-order: stroke fill; text-shadow: none; }
+  #splash .splash-hint::before { display: none; }
+  /* v929(사용자 지정): GET NOW 글자 = MOLE PANG 광고판 글자 형식(노랑→주황 그라데이션, 굵은 갈색 외곽선, 아래 두께) */
+  .splash-txt { position: relative; font: 400 clamp(36px, 11.5vw, 54px)/1 'Lilita One', 'Jua', sans-serif; letter-spacing: 0.03em; -webkit-text-stroke: 0;
+    color: transparent; background: linear-gradient(180deg, #fff9c4 0%, #ffe14a 38%, #ffb21e 70%, #ff8a00 100%); -webkit-background-clip: text; background-clip: text; }
+  .splash-txt::before { content: attr(data-t); position: absolute; left: 0; top: 0; z-index: -1; color: #5a2a06; -webkit-text-stroke: 9px #5a2a06;
+    text-shadow: 0 5px 0 #3a1803, 0 7px 6px rgba(0, 0, 0, 0.45); }
+  #splash .splash-cta.is-pressed .splash-hint, #splash .splash-cta:active .splash-hint { animation: none; transform: translateY(5px) scale(0.94); box-shadow: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.4)) brightness(0.92); transition: transform 0.08s ease, filter 0.08s ease; }
+  /* v967(사용자 지정): 광고판 줄을 화면 맨 위까지 — 그림 위쪽(하늘)에 같은 줄 무늬를 세로로 반복. 그림 높이 = 100vw*1961/1631, 위끝 = 49% - 62%*그림높이 */
+  #splash::before, #splash::after { content: ''; position: absolute; top: 0; height: calc(49% - 74.55vw + 2px); width: calc(100vw * 63 / 1631);
+    background: url('assets/home2/splash-rope.png') center bottom / 100% auto repeat-y; pointer-events: none; }
+  #splash::before { left: calc(100vw * 392 / 1631); }
+  #splash::after { left: calc(100vw * 1134 / 1631); }
+  #splash.is-hiding { opacity: 0; pointer-events: none; }
+  /* v1017(사용자 지정): 로딩 그림 동그라미 친 4곳에 여러 색 작은 하트 — 커졌다 작아졌다 + 반짝 */
+  #splash .splash-hearts { position: absolute; left: 0; right: 0; top: 49%; aspect-ratio: 1631 / 1961; transform: translateY(-62%); pointer-events: none; z-index: 1; }
+  #splash .splash-hearts i { position: absolute; width: 6.5%; aspect-ratio: 110 / 101; translate: -50% -50%; background: url('assets/mailbox/rw-heart.png') center / contain no-repeat;
+    filter: hue-rotate(var(--h, 0deg)) drop-shadow(0 0 3px rgba(255, 255, 255, 0.9)); animation: splash-heart 1.6s ease-in-out infinite; }
+  #splash .splash-hearts i::after { content: ''; position: absolute; right: -18%; top: -22%; width: 45%; aspect-ratio: 1; background: radial-gradient(circle, #fff 0 18%, rgba(255,255,255,0.8) 30%, rgba(255,255,255,0) 65%);
+    clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: splash-heart-tw 1.6s ease-in-out infinite; animation-delay: inherit; }
+  @keyframes splash-heart { 0%, 100% { transform: scale(0.75); } 50% { transform: scale(1.15); } }
+  @keyframes splash-heart-tw { 0%, 35%, 100% { opacity: 0; transform: scale(0.3) rotate(0); } 55% { opacity: 1; transform: scale(1.1) rotate(45deg); } }
+  #splash:not(.is-art) .splash-hearts { visibility: hidden; }
+  /* V 1150 G: five lightweight notes share the loading artwork's coordinates. */
+  #splash .splash-notes { position:absolute; left:0; right:0; top:49%; aspect-ratio:1631 / 1961; transform:translateY(-62%); pointer-events:none; z-index:1; }
+  #splash .splash-note { position:absolute; width:7.5%; height:auto; overflow:visible; --note-float:clamp(6px,1.8vw,10px); animation:splash-note-float var(--note-duration) ease-in-out var(--note-delay) infinite; }
+  @keyframes splash-note-float { 0%,100% { transform:translate(-50%,-50%) translateY(calc(var(--note-float) * -1)); } 50% { transform:translate(-50%,-50%) translateY(var(--note-float)); } }
+  #splash:not(.is-art) .splash-notes { visibility:hidden; }
+  #splash:not(.is-art) .splash-note, #splash.is-hiding .splash-note { animation-play-state:paused; }
+  @media(prefers-reduced-motion:reduce) { #splash .splash-note { animation:none; transform:translate(-50%,-50%); } }
+  /* v987(사용자 지정): 로딩 그림 4장이 다 준비되기 전엔 바탕색만 — 준비되면(최대 2초) 한 번에 표시 */
+  #splash:not(.is-art) { background-image: none; }
+  #splash:not(.is-art) > img, #splash:not(.is-art)::before, #splash:not(.is-art)::after, #splash:not(.is-art) .splash-cta { visibility: hidden; }
+  @keyframes splash-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) {
+    #splash img, #splash.is-ready .splash-hint, #splash.is-ready .splash-hand { animation: none; }
+  }
+  /* 홈 진입 연출(사용자 지정, 2026-09-18): 완전 검은화면 → 정중앙 점에서 시작해 전체화면으로
+     확장(휴대폰 켜지는 느낌). #power-on-dot 자체는 투명 원(0x0에서 시작)이고, 그 주위를
+     9999px 짜리 검은 box-shadow 가 감싸 "나머지 전부 검게" 표현 — 원이 커질수록 뚫리는
+     구멍처럼 아래 화면이 드러남(고전적 스포트라이트 리빌 기법, clip-path 역방향보다 안정적). */
+  /* background 를 여기 두면 #power-on-dot 의 "구멍"(box-shadow 반대편 투명 영역)이 뚫려도
+     바로 뒤의 이 검은 배경만 보여 리빌이 전혀 안 되는 버그였음(실측으로 발견) — 검은색은
+     전부 #power-on-dot 의 box-shadow 하나로만 담당, 오버레이 자체는 투명. */
+  /* ⚠️v633 에서 pointer-events:auto 로 바꿨다가 훨씬 큰 회귀버그(정상 게임 중 다이얼패드
+     아무 버튼이나 눌러도 화면이 깨짐, 사용자 보고: "더큰 문제 생김")가 나서 되돌림 — 원인
+     미상, 별도로 다시 조사 필요. 원래의 미세한 클릭통과 버그(홈 진입 첫 12초)보다 이쪽이
+     훨씬 치명적이라 우선 원복. */
+  /* v773(사용자 녹화로 원인 확인): 예전엔 검은막을 "커지는 점 + 9999px box-shadow"로 그렸는데, 폰 GPU가 이 거대한 레이어를
+     감당하느라 확장 도중 홈 그림판을 한 프레임 통째로 빼먹어 번쩍였음. → 검은 판 1장 + 원형 구멍 마스크(--pr)로 교체. */
+  @property --pr { syntax: '<length>'; inherits: false; initial-value: 0px; }
+  #power-on-overlay { position: fixed; inset: -2px; z-index: 9999; pointer-events: none; overflow: hidden; background: #000;
+    -webkit-mask: radial-gradient(circle at 50% 50%, transparent var(--pr), #000 calc(var(--pr) + 1.5px));
+            mask: radial-gradient(circle at 50% 50%, transparent var(--pr), #000 calc(var(--pr) + 1.5px)); --pr: 0px; }
+  #power-on-overlay.is-expand { --pr: var(--dot-max, 150vmax); transition: --pr 3s linear; } /* v827: 10초→3초(사용자 지정) */
+  /* Use an unmasked black surface during the hold; retire the loading layers underneath. */
+  #power-on-overlay.is-black { -webkit-mask: none; mask: none; }
+  #power-on-dot { display: none; }
+
+  /* V1160: keep loading art visible during the black-iris contraction. */
+  #splash.is-closing { pointer-events:none; }
+  #splash.is-closing .splash-stage,#splash.is-closing .splash-note,#splash.is-closing .splash-hearts i,#splash.is-closing .splash-hearts i::after { animation-play-state:paused; }
+
+  /* V 1153 G: fixed original performers; only the wide stage pans horizontally. */
+  #splash { overflow:hidden; background:#020415; isolation:isolate; }
+  #splash::before { content:none; }
+  #splash::after { inset:0; width:auto; height:auto; background:linear-gradient(180deg,#01031799,transparent 38%,#02031644 62%,#020316d9); z-index:0; }
+  #splash .splash-stage { position:absolute; top:0; bottom:0; left:0; width:max(100vw,calc(100dvh * 2048 / 768)); background:url('assets/loading-clay-v1744/stage-2x.webp') center/100% 100% no-repeat; z-index:-1; animation:splash-stage-pan 60s ease-in-out infinite alternate; will-change:transform; pointer-events:none; }
+  @keyframes splash-stage-pan { from { transform:translateX(calc(100vw - 100%)); } to { transform:translateX(0); } }
+  #splash > img.splash-performers { left:0; right:0; top:45%; width:100%; max-height:none; height:auto; transform:none; z-index:1; }
+  #splash .splash-hearts,#splash .splash-notes { inset:0; width:100%; height:100%; aspect-ratio:auto; transform:none; z-index:2; }
+  #splash .splash-hearts i:nth-child(1) { left:12%!important; top:37%!important; }
+  #splash .splash-hearts i:nth-child(2) { left:88%!important; top:38%!important; }
+  #splash .splash-hearts i:nth-child(3) { left:33%!important; top:40%!important; }
+  #splash .splash-hearts i:nth-child(4) { left:67%!important; top:40%!important; }
+  #splash .splash-note:nth-of-type(2) { left:20%!important; top:34%!important; }
+  #splash .splash-note:nth-of-type(3) { left:82%!important; top:34%!important; }
+  #splash .splash-note:nth-of-type(4) { left:12%!important; top:41%!important; }
+  #splash .splash-note:nth-of-type(5) { left:50%!important; top:36%!important; }
+  #splash .splash-note:nth-of-type(6) { left:88%!important; top:41%!important; }
+  #splash .splash-cta,#splash .splash-loading { z-index:3; }
+  #splash:not(.is-art) .splash-stage { visibility:hidden; }
+  #splash:not(.is-art) .splash-stage,#splash.is-hiding .splash-stage,#splash.is-hiding .splash-hearts i,#splash.is-hiding .splash-hearts i::after { animation-play-state:paused; }
+  @media(prefers-reduced-motion:reduce) { #splash .splash-stage { animation:none; transform:translateX(calc((100vw - 100%)/2)); will-change:auto; } }
+
+/* V1162: original stage pixels stay aligned; only the plain lower face extends. */
+#splash { --front-drop:calc((100vw * 875 / 941 - 100vw * 470 / 1774) / 4); --front-top:calc(100vw * 860 / 941 + var(--front-drop)); --stage-width:max(112vw,calc(var(--front-top) * 941 / 860)); }
+#splash::after { content:none; }
+/* V1745 G: transparent cabinet edges reveal this blue backing on both sides. */
+#splash.is-art { background:linear-gradient(180deg,#2874b8 0%,#2465aa 65%,#194c8e 100%); }
+#splash .splash-stage { inset:0 auto auto 0; width:var(--stage-width); height:calc(var(--stage-width) * 860 / 941); background:url('assets/loading-clay-v1744/stage-2x.webp') center top/100% calc(var(--stage-width) * 1672 / 941) no-repeat; animation:splash-stage-pan 18s ease-in-out infinite alternate; will-change:transform; }
+#splash .splash-front-cap { position:absolute; left:0; right:0; top:var(--front-top); height:min(calc(100vw * 540 / 941),calc(100dvh - var(--front-top))); z-index:2; isolation:isolate; pointer-events:none; background:none; }
+#splash .splash-front-face { position:absolute; left:0; right:0; top:min(calc(var(--front-top) + 100vw * 540 / 941),100dvh); bottom:0; z-index:2; pointer-events:none; background:url('assets/loading-clay-v1745g/front-panel-clean.webp') center bottom/100% calc(max(1px,(100dvh - var(--front-top) - 100vw * 540 / 941)) * 812 / 272) no-repeat; filter:brightness(.7); }
+/* V1378 G: 로딩 배경 그림만 검정 30%를 겹쳐 어둡게. 앞쪽 로고·캐릭터·버튼·효과는 유지. */
+#splash .splash-stage {
+  background-image: linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3)), url('assets/loading-clay-v1744/stage-2x.webp');
+}
+/* V1574 G: independent original foreground panel, above the characters. */
+#splash .splash-stage::before { content:""; position:absolute; left:0; right:0; top:calc(100% - 1px); height:calc(100vw * 76 / 941 + 1px); background:inherit; background-size:100% calc(var(--stage-width) * 1672 / 941); background-position:center calc(-1 * var(--stage-width) * 860 / 941 + 100vw * 76 / 941 + 1px); transform:scaleY(-1); pointer-events:none; }
+#splash .splash-front-cap::before { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:url('assets/loading-clay-v1745g/front-panel-clean.webp') center top/100% auto no-repeat; filter:brightness(.7); }
+/* User-provided transparent quartet, 90vw wide and 0.1cm below its previous position. */
+#splash > img.splash-performers { left:5%; right:auto; width:90%; top:calc(var(--front-top) + 100vw * 15 / 941 - 30vw + 0.1cm); clip-path:none; }
+#splash .splash-hearts i:nth-child(1) { left:18%!important; top:55vw!important; }
+#splash .splash-hearts i:nth-child(2) { left:82%!important; top:55vw!important; }
+#splash .splash-hearts i:nth-child(3) { left:39%!important; top:55vw!important; }
+#splash .splash-hearts i:nth-child(4) { left:61%!important; top:55vw!important; }
+#splash .splash-note:nth-of-type(2) { left:13.74070%!important; top:calc(var(--front-top) + 100vw * 100.4 / 941)!important; --note-drift:-6vw; }
+#splash .splash-note:nth-of-type(3) { left:37.83209%!important; top:calc(var(--front-top) + 100vw * 101.6 / 941)!important; --note-drift:-3vw; }
+#splash .splash-note:nth-of-type(4) { left:61.99787%!important; top:calc(var(--front-top) + 100vw * 101.7 / 941)!important; --note-drift:3vw; }
+#splash .splash-note:nth-of-type(5) { left:86.15303%!important; top:calc(var(--front-top) + 100vw * 101.4 / 941)!important; --note-drift:6vw; }
+#splash .splash-note:nth-of-type(6) { left:13.74070%!important; top:calc(var(--front-top) + 100vw * 100.4 / 941)!important; --note-drift:-4vw; }
+#splash .splash-cta { position:absolute; left:50%; top:calc((100dvh + var(--front-top) + 100vw * 270 / 941)/2 - 12px); bottom:auto; transform:translate(-50%,-50%); margin:0; }
+#splash:not(.is-art) .splash-front-cap,#splash:not(.is-art) .splash-front-face { visibility:hidden; }
+
+#splash .splash-hint { width:min(74vw,340px); }
+@media (prefers-reduced-motion:reduce) { #splash .splash-stage { animation:none; transform:translateX(-6vw); } }
+
+/* V1745 G local: orbit masks follow the current artwork rings in source coordinates. */
+#splash .splash-stage::after { content:""; position:absolute; inset:0; pointer-events:none; background:inherit; background-size:100% calc(var(--stage-width) * 1672 / 941); filter:brightness(1.65); mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20941%20860%22%20preserveAspectRatio%3D%22none%22%3E%3Cg%20fill%3D%22white%22%3E%3Cellipse%20cx%3D%2280.07%22%20cy%3D%2257.03%22%20rx%3D%2215.71%22%20ry%3D%227.96%22%20transform%3D%22rotate%28-26.97%2080.07%2057.03%29%22%20%2F%3E%3Cellipse%20cx%3D%22363.67%22%20cy%3D%2297.4%22%20rx%3D%2214.13%22%20ry%3D%227.51%22%20transform%3D%22rotate%28-18.59%20363.67%2097.4%29%22%20%2F%3E%3Cellipse%20cx%3D%22577.51%22%20cy%3D%2297.7%22%20rx%3D%2214.83%22%20ry%3D%227.99%22%20transform%3D%22rotate%2816.86%20577.51%2097.7%29%22%20%2F%3E%3Cellipse%20cx%3D%22861.12%22%20cy%3D%2257.05%22%20rx%3D%2215.39%22%20ry%3D%228.22%22%20transform%3D%22rotate%2826.64%20861.12%2057.05%29%22%20%2F%3E%3Cellipse%20cx%3D%22253.62%22%20cy%3D%22130.05%22%20rx%3D%2213.14%22%20ry%3D%226.93%22%20transform%3D%22rotate%28-21.27%20253.62%20130.05%29%22%20%2F%3E%3Cellipse%20cx%3D%22687.36%22%20cy%3D%22130.38%22%20rx%3D%2213.19%22%20ry%3D%226.86%22%20transform%3D%22rotate%2818.93%20687.36%20130.38%29%22%20%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") center/100% 100% no-repeat; animation:loading-lamps-breathe 4.8s ease-in-out infinite; }
+/* 배경을 상속하는 램프 효과에는 어두운 덮개를 복제하지 않음. */
+#splash .splash-stage::after { background-image: url('assets/loading-clay-v1744/stage-2x.webp'); }
+@keyframes loading-lamps-breathe { 0%,100% { opacity:.08; } 50% { opacity:.85; } }
+#splash .loading-stage-lines { position:absolute; inset:0; width:100%; height:100%; overflow:hidden; pointer-events:none; }
+#splash .loading-stage-lines ellipse { fill:none; stroke-width:12; stroke-linecap:round; stroke-dasharray:18 82; animation:loading-ring-flow 6s linear infinite; opacity:.7; }
+#splash .loading-stage-lines ellipse:nth-child(even) { animation-direction:reverse; animation-duration:8s; }
+#splash .splash-front-cap .loading-stage-lines { height:calc(100vw * 540 / 941); }
+@keyframes loading-ring-flow { to { stroke-dashoffset:-100; } }
+#splash.is-closing .loading-stage-lines ellipse,#splash.is-hiding .loading-stage-lines ellipse,#splash.is-closing .splash-stage::after,#splash.is-hiding .splash-stage::after { animation-play-state:paused; }
+@media(prefers-reduced-motion:reduce) { #splash .loading-stage-lines ellipse,#splash .splash-stage::after { animation:none; opacity:.25; } }
+
+#splash .splash-notes { z-index:2; }
+#splash .splash-note { animation:loading-note-rise calc(var(--note-duration) * 1.7) linear var(--note-delay) infinite; opacity:0; }
+@keyframes loading-note-rise {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.65); }
+  14% { opacity:.95; }
+  72% { opacity:.85; }
+  100% { opacity:0; transform:translate(calc(-50% + var(--note-drift)),calc(-50% - 48vw)) scale(1.12) rotate(12deg); }
+}
+#splash .loading-equalizer { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+#splash .loading-equalizer .loading-meter-column { transform-box:fill-box; transform-origin:center bottom; animation:loading-meter-dance var(--meter-time) ease-in-out var(--meter-delay) infinite alternate; }
+@keyframes loading-meter-dance { 0% { transform:scaleY(.22); } 35% { transform:scaleY(.8); } 70% { transform:scaleY(.4); } 100% { transform:scaleY(1); } }
+#splash.is-closing .loading-meter-column,#splash.is-hiding .loading-meter-column { animation-play-state:paused; }
+@media(prefers-reduced-motion:reduce) { #splash .splash-note { animation:none; opacity:.8; transform:translate(-50%,-50%); } #splash .loading-meter-column { animation:none; } }
+
+#splash .splash-front-cap .loading-stage-lines ellipse:nth-child(1) { animation-duration:4.8s; }
+#splash .splash-front-cap .loading-stage-lines ellipse:nth-child(2) { animation-duration:6.2s; }
+#splash .splash-front-cap .loading-stage-lines ellipse:nth-child(3) { animation-duration:7.6s; }
+#splash .splash-front-cap .loading-stage-lines ellipse:nth-child(4) { animation-duration:9s; }
+#splash .loading-pad-glow { position:absolute; inset:0; width:100%; height:calc(100vw * 540 / 941); pointer-events:none; }
+#splash .loading-pad-glow .pad-emission { animation:loading-pad-emission var(--pad-duration) linear var(--pad-delay) infinite; opacity:.12; }
+@keyframes loading-pad-emission { 0%,100% { opacity:.12; } 14% { opacity:.5; } 34% { opacity:.22; } 60% { opacity:.12; } }
+#splash .splash-note:nth-of-type(2),#splash .splash-note:nth-of-type(6) { color:#5cdeff!important; }
+#splash .splash-note:nth-of-type(3) { color:#bb65ff!important; }
+#splash .splash-note:nth-of-type(4) { color:#ffbd37!important; }
+#splash .splash-note:nth-of-type(5) { color:#ff65bd!important; }
+#splash .splash-front-cap::after { content:""; position:absolute; left:7%; right:7%; top:calc(100vw * 270 / 941); height:calc(100vw * 180 / 941); pointer-events:none; background:radial-gradient(ellipse at 8% 0,rgba(50,195,255,.09),transparent 45%),radial-gradient(ellipse at 35% 0,rgba(173,70,255,.085),transparent 42%),radial-gradient(ellipse at 65% 0,rgba(255,168,38,.065),transparent 42%),radial-gradient(ellipse at 92% 0,rgba(255,65,180,.085),transparent 45%); }
+#splash.is-closing .pad-emission,#splash.is-hiding .pad-emission { animation-play-state:paused; }
+@media(prefers-reduced-motion:reduce) { #splash .loading-pad-glow .pad-emission { animation:none; opacity:.12; } }
+
+/* V1163: reflection is clipped to the existing sunglass lens interiors. */
+#splash .splash-glasses { position:absolute; left:5%; top:calc(var(--front-top) + 100vw * 15 / 941 - 30vw + 0.1cm); width:90%; height:30vw; z-index:1; pointer-events:none; }
+#splash .splash-glasses-sweep { animation:loading-glasses-reflection 6s linear var(--glasses-delay) infinite; opacity:0; }
+@keyframes loading-glasses-reflection { 0%,2% { transform:translateX(0); opacity:0; } 4% { opacity:.85; } 21% { opacity:.85; } 24%,100% { transform:translateX(460px); opacity:0; } }
+#splash:not(.is-art) .splash-glasses { visibility:hidden; }
+#splash:not(.is-art) .splash-glasses-sweep,#splash.is-closing .splash-glasses-sweep,#splash.is-hiding .splash-glasses-sweep { animation-play-state:paused; }
+@media(prefers-reduced-motion:reduce) { #splash .splash-glasses-sweep { animation:none; opacity:0; } }
+/* V1848 C 사용자: 로딩 화면이 어두움 → '약간 밝게'(비교표 가운데) — 위아래 어둡게 덮는 막 줄이고, 무대·버튼판·바탕 밝게 */
+#splash::after { opacity:.35; }
+#splash .splash-stage { filter:brightness(1.3) saturate(1.1); }
+#splash .splash-front-face,#splash .splash-front-cap::before { filter:brightness(1); }
+#splash.is-art { background:linear-gradient(180deg,#4fa0e8 0%,#3f8ad6 65%,#2f6fc0 100%); }
+/* V2105 C 사용자: 로딩 = 게임 광장·울타리·바다(출렁임) + 하늘 구름 글자(움직임) + 가운데 목도리 두더지 쉬는 동작 → 준비되면 GET NOW */
+#splash, #splash.is-art, #splash:not(.is-art) { background:#101f43!important; }
+#splash::before, #splash::after { content:none!important; }
+#splash .sp-stage { position:absolute; left:50%; top:50%; width:max(100vw, calc(100dvh * 390 / 844)); aspect-ratio:390 / 844; transform:translate(-50%, -50%); z-index:0; pointer-events:none; } /* 세로 기준 그림(390×844)을 화면에 꽉 채움 */
+#splash .sp-stage > * { position:absolute; display:block; }
+#splash .sp-bg { left:0; top:0; width:100%; height:100%; }
+#splash .sp-sea { left:0; top:40.88%; width:100%; height:9.48%; }
+#splash .sp-night {
+  inset:0;
+  background:
+    radial-gradient(ellipse at 23% 16%, #7195d133, transparent 43%),
+    linear-gradient(180deg, #080e26 0%, #192b53 30%, #263d68ec 43%, #192d5bb3 59%, #111e4299 78%, #0c1635bf 100%);
+}
+#splash .sp-night::after {
+  content:'';
+  position:absolute;
+  top:41.3%; left:0; width:100%; height:1.3%;
+  background:
+    linear-gradient(90deg, #6c9cc37a, #91bdddcd 34%, #759fc38a 72%, #6c9cc363) top / 100% 1px no-repeat,
+    linear-gradient(180deg, #6091c48c, #5680ac32 45%, transparent);
+}
+#splash .sp-stars {
+  inset:0 0 auto;
+  height:40%;
+  background:
+    radial-gradient(circle at 7% 15%, #d6e5ff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 22% 9%, #efeaff 0 1px, transparent 1.7px),
+    radial-gradient(circle at 31% 22%, #b7cffc 0 1px, transparent 1.7px),
+    radial-gradient(circle at 44% 7%, #fff1d8 0 1px, transparent 1.8px),
+    radial-gradient(circle at 67% 12%, #d4dfff 0 1px, transparent 1.7px),
+    radial-gradient(circle at 87% 19%, #e4edff 0 1px, transparent 1.6px),
+    radial-gradient(circle at 92% 37%, #dae9ff 0 1px, transparent 1.7px),
+    radial-gradient(circle at 4% 51%, #b9caff 0 1px, transparent 1.7px),
+    radial-gradient(circle at 19% 84%, #c1d9ff 0 1px, transparent 1.7px),
+    radial-gradient(circle at 35% 78%, #d0ddff 0 1px, transparent 1.8px),
+    radial-gradient(circle at 71% 77%, #fff3dd 0 1px, transparent 1.7px),
+    radial-gradient(circle at 85% 84%, #d1e0ff 0 1px, transparent 1.7px),
+    radial-gradient(circle at 3% 7%, #b3c9efaa 0 .55px, transparent 1.15px),
+    radial-gradient(circle at 11% 4%, #dbe8ff8c 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 16% 31%, #dde9ffc0 0 .65px, transparent 1.3px),
+    radial-gradient(circle at 24% 17%, #ffdcb49c 0 .55px, transparent 1.15px),
+    radial-gradient(circle at 27% 6%, #cfdaffae 0 .65px, transparent 1.35px),
+    radial-gradient(circle at 32% 14%, #a9c6ffad 0 .55px, transparent 1.15px),
+    radial-gradient(circle at 40% 17%, #d7e9ffbb 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 47% 12%, #b9d3ffd0 0 .55px, transparent 1.2px),
+    radial-gradient(circle at 52% 4%, #fff3cea3 0 .6px, transparent 1.3px),
+    radial-gradient(circle at 61% 8%, #c9dbffb5 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 65% 20%, #d0e6ffa6 0 .55px, transparent 1.15px),
+    radial-gradient(circle at 71% 5%, #c9dbffba 0 .55px, transparent 1.15px),
+    radial-gradient(circle at 79% 13%, #c5d9ffab 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 83% 6%, #e4eaffb0 0 .6px, transparent 1.3px),
+    radial-gradient(circle at 90% 26%, #bddeffb0 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 97% 17%, #e2eaffaa 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 7% 30%, #d9e6ffad 0 .65px, transparent 1.25px),
+    radial-gradient(circle at 9% 40%, #e2eaff9e 0 .65px, transparent 1.25px),
+    radial-gradient(circle at 13% 55%, #b1caffb0 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 6% 63%, #d4e6ffb8 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 12% 84%, #d9e4ffc0 0 .55px, transparent 1.2px),
+    radial-gradient(circle at 25% 75%, #f6e6c7a5 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 28% 91%, #bccfffbc 0 .65px, transparent 1.3px),
+    radial-gradient(circle at 39% 91%, #dbe8ffc0 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 44% 81%, #d9e6ffab 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 54% 86%, #cadfffbe 0 .55px, transparent 1.2px),
+    radial-gradient(circle at 62% 92%, #e2ebffa8 0 .65px, transparent 1.25px),
+    radial-gradient(circle at 67% 83%, #bacff9b9 0 .65px, transparent 1.25px),
+    radial-gradient(circle at 77% 88%, #e0eeffae 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 89% 91%, #d4e2ffbf 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 96% 86%, #e1ebffb5 0 .6px, transparent 1.2px),
+    radial-gradient(circle at 93% 59%, #d1e8ffbb 0 .65px, transparent 1.3px),
+    radial-gradient(circle at 88% 48%, #bdd4fcac 0 .6px, transparent 1.25px),
+    radial-gradient(circle at 98% 42%, #dfebffb9 0 .6px, transparent 1.25px);
+}
+#splash .sp-stars::before, #splash .sp-stars::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  animation:sp-star-twinkle 3.3s ease-in-out infinite alternate;
+}
+#splash .sp-stars::before {
+  background:
+    radial-gradient(circle at 13% 25%, #fff8e8 0 1px, #b4ceff75 1.6px, transparent 4px),
+    radial-gradient(circle at 58% 16%, #fff 0 1px, #b4ceff7a 1.7px, transparent 4.2px),
+    radial-gradient(circle at 91% 9%, #fff3db 0 1px, #cfceff75 1.5px, transparent 4px),
+    radial-gradient(circle at 11% 72%, #ebf6ff 0 1px, transparent 2.6px),
+    radial-gradient(circle at 82% 69%, #fff1db 0 1px, #c5d8ff72 1.6px, transparent 3.7px);
+  animation-delay:-1.4s;
+}
+#splash .sp-stars::after {
+  background:
+    radial-gradient(circle at 17% 17%, #e3efff 0 1px, transparent 2.5px),
+    radial-gradient(circle at 36% 12%, #fff4dd 0 1px, #bbccff75 1.6px, transparent 3.8px),
+    radial-gradient(circle at 76% 22%, #fff 0 1px, #bcceff80 1.7px, transparent 4px),
+    radial-gradient(circle at 6% 77%, #dee9ff 0 1px, transparent 2.7px),
+    radial-gradient(circle at 94% 74%, #fff4de 0 1px, #bfceff75 1.6px, transparent 3.4px);
+  animation-duration:4.8s;
+  animation-delay:-3.6s;
+}
+@keyframes sp-star-twinkle { from { opacity:.3; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) {
+  #splash .sp-stars::before, #splash .sp-stars::after { animation:none; opacity:.75; }
+}
+/* V2153 C 사용자: 로딩 하늘에 리듬팡 비치처럼 갈매기 3마리 — 화면 장치가 넘기는 CSS 움직임만(끊김 방지) */
+.sp-gull { left:0; width:100%; height:0; will-change:transform; animation:sp-gull-fly 17s linear infinite; }
+.sp-gull > span { position:absolute; left:0; top:0; display:block; width:8%; animation:sp-gull-bob 1.9s ease-in-out infinite alternate; }
+.sp-gull svg { display:block; width:100%; overflow:visible; }
+.sp-gull path { stroke:#a8bfd7; opacity:.84; animation:sp-gull-wing .42s ease-in-out infinite alternate; }
+.sp-gull1 { top:13%; animation-duration:16s; animation-delay:-5s; }
+.sp-gull2 { top:24%; animation-duration:21s; animation-delay:-14s; animation-direction:reverse; }
+.sp-gull2 > span { width:6%; }
+.sp-gull2 path { animation-duration:.36s; }
+.sp-gull3 { top:33%; animation-duration:25s; animation-delay:-2s; }
+.sp-gull3 > span { width:7%; }
+.sp-gull3 path { animation-duration:.5s; }
+@keyframes sp-gull-fly { from { transform:translateX(-8%); } to { transform:translateX(104%); } }
+@keyframes sp-gull-bob { from { transform:translateY(2px); } to { transform:translateY(-6px); } }
+@keyframes sp-gull-wing { from { d:path('M2 11 Q11 1 20 9 Q29 1 38 11'); } to { d:path('M2 5 Q11 15 20 9 Q29 15 38 5'); } }
+@media (prefers-reduced-motion: reduce) { .sp-gull, .sp-gull > span, .sp-gull path { animation:none; } } /* 게임 바다 물결 고리(수평선~울타리, 배경 그림과 같은 자리) */
+/* V2273 C 사용자: 숫자 묶음이 하늘·바다 배경에서 자유롭게 떠다님. 제목·두더지 몸 뒤로는 지나가고, 두더지 다리와 버튼은 피함, 움직임은 transform 만 */
+#splash .sp-num { left:0; top:0; width:100%; height:100%; will-change:transform; animation:sp-num-x var(--tx) ease-in-out var(--dx) infinite alternate; }
+#splash .sp-num > span { position:absolute; inset:0; will-change:transform; animation:sp-num-y var(--ty) ease-in-out var(--dy) infinite alternate; }
+#splash .sp-num img { position:absolute; left:0; top:0; width:var(--w); height:auto; max-height:none; filter:none; border-radius:0; opacity:.92; will-change:transform; animation:sp-num-tilt var(--tr) ease-in-out infinite alternate; }
+#splash .sp-num1 { --w:28%; --x0:2%; --x1:70%; --y0:25%; --y1:7%; --tx:23.9s; --dx:-28.3s; --ty:16s; --dy:-17.9s; --tr:4.3s; --r:9deg; }
+#splash .sp-num2 { --w:32%; --x0:66%; --x1:2%; --y0:3%; --y1:21%; --tx:22.4s; --dx:-20.9s; --ty:14s; --dy:-24.1s; --tr:5.1s; --r:8deg; }
+#splash .sp-num3 { --w:25%; --x0:73%; --x1:2%; --y0:41%; --y1:56%; --tx:24.9s; --dx:-35.6s; --ty:16.4s; --dy:-7.9s; --tr:4.7s; --r:8deg; }
+#splash .sp-num4 { --w:37%; --x0:61%; --x1:2%; --y0:29%; --y1:46%; --tx:22.6s; --dx:-24.2s; --ty:16.2s; --dy:-6.9s; --tr:5.6s; --r:5deg; }
+#splash .sp-num5 { --w:46%; --x0:2%; --x1:51%; --y0:50%; --y1:57%; --tx:20s; --dx:-3s; --ty:4.9s; --dy:-1s; --tr:6.1s; --r:2deg; }
+#splash .sp-num6 { --w:46%; --x0:2%; --x1:52%; --y0:16%; --y1:34%; --tx:16.2s; --dx:-21.1s; --ty:15.9s; --dy:-2s; --tr:5.7s; --r:5deg; }
+#splash .sp-num7 { --w:18%; --x0:3%; --x1:78%; --y0:55%; --y1:38%; --tx:22.2s; --dx:-22.1s; --ty:17.1s; --dy:-6.9s; --tr:4.1s; --r:10deg; }
+#splash .sp-low { position:absolute; left:0; right:0; bottom:0; height:10vh; z-index:1; pointer-events:none; opacity:0; transition:opacity .8s; } #splash .sp-low .sp-num { position:absolute; display:block; } #splash.is-ready .sp-low { opacity:1; }
+@media (min-aspect-ratio:52/100) { #splash .sp-low { display:none; } } /* 짧은 화면: 버튼 아래 자리가 없음 */
+@keyframes sp-num-x { from { transform:translateX(var(--x0)); } to { transform:translateX(var(--x1)); } }
+@keyframes sp-num-y { from { transform:translateY(var(--y0)); } to { transform:translateY(var(--y1)); } }
+@keyframes sp-num-tilt { from { transform:rotate(calc(var(--r) * -1)) scale(.97); } to { transform:rotate(var(--r)) scale(1.02); } }
+@media (prefers-reduced-motion:reduce) { #splash .sp-num,#splash .sp-num > span,#splash .sp-num img { animation-play-state:paused; } }
+#splash .sp-cloud { left:0; top:7%; width:100%; height:22.04%; }
+#splash .sp-mole { left:20.51%; top:33.77%; width:58.97%; aspect-ratio:345 / 460; }
+/* V2107 C 사용자: 로딩 중 끊김 — 바다·두더지·구름 움직임을 코드 대신 화면 장치(CSS transform)가 넘김 → 로딩 일꾼이 바빠도 안 멈춤 */
+#splash .sp-sprite { overflow:hidden; }
+#splash .sp-sea { clip-path:inset(2px 0); } /* V2108 C 사용자: 수평선에 이웃 칸 가장자리 줄이 생겼다 없어짐 → 위아래 끝 2점 잘라냄(밑에 배경 그림의 같은 바다) */
+#splash .sp-mole-frame { position:absolute; inset:0; clip-path:inset(1px); }
+#splash .sp-mole-shadow {
+  /* Project toward the horizon from the feet of the 460 px source frame. */
+  transform-origin:50% 98.26%;
+  transform:skewX(-43deg) scaleY(.20);
+  mask-image:linear-gradient(0deg, #000 16%, #000a 63%, #0004);
+  opacity:.48;
+}
+#splash .sp-rows { position:absolute; left:0; top:0; will-change:transform; }
+#splash .sp-rows img { display:block; width:100%; height:100%; will-change:transform; filter:none; } /* 첫 화면 공통 img 그림자가 큰 한 장 그림에 붙어 네모 상자로 보임 → 끔 */
+#splash .sp-sea .sp-rows { width:600%; height:800%; animation:sp-y 4s steps(8) infinite; }
+#splash .sp-sea .sp-rows img { animation:sp-x .5s steps(6) infinite; }
+#splash .sp-mole .sp-rows { width:800%; height:400%; animation:sp-y 2.1332s steps(4) infinite; } /* V2121 C 사용자: 두더지 좌우 흔들림 — 줄 넘김(2.1333초)이 칸 넘김(.5333초×4=2.1332초)과 어긋나 가끔 1초 전 그림이 끼어듦 → 정확히 4배로 */
+#splash .sp-mole .sp-rows img { animation:sp-x .5333s steps(8) infinite; }
+#splash .sp-mole-shadow .sp-rows img { filter:brightness(0); }
+#splash .sp-cloud { will-change:transform; animation:sp-drift 13.6s ease-in-out infinite alternate; }
+#splash .sp-bob { position:absolute; inset:0; will-change:transform; animation:sp-bob 3.9s ease-in-out infinite alternate; }
+#splash .sp-bob canvas { display:block; width:100%; height:100%; will-change:transform; animation:sp-puff 2.6s ease-in-out infinite alternate; }
+@keyframes sp-x { to { transform:translateX(-100%); } }
+@keyframes sp-y { to { transform:translateY(-100%); } }
+@keyframes sp-drift { from { transform:translateX(-1.8%); } to { transform:translateX(1.8%); } }
+@keyframes sp-bob { from { transform:translateY(-3%); } to { transform:translateY(3%); } }
+@keyframes sp-puff { from { transform:scale(1); } to { transform:scale(1.02); } }
+body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #game-screen canvas.h3-canvas { visibility:visible!important; } /* 첫 화면이 남아 있는 동안 광장 위 상자·버튼·동전 표시는 전부 숨김(3D 그림만) */
+
+/* Extend only the original rope strips above the unchanged sign. */
+</style>
+<link rel="stylesheet" href="workshop-enhance.css?v=1910-G">
+<link rel="stylesheet" href="home3d.css?v=2296-C">
+</head>
+<body class="has-splash">
+<svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
+<div id="splash" role="img" aria-label="두더지팡!"><div class="sp-stage" aria-hidden="true"><img class="sp-bg" src="assets/loading-mole-v2105/bg.webp" alt=""><div class="sp-sea sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/sea-sheet.webp" alt="" decoding="async"></div></div><span class="sp-night"></span><span class="sp-stars"></span><span class="sp-gull sp-gull1"><span><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="sp-gull sp-gull2"><span><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="sp-gull sp-gull3"><span><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="sp-num sp-num1"><span><img src="assets/loading-numbers-v2273/n58486.webp" alt="" decoding="async"></span></span><span class="sp-num sp-num2"><span><img src="assets/loading-numbers-v2273/n1010235.webp" alt="" decoding="async"></span></span><span class="sp-num sp-num3"><span><img src="assets/loading-numbers-v2273/n38317.webp" alt="" decoding="async"></span></span><span class="sp-num sp-num4"><span><img src="assets/loading-numbers-v2273/n1126611.webp" alt="" decoding="async"></span></span><span class="sp-num sp-num6"><span><img src="assets/loading-numbers-v2273/n1177155400.webp" alt="" decoding="async"></span></span><span class="sp-num sp-num7"><span><img src="assets/loading-numbers-v2273/n143.webp" alt="" decoding="async"></span></span><div class="sp-cloud"><div class="sp-bob"><canvas width="780" height="372"></canvas></div></div><div class="sp-mole"><div class="sp-mole-frame sp-mole-shadow sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/mole-idle-sheet4.webp" alt="" decoding="async"></div></div><div class="sp-mole-frame sp-sprite"><div class="sp-rows"><img src="assets/loading-mole-v2105/mole-idle-sheet4.webp" alt="" decoding="async"></div></div></div></div><script src="js/splash-stage.js?v=2122-C"></script><div class="sp-low" aria-hidden="true"><span class="sp-num sp-num5"><span><img src="assets/loading-numbers-v2273/n136524486.webp" alt="" decoding="async"></span></span></div><div class="splash-loading" role="status"><span class="splash-loading-label">로딩 중…</span><span class="splash-loading-track" aria-hidden="true"><span class="splash-loading-fill"></span></span></div></div><!-- v931: 광고판+캐릭터만 오려낸 그림 / v927(사용자 지정): 로딩 이미지 = 홈 아케이드 왼쪽 위 그림 -->
+<script>
+  (function () { // V1470: 시작 화면 필수 이미지 3장을 실제로 decode한 뒤 표시
+    var s = document.getElementById('splash'), done = false;
+    function show() { if (!done) { done = true; s.classList.add('is-art'); } }
+    // V1370 C 사용자: 버전은 이제 로딩 화면에 표시(버튼판의 #build-tag 는 숨김, 글자는 그대로 거기서 읽음)
+    document.addEventListener('DOMContentLoaded', function () {
+      var t = document.getElementById('build-tag');
+      if (t && s) { var v = document.createElement('span'); v.className = 'splash-ver'; v.textContent = t.textContent; s.appendChild(v); }
+    });
+    var requiredArt = [new URL('assets/loading-mole-v2105/bg.webp',document.baseURI).pathname, new URL('assets/home2/wide-purple.png',document.baseURI).pathname]; /* V2105 C: 첫 화면 배경 그림 */
+    var requiredArtAttempts = 0;
+    function loadArt(url) {
+      return new Promise(function (resolve) {
+        var im = new Image(), settled = false;
+        var timer = setTimeout(function () { finish(false); }, 8000);
+        function finish(ok) { if (!settled) { settled = true; clearTimeout(timer); resolve(ok); } }
+        im.onload = function () {
+          if (im.decode) im.decode().then(function () { finish(true); }, function () { finish(false); });
+          else finish(true);
+        };
+        im.onerror = function () { finish(false); };
+        im.src = url;
+      });
+    }
+    function waitForRequiredArt() {
+      Promise.all(requiredArt.map(loadArt)).then(function (results) {
+        if (results.every(Boolean)) { show(); return; }
+        requiredArtAttempts++;
+        if (requiredArtAttempts < 3) { setTimeout(waitForRequiredArt, 1200); return; }
+        show();
+      });
+    }
+    waitForRequiredArt();
+  })();
+</script>
+<!-- GET NOW: loading iris closes 1s, black hold 2s, home iris opens 3s. -->
+<div id="power-on-overlay" hidden aria-hidden="true"><div id="power-on-dot"></div></div>
+<div class="cosmic-bg">
+
+  <!-- BGM 2개(핑퐁) — 곡 전환마다 페이드아웃/인 크로스페이드(사용자 지정, 끊김 없이). -->
+  <audio id="bgm-a" preload="auto" src="audio/bgm-home-7.mp3"></audio>
+  <audio id="bgm-b" preload="auto"></audio>
+  <audio id="rhythm-entry-bgm" preload="auto" loop src="audio/rhythm-entry.mp3"></audio>
+  <!-- 피버타임(터치캐치 보너스타임) 전용 브금 — 진입~종료 동안만 재생, 그 외(홈/일반
+       게임진행)엔 기존 브금 그대로(사용자 지정: "홈이나, 기존 게임진행은 기존거"). -->
+  <audio id="bgm-fever" preload="none" src="audio/bgm-fever.mp3"></audio>
+
+  <!-- 화면은 하나 = 폴더폰. 시작 UI·카운트다운·라운드완료·결과 모두 게임 박스(#mole-board) 안에서 뜬다
+       (게임 화면이 휴대폰 컨셉이라 — 사용자 요청). is-start 클래스가 붙어있으면 시작 상태. -->
+  <section id="game-screen" class="screen cosmic-content is-start home-mine">
+    <!-- 테두리 띠 4개 — 여기서만 작은 별이 반짝이며 흐름(전체 우주는 정지 그림) — style.css #gs-edge -->
+    <div id="gs-edge" aria-hidden="true"><i class="gse-t"></i><i class="gse-b"></i><i class="gse-l"></i><i class="gse-r"></i></div>
+    <div class="game-hud">
+    </div>
+    <div id="mole-board" class="mole-board">
+      <div id="ai-countdown" class="ai-countdown" aria-hidden="true" hidden></div><!-- V1405 C: AI 스킬 남은 초(게임판 가운데) -->
+      <!-- 플레이 중 홈버튼 — 게임판 안에서 피버 전환과 함께 이동. -->
+      <button id="btn-back-to-hub" class="icon-btn" aria-label="나가기" data-i18n-aria-label="common.back">
+        <!-- 실제 플레이 중: 홈 아이콘(탭하면 라운드 나가고 홈으로, 사용자 지정 — 예전 ⊞ 더보기 아이콘 대체). -->
+        <img class="hub-menu-ic hud-clay-ic" src="assets/hud-clay-v2228/home.webp" alt="" aria-hidden="true"><span class="ms-label hud-home-text">HOME</span>
+      </button>
+      <img loading="lazy" decoding="async" id="mole-emoji-img" class="mole-board-layer" alt="">
+      <canvas id="mole-reveal-canvas" class="mole-board-layer"></canvas>
+      <div id="mole-sky" aria-hidden="true"></div>
+      <!-- 챕터별 날씨(사용자 지정: 챕터6=비, 챕터9=눈) — game.js applyWeather() 가 챕터에 맞춰 채운다. -->
+      <div id="mole-weather" class="mole-board-layer" aria-hidden="true"></div>
+      <!-- v1018: 구멍·두더지를 한 묶음(자체 쌓임)으로 — 줄마다 앞뒤 순서를 매겨 윗줄 구멍이 아랫줄 캐릭터(토끼 귀 등)를 가리지 않게 -->
+      <div class="mole-board-layer mole-play-stack">
+      <div id="mole-hole-layer" class="mole-board-layer"></div>
+      <div id="mole-pop-layer" class="mole-board-layer"></div>
+      <div id="mole-hole-front-layer" class="mole-board-layer"></div>
+      </div>
+      <!-- 게임 중 상단 상태판(V1315 C, 사용자 지정): 리듬팡 비치 상태판 박스 — SCORE·COMBO | 홈버튼(카메라 구멍 아래) | TIME·HEART -->
+      <div id="mole-status" class="ms-status" aria-hidden="true">
+        <div class="ms-box ms-score"><img class="ms-ic ms-trophy hud-clay-ic" src="assets/hud-clay-v2228/trophy.webp" alt="" aria-hidden="true"><span class="ms-label">SCORE</span><b id="hud-score" class="ms-val">0</b></div>
+        <div class="ms-box ms-combo"><span class="ms-ic ms-combo-icon" aria-hidden="true"><img src="assets/neon-snake-hud-v1/flame-outer.webp" alt=""><img class="ms-flame-inner" src="assets/neon-snake-hud-v1/flame-inner.webp" alt=""></span><span class="ms-label">COMBO</span><b id="hud-combo" class="ms-val">0</b></div>
+        <i></i>
+        <div id="hud-time" class="ms-box ms-time"><span class="ms-clock ms-clock--clean ms-clock--clay" aria-hidden="true"><img src="assets/hud-clay-v2228/clockface.webp" alt=""><i class="ms-clock-hand"><img src="assets/hud-clay-v2228/clockhand.webp" alt=""></i></span><span class="ms-label">TIME</span><b id="hud-time-val" class="ms-val">0:00</b></div>
+        <div class="ms-box ms-heart"><img class="ms-ic ms-heart-icon hud-clay-ic" src="assets/shop-ui-v1450/11-heart.webp" alt="" aria-hidden="true"><span class="ms-label">HEART</span><b id="hud-hearts" class="ms-val">0</b></div>
+      </div>
+      <div id="skl-passive-hud" class="skl-passive-hud" aria-hidden="true"></div>
+      <div id="fever-badge" class="fever-badge" aria-hidden="true" data-i18n="mole.hud.fever" hidden>피버타임!</div>
+      <div id="combo-heart-pop" class="combo-heart-pop" aria-hidden="true"></div>
+      <!-- 하트/코인/티켓(예전 #board-stats·티켓뱃지)은 다이얼패드 1·2·3번 버튼 안으로 흡수(사용자 지정). -->
+
+      <!-- 라운드 시작 카운트다운 (매 라운드: "라운드 N" → 3·2·1·시작!) -->
+      <!-- 시작 버튼 누르면 라운드1 카운트다운 전에 한 번 — 챕터 이름 + 준비 문구 타이핑, 끝나면 커튼 오픈. -->
+      <div id="round-intro-overlay" class="overlay round-intro board-panel" hidden aria-hidden="true">
+        <div class="ri-curtain ri-curtain--l"></div>
+        <div class="ri-curtain ri-curtain--r"></div>
+        <div id="round-intro-title" class="round-intro-title">라운드 1</div>
+        <img loading="lazy" decoding="async" id="round-intro-mole" class="round-intro-mole" alt="" hidden>
+        <div id="round-intro-count" class="round-intro-count">3</div>
+        <!-- 종료(exitApp) 시 커튼 닫힌 뒤: window.close() 가 안 먹히는 브라우저/홈화면 PWA 에서
+             정체불명 화면 대신 안내. 탭하면 다시 열림. 진짜 종료는 Phase 2 네이티브 래퍼. -->
+        <button type="button" id="bye-msg" class="bye-msg" hidden></button>
+      </div>
+
+    </div>
+    <div id="fever-result-overlay" class="ppc-overlay mole-fever-overlay" role="dialog" aria-modal="true" aria-labelledby="fever-result-title" hidden>
+      <div class="ppc-dialog">
+        <div class="mole-fever-light" aria-hidden="true"></div>
+        <div id="fever-result-art" class="mole-fever-art" aria-hidden="true" hidden>
+          <div class="mole-fever-illustration">
+            <img class="mole-fever-icon mole-fever-icon--left" decoding="async" alt="">
+            <img class="mole-fever-icon mole-fever-icon--center" decoding="async" alt="">
+            <img class="mole-fever-icon mole-fever-icon--right" decoding="async" alt="">
+          </div>
+        </div>
+        <h2 id="fever-result-title" data-i18n="mole.fever.end">피버타임 종료!</h2>
+        <div class="ppc-clear-stats">
+          <p><span data-i18n="mole.fever.score">획득 점수</span><b id="fever-result-score">0</b></p>
+        </div>
+        <button type="button" id="fever-result-btn" class="ppc-action" data-i18n="mole.fever.resume">게임 복귀</button>
+      </div>
+    </div>
+    <div id="gameover-overlay" class="ppc-overlay" role="dialog" aria-modal="true" hidden>
+      <div class="ppc-dialog"></div>
+    </div>
+    <!-- 라운드 표시(2026-09-27, 사용자 지정: "게임화면(게임보드) 안에 아래쪽에 좌우를 맞춰서" +
+         "입체감을 주려고 한다" — 보드 경계 아래로 살짝 넘치는 3D 느낌, 잘리면 안 됨) —
+         #mole-board 형제로 두어 board의 overflow:hidden에 안 잘리게 함. 홈(is-start)에서만 노출. -->
+    <!-- 더보기 메뉴 껍데기 — 화면 UI는 삭제(사용자 지정, 기능은 전부 다이얼패드로 이동).
+         빈 컨테이너만 남김: 더보기 화면 열기/닫기(flipSwap)의 중간 전환 대상 + 일시정지
+         북키핑(openMore/openMoreNow/closeMore)이 여전히 이 엘리먼트를 쓴다 — position:fixed 인데
+         mole-board 자식이면 mole-board 가 flipSwap 으로 rotateY 될 때 그게 containing block 이
+         되어 화면 전체가 아니라 mole-board 박스 기준으로 깨져 렌더링되므로 형제로 유지. -->
+    <div id="more-menu" class="board-panel more-menu" hidden></div>
+    <!-- 라이트 ON/DIM/OFF 선택 작은 창 — 다이얼패드 ✱("두더지팡") 버튼으로 진입(사용자 지정).
+         mole-board 형제로(더보기와 같은 이유 — position:fixed가 flipSwap 컨테이닝 블록에 갇히는 버그 방지). -->
+    <!-- 2026-09-18(사용자 지정): 예전엔 화면 전체를 덮는 중앙 카드형 팝업(.ad-overlay)이었으나,
+         다른 12개 화면과 통일해 보드 영역(.board-screen)에 들어가고 다이얼패드는 그대로 노출. -->
+      <!-- 리듬팡(RHYTHM PANG) 1차 — js/rhythm.js. 바탕화면 "리듬팡 UI 및 에셋/명세서.txt" -->
+      <div class="rp-screen" id="rhythm-screen" hidden data-reveal-pop>
+        <div class="rp-a-sky" aria-hidden="true"></div>
+        <div class="rp-a-sea" hidden aria-hidden="true"></div>
+        <section class="rp-type-panel" data-rp-types hidden aria-labelledby="rp-types-title">
+          <svg class="rp-type-scene-fx" viewBox="0 0 941 1672" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="rp-type-floor-light" d="M470 1375 C350 1375 200 1386 100 1420 C20 1445 20 1475 100 1504 C250 1540 350 1548 470 1549 C590 1550 690 1530 840 1504 C920 1475 920 1445 840 1420 C740 1386 590 1375 470 1375Z" pathLength="100" fill="none" stroke="#d9fbff" stroke-width="9" stroke-linecap="round" stroke-dasharray="7 93"/><g class="rp-type-rail-light" fill="none" stroke="#dcf7ff" stroke-width="6" stroke-linecap="round"><path d="M0 1195 L8 1197 L16 1200 L24 1202 L32 1205 L40 1207 L48 1209 L56 1212 L64 1215 L72 1217 L80 1220 L88 1222 L96 1225 L104 1228 L112 1230 L120 1233 L128 1236 L136 1239 L144 1242 L152 1245 L160 1248 L168 1250 L176 1253 L184 1256 L192 1260 L200 1263 L208 1266 L216 1269 L224 1272 L232 1275 L240 1278 L248 1282 L256 1285" pathLength="100" stroke-dasharray="12 88"/><path d="M940 1195 L932 1197 L924 1200 L916 1202 L908 1205 L900 1207 L892 1209 L884 1212 L876 1215 L868 1217 L860 1220 L852 1222 L844 1225 L836 1228 L828 1230 L820 1233 L812 1236 L804 1239 L796 1242 L788 1245 L780 1248 L772 1250 L764 1253 L756 1256 L748 1260 L740 1263 L732 1266 L724 1269 L716 1272 L708 1275 L700 1278 L692 1282 L684 1285" pathLength="100" stroke-dasharray="12 88"/></g></svg>
+          <div class="rx-card rx-card--sel rp-type-card"><h2 id="rp-types-title" data-i18n="mole.rp.types.title">리듬팡 타입 선택</h2>
+          <p data-i18n="mole.rp.types.sub">플레이할 타입을 고르세요</p>
+          <button type="button" class="rx-btn rx-btn--y rp-type-button" data-rp-type="A"><span data-i18n="mole.rp.type.a">리듬팡 비치</span></button>
+          <button type="button" class="rx-btn rx-btn--b rp-type-button" data-rp-type="B"><span data-i18n="mole.rp.type.b">리듬팡 네온</span></button>
+          <button type="button" class="rx-btn rx-btn--home" data-rp-types-home><span data-i18n="mole.rp.home">홈으로</span></button>
+          <div class="rp-ticket-badge rp-ticket-badge--types" data-rp-ticket-count><img loading="lazy" decoding="async" src="assets/ui-approved-v1476/ticket-single.webp" alt="Tickets"><b>0</b></div></div>
+        </section>
+        <section class="rb-screen" data-rp-b hidden aria-label="리듬팡 B타입 게임" data-i18n-aria-label="mole.rp.bGame">
+          <div class="rb-board"></div>
+        </section>
+        <div class="rp-stage" data-rp-stage>
+          <div class="rp-deco" aria-hidden="true"><i class="rp-twk" style="left:8%;top:41%;animation-delay:-0.3s"></i><i class="rp-twk" style="left:23%;top:47%;animation-delay:-1.4s"></i><i class="rp-twk" style="left:37%;top:43%;animation-delay:-2.2s"></i><i class="rp-twk" style="left:52%;top:50%;animation-delay:-0.8s"></i><i class="rp-twk" style="left:66%;top:44%;animation-delay:-1.9s"></i><i class="rp-twk" style="left:81%;top:48%;animation-delay:-0.1s"></i><i class="rp-twk" style="left:93%;top:42%;animation-delay:-2.6s"></i><i class="rp-twk" style="left:15%;top:55%;animation-delay:-1.1s"></i><i class="rp-twk" style="left:45%;top:57%;animation-delay:-2.9s"></i><i class="rp-twk" style="left:74%;top:56%;animation-delay:-0.6s"></i><span class="rp-gull"><span class="rp-gull-b"><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="rp-gull"><span class="rp-gull-b"><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span><span class="rp-gull"><span class="rp-gull-b"><svg viewBox="0 0 40 16"><path d="M2 11 Q11 1 20 9 Q29 1 38 11" fill="none" stroke="#3a4a5e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span></div>
+          <div class="rp-lanes" data-rp-lanes></div>
+          <button type="button" class="rp-pausebtn" data-rp-pausebtn aria-label="pause">II</button>
+          <div class="rp-weapons" data-rp-weapons></div>
+          <div class="rp-count" data-rp-count hidden></div>
+        </div>
+        <div class="rp-bottom">
+          <div class="rb-timing-gauge rp-a-timing-gauge" role="img" aria-label="Judgement energy: longest PERFECT, shortest MISS"><svg viewBox="1 0 778 60" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="rp-a-timing-spectrum"><stop stop-color="#e5b873"/><stop offset=".3" stop-color="#f1d19e"/><stop offset=".46" stop-color="#fff1d5"/><stop offset=".54" stop-color="#fff1d5"/><stop offset=".7" stop-color="#f1d19e"/><stop offset="1" stop-color="#e5b873"/></linearGradient></defs><rect x="2" y="8" width="776" height="34" fill="#fff0cf" stroke="#bd8b47" stroke-width="2"/><rect x="16" y="16" width="748" height="18" fill="url(#rp-a-timing-spectrum)" opacity=".45"/><path d="M24 8H756M24 42H756" stroke="url(#rp-a-timing-spectrum)" stroke-width="2" opacity=".8"/><line data-zone="GOOD" data-side="-1" x1="232.53280000000004" x2="232.53280000000004" y1="32" y2="42" stroke="#a47940" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke"/><line data-zone="GOOD" data-side="1" x1="547.4671999999999" x2="547.4671999999999" y1="32" y2="42" stroke="#a47940" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke"/><line data-zone="GREAT" data-side="-1" x1="132.32640000000004" x2="132.32640000000004" y1="32" y2="42" stroke="#a47940" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke"/><line data-zone="GREAT" data-side="1" x1="647.6736000000001" x2="647.6736000000001" y1="32" y2="42" stroke="#a47940" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke"/><line data-zone="PERFECT" data-side="-1" x1="32.120000000000005" x2="32.120000000000005" y1="32" y2="42" stroke="#a47940" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke"/><line data-zone="PERFECT" data-side="1" x1="747.88" x2="747.88" y1="32" y2="42" stroke="#a47940" stroke-opacity=".7" stroke-width="1" vector-effect="non-scaling-stroke"/></svg><span class="rb-timing-caption rb-timing-caption--center">RHYTHM</span><span class="rb-timing-light" hidden></span></div>
+          <div class="rp-btns" data-rp-btns></div>
+          <div class="rp-hpbar" data-rp-hpbar hidden><i data-rp-hp></i></div><div class="rp-skillbar" data-rp-skillbar aria-label="Skills"><button type="button" class="rp-skill" data-rp-skill="shield" disabled><img src="assets/skills/shield.png" alt=""></button><button type="button" class="rp-skill" data-rp-skill="targeting" disabled><img src="assets/skills/targeting.png" alt=""></button><button type="button" class="rp-skill" data-rp-skill="ai" disabled><img src="assets/skills/ai.png" alt=""></button><span class="rp-skill-slot-pause" aria-hidden="true"></span></div>
+          <div class="rp-a-status" aria-label="Game status"><div class="rp-a-status-item rp-a-status-score"><span class="rp-a-status-label">SCORE</span><b class="rp-a-status-value" data-rp-score>0</b></div><div class="rp-a-status-item rp-a-status-judgement"><span class="rp-a-status-label">JUDGEMENT</span><b class="rp-a-status-value" data-rp-status-judge>READY</b></div><div class="rp-a-status-item rp-a-status-combo"><span class="rp-a-status-label">COMBO</span><b class="rp-a-status-value" data-rp-combo>0</b></div><div class="rp-a-status-item rp-a-status-time"><svg class="rp-a-clock" viewBox="0 0 369 426" aria-hidden="true"><image href="assets/rhythm/ui-status-v1232/clock.png" width="369" height="426"/><g stroke="#14651c" stroke-width="8" stroke-linecap="round"><path d="M187 237L187 181"/><path class="rp-a-clock-hand" d="M187 237L187 140"/></g><circle cx="187" cy="237" r="12" fill="#31b838" stroke="#14651c" stroke-width="5"/></svg><span class="rp-a-status-label">TIME</span><b class="rp-a-status-value" data-rp-time>0:00</b></div></div>
+        </div>
+        <!-- v826: 리듬팡 창 3종 = 바탕화면 "리듬팡 UI 및 에셋/2차" 시안·에셋(부품 잘라 조립, 숫자·글자만 코드) -->
+        <div class="rp-modal" data-rp-pause hidden><div class="rx-card rx-card--pause">
+          <div class="rx-plaque"><img loading="lazy" decoding="async" src="assets/rhythm/ui/v1791/plaque-navy.png" alt=""><svg class="rx-ptxt" viewBox="0 0 500 135" aria-hidden="true"><defs><path id="rxarc1" d="M 18 126 Q 250 40 482 126"/><linearGradient id="rxg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff58a"/><stop offset="0.45" stop-color="#ffcf1f"/><stop offset="1" stop-color="#ff7a00"/></linearGradient></defs><text class="rx-pt-sh" transform="translate(0 6)" text-anchor="middle" font-family="Jua, 'Lilita One', sans-serif" font-size="94" data-rx-pause-t><textPath href="#rxarc1" startOffset="50%">일시정지</textPath></text><text class="rx-pt-st" text-anchor="middle" font-family="Jua, 'Lilita One', sans-serif" font-size="94" data-rx-pause-t><textPath href="#rxarc1" startOffset="50%">일시정지</textPath></text><text class="rx-pt-fill" fill="url(#rxg1)" text-anchor="middle" font-family="Jua, 'Lilita One', sans-serif" font-size="94" data-rx-pause-t><textPath href="#rxarc1" startOffset="50%">일시정지</textPath></text></svg><span class="rx-shine" style="-webkit-mask-image:url(assets/rhythm/ui/v1791/plaque-navy.png);mask-image:url(assets/rhythm/ui/v1791/plaque-navy.png)"><i></i></span></div>
+          <button type="button" class="rx-btn rx-btn--y" data-rp-resume><img loading="lazy" decoding="async" class="rx-ic rx-ic--play" src="assets/rhythm/ui/ic-play.png" alt=""><span data-i18n="mole.rp.resume">계속하기</span></button>
+          <button type="button" class="rx-btn rx-btn--b" data-rp-quit><img loading="lazy" decoding="async" class="rx-ic rx-ic--heart rx-ic--ticket" src="assets/ui-approved-v1476/ticket-single.webp" alt=""><span data-i18n="mole.rp.quit">그만하기</span><em class="rx-cost" data-rp-quit-cost>-1</em></button>
+        </div></div>
+        <div class="rp-modal" data-rp-result hidden><div class="rx-card rx-card--res">
+          <div class="rx-title rx-go-title"><img loading="lazy" decoding="async" src="assets/rhythm/ui/go-title.png" alt="GAME OVER"><span class="rx-shine" style="-webkit-mask-image:url(assets/rhythm/ui/go-title.png);mask-image:url(assets/rhythm/ui/go-title.png)"><i></i></span></div>
+          <div class="rx-plaque rx-clear-title"><img loading="lazy" decoding="async" src="assets/rhythm/ui/v1791/plaque-navy.png" alt=""><svg class="rx-ptxt" viewBox="0 0 500 135" aria-hidden="true"><defs><path id="rxarc2" d="M 18 126 Q 250 40 482 126"/><linearGradient id="rxg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff58a"/><stop offset="0.45" stop-color="#ffcf1f"/><stop offset="1" stop-color="#ff7a00"/></linearGradient></defs><text class="rx-pt-sh" transform="translate(0 6)" text-anchor="middle" font-family="'Lilita One', Jua, sans-serif" font-size="94"><textPath href="#rxarc2" startOffset="50%">COMPLETE</textPath></text><text class="rx-pt-st" text-anchor="middle" font-family="'Lilita One', Jua, sans-serif" font-size="94"><textPath href="#rxarc2" startOffset="50%">COMPLETE</textPath></text><text class="rx-pt-fill" fill="url(#rxg2)" text-anchor="middle" font-family="'Lilita One', Jua, sans-serif" font-size="94"><textPath href="#rxarc2" startOffset="50%">COMPLETE</textPath></text></svg><span class="rx-shine" style="-webkit-mask-image:url(assets/rhythm/ui/v1791/plaque-navy.png);mask-image:url(assets/rhythm/ui/v1791/plaque-navy.png)"><i></i></span></div>
+          <div class="rx-result-body"><p class="rx-score-l">SCORE</p>
+          <div class="rx-score"><b data-rp-res-score>0</b><em class="rx-new" data-rx-new>NEW!</em></div>
+          <div class="rx-best" data-rp-res-best></div><div class="rp-a-ticket-reward" data-rp-ticket-reward hidden></div><div class="rx-rating"><b class="rx-rank-stamp" data-rp-res-rank aria-label="Final grade">F</b><div class="rx-rating-detail"><small>ACCURACY</small><b data-rp-res-accuracy>0.00%</b><strong class="rx-achievement-stamp" data-rp-res-achievement hidden></strong></div></div>
+          <div class="rx-stats"><b data-rp-res-combo>0</b><b data-rp-res-perfect>0</b><b data-rp-res-great>0</b><b data-rp-res-good>0</b><b data-rp-res-miss>0</b></div>
+          </div><div class="rx-result-actions"><button type="button" class="rx-btn rx-btn--retry" data-rp-retry><span data-i18n="mole.rp.retry">다시하기</span></button>
+          <button type="button" class="rx-btn rx-btn--diff" data-rp-other><span data-i18n="mole.rp.other">난이도 선택</span></button>
+          <button type="button" class="rx-btn rx-btn--b rx-btn--songs" data-rp-home><i aria-hidden="true">♫</i><span data-i18n="mole.rp.songs">곡 선택</span></button></div>
+        </div></div>
+        <div class="rp-modal rb-song-modal" data-rp-songs hidden role="dialog" aria-modal="true" aria-labelledby="rb-song-title"><button type="button" class="rx-btn rx-btn--diff rb-song-nav game-back" data-rp-songs-back aria-label="타입 선택으로 돌아가기" data-i18n-aria-label="mole.rp.songs.type"><img loading="lazy" decoding="async" src="assets/score/icon-back-red.svg" alt=""></button><div class="rx-card rx-card--sel rb-song-card">
+          <div class="rx-title rp-mode-sign" aria-label="RhythmPang Beach"><img loading="lazy" decoding="async" src="assets/rhythm/ui/v1791/plaque-navy.png" alt=""><svg viewBox="0 0 645 259" aria-hidden="true"><defs><path id="rp-mode-arc-songs" d="M105 177 Q322 92 540 177"/></defs><text class="rp-mode-sign-shadow" text-anchor="middle" font-size="96" font-family="Lilita One, Jua, sans-serif"><textPath data-rp-mode-name href="#rp-mode-arc-songs" startOffset="50%">BEACH</textPath></text><text class="rp-mode-sign-fill" text-anchor="middle" font-size="96" font-family="Lilita One, Jua, sans-serif"><textPath data-rp-mode-name href="#rp-mode-arc-songs" startOffset="50%">BEACH</textPath></text></svg></div>
+          <h2 id="rb-song-title" data-i18n="mole.rp.songs.pick">곡을 고르세요</h2>
+          <div class="rb-song-viewport"><div class="rb-song-list" data-rp-song-list></div><i class="rb-scroll-bar rb-scroll-bar--top" aria-hidden="true"></i><i class="rb-scroll-bar rb-scroll-bar--bottom" aria-hidden="true"></i></div>
+          <p class="rb-song-message" data-rp-song-message role="status"></p>
+          <div class="rb-song-footer">
+          <button type="button" class="rx-btn rx-btn--home rb-song-nav" data-rp-songs-home><svg class="rb-song-nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11 12 2 22 11 20 13V22H14V15H10V22H4V13Z"/></svg><span data-i18n="mole.rp.home">홈으로</span></button></div>
+          <div class="rp-ticket-badge rp-ticket-badge--songs" data-rp-ticket-count><img loading="lazy" decoding="async" src="assets/ui-approved-v1476/ticket-single.webp" alt="Tickets"><b>0</b></div>
+        </div></div>
+        <div class="rp-modal rp-preloader" data-rp-preloader hidden role="status" aria-live="polite"><div class="rx-card"><img loading="lazy" decoding="async" class="rp-preload-album" data-rp-preload-album alt=""><h2 data-rp-preload-title></h2><p data-i18n="mole.rp.preload.title">게임 준비 중</p><progress data-rp-preload-progress max="4" value="0"></progress><small data-rp-preload-detail data-i18n="mole.rp.preload.detail">음악과 화면을 불러옵니다</small><button type="button" class="rx-btn rx-btn--b rx-btn--songs" data-rp-preload-cancel><i aria-hidden="true">♫</i><span data-i18n="mole.rp.songs">곡 선택</span></button></div></div>
+        <div class="rp-modal rp-select" data-rp-select hidden><button type="button" class="rx-btn rx-btn--b rx-btn--songs rb-song-nav game-back" data-rp-song-back hidden aria-label="곡 선택으로 돌아가기" data-i18n-aria-label="mole.rp.songs"><img loading="lazy" decoding="async" src="assets/score/icon-back-red.svg" alt=""></button><div class="rx-card rx-card--sel">
+          <div class="rx-title rp-mode-sign" aria-label="RhythmPang Beach"><img loading="lazy" decoding="async" src="assets/rhythm/ui/v1791/plaque-navy.png" alt=""><svg viewBox="0 0 645 259" aria-hidden="true"><defs><path id="rp-mode-arc-difficulty" d="M105 177 Q322 92 540 177"/></defs><text class="rp-mode-sign-shadow" text-anchor="middle" font-size="96" font-family="Lilita One, Jua, sans-serif"><textPath data-rp-mode-name href="#rp-mode-arc-difficulty" startOffset="50%">BEACH</textPath></text><text class="rp-mode-sign-fill" text-anchor="middle" font-size="96" font-family="Lilita One, Jua, sans-serif"><textPath data-rp-mode-name href="#rp-mode-arc-difficulty" startOffset="50%">BEACH</textPath></text></svg></div>
+          <p class="rb-selected-song" data-rp-selected-song hidden></p>
+          <div class="rx-sub"><span data-i18n="mole.rp.pick">난이도를 고르세요</span></div>
+          <button type="button" class="rx-btn rx-dbtn rx-dbtn--easy" data-rp-diff="EASY"><small></small></button>
+          <button type="button" class="rx-btn rx-dbtn rx-dbtn--normal" data-rp-diff="NORMAL"><small></small></button>
+          <button type="button" class="rx-btn rx-dbtn rx-dbtn--hard" data-rp-diff="HARD"><small></small></button>
+
+          <button type="button" class="rx-btn rx-btn--home rx-btn--selhome" data-rp-sel-close><span data-i18n="mole.rp.home">홈으로</span></button>
+          <div class="rp-ticket-badge rp-ticket-badge--select" data-rp-ticket-count><img loading="lazy" decoding="async" src="assets/ui-approved-v1476/ticket-single.webp" alt="Tickets"><b>0</b></div>
+        </div></div>
+      </div>
+    <div class="board-screen" id="light-popup" hidden>
+        <!-- 라이트 ON/DIM/OFF 와 같은 값을 가리키는 별도 표기(동기화, 사용자 지정) — 상점
+             하트/코인/티켓 캡슐(.shop-hud-stat) 스타일 재사용, data-lp-diff 공유해 기존
+             setDifficulty/refreshLightPopup 로직 그대로 자동 연동. -->
+        <div class="diff-alias-row">
+          <button type="button" class="shop-hud-stat diff-alias-btn diff-alias-btn--amateur" data-lp-diff="easy"><b data-i18n="mole.diff.amateur">Amateur</b></button>
+          <button type="button" class="shop-hud-stat diff-alias-btn diff-alias-btn--normal" data-lp-diff="mid"><b data-i18n="mole.diff.normal">Normal</b></button>
+          <button type="button" class="shop-hud-stat diff-alias-btn diff-alias-btn--pro" data-lp-diff="legend"><b data-i18n="mole.diff.pro">Pro</b></button>
+        </div>
+        <!-- 라이트 박스 3개를 각각 독립된 파란 박스로 구획(사용자 지정: "파란색 박스는 구획하자
+             .. 아마추어,일반,프로로 3개의 박스로") — 전용 클래스(.diff-pill-box, 상점 박스와
+             완전 분리, 값만 동일하게 유지), 박스마다 pill+자기 몫의 라운드1~8 미니 그리드. -->
+        <div class="mm-pills">
+          <div class="diff-col diff-pill-box">
+            <button type="button" class="mm-pill" data-lp-diff="easy">
+              <svg class="mm-pill-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>
+              <span data-i18n="mole.diff.easy">라이트 ON</span>
+            </button>
+            <div class="round-progress round-progress--easy" data-round-progress="easy"></div>
+          </div>
+          <div class="diff-col diff-pill-box">
+            <button type="button" class="mm-pill mm-pill--mult" data-lp-diff="mid">
+              <span class="mm-pill-row">
+                <svg class="mm-pill-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>
+                <span class="mm-pill-mx"><b data-i18n="mole.diff.mid.mult">×1.2</b><i data-i18n="mole.diff.mid.fever">피버 ×1.5</i></span>
+              </span>
+              <span class="mm-pill-combo" data-i18n="mole.diff.mid.combo">콤보100 하트</span>
+              <span data-i18n="mole.diff.mid">라이트 DIM</span>
+            </button>
+            <div class="round-progress round-progress--mid" data-round-progress="mid"></div>
+          </div>
+          <div class="diff-col diff-pill-box">
+            <button type="button" class="mm-pill mm-pill--mult" data-lp-diff="legend">
+              <span class="mm-pill-row">
+                <svg class="mm-pill-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0012 3z"/></svg>
+                <span class="mm-pill-mx"><b data-i18n="mole.diff.legend.mult">×2.0</b><i data-i18n="mole.diff.legend.fever">피버 ×3.0</i></span>
+              </span>
+              <span class="mm-pill-combo" data-i18n="mole.diff.legend.combo">콤보100 ❤️X2</span>
+              <span data-i18n="mole.diff.legend">라이트 OFF</span>
+            </button>
+            <div class="round-progress round-progress--legend" data-round-progress="legend"></div>
+          </div>
+        </div>
+    </div>
+    <!-- 더보기 메뉴 하위 화면들 (screen-nav.js 가 배타 토글) — mole-board 형제로 이동.
+         이 화면들도 more-menu(v168)와 똑같이 position:fixed 인데 mole-board 자식이었음 —
+         플레이 중 더보기를 열면 mole-board 가 hidden 되어 그 자손인 이 화면들도 통째로
+         0x0 렌더링돼 "아이콘 눌러도 안 먹힘"(클릭 자체는 됐지만 화면이 안 보임)으로 보였음. -->
+    <div class="board-screen face-maker" id="face-maker" hidden>
+        <div class="board-screen-bar">
+          <button type="button" class="bs-back game-back" data-fm-cancel aria-label="뒤로"><img loading="lazy" decoding="async" src="assets/score/icon-back-red.svg" alt=""></button>
+          <span class="bs-title" data-i18n="mole.fm.title">사람두더지 만들기</span>
+        </div>
+        <label class="fm-name-label"><span data-i18n="mole.fm.userId">유저 아이디</span><input type="text" class="fm-name" data-fm-name maxlength="12" autocomplete="nickname" placeholder="유저 아이디 (최대 12자)" data-i18n-placeholder="mole.fm.namePh"></label>
+        <div class="fm-stage" data-fm-stage="pick">
+          <p class="fm-hint" data-i18n="mole.fm.pickHint">사진을 골라주세요</p>
+          <label class="fm-pick-btn"><span data-i18n="mole.fm.pick">사진 선택</span>
+            <input type="file" accept="image/*" data-fm-file hidden></label>
+          <button type="button" class="fm-save" data-fm-save-profile data-i18n="mole.fm.save" hidden>저장</button>
+        </div>
+        <div class="fm-stage" data-fm-stage="crop" hidden>
+          <p class="fm-hint" data-i18n="mole.fm.cropHint">얼굴을 원 안에 맞춰주세요</p>
+          <div class="fm-crop" data-fm-crop>
+            <img loading="eager" decoding="async" class="fm-crop-img" data-fm-img alt="">
+            <div class="fm-crop-ring" aria-hidden="true"></div>
+          </div>
+          <button type="button" class="fm-next" data-fm-next data-i18n="mole.fm.next">다음</button>
+        </div>
+        <div class="fm-stage" data-fm-stage="preview" hidden>
+          <p class="fm-hint" data-i18n="mole.fm.previewHint">이 두더지로 할까요?</p>
+          <div class="fm-preview" data-fm-preview></div>
+          <div class="fm-preview-btns">
+            <button type="button" class="fm-redo" data-fm-redo data-i18n="mole.fm.redo">다시</button>
+            <button type="button" class="fm-save" data-fm-save data-i18n="mole.fm.save">저장</button>
+          </div>
+        </div>
+        <!-- V1532 C: 스코어 프로필 팝업 전용 [저장][취소] — 상점 확인 팝업과 같은 버튼 -->
+        <div class="fm-pop-btns">
+          <button type="button" class="ws-action-frame fm-pop-save" data-fm-pop-save><span data-i18n="mole.fm.save">저장</span></button>
+          <button type="button" class="ws-action-frame fm-pop-cancel" data-fm-cancel><span data-i18n="mole.skl.restoreCancel">취소</span></button>
+        </div>
+        <p class="fm-priv" data-i18n="mole.fm.priv">사진은 이 기기에서만 처리돼요. 업로드하지 않아요.</p>
+      </div>
+
+      <!-- 스코어 랭킹 전체화면 — 바탕화면 "스코어 UI 및 에셋" 명세·에셋 기준(v749). 순위 데이터는 js/score-screen.js 가 그린다. -->
+      <div class="board-screen sr-screen" id="score-screen" hidden data-reveal-pop>
+        <div class="sr-sky" data-sr-sky aria-hidden="true"></div>
+        <div class="sr-carpet" aria-hidden="true"></div>
+        <div class="sr-fx" data-sr-fx aria-hidden="true"></div>
+        <div class="sr-ui">
+          <button type="button" id="btn-score-profile" class="sr-profile" aria-label="프로필 사진" data-i18n-aria-label="mole.fm.titleProfile"><span id="hub-avatar" class="hub-avatar" aria-hidden="true"></span></button>
+          <button type="button" class="sr-back is-x game-close" data-back="score" aria-label="뒤로" data-i18n-aria-label="common.back"><img loading="lazy" decoding="async" src="assets/score/icon-close-red.svg" alt=""></button>
+          <span class="sr-title-wrap"><img loading="lazy" decoding="async" class="sr-title" src="assets/score/title.png?v=1639" width="1000" height="528" alt="SCORE RANKING"><i class="sr-tw" style="left:14%;top:30%"></i><i class="sr-tw" style="left:84%;top:26%"></i><i class="sr-tw" style="left:30%;top:88%"></i><i class="sr-tw" style="left:72%;top:86%"></i></span>
+          <div class="sr-tabs">
+            <button type="button" class="sr-tab sr-tab--on" data-sr-game="mole"><span data-i18n="mole.pad.gameMole">두더지팡</span></button>
+            <button type="button" class="sr-tab sr-tab--off" data-sr-game="rhythm">
+              <span class="sr-tab-txt"><b data-i18n="mole.pad.gameRhythm">리듬팡</b></span>
+              <svg class="sr-lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.2" fill="currentColor"/><path d="M8 10.5V8a4 4 0 018 0v2.5" fill="none" stroke="currentColor" stroke-width="2.4"/></svg>
+            </button>
+            <button type="button" class="sr-tab sr-tab--off" data-sr-game="cannon"><span>팡! 팡! 팡!</span></button>
+          </div>
+          <div class="sr-albums" data-sr-albums hidden></div>
+          <div class="sr-rp" data-sr-rp hidden><button type="button" class="sr-rp-back game-back" data-sr-rp-back aria-label="albums"><img loading="lazy" decoding="async" src="assets/score/icon-back-red.svg" alt=""></button><img loading="lazy" decoding="async" class="sr-rp-album" data-sr-album alt=""><b class="sr-rp-title" data-sr-title></b><span class="sr-rp-tag" data-sr-tag></span></div>
+          <div class="sr-top3" data-sr-top3></div>
+          <div class="sr-rows" data-sr-rows></div>
+          <div class="sr-mine" data-sr-mine></div>
+          <div class="sr-info"><span data-sr-rule data-i18n="mole.score.rule">랭킹은 도달한 최고 라운드의 최고 득점을 기준으로 합니다!</span></div>
+        </div>
+        <div class="sr-toast" data-sr-toast hidden></div>
+      </div>
+
+      <div class="board-screen" id="shop-screen" data-reveal-pop hidden>
+        <div class="shop-scenery" aria-hidden="true"></div>
+        <div class="shop-sky" aria-hidden="true"></div>
+        <div class="shop-frame" aria-hidden="true"></div>
+        <button type="button" class="shop-back game-close" data-shop-back aria-label="닫기" data-i18n-aria-label="mole.common.close"><img loading="lazy" decoding="async" src="assets/score/icon-close-red.svg" alt=""></button>
+        <!-- 하트/코인/티켓 캡슐 = 상점 안이 아니라 두더지팡(다이얼패드 1/2/3 키) 쪽으로 이동
+             (사용자 지정: "일단 두더지팡으로 이동") — shop.js 가 오버레이로 애니메이션 처리.
+             배너가 최상단으로(사용자 지정: "아래 인사 박스를 제일 위로 이동"). -->
+        <div class="shop-banner" data-shop-banner></div>
+        <div class="shop-cards-box">
+          <div class="shop-cards" data-shop-cards></div>
+        </div>
+        <div class="shop-tab-shell"><div class="shop-cards-head"><div class="shop-dots" data-shop-dots></div></div><div class="shop-tabbar" data-shop-tabs></div></div>
+      </div>
+
+      <!-- v1007: 메일함 — 바탕화면 "메일함 UI 및 에셋" 명세·에셋 기준. 내용은 js/mailbox.js 가 그림 -->
+      <div class="board-screen" id="mailbox-screen" hidden data-reveal-pop></div>
+
+      <!-- 제작소 합성 전체화면 — 바탕화면 "제작소 UI 및 에셋" 명세·에셋 기준(v750). 수치·상태는 js/workshop.js -->
+      <div class="board-screen ws-screen" id="workshop-screen" hidden data-reveal-pop>
+        <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs>
+          <filter id="workshop-pastel-gold" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".95 .05 0 0 0 .45 .55 0 0 0 .5 0 .5 0 0 0 0 0 1 0"/></filter>
+          <filter id="workshop-pastel-stand" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=".65 0 0 0 .35 0 .65 0 0 .35 0 0 .65 0 .35 0 0 0 1 0"/></filter>
+        </defs></svg>
+        <div class="ws-background-scene" aria-hidden="true">
+          <div class="ws-sky-clouds">
+            <img src="assets/quest/fx-cloud-v1556.webp" alt="" style="--cloud-x:30%;--cloud-time:360s;--cloud-delay:-240s">
+            <img src="assets/quest/fx-cloud-v1556.webp" alt="" style="--cloud-x:65%;--cloud-time:450s;--cloud-delay:-140s">
+            <img src="assets/quest/fx-cloud-v1556.webp" alt="" style="--cloud-x:49%;--cloud-time:510s;--cloud-delay:-390s">
+          </div>
+          <img class="ws-architecture" src="assets/workshop/tone-v1684/sky-architecture.webp" alt="">
+        </div>
+        <div class="ws-dust" aria-hidden="true"><i class="ws-dust--hay" style="left:15%;top:57%;animation-delay:-3.6s;animation-duration:7.6s"></i><i class="ws-dust--hay" style="left:7%;top:39%;animation-delay:-6.4s;animation-duration:6.4s"></i><i class="ws-dust--hay" style="left:6%;top:34%;animation-delay:-3.6s;animation-duration:5.4s"></i><i class="ws-dust--hay" style="left:18%;top:30%;animation-delay:-4.8s;animation-duration:6.2s"></i><i class="ws-dust--hay" style="left:15%;top:38%;animation-delay:-5.0s;animation-duration:7.5s"></i><i class="ws-dust--hay" style="left:3%;top:31%;animation-delay:-0.3s;animation-duration:7.6s"></i><i class="ws-dust--hay" style="left:1%;top:57%;animation-delay:-2.6s;animation-duration:6.8s"></i><i class="ws-dust--hay" style="left:7%;top:61%;animation-delay:-1.9s;animation-duration:5.9s"></i><i class="ws-dust--hay" style="left:1%;top:33%;animation-delay:-3.7s;animation-duration:5.8s"></i><i class="ws-dust--hay" style="left:18%;top:33%;animation-delay:-5.7s;animation-duration:5.9s"></i><i class="ws-dust--hay" style="left:8%;top:60%;animation-delay:-2.3s;animation-duration:5.2s"></i><i class="ws-dust--hay" style="left:4%;top:53%;animation-delay:-0.9s;animation-duration:5.9s"></i><i class="ws-dust--hay" style="left:84%;top:29%;animation-delay:-6.8s;animation-duration:5.0s"></i><i class="ws-dust--hay" style="left:88%;top:31%;animation-delay:-3.8s;animation-duration:7.9s"></i><i class="ws-dust--hay" style="left:94%;top:54%;animation-delay:-0.6s;animation-duration:6.9s"></i><i class="ws-dust--hay" style="left:90%;top:49%;animation-delay:-0.7s;animation-duration:6.0s"></i><i class="ws-dust--hay" style="left:95%;top:35%;animation-delay:-1.1s;animation-duration:7.1s"></i><i class="ws-dust--hay" style="left:82%;top:31%;animation-delay:-3.7s;animation-duration:6.5s"></i><i class="ws-dust--hay" style="left:99%;top:40%;animation-delay:-3.6s;animation-duration:5.6s"></i><i class="ws-dust--hay" style="left:86%;top:54%;animation-delay:-5.1s;animation-duration:5.3s"></i><i class="ws-dust--hay" style="left:95%;top:41%;animation-delay:-0.0s;animation-duration:7.6s"></i><i class="ws-dust--hay" style="left:91%;top:29%;animation-delay:-1.7s;animation-duration:6.2s"></i><i class="ws-dust--hay" style="left:85%;top:30%;animation-delay:-7.9s;animation-duration:5.6s"></i><i class="ws-dust--hay" style="left:90%;top:28%;animation-delay:-6.2s;animation-duration:6.0s"></i><i style="left:46%;top:29%;animation-delay:-3.6s;animation-duration:7.2s"></i><i style="left:73%;top:22%;animation-delay:-3.3s;animation-duration:7.2s"></i><i style="left:69%;top:37%;animation-delay:-0.3s;animation-duration:8.7s"></i><i style="left:13%;top:40%;animation-delay:-0.8s;animation-duration:8.7s"></i><i style="left:77%;top:25%;animation-delay:-8.5s;animation-duration:9.5s"></i><i style="left:79%;top:17%;animation-delay:-5.2s;animation-duration:8.6s"></i><i style="left:33%;top:15%;animation-delay:-5.0s;animation-duration:7.5s"></i><i style="left:58%;top:28%;animation-delay:-4.9s;animation-duration:9.3s"></i><i style="left:76%;top:33%;animation-delay:-0.9s;animation-duration:9.3s"></i><i style="left:29%;top:57%;animation-delay:-0.9s;animation-duration:9.8s"></i><i style="left:77%;top:17%;animation-delay:-5.6s;animation-duration:9.0s"></i><i style="left:73%;top:64%;animation-delay:-7.0s;animation-duration:8.9s"></i><i style="left:63%;top:56%;animation-delay:-2.7s;animation-duration:10.2s"></i><i style="left:94%;top:41%;animation-delay:-0.7s;animation-duration:8.2s"></i></div>
+        <div class="ws-ui">
+          <button type="button" class="ws-close game-close" data-ws-close aria-label="닫기"><img loading="lazy" decoding="async" src="assets/score/icon-close-red.svg" alt=""></button>
+          <div class="ws-sign"><img loading="lazy" decoding="async" src="assets/workshop/tone-v1684/unified-sign.webp" alt=""><b data-i18n="mole.ws.title">제작소</b><small>MOLE PANG</small></div>
+          <div class="ws-tabs">
+            <button type="button" class="ws-tab is-on" data-ws-tab="weapon"><span data-i18n="mole.ws.tabWeapon">무기 강화</span></button>
+            <button type="button" class="ws-tab" data-ws-tab="costume"><span data-i18n="mole.ws.tabCostume">코스튬 강화</span></button>
+          </div>
+          <div class="ws-stage">
+            <div class="ws-stage-img" aria-hidden="true"></div>
+            <img loading="lazy" decoding="async" class="ws-stage-banner" src="assets/workshop/stage-banner.png" alt="">
+            <svg class="ws-arc" viewBox="0 0 700 414" aria-hidden="true"><path id="wsArcL" d="M 10 224 A 106 48 0 0 0 222 224" fill="none"/><path id="wsArcR" d="M 484 224 A 106 48 0 0 0 696 224" fill="none"/><text><textPath href="#wsArcL" startOffset="50%" text-anchor="middle" data-i18n="mole.ws.target">강화 대상</textPath></text><text><textPath href="#wsArcR" startOffset="50%" text-anchor="middle" data-i18n="mole.ws.material">강화 재료</textPath></text></svg>
+            <span class="ws-lbl ws-lbl--l" data-i18n="mole.ws.target">강화 대상</span>
+            <span class="ws-lbl ws-lbl--r" data-i18n="mole.ws.material">강화 재료</span>
+            <div class="ws-case-heading"><span class="ws-dots" data-ws-dots></span><span class="ws-name" data-ws-target-name></span></div>
+            <div class="ws-material-effect" data-ws-material-effect hidden><span data-ws-material-effect-label></span><span data-ws-material-effect-value></span></div>
+            <button type="button" class="ws-arrow ws-arrow--prev" data-ws-arrow="prev" aria-label="이전"></button>
+            <button type="button" class="ws-arrow ws-arrow--next" data-ws-arrow="next" aria-label="다음"></button>
+            <div class="ws-item ws-item--l" data-ws-target><img loading="lazy" decoding="async" alt="" data-ws-target-img></div>
+            <b class="ws-target-level" data-ws-target-lv></b>
+            <div class="ws-item ws-item--r" data-ws-mat><img loading="lazy" decoding="async" alt="" data-ws-mat-img><b data-ws-mat-lv></b></div>
+            <span class="ws-matn" data-ws-mat-n></span>
+            <div class="ws-goose" aria-hidden="true"><img loading="lazy" decoding="async" src="assets/workshop/goose-clay-v1741/goose-1.png" alt=""><span class="ws-goose-face"></span></div>
+          </div>
+          <div class="ws-panel">
+            <div class="ws-panel-content">
+            <div class="ws-row"><span data-i18n="mole.ws.rate">성공 확률</span><b data-ws-rate></b></div>
+            <div class="ws-row"><span data-i18n="mole.ws.cost">강화 비용</span><b><i class="ws-coin"></i><span data-ws-cost></span></b></div>
+            </div>
+          </div>
+          <div class="ws-coins"><div class="ws-coins-content"><span data-i18n="mole.ws.coins">보유 코인</span><i class="ws-coin"></i><b data-ws-coins></b></div></div>
+          <button type="button" class="ws-go ws-action-frame" data-ws-go><span data-i18n="mole.ws.go">강화하기</span></button>
+          <div class="ws-notice-slot" data-ws-notice-slot><div class="ws-notice ws-main-notice"><img class="ws-info-icon" src="assets/score/icon-info-blue.svg" width="256" height="256" alt="" aria-hidden="true"><span data-ws-notice></span></div></div>
+        </div>
+        <div class="ws-pick" data-ws-pick hidden>
+          <div class="ws-pick-box ws-pick-box--v2"><!-- v845: 사용자 시안(바탕화면 합성재료화면.png) — 제목판=제작소 간판, 색 카드 5종 -->
+            <div class="ws-pick-sign"><img loading="lazy" decoding="async" src="assets/workshop/tone-v1684/unified-sign.webp" alt=""><b data-i18n="mole.ws.pickTitle">강화 재료 선택</b></div>
+            <div class="ws-pick-list" data-ws-pick-list></div>
+            <div class="ws-notice ws-pick-note" data-ws-pick-note hidden><img class="ws-info-icon" src="assets/score/icon-info-blue.svg" width="256" height="256" alt="" aria-hidden="true"><span data-i18n="mole.ws.pickNo">같은 종류만 가능</span></div>
+            <button type="button" class="ws-pick-ok ws-action-frame" data-ws-pick-close><span data-i18n="mole.ws.pickClose">닫기</span></button>
+          </div>
+        </div>
+        <div class="ws-fx" data-ws-fx hidden>
+          <div class="ws-rise" data-ws-rise><i class="ws-puff"></i><i class="ws-fth"></i><i class="ws-fth"></i><i class="ws-fth"></i><i class="ws-fth"></i><i class="ws-fth"></i></div>
+          <div class="ws-goose-flight" data-ws-goose-flight hidden>
+            <img loading="lazy" decoding="async" class="ws-fx-goose" data-ws-goose alt="">
+          </div>
+          <p class="ws-egg-hint" data-ws-egghint data-i18n="mole.ws.eggTap" hidden>알을 터치하세요!</p>
+          <div class="ws-notice ws-fx-notice" data-ws-fx-info hidden><img class="ws-info-icon" src="assets/score/icon-info-blue.svg" width="256" height="256" alt="" aria-hidden="true"><span data-i18n="mole.ws.blackEggChance">강화 실패 시 10% 확률로 반전 성공!</span></div>
+          <div class="ws-result" data-ws-result hidden>
+            <div class="ws-res-glow" data-ws-res-glow><img loading="lazy" decoding="async" alt="" data-ws-res-img></div>
+            <p class="ws-res-title" data-ws-res-title></p>
+            <p class="ws-res-sub" data-ws-res-sub></p>
+            <p class="ws-res-effect" data-ws-res-effect hidden></p>
+            <button type="button" class="ws-res-ok ws-action-frame" data-ws-ok><span data-i18n="mole.daily.ok">확인</span></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 일일출석(DAILY REWARD) 전체화면 — 바탕화면 "일일출석 UI 및 에셋" 명세·에셋 기준(v748). 카드 글자·수량·상태는 js/daily.js 가 그린다. -->
+      <div class="board-screen dr-screen" id="daily-screen" hidden data-reveal-pop>
+        <div class="dr-scene" aria-hidden="true"><div class="dr-clouds"><img src="assets/quest/fx-cloud-v1556.webp" alt="" style="top:2%;width:30%;--d:75s;--dl:-10s"><img src="assets/quest/fx-cloud-v1556.webp" alt="" style="top:9%;width:22%;--d:95s;--dl:-55s"><img src="assets/quest/fx-cloud-v1556.webp" alt="" style="top:4%;width:18%;--d:115s;--dl:-85s"></div><div class="dr-front"></div><div class="dr-sun"><i class="dr-sun-rays"></i><i class="dr-sun-warm"></i><i class="dr-sun-eve"></i></div></div><!-- V1558 C 사용자: 밝은 낮 오락실(라운드 스타일), 창밖 구름 흐름. 햇빛(가) = 빛줄기 각도·색감이 천천히 변함 -->
+        <button type="button" class="dr-back is-x game-close" data-back="daily" aria-label="뒤로" data-i18n-aria-label="common.back"><img loading="lazy" decoding="async" src="assets/score/icon-close-red.svg" alt=""></button>
+        <div class="dr-stage">
+          <div class="dr-top">
+            <img loading="lazy" decoding="async" class="dr-sign" src="assets/daily/sign.png?v=1644" alt="MOLE PANG DAILY REWARD">
+          </div>
+          <div class="dr-board">
+            <span class="dr-plate" data-i18n="mole.daily.sub">매일 출석하고 특별한 선물을 받아가세요!</span>
+            <div class="dr-cards" data-daily-grid></div>
+          </div>
+          <div class="dr-btns">
+            <button type="button" class="dr-btn dr-btn--claim ws-action-frame dr-btn-frame" data-daily-claim><img loading="lazy" decoding="async" class="dr-btn-ico" src="assets/daily/ico-calendar.png" alt=""><span></span></button>
+            <button type="button" class="dr-btn dr-btn--ad ws-action-frame dr-btn-frame" data-daily-2x><div class="dr-btn-ico dr-ad-art" aria-hidden="true"><img loading="lazy" decoding="async" src="assets/ui-approved-v1476/ad-icon.webp" alt=""><strong>×2</strong></div><span></span></button>
+          </div>
+        </div>
+        <div class="dr-gift" data-daily-gift hidden>
+          <div class="dr-gift-stage">
+            <img loading="lazy" decoding="async" class="dr-gift-rays" src="assets/daily/gift-rays.png" alt="">
+            <img loading="lazy" decoding="async" class="dr-gift-box" src="assets/quest/gift-red.png" alt="">
+            <img loading="lazy" decoding="async" class="dr-gift-spark dr-gift-spark--a" src="assets/daily/gift-sparkle.png" alt="">
+            <img loading="lazy" decoding="async" class="dr-gift-spark dr-gift-spark--b" src="assets/daily/gift-sparkle.png" alt="">
+            <img loading="lazy" decoding="async" class="dr-gift-item" alt="">
+          </div>
+          <p class="dr-gift-txt"></p>
+          <button type="button" class="dr-gift-ok" hidden data-i18n="mole.daily.ok">확인</button>
+        </div>
+        <div class="dr-toast" data-daily-toast hidden></div>
+      </div>
+
+      <div class="board-screen info-screen" id="help-screen" hidden>
+        <div class="board-screen-bar">
+          <button type="button" class="bs-back game-close" data-back="help" aria-label="닫기" data-i18n-aria-label="common.back"><img loading="lazy" decoding="async" src="assets/score/icon-close-red.svg" alt=""></button>
+          <span class="bs-title" data-i18n="mole.more.help">게임설명서</span>
+        </div>
+        <div class="info-body">
+          <button type="button" id="open-game-rules" class="mole-guide-confirm">움직이는 두더지 규칙 다시 보기</button>
+          <div class="mole-guide-effect-btns"><button type="button" class="mole-guide-effect-btn" data-effects="costume">코스튬 효과</button><button type="button" class="mole-guide-effect-btn" data-effects="weapon">무기 효과</button></div><!-- 사용자(V2236 C): 코스튬·무기 효과 설명창 -->
+          <p data-i18n="mole.help.p1">두더지를 망치로 때려서 점수를 얻어요. 10라운드, 각 30초.</p>
+          <p data-i18n="mole.help.p2">아래 키패드 16칸은 구멍 16개와 1:1이에요. 두더지가 있는 칸을 누르면 망치가 내려쳐요.</p>
+          <p data-i18n="mole.help.p3">하수는 두더지가 있는 칸에 불이 들어와요. 고수·전설은 불이 없어요. 전설엔 동물이 섞여요 — 동물을 때리면 손해!</p>
+          <p data-i18n="mole.help.p4">목숨 3개는 10라운드 전체에 적용돼요. 콤보 100마다 목숨 +1.</p>
+          <p data-i18n="mole.help.p5">사람두더지: 사진으로 얼굴을 만들면 두더지 머리에 그 얼굴이 붙어요.</p>
+        </div>
+      </div>
+
+      <!-- v1010: 설정 — 바탕화면 "설정함 UI 및 에셋" 명세 기준. 내용은 js/settings-screen.js 가 그림 -->
+      <div class="board-screen settings-screen" id="settings-screen" hidden data-reveal-pop></div>
+      <!-- v1013: 문의하기 — 바탕화면 "설정함 UI 및 에셋/문의하기 UI" 명세. 내용은 js/contact.js -->
+      <div class="board-screen" id="contact-screen" hidden></div>
+
+      <div class="board-screen info-screen" id="privacy-screen" hidden>
+        <div class="board-screen-bar">
+          <button type="button" class="bs-back game-close" data-back="privacy" aria-label="닫기" data-i18n-aria-label="common.back"><img loading="lazy" decoding="async" src="assets/score/icon-close-red.svg" alt=""></button>
+          <span class="bs-title" data-i18n="mole.more.privacy">개인정보·라이센스</span>
+        </div>
+        <div class="info-body">
+          <h3 data-i18n="mole.priv.h1">사진</h3>
+          <p data-i18n="mole.priv.p1">사진은 이 기기 안에서만 처리돼요. 서버에 올리지 않아요. 저장되는 것은 얼굴을 원형으로 자른 이미지 한 장뿐이고, 기기에만 저장돼요(설정 → 데이터 초기화로 삭제).</p>
+          <h3 data-i18n="mole.priv.h2">라이센스·크레딧</h3>
+          <p data-i18n="mole.priv.p2">타격 효과음: 효과음ラボ(soundeffect-lab.info). 두더지팡 음악(Pixabay): "Catch My Cartoon (Old Version)" AberrantRealities, "Cartoon - Cartoon Music" Tatamusic, "Cartoon Funland" CocosMusic. "달빛축제(Moonlight Festival)" — Music by NAVIG Sound Team.</p>
+        </div>
+      </div>
+
+      <div class="board-screen inventory-panel" id="inventory-screen" hidden data-reveal-pop>
+        <div class="inventory-topbar">
+          <nav class="inventory-tabs" data-inv-tabs aria-label="인벤토리" data-i18n-aria-label="mole.inv.title"></nav>
+          <button type="button" class="inventory-close game-close" data-back="inventory" aria-label="닫기" data-i18n-aria-label="mole.common.close"><img src="assets/score/icon-close-red.svg" alt=""></button>
+        </div>
+        <!-- 몰리그 전광판(사용자 지정: "전체파란박스 안에 있으면 안됨, 최대한 게임화면 상단에
+             위치, 전체파란박스는 전광판 아래에 위치") — 코스튬 탭 전용이라 다른 탭에서는
+             hidden, paint()가 탭 전환마다 토글. -->
+        <img loading="lazy" decoding="async" class="inv-cos-logo" alt="" src="assets/costume/logo.png" hidden>
+        <div class="inv-banner">
+          <img loading="lazy" decoding="async" alt="" class="inv-banner-pic" src="assets/avatar-mole.png">
+          <span class="inv-banner-txt" data-inv-banner-txt>어떤 무기를 고르시겠어요?</span>
+          <button type="button" class="inv-arrow inv-arrow--prev" data-inv-prev aria-label="이전">◀</button>
+          <button type="button" class="inv-arrow inv-arrow--next" data-inv-next aria-label="다음">▶</button>
+        </div>
+        <div class="inv-cards-box">
+          <div class="inv-cards-head">
+            <div class="inv-dots" data-inv-dots></div>
+          </div>
+          <div class="inv-body" data-inv-body></div>
+        </div>
+        <section class="inventory-owned" aria-labelledby="inventory-owned-title">
+          <div class="inventory-owned-head">
+            <h2 id="inventory-owned-title"><img src="assets/inventory/bag-heart-30.png" alt=""><span data-i18n="mole.inv.ownedTitle">보유 아이템</span></h2>
+            <button type="button" class="inventory-upgrade ws-action-frame" data-inventory-upgrade hidden><span data-i18n="mole.ws.go">강화하기</span></button>
+          </div>
+          <div class="inventory-grid" data-inventory-grid></div>
+        </section>
+      </div>
+
+      <!-- v894: 퀘스트·업적(js/quest.js 가 내용을 그림) — 바탕화면 "퀘스트 UI 및 에셋" 시안 -->
+      <div class="board-screen qs-screen" id="quest-screen" hidden data-reveal-pop></div>
+
+      <div class="board-screen" id="friends-screen" hidden>
+        <div class="board-screen-bar">
+          <button type="button" class="bs-back game-back" data-back="friends" aria-label="뒤로"><img loading="lazy" decoding="async" src="assets/score/icon-back-red.svg" alt=""></button>
+          <span class="bs-title" data-i18n="mole.more.friends">친구</span>
+        </div>
+        <p class="bs-soon" data-i18n="mole.soon">준비 중이에요</p>
+      </div>
+    <!-- 뽕망치 = 보드 밖(클리핑 없음) — 우측 끝 스윙이 베젤까지 다 보이게 -->
+    <div id="mole-hammer-layer"></div>
+    <!-- Cannon entrance uses the same live 3D actor that remains in the game. -->
+    <div id="fold-hinge" aria-hidden="true"></div>
+    <div class="dialpad">
+      <div class="start-coach" data-start-coach>
+        <span data-i18n="mole.start.coach">여기를 꾹 눌렀다 다시 누르면 게임을 종료할 수 있어요</span>
+      </div>
+      <div id="lane-button-bar">
+        <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
+             가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
+        <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
+        <div id="build-tag" aria-hidden="true">V 2301 C</div>
+      </div>
+      <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
+    </div>
+    <div id="screen-flash-fx" aria-hidden="true"></div>
+  </section>
+
+</div>
+
+<script src="../common/settings.js"></script>
+<script src="../common/i18n.js"></script>
+<script src="js/i18n-strings.js?v=2249-C"></script>
+<script src="js/screen-nav.js?v=2190-G"></script>
+<script src="js/item-inventory.js?v=2235-C"></script>
+<script src="js/economy.js?v=2234-C"></script>
+<script src="js/ads.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/progress.js?v=2170-G"></script>
+<script src="js/rng.js"></script>
+<script src="js/combo-score.js?v=1983-G"></script>
+<script src="js/grid-partition.js?v=1910-G"></script>
+<script src="../review/wave/ui.js?v=1798429684"></script>
+<script src="../review/wave/spawn.js?v=1798429684"></script>
+<script src="js/mole-sprites.js?v=2155-C"></script>
+<script src="js/costume-teams.js?v=2249-C"></script>
+<script src="js/skills.js"></script>
+<script src="js/photo-studio.js"></script>
+<script src="js/face-detect.js"></script>
+<script src="js/face-maker.js?v=1532-C"></script>
+<script src="js/shop-scenery-v1486.js?v=1561-C"></script>
+<script src="js/shop-models-v1509.js?v=2262-C"></script>
+<script src="js/shop.js?v=2235-C"></script>
+<script src="js/daily.js?v=2190-G"></script>
+<script src="js/quest.js?v=2190-G"></script>
+<script>
+/* v796(사용자 지정): 뒤로가기 말림 중 흰 화면이 비치던 문제 — 화면을 복제해 맨 위에서 말아 올리고, 원본은 즉시 닫아
+   뒤에 홈 화면이 바로 보이게 한다(두 단계가 동시에). */
+window.FGH = window.FGH || {};
+// Rhythm selection contains scroll/SVG/canvas state. Wipe the live surface
+// instead of rebuilding it in a clone and briefly repainting its decorations.
+var plazaWipeOut = ['polygon(-100% 100%,100% -100%,100% 100%)', 'polygon(101% 100%,301% -100%,301% 100%)'];
+var plazaWipeIn = ['polygon(-100% 100%,100% -100%,-200% -100%,-200% 100%)', 'polygon(101% 100%,301% -100%,-200% -100%,-200% 100%)'];
+var plazaWipeTiming = {duration:360, easing:'cubic-bezier(.4,0,.2,1)', fill:'both'};
+window.FGH.startPlazaWipeClock = function () {
+  var clock = new Animation(new KeyframeEffect(null, [], plazaWipeTiming), document.timeline);
+  clock.play();
+  return clock;
+};
+window.FGH.wipeOriginal = function (el, done, incoming) {
+  if (el._homeWipe) return;
+  el._homeWipe = true;
+  var properties = ['transform','transform-origin','translate','rotate','scale','opacity','filter','animation','transition'];
+  var saved = [el].concat(Array.from(el.querySelectorAll('.rx-btn,.rp-a-triangle'))).map(function (node) {
+    var style = getComputedStyle(node);
+    var values = properties.map(function (name) { return {name:name, before:node.style.getPropertyValue(name), priority:node.style.getPropertyPriority(name), current:style.getPropertyValue(name)}; });
+    node.style.setProperty('animation', 'none'); node.style.setProperty('transition', 'none');
+    values.forEach(function (value) { if (value.name !== 'animation' && value.name !== 'transition') node.style.setProperty(value.name, value.current); });
+    return {node:node, values:values};
+  });
+  var inert = el.inert, motion = null, settled = false;
+  el.inert = true;
+  function finish() {
+    if (settled) return; settled = true;
+    try { done(); } finally {
+      if (motion) motion.cancel();
+      saved.forEach(function (record) { record.values.forEach(function (value) { if (value.before) record.node.style.setProperty(value.name, value.before, value.priority); else record.node.style.removeProperty(value.name); }); });
+      el.inert = inert; delete el._homeWipe;
+    }
+  }
+  if (!el.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { finish(); return; }
+  motion = el.animate((incoming ? plazaWipeIn : plazaWipeOut).map(function (clipPath) { return { clipPath: clipPath }; }),
+    plazaWipeTiming);
+  motion.finished.then(finish, finish);
+};
+window.FGH.revealWithWipe = function (el, reveal, done, incoming) {
+  if (!el || el._returnWipe) return;
+  el._returnWipe = true;
+  var inert = el.inert;
+  var clipPath = el.style.clipPath;
+  if (incoming) el.style.clipPath = plazaWipeIn[0];
+  el.inert = true;
+  var finish = function () {
+    try { if (done) done(); } finally {
+      if (incoming) el.style.clipPath = clipPath;
+      el.inert = inert;
+      delete el._returnWipe;
+    }
+  };
+  function start() {
+    if (document.hidden || el.hidden || !el.isConnected) { finish(); return; }
+    requestAnimationFrame(function () { el.inert = inert; window.FGH.wipeOriginal(el, finish, incoming); });
+  }
+  var ready;
+  try { if (reveal) ready = reveal(); } catch (error) { finish(); throw error; }
+  el.inert = true;
+  if (ready && typeof ready.then === 'function') ready.then(start, finish);
+  else start();
+};
+</script>
+<script src="js/workshop-enhance.js?v=1910-G"></script>
+<script src="js/workshop.js?v=2249-C"></script>
+<script src="js/shape-transition.js?v=1910-G"></script>
+<script src="js/rhythm-b-routes.js"></script>
+<script src="js/rhythm-b-flow.js?v=2085-C"></script>
+<script src="js/rhythm-b-play.js?v=2255-C"></script>
+<script src="js/rhythm-b.js?v=2253-C"></script>
+<script src="js/rhythm-lyrics.js"></script>
+<script src="js/rhythm-beach-ocean.js?v=2299-C"></script>
+<script src="js/rhythm-beach.js?v=1910-G"></script>
+<script src="js/rhythm-beach-extras.js?v=1910-G"></script>
+<script src="js/rhythm-status-art.js"></script>
+<script src="js/rhythm-status-fx.js"></script>
+<script src="js/rhythm.js?v=2299-C"></script>
+<script src="js/rhythm-button-feedback-v1568.js?v=1568-G"></script>
+<script src="js/rhythm-type-lighting-v1569.js?v=1910-G"></script>
+<script src="js/score-screen.js?v=2209-C"></script>
+<script src="js/settings-screen.js?v=1527-C"></script>
+<script src="js/inventory-screen.js?v=2262-C"></script>
+<script src="js/mailbox-daily.js?v=1910-G"></script>
+<script src="js/mailbox.js?v=2118-C"></script>
+<script src="js/contact.js?v=1910-G"></script>
+<!-- Start the shared 3D helpers together. Keep this block in sync with js/clay-rig-math.js and js/clay-rig-runtime.js. -->
+<script>
+/* Shared Studio GLB/math helpers, no browser startup. */
+(function(root){
+'use strict';
+/* V1811 C 사용자: 겨드랑이 털은 양쪽 한 가닥씩만(가운데 가닥) — 나머지 가닥 삼각형을 한 점으로 접어 숨김 */
+function trimArmpitFur(json,bin){const fur=(json.materials||[]).findIndex(m=>m.name==='Armpit cocoa fur');if(fur<0)return;
+ const dv=new DataView(bin.buffer,bin.byteOffset,bin.byteLength);
+ for(const m of json.meshes||[])for(const p of m.primitives){if(p.material!==fur||p.indices===undefined)continue;
+  const ia=json.accessors[p.indices],iv=json.bufferViews[ia.bufferView],io=(iv.byteOffset||0)+(ia.byteOffset||0),isz=ia.componentType===5125?4:ia.componentType===5123?2:1;
+  const rd=k=>isz===4?dv.getUint32(io+k*4,true):isz===2?dv.getUint16(io+k*2,true):dv.getUint8(io+k),wr=(k,v)=>isz===4?dv.setUint32(io+k*4,v,true):isz===2?dv.setUint16(io+k*2,v,true):dv.setUint8(io+k,v);
+  const pa=json.accessors[p.attributes.POSITION],pv=json.bufferViews[pa.bufferView],po=(pv.byteOffset||0)+(pa.byteOffset||0),ps=pv.byteStride||12,nv=pa.count;
+  const par=new Int32Array(nv).map((_,i)=>i),f=x=>{while(par[x]!==x)x=par[x]=par[par[x]];return x;};
+  for(let t=0;t<ia.count;t+=3){const a=f(rd(t));par[f(rd(t+1))]=a;par[f(rd(t+2))]=a;}
+  const cen={};for(let v=0;v<nv;v++){const r=f(v),c=cen[r]||(cen[r]=[0,0,0,0]);for(let k=0;k<3;k++)c[k]+=dv.getFloat32(po+v*ps+k*4,true);c[3]++;}
+  const keep=new Set();for(const side of [-1,1]){const cs=Object.entries(cen).filter(([,c])=>Math.sign(c[0])===side).map(([r,c])=>[+r,c.map(x=>x/c[3])]);if(!cs.length)continue;const mid=[0,1,2].map(k=>cs.reduce((s,[,c])=>s+c[k],0)/cs.length);let best=null,bd=Infinity;for(const [r,c] of cs){const d=Math.hypot(c[0]-mid[0],c[1]-mid[1],c[2]-mid[2]);if(d<bd){bd=d;best=r;}}keep.add(best);}
+  for(let t=0;t<ia.count;t+=3){if(keep.has(f(rd(t))))continue;const a=rd(t);wr(t+1,a);wr(t+2,a);}}}
+root.MoleFurTrim=trimArmpitFur;
+const identity=()=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+function multiply(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)for(let k=0;k<4;k++)o[c*4+r]+=a[k*4+r]*b[c*4+k];return o;}
+function transform(n){if(n.matrix)return new Float32Array(n.matrix);const [x,y,z,w]=n.rotation||[0,0,0,1],s=n.scale||[1,1,1],t=n.translation||[0,0,0];return new Float32Array([(1-2*y*y-2*z*z)*s[0],(2*x*y+2*w*z)*s[0],(2*x*z-2*w*y)*s[0],0,(2*x*y-2*w*z)*s[1],(1-2*x*x-2*z*z)*s[1],(2*y*z+2*w*x)*s[1],0,(2*x*z+2*w*y)*s[2],(2*y*z-2*w*x)*s[2],(1-2*x*x-2*y*y)*s[2],0,t[0],t[1],t[2],1]);}
+function point(m,p){return [m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];}
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0),unit=a=>{const d=Math.hypot(...a)||1;return a.map(v=>v/d);};
+function normals(m){const a=[m[0],m[1],m[2]],b=[m[4],m[5],m[6]],c=[m[8],m[9],m[10]],x=cross(b,c),y=cross(c,a),z=cross(a,b),d=dot(a,x)||1;return new Float32Array([...x,...y,...z].map(v=>v/d));}
+function parseGLB(buffer){const v=new DataView(buffer);if(v.getUint32(0,true)!==0x46546c67||v.getUint32(4,true)!==2)throw new Error('지원하지 않는 3D 파일입니다.');let json,bin;for(let p=12;p<buffer.byteLength;){const len=v.getUint32(p,true),type=v.getUint32(p+4,true);p+=8;if(type===0x4e4f534a)json=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,p,len)));if(type===0x004e4942)bin=new Uint8Array(buffer,p,len);p+=len;}if(!json||!bin)throw new Error('3D 메시 데이터가 없습니다.');if((json.extensionsRequired||[]).some(x=>/draco|meshopt|basisu/i.test(x)))throw new Error('압축되지 않은 GLB로 다시 저장해 주세요.');trimArmpitFur(json,bin);return {json,bin};}
+function accessor(model,index){const a=model.json.accessors[index],view=model.json.bufferViews[a.bufferView];if(a.sparse||view.buffer&&view.buffer!==0)throw new Error('지원하지 않는 메시 저장 형식입니다.');const sizes={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16},formats={5120:[1,'getInt8'],5121:[1,'getUint8'],5122:[2,'getInt16'],5123:[2,'getUint16'],5125:[4,'getUint32'],5126:[4,'getFloat32']},f=formats[a.componentType],width=sizes[a.type];if(!f||!width)throw new Error('잘못된 메시 형식');const out=new Float32Array(a.count*width),data=new DataView(model.bin.buffer,model.bin.byteOffset),start=(view.byteOffset||0)+(a.byteOffset||0),stride=view.byteStride||f[0]*width;for(let i=0;i<a.count;i++)for(let k=0;k<width;k++){let v=data[f[1]](start+i*stride+k*f[0],true);if(a.normalized){if(a.componentType===5121)v/=255;if(a.componentType===5123)v/=65535;if(a.componentType===5120)v=Math.max(v/127,-1);if(a.componentType===5122)v=Math.max(v/32767,-1);}out[i*width+k]=v;}return out;}
+function instances(model){const list=[],g=model.json;function walk(index,parent){const node=g.nodes[index],world=multiply(parent,transform(node));if(node.mesh!==undefined)for(const primitive of g.meshes[node.mesh].primitives)list.push({primitive,world,name:node.name||'Mesh'});for(const c of node.children||[])walk(c,world);}for(const n of g.scenes[g.scene||0].nodes)walk(n,identity());return list;}
+function bounds(model,list){const low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];for(const item of list){const p=accessor(model,item.primitive.attributes.POSITION);for(let i=0;i<p.length;i+=3){const v=point(item.world,[p[i],p[i+1],p[i+2]]);for(let k=0;k<3;k++){low[k]=Math.min(low[k],v[k]);high[k]=Math.max(high[k],v[k]);}}}return {low,high,center:low.map((v,i)=>(v+high[i])/2),radius:Math.hypot(...high.map((v,i)=>(v-low[i])/2))};}
+function perspective(fov,aspect,near,far){const f=1/Math.tan(fov/2),o=new Float32Array(16);o[0]=f/aspect;o[5]=f;o[10]=(far+near)/(near-far);o[11]=-1;o[14]=2*far*near/(near-far);return o;}
+function lookAt(eye,target){const z=unit(eye.map((v,i)=>v-target[i])),x=unit(cross([0,1,0],z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1]);}
+
+const api={identity,multiply,transform,point,normals,parseGLB,accessor,instances,bounds,perspective,lookAt};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.StudioRigMath=api;
+})(typeof window!=='undefined'?window:globalThis);
+/* GLB skeletal animation sampler used by the Studio load test. */
+(function(root){
+'use strict';
+const M=typeof module!=='undefined'&&module.exports?require('./clay-rig-math.js'):root.StudioRigMath;
+function inverse(m){
+ const rows=Array.from({length:4},(_,r)=>Array.from({length:8},(_,c)=>c<4?m[c*4+r]:+(c-4===r)));
+ for(let c=0;c<4;c++){
+  let p=c;for(let r=c+1;r<4;r++)if(Math.abs(rows[r][c])>Math.abs(rows[p][c]))p=r;
+  if(Math.abs(rows[p][c])<1e-12)throw Error('Singular mesh transform');
+  [rows[c],rows[p]]=[rows[p],rows[c]];const q=rows[c][c];for(let j=0;j<8;j++)rows[c][j]/=q;
+  for(let r=0;r<4;r++)if(r!==c){const v=rows[r][c];for(let j=0;j<8;j++)rows[r][j]-=v*rows[c][j];}
+ }
+ return new Float32Array(Array.from({length:16},(_,i)=>rows[i%4][4+Math.floor(i/4)]));
+}
+function slerp(a,b,t){
+ let dot=a.reduce((n,x,i)=>n+x*b[i],0),v=b;
+ if(dot<0){dot=-dot;v=b.map(x=>-x)}
+ let q;
+ if(dot>.9995)q=a.map((x,i)=>x+(v[i]-x)*t);
+ else{const theta=Math.acos(Math.min(1,dot)),d=Math.sin(theta);q=a.map((x,i)=>(x*Math.sin((1-t)*theta)+v[i]*Math.sin(t*theta))/d)}
+ const n=Math.hypot(...q)||1;return q.map(x=>x/n);
+}
+function sample(track,time){
+ const ts=track.times,v=track.values,w=track.width,n=ts.length;
+ let a=0,b=n-1;while(a+1<b){const mid=(a+b)>>1;if(ts[mid]<=time)a=mid;else b=mid}
+ if(time<=ts[0])a=b=0;else if(time>=ts[n-1])a=b=n-1;
+ const dt=ts[b]-ts[a],t=dt>0?Math.max(0,Math.min(1,(time-ts[a])/dt)):0;
+ if(track.interpolation==='CUBICSPLINE'){
+  const p=Array.from({length:w},(_,i)=>v[(a*3+1)*w+i]);if(a===b)return p;
+  const q=Array.from({length:w},(_,i)=>(2*t**3-3*t*t+1)*p[i]+(t**3-2*t*t+t)*dt*v[(a*3+2)*w+i]+(-2*t**3+3*t*t)*v[(b*3+1)*w+i]+(t**3-t*t)*dt*v[(b*3)*w+i]);
+  if(track.path==='rotation'){const n=Math.hypot(...q)||1;return q.map(x=>x/n)}return q;
+ }
+ const p=Array.from(v.subarray(a*w,(a+1)*w));if(a===b||track.interpolation==='STEP')return p;
+ const q=Array.from(v.subarray(b*w,(b+1)*w));return track.path==='rotation'?slerp(p,q,t):p.map((x,i)=>x+(q[i]-x)*t);
+}
+function prepare(model){
+ const g=model.json,parents=new Int32Array(g.nodes.length).fill(-1);
+ g.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>{if(c<0||c>=g.nodes.length||parents[c]!==-1)throw Error('Invalid node parent');parents[c]=i}));
+ const animations=(g.animations||[]).map((a,index)=>{
+  const tracks=a.channels.map(c=>{const s=a.samplers[c.sampler];if(!['translation','rotation','scale'].includes(c.target.path))throw Error('Morph-weight animation is not supported in this load test');return {node:c.target.node,path:c.target.path,times:M.accessor(model,s.input),values:M.accessor(model,s.output),width:c.target.path==='rotation'?4:3,interpolation:s.interpolation||'LINEAR'}});
+  return {name:a.name||'Animation '+index,tracks,duration:Math.max(0,...tracks.map(t=>t.times[t.times.length-1]))};
+ });
+ const skins=(g.skins||[]).map(s=>({joints:s.joints,inverseBind:s.inverseBindMatrices===undefined?new Float32Array(s.joints.flatMap(()=>Array.from(M.identity()))):M.accessor(model,s.inverseBindMatrices)}));
+ return {model,parents,animations,skins};
+}
+function pose(runtime,animation,time,loop=true,face,overlay){
+ const g=runtime.model.json,local=g.nodes.map(n=>({...n,translation:[...(n.translation||[0,0,0])],rotation:[...(n.rotation||[0,0,0,1])],scale:[...(n.scale||[1,1,1])]}));
+ const clip=runtime.animations.find(a=>a.name===animation);
+ if(clip){const t=loop&&clip.duration>0?time%clip.duration:Math.min(time,clip.duration);for(const tr of clip.tracks)local[tr.node][tr.path]=sample(tr,t)}
+ if(overlay){const extra=runtime.animations.find(a=>a.name===overlay.animation);if(extra){const t=extra.duration>0?Math.max(0,overlay.time)%extra.duration:0;for(const tr of extra.tracks)local[tr.node][tr.path]=sample(tr,t)}}
+ if(face)for(const tr of face)local[tr.node][tr.path]=sample(tr,0);
+ if(runtime.afterPose)runtime.afterPose(local); /* V2240 C: 동작 위에 덧붙이는 자세(광장 도복 = 팔 조금 벌림) — clay-rig-runtime.js 와 같게 */
+ const worlds=new Array(local.length),visiting=new Set();
+ function world(i){if(worlds[i])return worlds[i];if(visiting.has(i))throw Error('Cyclic nodes');visiting.add(i);const parent=runtime.parents[i];worlds[i]=parent<0?M.transform(local[i]):M.multiply(world(parent),M.transform(local[i]));visiting.delete(i);return worlds[i]}
+ local.forEach((_,i)=>world(i));return worlds;
+}
+const PALETTE_TMP=new Float32Array(16);
+function palette(runtime,worlds,meshNode){
+ const n=runtime.model.json.nodes[meshNode];if(n.skin===undefined)return null;
+ const skin=runtime.skins[n.skin],inv=inverse(worlds[meshNode]),out=new Float32Array(skin.joints.length*16);
+ /* V2127 C 사용자: 스킬 쓸 때 fps 저하 — 이 뼈 계산이 전체 시간의 약 40%. 뼈마다 임시 숫자 묶음 3개를 새로 만들던 것을 1개 재사용 + 풀어 쓰기(약 3배 빠름).
+    곱하는 순서·자리 반올림(Math.fround)이 예전과 같아 결과 숫자 완전히 동일 */
+ const J=skin.joints,ib=skin.inverseBind,t=PALETTE_TMP,F=Math.fround;
+ for(let i=0;i<J.length;i++){const a=worlds[J[i]],o=i*16;
+  for(let c=0;c<4;c++){const q=o+c*4,b0=ib[q],b1=ib[q+1],b2=ib[q+2],b3=ib[q+3];for(let r=0;r<4;r++)t[c*4+r]=F(F(F(F(a[r]*b0)+a[4+r]*b1)+a[8+r]*b2)+a[12+r]*b3);}
+  for(let c=0;c<4;c++){const b0=t[c*4],b1=t[c*4+1],b2=t[c*4+2],b3=t[c*4+3];for(let r=0;r<4;r++)out[o+c*4+r]=F(F(F(F(inv[r]*b0)+inv[4+r]*b1)+inv[8+r]*b2)+inv[12+r]*b3);}}
+ return out;
+}
+function skinPoint(p,joints,weights,palette){
+ const out=[0,0,0];for(let i=0;i<4;i++)if(weights[i]){const q=M.point(palette.subarray(joints[i]*16,(joints[i]+1)*16),p);q.forEach((v,k)=>out[k]+=v*weights[i])}return out;
+}
+const api={...M,inverse,slerp,sample,prepare,pose,palette,skinPoint};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.StudioRig=api;
+})(typeof window!=='undefined'?window:globalThis);
+
+// Remove only the saved report for this repaired partial 3D startup.
+try {
+  if (typeof window.StudioRig?.transform === 'function' && typeof window.StudioRig?.prepare === 'function') {
+    const key = 'mole.diag';
+    const history = JSON.parse(localStorage.getItem(key) || '[]');
+    if (Array.isArray(history)) {
+      const kept = history.filter(line => typeof line !== 'string' ||
+        !line.includes('StudioRig.transform is not a function') ||
+        !line.includes('@home3d.js?v=1921-G:526'));
+      if (kept.length !== history.length) localStorage.setItem(key, JSON.stringify(kept));
+    }
+  }
+} catch (_) {}
+</script>
+<script src="js/mole-appearances.js?v=2252-C"></script>
+<script src="js/rhythm-beach-stunts.js?v=1910-G"></script>
+<script src="js/round-hats.js?v=2299-C"></script>
+<script src="js/rhythm-beach-moles.js?v=2300-C"></script>
+<script src="js/rhythm-dance-beats.js?v=1910-G"></script>
+<script src="js/rhythm-type-mole.js?v=2196-C"></script>
+<script src="js/rhythm-b-dancers.js?v=2299-C"></script>
+<script src="js/clay-fx.js?v=2296-C"></script>
+<script src="js/clay-round1-local.js?v=2299-C"></script>
+<script src="js/pop-elements.js?v=2298-C"></script>
+<script src="js/hole-layer.js?v=2296-C"></script>
+<script src="js/hit-fx.js?v=2276-C"></script>
+<script src="js/game-hammer-models.js?v=2204-C"></script>
+<script src="js/lane-hammer.js?v=2113-C"></script>
+<script src="js/lane-cannon.js?v=1910-G"></script>
+<script src="js/game-cannon-model-v1509.js?v=2172-G"></script>
+<script src="js/lane-boxing.js?v=2126-C"></script>
+<script src="js/weapon-pool.js?v=1910-G"></script>
+<script src="js/lane-controls.js?v=2301-C"></script>
+<script src="js/region-reveal.js"></script>
+<script src="js/arcade-lights.js?v=2291-C"></script>
+<script src="js/hud.js?v=2290-C"></script>
+<script src="js/sky.js"></script>
+<script src="js/fever-field.js?v=1910-G"></script>
+<script src="js/home3d-layout.js?v=2180-G"></script>
+<script src="js/home3d-state.js?v=1939-G"></script>
+<script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
+<script src="js/mole-growth.js?v=2268-C"></script>
+<script src="js/home3d-renderer.js?v=2296-C"></script>
+<script src="js/home3d-ui.js?v=2218-C"></script>
+<script src="js/home3d-signs.js?v=2209-C"></script>
+<script src="js/home3d-intro.js?v=1910-G"></script>
+<script src="js/home3d-text.js?v=1910-G"></script>
+<script src="js/home3d-board.js?v=2209-C"></script>
+<script src="js/home3d.js?v=2296-C"></script>
+<script src="js/game-sfx.js?v=2280-C"></script>
+<script src="js/star-sea.js?v=2294-C"></script>
+<script src="js/star-observatory-game.js?v=2296-C"></script>
+<script src="js/star-observatory.js?v=2294-C"></script>
+<script src="js/order-game.js?v=2298-C"></script>
+<script src="js/golden-rewards.js?v=1910-G"></script>
+<script src="js/guide-actors.js?v=2217-C"></script>
+<script src="js/game-guide.js?v=2298-C"></script>
+<script src="js/neon-snake-core.js?v=2266-C"></script>
+<script src="js/neon-snake-input.js?v=1910-G"></script>
+<script src="js/neon-snake-store.js?v=2256-C"></script>
+<script src="js/neon-snake-skill-fx.js?v=2268-C"></script>
+<script src="js/neon-snake-renderer.js?v=2267-C"></script>
+<script src="js/neon-snake.js?v=2275-C"></script>
+<script src="js/pang-cannon-themes.js"></script><script src="js/pang-cannon-config.js?v=2292-C"></script>
+<script src="js/pang-cannon-physics.js?v=1974-G"></script>
+<script src="js/pang-cannon-beach.js?v=2289-C"></script><script src="js/pang-cannon-view-math.js?v=1974-G"></script>
+<script src="js/pang-cannon-arena.js?v=1910-G"></script>
+<script src="js/pang-cannon-background-moles.js"></script><script src="js/pang-cannon-fleet.js?v=2252-C"></script><script src="js/pang-cannon-flight.js?v=2205-C"></script><script src="js/pang-cannon-core.js?v=2288-C"></script>
+<script src="js/pang-cannon-store.js?v=1975-G"></script>
+
+<script src="js/pang-cannon-shapes.js?v=1910-G"></script>
+<script src="js/pang-cannon-controls.js?v=2252-C"></script>
+<script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-shield.js?v=2287-C"></script><script src="js/pang-cannon-boom.js?v=2288-C"></script><script src="js/pang-cannon-renderer.js?v=2289-C"></script>
+<script src="js/pang-cannon.js?v=2289-C"></script>
+<script src="../review/wave/game.js?v=1798429684"></script>
+<script>window.FGH.I18N.applyStatic(document);</script>
+<script src="../review/wave/loader.js?v=1798429684"></script>
+<script>
+  // 로딩 스플래시 — 로딩이 끝나면 "화면을 눌러 시작". 그 탭(제스처)에서 game.js 의 window
+  // pointerdown 리스너가 BGM 재생을 시작한다 → 브라우저 자동재생 차단 우회 = "로딩부터 브금".
+  (function () {
+    var s = document.getElementById('splash');
+    if (!s) return;
+    var cta = document.createElement('div');
+    cta.className = 'splash-cta';
+    cta.innerHTML = '<div class="splash-hint"><span class="splash-txt" data-t="GET NOW">GET NOW</span></div><div class="splash-hand" aria-hidden="true">👆</div>'; // v928: 리듬팡 버튼 모양
+    s.appendChild(cta);
+    var startButton = cta.querySelector('.splash-hint');
+    startButton.setAttribute('role','button'); startButton.tabIndex=0;
+
+    var start = performance.now();
+    var resolveCacheReady, rejectCacheReady, resolveArtReady;
+    var cacheReady = new Promise(function (resolve, reject) { resolveCacheReady = resolve; rejectCacheReady = reject; });
+    var artReady = new Promise(function (resolve) { resolveArtReady = resolve; });
+    // V1889 C 사용자: 광장(3D) 준비 전엔 검은 화면 대신 이 로딩 화면 유지 — GET NOW 는 원래 시각에 뜨고, 누른 뒤 광장이 아직이면 준비될 때까지(최대 15초) 로딩 화면을 그대로 둠
+    var plazaReady = new URLSearchParams(location.search).get('home3d') === '0' ? Promise.resolve() : new Promise(function (res) { window.__home3dReady = res; });
+    window.__moleAssetGate = { cacheReady: cacheReady, resolveCache: resolveCacheReady, rejectCache: rejectCacheReady, resolveArt: resolveArtReady };
+    var armed = false;
+    var readyRequested = false;
+    var readyTimer = 0;
+    var readyFallback = setTimeout(ready, 6000);
+    function arm() {
+      if (armed) return;
+      armed = true;
+      clearTimeout(readyFallback);
+      s.classList.add('is-ready');
+    }
+    function ready() {
+      if (armed || readyRequested) return;
+      readyRequested = true;
+      artReady.then(function () {
+        /* V2105 C 사용자: 광장(3D)까지 준비되면 GET NOW. 광장이 20초 넘게 안 되면 GET NOW 먼저 */
+        return Promise.race([plazaReady, new Promise(function (r) { setTimeout(r, Math.max(0, 20000 - (performance.now() - start))); })]);
+      }).then(function () {
+        if (!armed) readyTimer = setTimeout(arm, Math.max(0, 700 - (performance.now() - start)));
+      }).catch(function () {
+        var label = document.querySelector('#splash .splash-loading-label');
+        if (label) label.textContent = '에셋 준비 실패 — 연결을 확인하고 다시 열어 주세요';
+      });
+    }
+    ready(); // Only the small visible-art set gates launch, never window.load.
+
+    // GET NOW 탭음(더보기 화면과 같은 UI 탭음, ui-tap2) — 버튼이 뜨자마자(is-ready 전) 미리 로드해둬야
+    // 이 첫 탭(세션 첫 제스처라 오디오 버퍼가 아직 없음)에서도 바로 소리가 난다.
+    try { window.MoleGame && window.MoleGame.HitFx && window.MoleGame.HitFx.warmup(); } catch (e) { /* 무시 */ }
+
+    // GET NOW 탭 이후(인트로 있으면 인트로까지 끝난 뒤) 홈화면 조각(광산+다이얼패드
+    // 버튼+상단바)들이 사방에서 흩뿌려졌다 모여들며 등장(사용자 지정 — 슬라이드업 대체). 인트로를
+    // 스킵/재생 여부와 무관하게 딱 한 번만 트리거.
+    var homeRevealed = false;
+    function revealHomeScatter() {
+      if (homeRevealed) return;
+      homeRevealed = true;
+      // Keep the existing home controls while the artwork is redesigned.
+      document.getElementById('game-screen').classList.add('home-mine');
+      var pieces = Array.prototype.slice.call(document.querySelectorAll('.lane-button')); // v906: 광산 화면 조각도 흩뿌려 등장
+      var hud = document.querySelector('.game-hud');
+      if (hud) pieces.push(hud);
+      function doScatter() {
+        pieces.forEach(function (el) {
+          var ang = Math.random() * Math.PI * 2;
+          var dist = 70 + Math.random() * 160;
+          el.style.setProperty('--sc-x', Math.round(Math.cos(ang) * dist) + 'px');
+          el.style.setProperty('--sc-y', Math.round(Math.sin(ang) * dist) + 'px');
+          el.style.setProperty('--sc-r', Math.round((Math.random() * 2 - 1) * 180) + 'deg');
+          el.style.setProperty('--sc-delay', (Math.random() * 0.3).toFixed(2) + 's');
+          el.classList.remove('mole-scatter-in');
+          void el.offsetWidth;
+          el.classList.add('mole-scatter-in');
+        });
+        // 첫 등장 연출이 끝나면 클래스를 떼어 둔다 — 붙어 있으면 다른 화면에서 홈으로 돌아올 때(숨김→보임)
+        // 애니메이션이 다시 재생돼 사진이 또 흩어졌다 모였음(사용자 지정 v744: 삭제).
+        setTimeout(function () {
+          pieces.forEach(function (el) { el.classList.remove('mole-scatter-in'); });
+        }, 1300);
+      }
+      // 홈 진입 연출(사용자 지정): 2초간 완전 검은화면 → 화면 정중앙 점에서 시작해 5초에 걸쳐
+      // 전체화면으로 확장(휴대폰 켜지는 느낌), 그와 동시에 홈 화면 조각 흩뿌려 등장 + 브금도
+      // 같은 5초 동안 서서히 볼륨 상승. 확장 끝나면 오버레이 정리.
+      var overlay = document.getElementById('power-on-overlay');
+      var dot = document.getElementById('power-on-dot');
+      if (overlay && dot) {
+        // 화면 대각선 실측 + 여유(사용자 지적 — 10초라 했는데 vmax 고정값이 실제 필요한 크기보다
+        // 훨씬 커서 3~5초만에 이미 다 드러나버림) → 정확히 대각선만큼만 커지게 해 10초 내내
+        // 실제로 커지는 게 보이게 한다.
+        var diag = Math.ceil(Math.sqrt(window.innerWidth * window.innerWidth + window.innerHeight * window.innerHeight)) + 20;
+        overlay.style.setProperty('--dot-max', Math.ceil(diag / 2) + 'px'); // 반지름
+        overlay.hidden = false;
+        // v768(사용자 지정: 첫 진입 번쩍임 삭제): 홈을 잠깐 보여줬다가 점으로 수축하던 단계를 없애고 바로 검은 화면에서 시작.
+        overlay.classList.remove('is-expand');
+        // V1160: close the visible loading art before removing it.
+        var shrinkMs = 1000;
+        overlay.style.transition = 'none'; overlay.style.setProperty('--pr', Math.ceil(diag / 2) + 'px');
+        void overlay.offsetWidth;
+        overlay.style.transition = '--pr 1s ease-in'; overlay.style.setProperty('--pr', '0px');
+        setTimeout(function () {
+          overlay.classList.add('is-black');
+          // Retire animated image/compositor layers while the opaque cover is in place.
+          if (s.getAnimations) s.getAnimations({ subtree: true }).forEach(function (a) { a.cancel(); });
+          s.replaceChildren();
+          s.hidden = true;
+          overlay.style.transition = ''; overlay.style.removeProperty('--pr');
+        }, shrinkMs + 20);
+        setTimeout(function () {
+          // 이 시점엔 점이 이미 0×0(검은화면) — 여기서부터 2초간 검게 유지 후 확장 시작.
+          setTimeout(function () {
+            overlay.classList.remove('is-black');
+            void overlay.offsetWidth;
+            overlay.classList.add('is-expand');
+            doScatter();
+            try { window.FGH && window.FGH.fadeInHomeBgm && window.FGH.fadeInHomeBgm(10000); } catch (e) { /* 무시 */ }
+            setTimeout(function () { overlay.hidden = true; }, 3000);
+          }, 2000);
+        }, shrinkMs + 40);
+      } else {
+        // 오버레이 엘리먼트가 없으면(방어적) 기존 방식 그대로.
+        doScatter();
+        try { window.FGH && window.FGH.startHomeBgm && window.FGH.startHomeBgm(); } catch (e) { /* 무시 */ }
+      }
+    }
+    // v768(사용자 지정: 화면 전환 시 그림이 따로따로 뜨는 문제) — 숨겨진 화면들의 CSS 배경·테두리 그림은
+    // 그 화면이 처음 보일 때에서야 받기 시작해 조각조각 나타났음. 홈이 뜬 뒤 여유 시간에 전부 미리 받아 둔다.
+    function preloadAllArt() {
+      var label = s.querySelector('.splash-loading-label');
+      var fill = s.querySelector('.splash-loading-fill');
+      var required = [new URL('assets/loading-mole-v2105/bg.webp',document.baseURI).pathname, new URL('assets/home2/wide-purple.png',document.baseURI).pathname]; /* V2105 C */
+      required = required.concat(window.MoleAssetLoader.collect(document.body));
+      window.__moleStartupAssets = required;
+      window.addEventListener('mole-assets-updated', function () {
+        if (s.dataset.assetState === 'partial' && window.MoleAssetLoader.isReady(required)) s.dataset.assetState = 'ready';
+      });
+      return window.prepareMoleAssets({ required: required, deadlineMs: 12000, report: function (state) {
+        if (label) label.textContent = state.phase === 'partial' ? '일부 그림 복구 중 · 다운로드는 계속됩니다' :
+          '시작 화면 준비 중 ' + state.done + '/' + state.total;
+        if (fill) { fill.style.animation = 'none'; fill.style.width = (state.total ? Math.floor(state.done * 100 / state.total) : 100) + '%'; }
+        if (state.phase === 'partial' || state.phase === 'complete' || state.phase === 'recovered') {
+          s.dataset.assetState = state.phase === 'partial' ? 'partial' : 'ready';
+          s.classList.add('is-art');
+          settleStartupArt();
+        }
+      } }).then(function (result) {
+        window.__moleStartupResult = result;
+        window.MoleAssetLoader.watchScreens();
+      });
+    }
+    preloadAllArt().catch(function (error) {
+      s.dataset.assetState = 'partial'; s.classList.add('is-art');
+      var label = s.querySelector('.splash-loading-label');
+      if (label) label.textContent = '일부 그림 복구 중 · 다시 연결하면 재시도합니다';
+      settleStartupArt();
+      window.MoleAssetLoader.watchScreens();
+      console.warn('Visible art preparation incomplete', error);
+    });
+    var startupDecode = null;
+    function settleStartupArt() {
+      if (startupDecode) return startupDecode;
+      // Optional home icons/pseudo-elements must never prevent entering the game.
+      startupDecode = window.MoleAssetLoader.preparePaths([new URL('assets/loading-mole-v2105/bg.webp',document.baseURI).pathname, new URL('assets/home2/wide-purple.png',document.baseURI).pathname]).then(function () { /* V2105 C */
+        s.dataset.startupDecoded = 'true'; resolveArtReady();
+      }).catch(function () {
+        startupDecode = null; s.dataset.startupRetry = 'true';
+        var label = s.querySelector('.splash-loading-label'); if (label) label.textContent = '시작 화면 준비가 지연됩니다. 여기를 눌러 다시 시도해 주세요.';
+      });
+      return startupDecode;
+    }
+    s.querySelector('.splash-loading-label').addEventListener('click', function () { if (s.dataset.startupRetry) { delete s.dataset.startupRetry; settleStartupArt(); } });
+    function go() {
+      if (window.matchMedia('(orientation: landscape)').matches) return;
+      if (!armed) { if (s.dataset.startupRetry) settleStartupArt(); return; }
+      armed=false;
+      window.MoleAssetLoader.startBackground();
+      // V1561 C: 홈이 뜨고 3초 뒤부터 각 화면 그림 미리 준비(처음 열어도 한 번에 바로)
+      setTimeout(function () { window.MoleAssetLoader.warmScreens(['inventory-screen', 'shop-screen', 'workshop-screen', 'quest-screen', 'daily-screen', 'score-screen', 'mailbox-screen', 'settings-screen', 'rhythm-screen']); }, 600);
+      startButton.removeEventListener('pointerdown', go);
+      try { window.MoleGame && window.MoleGame.HitFx && window.MoleGame.HitFx.uiTap(1); } catch (e) { /* 무시 */ }
+      cta.classList.add('is-pressed'); // 눌리는 연출 잠깐 보여주고 사라짐
+      Promise.race([plazaReady, new Promise(function (r) { setTimeout(r, 20000); })]).then(function () { setTimeout(function () { /* V1890 C: 안전장치 20초는 GET NOW 누른 때부터(처음 열 때 받는 시간이 15초를 넘으면 기다림이 이미 끝나 검은 화면이던 것) */
+        // 앱 최초 1회 인트로 — 스플래시 사라지기 전에 먼저 띄워 홈이 안 비치게 한다.
+        // V1160: shrink the loading screen under the existing black iris,
+        // then reveal home from the center. The history intro is no longer loaded.
+        s.classList.add('is-closing');
+        revealHomeScatter();
+        setTimeout(function () {
+          s.remove();
+          document.body.classList.remove('has-splash');
+          window.MoleGame?.syncPlazaOrientation?.();
+        }, 1040);
+      }, 150); });
+    }
+    startButton.addEventListener('pointerdown', go);
+    startButton.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();go();}});
+  })();
+</script>
+<script>
+  if (false) {
+    // 미리보기(localhost)에서는 서비스워커를 쓰지 않는다 — 캐시가 옛 파일을 붙잡아 수정이 안 보이는 문제 방지.
+    // 이미 등록돼 있으면 해제한다. 배포(GitHub Pages)에서만 PWA 로 동작.
+    var local = ['localhost', '127.0.0.1', ''].indexOf(location.hostname) !== -1 ||
+      /^192\.168\./.test(location.hostname);
+    window.addEventListener('DOMContentLoaded', function () {
+      if (local) {
+        if (window.__moleAssetGate) window.__moleAssetGate.resolveCache();
+      } else {
+        // ?v= 로 매 배포마다 URL을 바꿔서 GitHub Pages의 sw.js 캐시(max-age=600)를 무조건 우회 —
+        // 안 그러면 배포 직후에도 최대 10분간 옛 서비스워커가 안 갈리는 경우가 있었음(사용자 보고).
+        var gate = window.__moleAssetGate;
+        function waitForCurrentWorker(registration) {
+          return new Promise(function (resolve, reject) {
+            var latest = 'v=2207-C';
+            var done = false;
+            var timer = setTimeout(function () { finish(); }, 25000);
+            function finish(error) {
+              if (done) return;
+              done = true;
+              clearTimeout(timer);
+              if (error) console.warn('Continuing while asset cache finishes in background', error);
+              resolve();
+            }
+            function check() {
+              if (registration.active && registration.active.state === 'activated' && registration.active.scriptURL.indexOf(latest) >= 0) { finish(); return; }
+              var worker = registration.installing || registration.waiting;
+              if (!worker || worker.scriptURL.indexOf(latest) < 0) return;
+              if (worker.state === 'activated') { finish(); return; }
+              if (worker.state === 'redundant') { finish(new Error('Asset cache installation failed')); return; }
+              worker.addEventListener('statechange', check, { once: true });
+            }
+            registration.addEventListener('updatefound', check);
+            check();
+            registration.update().then(check).catch(function (error) { check(); if (!done) finish(error); });
+          });
+        }
+        var registrationTimer = setTimeout(function () {
+          console.warn('Starting while service worker registration continues in background');
+          if (gate) gate.resolveCache();
+        }, 30000);
+        navigator.serviceWorker.register('sw.js?v=2207-C').then(waitForCurrentWorker).then(function () {
+          clearTimeout(registrationTimer);
+          if (gate) gate.resolveCache();
+        }).catch(function (error) {
+          clearTimeout(registrationTimer);
+          console.warn('Starting without waiting for the asset cache', error);
+          if (gate) gate.resolveCache();
+        });
+      }
+    });
+  } else if (window.__moleAssetGate) {
+    window.__moleAssetGate.resolveCache();
+  }
+  // Suppress native artwork menus across every screen, including dynamically added dialogs.
+  (function () {
+    function editable(target) {
+      return target.isContentEditable || !!target.closest('input,textarea');
+    }
+    document.addEventListener('contextmenu', function (event) {
+      var target = event.target;
+      if (target && target.closest && !editable(target)) event.preventDefault();
+    }, { capture: true, passive: false });
+    document.addEventListener('dragstart', function (event) {
+      var target = event.target;
+      if (target && target.closest && !editable(target) && target.closest('img,svg,canvas')) event.preventDefault();
+    }, { capture: true, passive: false });
+  })();
+  // 전체화면(사용자 지정: 두더지팡 앱 전체, 카메라 줄까지 꽉) — 첫 탭(GET NOW)에 요소 전체화면으로
+  // 전환하고, 뒤로가기 제스처 등으로 풀리면 다음 탭에 다시 전환한다.
+  // ⚠️ manifest 는 standalone 유지: display:fullscreen 으로 설치된 크롬 앱은 카메라(노치) 줄을 검은
+  // 띠로 막고 요소 전체화면을 요청해도 안 풀어줬음(v725 실기기 확인). 브라우저 탭은 이 방식으로 꽉 참.
+  (function () {
+    var el = document.documentElement;
+    document.addEventListener('pointerup', function () {
+      if (document.fullscreenElement || !el.requestFullscreen) return;
+      // 세로 고정(사용자 지정: 가로로 돌리면 늘어나 보임) — 방향 잠금은 전체화면일 때만 허용돼서 전환 직후에 건다.
+      el.requestFullscreen({ navigationUI: 'hide' }).then(function () { lastLock = null; applyLock(); }).catch(function () {});
+    }, true);
+    /* 로딩·광장은 세로 전용. 일반 두더지 잡기는 기존 방향 설정을 사용한다. */
+    var lastLock = null, pendingLock = null;
+    var landscape = window.matchMedia('(orientation: landscape)');
+    var splash = document.getElementById('splash');
+    var orientationCover = document.createElement('div');
+    orientationCover.className = 'plaza-rotation-cover';
+    orientationCover.hidden = true;
+    orientationCover.setAttribute('role', 'status');
+    var orientationMessage = document.createElement('p');
+    orientationCover.appendChild(orientationMessage);
+    document.body.appendChild(orientationCover);
+    function plazaOn() {
+      var home = document.getElementById('home3d');
+      return !!(home && !home.hidden && window.MoleGame?.Home3DLive?.renderAllowed?.());
+    }
+    function syncPlazaOrientation() {
+      var loading = document.body.classList.contains('has-splash');
+      var inPlaza = plazaOn();
+      var blocked = landscape.matches && (loading || inPlaza);
+      if (blocked) {
+        var ko = (window.FGH?.I18N?.lang || navigator.language || 'en').toLowerCase().startsWith('ko');
+        orientationMessage.textContent = ko ? '기기를 세로로 돌려 주세요.' : 'Turn your device upright.';
+      }
+      orientationCover.hidden = !blocked;
+      if (splash) splash.inert = blocked && loading;
+      var home = document.getElementById('home3d');
+      if (home) home.inert = blocked && inPlaza;
+    }
+    function orderMode() { var g = document.getElementById('game-screen'); return !!(g && g.classList.contains('gs-order')); } /* '순서대로 잡아라' = 세로만(사용자) */
+    function wantLock() {
+      if (document.body.classList.contains('has-splash') || plazaOn()) return 'portrait';
+      var MG = window.MoleGame || {}, clay = MG.ClayRoundOne;
+      if (clay && clay.isActive && clay.isActive()) return orderMode() ? 'portrait' : 'any';
+      if (MG.PangCannon && MG.PangCannon.isActive && MG.PangCannon.isActive()) return 'portrait';
+      var rs = document.getElementById('rhythm-screen');
+      if (rs && !rs.hidden) return 'portrait';
+      return 'portrait';
+    }
+    function applyLock() {
+      var o = screen.orientation; if (!o || !o.lock) return;
+      var want = wantLock(); if (want === lastLock && !(orderMode() || window.MoleGame?.ClayRoundOne?.isActive?.())) return; /* 두더지 게임 중엔 게임 쪽 잠금(clay applyOrientation)과 엇갈리지 않게 매번 확인 */
+      if (pendingLock) return;
+      try {
+        pendingLock = o.lock(want).then(function () {
+          lastLock = want;
+          pendingLock = null;
+          if (wantLock() !== want) applyLock();
+        }, function () { pendingLock = null; });
+      } catch (_) { pendingLock = null; }
+    }
+    function portraitSize() {
+      var viewport = window.visualViewport;
+      var width = el.clientWidth, height = el.clientHeight;
+      if (!width || !height || width >= height || window.innerWidth >= window.innerHeight) return '';
+      if (viewport && viewport.width >= viewport.height) return '';
+      return width + ':' + height + (viewport ? ':' + Math.round(viewport.width) + ':' + Math.round(viewport.height) : '');
+    }
+    window.MoleGame = window.MoleGame || {};
+    window.MoleGame.syncPlazaOrientation = syncPlazaOrientation;
+    /* V2213 C 사용자: 가로 막았는데 광장에서 가로 + 문구 뜸 → 전체화면이 풀리거나 가로가 되면 휴대폰이 잠금을 풀어도 lastLock 이 '세로'로 남아 다시 안 잠갔음. 기억을 지우고 즉시 다시 잠금 */
+    landscape.addEventListener('change', function () { lastLock = null; syncPlazaOrientation(); applyLock(); });
+    document.addEventListener('fullscreenchange', function () { lastLock = null; applyLock(); });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { lastLock = null; applyLock(); } });
+    window.FGH?.I18N?.onChange(syncPlazaOrientation);
+    syncPlazaOrientation();
+    applyLock();
+    window.MoleGame.PlazaPortraitEntry = function (enter, onCancel) {
+      lastLock = null; /* V2213 C: 광장 들어올 때마다 세로 잠금 다시 */
+      if (portraitSize()) { applyLock(); return null; }
+      var ko = window.FGH?.I18N?.lang !== 'en';
+      var cover = document.createElement('div');
+      cover.className = 'plaza-rotation-cover';
+      cover.setAttribute('role', 'dialog');
+      cover.setAttribute('aria-modal', 'true');
+      cover.setAttribute('aria-label', ko ? '세로 화면 전환' : 'Switch to portrait');
+      var message = document.createElement('p');
+      message.textContent = ko ? '휴대폰을 세로로 돌려 주세요.' : 'Turn your phone upright.';
+      var cancel = document.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = ko ? '광장으로 돌아가기' : 'Back to plaza';
+      cover.append(message, cancel);
+      document.body.appendChild(cover);
+      cancel.focus({ preventScroll: true });
+      var frame = 0, closed = false, size = '', stableSince = 0;
+      function cleanup() {
+        if (closed) return;
+        closed = true;
+        cancelAnimationFrame(frame);
+        cover.remove();
+      }
+      cancel.addEventListener('click', function () {
+        closed = true;
+        cancelAnimationFrame(frame);
+        window.FGH.revealWithWipe(cover, function () { onCancel(); applyLock(); }, function () { cover.remove(); });
+      }, { once: true });
+      function waitForLayout(now) {
+        if (closed) return;
+        var next = portraitSize();
+        if (next !== size) { size = next; stableSince = now; }
+        if (size && now - stableSince >= 100) {
+          try { enter(); } finally { cleanup(); }
+          return;
+        }
+        frame = requestAnimationFrame(waitForLayout);
+      }
+      applyLock();
+      frame = requestAnimationFrame(waitForLayout);
+      return cleanup;
+    };
+    setInterval(applyLock, 400);
+  })();
+</script>
+<script src="js/install-guide.js?v=2062-C"></script>
+<script>
+  /* V2113 C 사용자: 두더지 몰아칠 때 fps 저하 — CSS :has() 22개가 때릴 때마다 게임 화면 전체를 다시 확인하던 것.
+     창이 열리고 닫힐 때만 #game-screen 에 보이지 않는 이름표(gs-open-창id, gs-nav-inventory)를 붙였다 뗌. 화면 모습은 그대로 */
+  (function () {
+    var gs = document.getElementById('game-screen'); if (!gs) return;
+    ['gameover-overlay', 'round-intro-overlay', 'fever-result-overlay', 'settings-screen', 'inventory-screen', 'score-screen', 'daily-screen', 'quest-screen', 'shop-screen', 'rhythm-screen'].forEach(function (id) {
+      var el = document.getElementById(id); if (!el) return;
+      function upd() { gs.classList.toggle('gs-open-' + id, !el.hidden); }
+      upd(); new MutationObserver(upd).observe(el, { attributes: true, attributeFilter: ['hidden'] });
+    });
+    var bar = document.getElementById('lane-button-bar');
+    if (bar) { var nav = function () { gs.classList.toggle('gs-nav-inventory', bar.getAttribute('data-nav') === 'inventory'); }; nav(); new MutationObserver(nav).observe(bar, { attributes: true, attributeFilter: ['data-nav'] }); }
+  })();
+</script>
+</body>
+</html>
+

@@ -41,6 +41,9 @@
 #game-screen#game-screen#game-screen#game-screen.clay-round-one:not(.is-start) .clay-hole-shadow { display:none !important; }
 /* 격자 칸 뒤에 가려져 있던 옛 피버타임 상자 — 칸을 없애며 드러남(사용자 신고) */
 #game-screen#game-screen#game-screen#game-screen.clay-round-one:not(.is-start) #fever-badge { display:none !important; }
+/* 사용자: 피버 진입 때 아래 화면이 흐림 — 옛 판 바탕색이 남아 덮던 것 */
+#game-screen#game-screen#game-screen#game-screen.clay-round-one:not(.is-start) #fever-hole-board { background:none !important; }
+#game-screen#game-screen#game-screen#game-screen.clay-round-one.fever-field-active:not(.is-start) .lane-button { opacity:0 !important; }
 /* 방귀: 진짜 연기처럼 — 조각마다 밀려와 부풀고 돌며 위로 흩어짐(game.js smokeCover) */
 .hit-fx-smoke.hit-fx-smoke--top.hit-fx-smoke--fart { background:none !important; box-shadow:none !important; border-radius:0 !important; overflow:visible !important; opacity:1; animation:none !important; pointer-events:none; }
 .hit-fx-smoke--fart > i { position:absolute; inset:-17%; background:url(assets/cyber-v2296/fart-smoke.webp) calc(var(--k) * 50%) 0/300% 100% no-repeat; opacity:0; animation:fart-smoke 2.15s var(--d) linear both; }

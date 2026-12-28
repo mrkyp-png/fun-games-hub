@@ -3269,7 +3269,7 @@
           state.feverTransitioning=false;state.feverEventUntil=performance.now()+20000;
           MG.HitFx.feverEmbers(true); // 사용자: 피버 20초 동안 아래에서 위로 불티
           feverLater(showFeverResult,20000,token);
-        },{spinDeg:360,durationMs:900,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
+        },{durationMs:600,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
           if(token===sessionGen&&state&&!state.ended)mountFeverField();
         }});
       },FEVER_DOPAMINE_WORD_MS,token);
@@ -3330,7 +3330,7 @@
       state.scheduler.restoreSuspendedTargets?.();
       const bgm=document.getElementById('bgm-fever');if(bgm){bgm.pause();bgm.currentTime=0}
       feverBgmOverride=false;bgmWantPlay=true;applyBgm();
-    },{spinDeg:360,durationMs:900,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
+    },{durationMs:600,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
       if(token===sessionGen&&state&&!state.ended)unmountFeverField();
     }});
   }

@@ -1,6 +1,10 @@
 ## 최신 버전 작업 기준 — Codex / Claude Code
 - 작업을 시작하기 전에 원격 기본 브랜치의 최신 버전과 공개 사이트의 배포 버전을 확인하고, 원래 로컬 작업 폴더를 그 최신 작업 기준과 대조한다. 로컬의 미배포 수정과 사용자 파일은 보존하며, 오래된 커밋이나 별도 프로젝트 복사본을 작업 기준으로 삼지 않는다. 로컬 Git 이력과 실제 제품 파일의 기준이 다르면 변경 전에 확인 결과를 기록한다.
 
+## 2026-12-28 / V2301 C 배포(사용자 "둘다 배포해") — 피버 진입 때 아래 화면 흐림
+- 사용자 "피버타임 진입시, 아래화면 전환시 흐림화면 조치"(두더지팡). 원인 = 옛 #fever-hole-board 바탕색(rgb 11,14,40)이 새 배경을 덮음 + 입체 회전(rotateY)이 위쪽 잘림. 조치: 판 바탕 없앰, 피버 동안 .lane-button 숨김(바탕이 가려 주던 빈 버튼), 회전 → scaleX 접었다 펴기 0.9초→0.6초(lane-controls.js spinBoardBlank). cyber-skin.css 는 review/cyber/apply.py 로 생성.
+- 시험판 review/wave/(공개 게임 미적용, 공개 주소 /review/wave/index.html 에 따로 올림. 저장은 메모리에만 해서 실제 게임 기록을 바꾸지 않음): 사용자 "동시 출현 → 연속출현, 1라운드 1마리·2라운드 2마리…5라운드 5마리 연속". wave-rule.js(등장)·ui.js(속도)·build.py. 평가 대기.
+
 ## 2026-12-27 · V2300 C 배포(사용자 "네") — 비치 파마머리 위 장식
 - 사용자가 구상 그림(hats2.png)을 보내며 "파마머리 위에는 모든장식 렌덤적용" → 3번 두더지 머리 위에 오리 튜브·꽃게·파라솔·아이스크림·수박·파인애플·갈매기·문어 중 하나, 판마다 무작위(앞 판과 다르게). rhythm-beach-moles.js TOPPER_*, 바람·점프·맞을 때 파마와 같이 흔들림. 모양 = 블렌더 review/beach-hats/toppers.py → pack-toppers.py → assets/rhythm/afro-toppers-v2300.bin(공용 round-hats.js 로 읽음). 다시 만들면 파일 이름 바꿀 것. 확인 = beach-hats/top.cjs(TOP=0~7).
 
