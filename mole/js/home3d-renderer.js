@@ -27,7 +27,7 @@
   const DISCO_OUTSIDE_RADIUS = 0.50;
   function plazaCameraObstacles(layout) {
     // Include the full shell, rooftop details and the feet at/below the checker floor.
-    const bounds = { rhythm: [2.95, 1.55, 5.37, -.16], shop: [2.36, 1.72, 4.93, -.16], mole: [2.44, 3.3, 5.55, -.16] };
+    const bounds = { rhythm: [3.05, 1.85, 5.37, -.16], shop: [2.58, 1.8, 5.3, -.16], mole: [2.44, 3.3, 5.55, -.16] };
     return layout.SITES.filter(site => Object.hasOwn(bounds, site.id)).map(site => ({
       id: site.id, x: site.x, z: site.z, bounds: bounds[site.id],
       forward: [Math.sin(site.faceYaw), Math.cos(site.faceYaw)]
@@ -528,7 +528,7 @@ float shimmer=pow(max(0.,1.-abs(fract(vUV.x-uTime*.45)*2.-1.)),14.);c=mix(c,clam
 if(uCandySign&&vUV.y>uCandyBand.x&&vUV.y<uCandyBand.y){float mx=max(c.r,max(c.g,c.b)),sat=mx-min(c.r,min(c.g,c.b));float mask=smoothstep(.22,.38,sat)*smoothstep(.5,.65,mx);/* V1731 C 사용자: 상점·두더지팡 = 리듬팡처럼 무지개 반짝, 게시판 제목 = 하얀 빛줄기가 지나감. 갈색 외곽선·흰 안선(채도 낮음)은 그대로 */
 if(uGlintOnly){float gx=fract(uTime*.3)*1.8-.4,gl=smoothstep(.1,0.,abs(vUV.x+(vUV.y-uCandyBand.x)*.5-gx));c=mix(c,vec3(1.),mask*gl*.8);}else{
 vec3 rainbow=.65+.35*cos(vec3(0.,2.1,4.2)+uTime*2.6+vUV.x*7.);float pulse=.85+.15*sin(uTime*4.+vUV.x*12.);float shimmer=pow(max(0.,1.-abs(fract(vUV.x-uTime*.45)*2.-1.)),14.);c=mix(c,clamp(rainbow*pulse+shimmer*.22,0.,1.),mask*.9);}}
-float k=max(0.,(dot(n,uSun)+.4)/1.4);frag=vec4(c*(.86+.14*k),1.);return;}if(uFloor){float tile=mod(floor(vWorld.x/1.5)+floor(vWorld.z/1.5),2.);base=mix(vec3(.99,.83,.56),vec3(.17,.23,.36),tile);}float key=max(0.,(dot(n,uSun)+.4)/1.4);float fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=base*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));vec3 h=normalize(normalize(uEye-vWorld)+uSun);lit+=vec3(.04)*pow(max(0.,dot(n,h)),14.);vec3 pw=vWorld+n*(uIsland?.2:.14);/* V1811 C 사용자: 시작 구멍 안쪽 물결(자기 그림자 줄무늬) 제거 .06→.14 *//* 광장 0 · 동 1 · 서 2 · 남 3 · 북 4 (섬마다 제 그림자) */int zone=abs(pw.x)>24.?(pw.x>0.?1:2):abs(pw.z)>24.?(pw.z>0.?3:4):0;vec3 q=lproj(uShadowVP[zone],pw);if(inside(q))shadow=visZone(float(zone),q,1./1024.);if(!uActor){vec3 qm=lproj(uShadowVPM,pw);if(inside(qm))shadow=min(shadow,vis(uShadowM,qm,1./512.));vec3 qn=lproj(uShadowVPN,pw);if(inside(qn))shadow=min(shadow,vis(uShadowN,qn,1./512.));}
+float k=max(0.,(dot(n,uSun)+.4)/1.4);frag=vec4(c*(.86+.14*k),1.);return;}if(uFloor){/* V2302 C: 타일 경계를 화면 크기에 맞춰 매끈하게 + 얇은 줄눈 */vec2 tp=vWorld.xz/1.5,tw=max(fwidth(tp),vec2(1e-4)),tq=2.*(abs(fract((tp-.5*tw)*.5)-.5)-abs(fract((tp+.5*tw)*.5)-.5))/tw;float tile=.5-.5*tq.x*tq.y;base=mix(vec3(.99,.83,.56),vec3(.17,.23,.36),clamp(tile,0.,1.));vec2 te=abs(fract(tp+.5)-.5);float near=1.-smoothstep(.02,.09,max(tw.x,tw.y));vec2 gl2=1.-smoothstep(vec2(.010),vec2(.010)+tw*1.2,te),hl=(1.-smoothstep(vec2(.030),vec2(.030)+tw*1.2,te))-gl2;base*=1.-.34*near*max(gl2.x,gl2.y);base*=1.+.16*near*clamp(max(hl.x,hl.y),0.,1.);}else if(!uActor&&!uIsland&&!uSea&&!uCloud&&!uSign&&max(abs(vWorld.x),abs(vWorld.z))<15.2)base*=mix(.66,1.,smoothstep(-.05,.75,vWorld.y));/* V2302 C: 건물 아랫부분이 바닥과 닿는 곳을 살짝 어둡게 */float key=max(0.,(dot(n,uSun)+.4)/1.4);float fill=max(0.,dot(n,normalize(vec3(.8,.4,-.5))));vec3 lit=base*(vec3(.39,.40,.43)+key*.62+fill*vec3(.08,.10,.13));vec3 h=normalize(normalize(uEye-vWorld)+uSun);lit+=vec3(.04)*pow(max(0.,dot(n,h)),14.);vec3 pw=vWorld+n*(uIsland?.2:.14);/* V1811 C 사용자: 시작 구멍 안쪽 물결(자기 그림자 줄무늬) 제거 .06→.14 *//* 광장 0 · 동 1 · 서 2 · 남 3 · 북 4 (섬마다 제 그림자) */int zone=abs(pw.x)>24.?(pw.x>0.?1:2):abs(pw.z)>24.?(pw.z>0.?3:4):0;vec3 q=lproj(uShadowVP[zone],pw);if(inside(q))shadow=visZone(float(zone),q,1./1024.);if(!uActor){vec3 qm=lproj(uShadowVPM,pw);if(inside(qm))shadow=min(shadow,vis(uShadowM,qm,1./512.));vec3 qn=lproj(uShadowVPN,pw);if(inside(qn))shadow=min(shadow,vis(uShadowN,qn,1./512.));}
 float daylight=smoothstep(0.,.13,uSun.y);
 float moonlight=1.-smoothstep(-.18,.035,uSun.y);
 lit*=mix(1.,mix(.62,1.,shadow)*cloudVis(vWorld),daylight);
@@ -784,14 +784,15 @@ void main(){
     let lightBase, lightHead, lightLens;
     const resetSize = () => { size = null; };
     /* V1877 C 사용자: 광장이 흐림(1.25배 고정) → 2배부터 그리고 fps 가 50 아래면 0.25씩 낮춤, 여유(57+)가 길게 이어지면 다시 올림. 낮춘 단계 위로는 30초 동안 안 올림 */
-    const RES = { cap: 2, min: 1.25, max: 2, last: 0, frames: 0, time: 0, good: 0, blockAbove: 9, blockUntil: 0 };
+    /* V2302 C 사용자 '선명도는 팡팡캐논 기준' → 팡팡캐논과 같은 단계(2.5배로 시작, 여유 있으면 휴대폰 화면 그대로 3배, 느리면 한 칸씩 내림) */
+    const LEVELS = [1.25, 1.5, 1.75, 2, 2.5, 3], RES = { cap: 2.5, min: 1.25, max: 3, last: 0, frames: 0, time: 0, good: 0, blockAbove: 9, blockUntil: 0 };
     function adaptRes() {
       const t = performance.now(), dt = RES.last ? t - RES.last : 0; RES.last = t;
       if (!dt || dt > 120) return; /* 멈췄다 다시 그릴 때는 재지 않음 */
       RES.frames++; RES.time += dt; if (RES.time < 2000) return;
       const fps = RES.frames * 1000 / RES.time; RES.frames = 0; RES.time = 0;
-      if (fps < 50 && RES.cap > RES.min) { RES.blockAbove = RES.cap; RES.blockUntil = t + 30000; RES.cap = Math.max(RES.min, RES.cap - .25); RES.good = 0; size = null; }
-      else if (fps >= 57) { if (++RES.good >= 3 && RES.cap < RES.max && (RES.cap + .25 < RES.blockAbove || t > RES.blockUntil)) { RES.cap += .25; RES.good = 0; size = null; } }
+      if (fps < 50 && RES.cap > RES.min) { RES.blockAbove = RES.cap; RES.blockUntil = t + 30000; RES.cap = LEVELS[Math.max(0, LEVELS.indexOf(RES.cap) - 1)]; RES.good = 0; size = null; }
+      else if (fps >= 57) { const up = LEVELS[LEVELS.indexOf(RES.cap) + 1]; if (++RES.good >= 3 && up && RES.cap < (root.devicePixelRatio || 1) && (up < RES.blockAbove || t > RES.blockUntil)) { RES.cap = up; RES.good = 0; size = null; } }
       else RES.good = 0;
     }
     const observer = root.ResizeObserver ? new root.ResizeObserver(resetSize) : null;
@@ -1208,7 +1209,7 @@ void main(){
           const loaded = load(pr.url).then((mdl) => {
             if (!active()) return;
             return Promise.all(R.instances(mdl).map((i) => {
-              const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, look: pr.look, sign: pr.signNode === i.name ? pr.action : null, observatoryStone: pr.observatoryStone, observatoryFixture: pr.observatoryFixture, texBase: null });
+              const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, decor: pr.decor, look: pr.look, sign: pr.signNode === i.name ? pr.action : null, observatoryStone: pr.observatoryStone, observatoryFixture: pr.observatoryFixture, texBase: null });
               props.push(m);
               return glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; });
             }));
@@ -1534,7 +1535,7 @@ void main(){
         const translucentTower = [];
         const drawProps = (nearby = false) => { /* V1666 C 사용자: 디스코 팡팡 불빛 — 돌 때 위 금색 공, 튈 때 아래 노란 전구가 색색으로 빛남 */
           const D = root.MoleGame.Home3DLayout.DISCO, gs = Math.min(1, D.glowSpin || 0), gb = Math.min(1, D.glowBounce || 0), RB = [[1, .35, .5], [1, .7, .2], [1, .95, .3], [.4, 1, .5], [.35, .8, 1], [.75, .5, 1]];
-          for (const pm of props) { if (!(pm.texBase || pm.plain) || (nearby && pm.dyn !== 'discoTop' && pm.dyn !== 'discoBase')) continue; const W = pm.dyn === 'discoTop' ? R.multiply(discoTopMatrix(), pm.local) : pm.dyn === 'cannonLook' ? R.multiply(cannonLookMatrix(pm.look), pm.local) : pm.world;
+          for (const pm of props) { if (!(pm.texBase || pm.plain) || (nearby && (pm.decor || (pm.dyn ? 'disco' : '')) !== nearby)) continue; const W = pm.dyn === 'discoTop' ? R.multiply(discoTopMatrix(), pm.local) : pm.dyn === 'cannonLook' ? R.multiply(cannonLookMatrix(pm.look), pm.local) : pm.world;
             if (pm.observatoryStone && skyward > 0) { translucentTower.push(pm); continue; }
             const upright = observatoryAxis && (pm.observatoryStone || pm.observatoryFixture);
             if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 1);
@@ -1744,7 +1745,7 @@ void main(){
         if (occlusion) {
           const drawNearby = () => {
             drawEnvironment(true);
-            if (occlusion.obstacle.id === 'disco') drawProps(true);
+            drawProps(occlusion.obstacle.id); /* V2302 C: 새 건물 부품도 같이 반투명 */
             if (occlusion.obstacle.id === 'mole') drawArcadeHardware();
           };
           // Blend the closest exterior surface once across the whole facility.
