@@ -102,7 +102,7 @@
   const light=options.light||'easy',mode=light==='easy'?'prankster':options.mode||'prankster',difficulty=light==='easy'?t('아마추어','Amateur'):light==='legend'?t('프로','Pro'):t('노말','Normal');
   const notes=[t('두더지는 라운드마다 다른 모자를 쓰고 등장해요. 금색 테두리는 칠 두더지, 빨간 테두리는 치면 안 되는 두더지예요.','Moles wear a different hat each round. A gold outline means hit it; a red outline means leave it alone.')];
   const catchSamples=samplesFor(mode);
-  if(mode!=='colored'){
+  if(mode!=='colored'&&light!=='easy'){
    catchSamples.push({kind:'mole',tint:0,label:t('연타 두더지','Multi-hit mole')});
    notes.unshift(t('2·3연타 두더지는 첫 타격 뒤 빨갛게 변해요. 내려가기 전에 같은 칸을 한두 번 더 쳐서 잡으세요.','Two- and three-hit moles turn red after the first hit. Hit the same hole one or two more times before the mole retreats.'));
   }

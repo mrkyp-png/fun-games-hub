@@ -46,6 +46,7 @@
     const completedRegions = new Set();
     const occupiedSpawnPointIds = new Set();
     let nextPopId = 0;
+    let waveLeft = 0, waveWait = 0.3, waveGap = 0; // V2303 C 연속 출현
     let relayWait = 0.6; // V1710 C: 릴레이 첫 묶음 대기
     let relayCurrent = 0; // V1713 C: 지금 묶음 번호
     let targetsSpawned = 0, targetsCaught = 0;
@@ -272,7 +273,22 @@
       if (config.shieldItems) spawnTypes.push('item');
       // V1710 C 사용자: 릴레이(아마추어 6라운드) — 두더지 3마리씩 한 묶음. 묶음의 나쁜 두더지가 다 없어지면
       // (잡거나 놓쳐서) 0.3초 뒤 다음 3마리. 일반 두더지는 묶음당 최대 1마리, 남아 있어도 기다리지 않음.
-      if (config.relay) {
+      // V2303 C 사용자: 동시 출현 → 연속 출현. 라운드 숫자만큼 타격 대상이 줄줄이 나오고, 다 치면 바로 다음 줄.
+      // config.wave = { count 한 줄 마릿수, gap 다음 두더지까지, stay 머무는 시간, rest 줄 사이 }. 피버 때는 null.
+      if (config.wave) {
+        const W = config.wave;
+        const left = Array.from(active.values()).some((p) => isTarget(p) && !p.dying && !(p.sinkIn > 0)); // 치면 안 되는 두더지는 기다리지 않음
+        if (waveLeft <= 0 && !left && (waveWait -= dt) <= 0) { waveLeft = W.count; waveGap = 0; waveWait = W.rest; }
+        if (!left && waveGap > 0.03) waveGap = 0.03;
+        if (waveLeft > 0 && (waveGap -= dt) <= 0) {
+          const type = config.reverseTarget || (config.dualTarget && maxOf('animal') > 0 && rng.next() < 0.5) ? 'animal' : 'mole';
+          const p = trySpawn(type, true);
+          if (p) {
+            p.remaining = W.stay * (p.golden || p.good ? 0.8 : 1) * (DURATION_MULT[p.hitsRequired] || 1) + (type === 'mole' ? (config.moleUpBonus || 0) + (config.costumeUpBonus || 0) : 0);
+            p.life = p.remaining; spawned.push(p); waveLeft -= 1; waveGap = W.gap;
+          }
+        }
+      } else if (config.relay) {
         // V1713 C 사용자: 지금 묶음에서 1마리라도 잡으면(또는 다 놓치면) 다음 3마리. 남은 두더지는 제 시간까지 남음
         const cur = Array.from(active.values()).filter((p) => p.type === 'mole' && p.relayWave === relayCurrent);
         const caught = cur.some((p) => !p.good && (p.killed || p.sinkIn > 0));
@@ -291,6 +307,7 @@
         }
       }
       spawnTypes.forEach((type) => {
+        if (config.wave && (type === 'mole' ? !config.reverseTarget : type === 'animal' && (config.reverseTarget || config.dualTarget))) return; // 타격 대상은 위에서 연속으로만
         if (type === 'mole' && config.relay) return; // 릴레이는 위에서 묶음으로만
         cooldown[type] -= dt;
         if (cooldown[type] <= 0) {

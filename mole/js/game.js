@@ -2344,6 +2344,19 @@
       if (currentLight() === 'easy') { cfg.maxConcurrentAnimals = 0; cfg.maxConcurrentBombs = 0; } // V1710 C 사용자: 아마추어는 색깔 두더지·폭탄 든 색깔 두더지 없음
       if (cfg.relay) { cfg.bombChance = 0; cfg.strongBombChance = 0; } // V1713 C 사용자: 릴레이(아마추어 6라운드)는 폭탄 두더지 없음
     }
+    tuneWave(cfg, elapsed / roundSeconds());
+  }
+
+  // V2303 C 사용자: 1~8라운드 = 라운드 숫자만큼 연속 출현. 라운드가 올라도 머무는 시간은 그대로, 다음 두더지까지의 간격만 좁아짐(라운드 뒤로 갈수록 더).
+  // 머무는 시간은 난이도 비율(popMult)만 따름. 아마추어 = 2·3타 없음. 노말·프로의 방해 두더지는 한 번에 1마리만.
+  function tuneWave(cfg, k) {
+    const round = currentChapter(), amateur = currentLight() === 'easy';
+    cfg.relay = false;
+    if (amateur) { cfg.multiHit = false; cfg.obstacles = false; }
+    if (cfg.reverseTarget) { cfg.maxConcurrentAnimals = 12; cfg.maxConcurrentMoles = Math.min(cfg.maxConcurrentMoles, 1); }
+    else { cfg.maxConcurrentMoles = 12; cfg.maxConcurrentAnimals = cfg.dualTarget && !amateur ? 12 : Math.min(cfg.maxConcurrentAnimals, 1); }
+    cfg.maxConcurrentBombs = Math.min(cfg.maxConcurrentBombs, 1);
+    cfg.wave = { count: round, gap: (0.24 - 0.12 * (round - 1) / 7) * (1 - 0.25 * Math.max(0, Math.min(1, k))), stay: 1.25 * popMult() / AMATEUR_POP_MULT, rest: 0.03 };
   }
 
   // ---------- 메인 루프 ----------
@@ -2367,7 +2380,7 @@
     }
 
     tickAiSkill(now);
-    if (!state.feverEventActive) updateLiveDifficulty();
+    if (!state.feverEventActive) updateLiveDifficulty(); else state.config.wave = null; // 피버는 예전처럼 동시 출현
     // 피버타임은 라운드 진행의 연장이 아니라 독립된 미니게임(사용자 지정: "기존 게임진행의
     // 연장이 아니라, 피버타임용 게임이라고 생각하면됨") — updateLiveDifficulty() 가 매프레임
     // 재계산해버리는 라운드 커브를 덮어써서, 항상 전신(1타)만 최대 8마리 동시 출현시킨다
