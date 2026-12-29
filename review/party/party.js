@@ -1,4 +1,4 @@
-/* 술자리·교실 놀이 시험판: 369 와 무궁화 꽃이 피었습니다. 369 = 위 두 줄 구멍 = 두더지, 맨 아랫줄 = 숫자판과 '짝!' 버튼 */
+/* 술자리·교실 놀이 시험판: 369 와 무궁화 꽃이 피었습니다. 369 = 두더지판과 버튼판이 같은 3×3, 숫자표는 두더지 바로 밑, '짝!'은 화면 맨 아래 */
 (function(){
 const mode=new URLSearchParams(location.search).get('m')==='red'?'red':'369',lerp=(a,b,k)=>a+(b-a)*Math.max(0,Math.min(1,k)),pickOf=a=>a[Math.floor(Math.random()*a.length)],$=s=>document.querySelector(s);
 try{localStorage.setItem('mole.chapter','1');localStorage.setItem('mole.weapon','hammer')}catch(e){}
@@ -12,18 +12,19 @@ function clapSound(){const c=audio();if(!c)return;for(const w of [0,.012,.026]){
 /* 화면 */
 let panel,big,small,bar,clapBtn,edge;
 function show(main,sub,cls){big.textContent=main;small.textContent=sub||'';panel.className='pt-panel '+(cls||'');big.style.animation='none';void big.offsetWidth;big.style.animation=''}
-function layout(){const b=$('#mole-board'),k=(mode==='red'?[0,1,2]:[6,7,8]).map(i=>$('.lane-button[data-region="'+i+'"]')).filter(Boolean);if(!b||k.length<3)return;const r=b.getBoundingClientRect(),a=k[0].getBoundingClientRect(),z=k[2].getBoundingClientRect();if(!a.width||!r.width)return;
+function layout(){const b=$('#mole-board'),k=(mode==='red'?[0,1,2]:[4]).map(i=>$('.lane-button[data-region="'+i+'"]')).filter(Boolean);if(!b||!k.length)return;const r=b.getBoundingClientRect(),a=k[0].getBoundingClientRect(),z=k[k.length-1].getBoundingClientRect();if(!a.width||!r.width)return;
  if(mode==='red'){Object.assign(panel.style,{left:a.left+'px',width:z.right-a.left+'px',top:a.top+'px',height:a.height+'px'});Object.assign(edge.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});return}
- Object.assign(panel.style,{left:a.left+'px',width:z.right-a.left+'px',top:r.top+r.height*.69+'px',height:r.height*.29+'px'});Object.assign(clapBtn.style,{left:a.left+8+'px',width:z.right-a.left-16+'px',top:a.top+4+'px',height:a.height-8+'px'})}
+ const d=k[0].closest('.dialpad').getBoundingClientRect();Object.assign(clapBtn.style,{left:r.left+8+'px',top:d.bottom-62+'px',width:r.width-16+'px',height:'58px'});follow()}
+function follow(){const b=$('#mole-board').getBoundingClientRect(),p=pops[0],w=112;Object.assign(panel.style,{left:(p?b.left+p.x*b.width:b.left+b.width/2)-w/2+'px',top:(p?Math.min(b.top+p.y*b.height+8,b.bottom-panel.offsetHeight):b.top+b.height/2-30)+'px',width:w+'px',height:'auto'})}
 function skin(){document.body.classList.toggle('pt-369',P.game==='369');clapBtn.hidden=P.game!=='369'||P.st==='off';panel.hidden=P.st==='off'}
 const alive=p=>p&&!p.dying&&!(p.sinkIn>0);
 function leave(){pops.forEach(p=>{if(alive(p))p.remaining=0});pops=[]}
 function born(region){const p=api.spawn(region);if(!p)return null;p.remaining=p.life=99;p.golden=false;p.good=false;p.bombKind=null;p.behavior=pickOf(['phone','thief']);p.wobbled=true;p.hat=api.hat();pops.push(p);return p}
-const holes=()=>[0,1,2,3,4,5].filter(i=>api.free(i));
+const holes=()=>[0,1,2,3,4,5,6,7,8].filter(i=>api.free(i));
 function gain(v){P.ok++;window.__run().combo.onJuggle(v);window.__hud()}
 function lose(){P.bad++;const r=window.__run();r.combo.onObstacleHit();window.__lives(r.lives-1);window.__hud();tone(190,.35,.22,'sawtooth',70);if(r.lives<=0)setTimeout(()=>window.__fin(),500)}
 /* ---- 369 ---- */
-function next369(){const h=holes();if(!h.length)return;P.n++;need=claps(P.n);did=0;limit=lerp(1.75,.85,(P.n-1)/50)*(need>1?1.4:1);P.left=limit;P.st='live';born(pickOf(h));
+function next369(){const h=holes();if(!h.length)return;P.n++;need=claps(P.n);did=0;limit=lerp(1.75,.85,(P.n-1)/50)*(need>1?1.4:1);P.left=limit;P.st='live';born(pickOf(h));follow();
  // 10까지는 숫자를 보여 주고, 그 뒤로는 바로 앞 숫자만 보고 스스로 셈
  P.n<=10?show(P.n,'','is-count'):show('?',(P.n-1)+' 다음은?','is-count');tone(P.n%2?520:620,.07,.1)}
 function done369(text){P.st='gap';P.wait=.16;show(P.n+'',text,'is-ok');tone(880,.09,.13);}
@@ -79,7 +80,10 @@ addEventListener('DOMContentLoaded',()=>{MoleGame.Economy.spendHeart=()=>true;co
 .pt-bar{width:70%;height:6px;margin-top:6px;border-radius:3px;background:#7be0ff;transform-origin:left;visibility:hidden}.pt-369 .is-count .pt-bar{visibility:visible}
 .is-ok .pt-big{color:#7dffa8;text-shadow:0 0 18px #1fce66}.is-bad .pt-big{color:#ff8a8a;text-shadow:0 0 18px #ff2d3f}.is-bad .pt-small{color:#ffc4c4}@keyframes ptpop{from{transform:scale(1.35)}}
 .pt-clap{border:1.5px solid #ffd44d;border-radius:0;clip-path:polygon(0 18px,18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%);background:linear-gradient(#a87a12,#7a5406);font-size:44px;font-weight:900;text-shadow:0 0 14px #ffe88a;touch-action:manipulation}.pt-clap.hit{animation:pthit .16s}@keyframes pthit{0%{transform:scale(.94);filter:brightness(1.9)}}
-body.pt-key-369 .lane-button:is([data-region="6"],[data-region="7"],[data-region="8"]),body.pt-key-red .lane-button:is([data-region="0"],[data-region="1"],[data-region="2"]){visibility:hidden!important}
+body.pt-key-red .lane-button:is([data-region="0"],[data-region="1"],[data-region="2"]){visibility:hidden!important}
+.pt-key-369 .pt-clap{font-size:32px;padding:0}
+.pt-key-369 #lane-button-bar{height:calc(100% - 64px)!important;margin-bottom:64px!important;grid-template-rows:repeat(3,1fr)!important}.pt-key-369 .lane-button{height:100%!important;min-height:0!important}
+.pt-key-369 .pt-panel{padding:3px 4px;border-radius:14px;background:#fff}.pt-key-369 .pt-big{font-size:36px;color:#0b1a45;text-shadow:none}.pt-key-369 .is-word .pt-big{font-size:24px}.pt-key-369 .pt-small{font-size:14px;line-height:1.25;min-height:0;margin-top:0;color:#0b1a45}.pt-key-369 .is-bad{background:#ffb3ba}.pt-key-369 .is-ok{background:#a9ffc6}.pt-key-369 .pt-bar{height:4px;margin-top:2px;background:#1b8fe0}
 .is-red{border:1.5px solid #57c8f2;border-radius:14px;background:#0b1a45}.is-red .pt-big{font-size:min(7.6vw,32px);white-space:nowrap}.is-red .pt-big i{font-style:normal;color:#4d6796;text-shadow:none}.is-red .pt-big i.on{color:#ffe14d;text-shadow:0 0 14px #ffb300}.is-red .pt-small{font-size:22px;min-height:30px;color:#fff}.is-red .pt-bar{display:none}.is-red.is-stop{border-color:#ff4d5e;background:#5a0d1b}.is-red.is-stop .pt-big i.on{color:#ffb3ba;text-shadow:none}.is-red.is-stop .pt-small{font-size:28px;font-weight:900}.is-red.is-ok .pt-small{color:#7dffa8}
 .pt-edge{position:fixed;z-index:29;box-sizing:border-box;pointer-events:none;border-radius:8px;opacity:0;box-shadow:inset 0 0 0 4px #ff3347,inset 0 0 46px #ff334799}.pt-watch .pt-edge{opacity:1}`;document.head.append(st);
  const t=setInterval(()=>{if(document.querySelector('#splash')||!window.__bgStart||document.body.classList.contains('has-splash'))return;clearInterval(t);setTimeout(()=>window.__bgStart(),500);
