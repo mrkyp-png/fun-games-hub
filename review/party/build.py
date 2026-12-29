@@ -1,4 +1,4 @@
-# 369·아파트 시험판: 실제 게임 파일을 복사해 등장 방식만 바꿈(공개 게임 파일은 그대로). 이 폴더에서 실행
+# 369·무궁화 시험판: 실제 게임 파일을 복사해 등장 방식만 바꿈(공개 게임 파일은 그대로). 이 폴더에서 실행
 import re,time
 M='../../mole/'; rd=lambda p:open(p,encoding='utf-8-sig',newline='').read().replace('\r\n','\n')
 def out(p,s): open(p,'w',encoding='utf-8',newline='').write(s)
@@ -25,13 +25,14 @@ out('game.js',ed(rd(M+'js/game.js'),[
  ("    if (!state || state.ended || state.order || !run?.combo) return;","    return;"),
  ("    return !state.order && !state.feverEventActive && targetRimWeapons","    return false && targetRimWeapons"),
 ],'게임'))
+out('clay.js',ed(rd(M+'js/clay-round1-local.js'),[("function spinUp(m,motion){","function spinUp(m,motion){if(root.Party?.mode==='red'&&m.regionId===1){const a=root.Party.yaw;return R.transform({rotation:[0,Math.sin(a/2),0,Math.cos(a/2)]})}")],'술래'))
 out('loader.js',rd(M+'js/asset-loader-v1477.js').replace('location.href)','document.baseURI)'))
 h=rd(M+'index.html').replace('<head>','<head>\n<base href="../../mole/">\n<meta name="robots" content="noindex">\n<script>/* 시험판 저장은 메모리에만: 실제 게임 기록 보호 */(function(){var P=Storage.prototype,g=P.getItem,m={};P.getItem=function(k){k=String(k);return k in m?m[k]:g.call(this,k)};P.setItem=function(k,v){m[String(k)]=String(v)};P.removeItem=function(k){m[String(k)]=null};P.clear=function(){}})()</script>',1); v=str(int(time.time()))
-for a,b in (('spawn-scheduler','spawn'),('game','game'),('asset-loader-v1477','loader')):
+for a,b in (('spawn-scheduler','spawn'),('game','game'),('asset-loader-v1477','loader'),('clay-round1-local','clay')):
     h,n=re.subn(r'js/'+a+r'\.js\?v=[^"]*','../review/party/'+b+'.js?v='+v,h); assert n==1,(a,n)
 h=h.replace("if ('serviceWorker' in navigator) {",'if (false) {')
 k=h.index('<script src="../review/party/spawn.js'); h=h[:k]+'<script src="../review/party/party.js?v='+v+'"></script>\n'+h[k:]
 h=re.sub(r"((?:requiredArt = |required = |preparePaths\()\[)'assets/([^']*)', 'assets/",r"\1new URL('assets/\2',document.baseURI).pathname, new URL('assets/",h)
 h=h.replace("home2/wide-purple.png']","home2/wide-purple.png',document.baseURI).pathname]")
-out('play.html',re.sub(r'<title>.*?</title>','<title>두더지팡 369·아파트 시험판</title>',h,1))
-out('index.html','<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>369·아파트 시험판</title><style>body{margin:0;min-height:100vh;background:#050d26;color:#fff;font-family:system-ui,"Malgun Gothic",sans-serif;display:grid;place-items:center;word-break:keep-all}main{width:min(90vw,380px);padding:24px 0}h1{font-size:25px;margin:0 0 16px}a{display:block;margin-top:12px;padding:18px;border-radius:16px;background:#0e2152;border:1.5px solid #57c8f2;color:#dff4ff;text-decoration:none;font-size:17px;line-height:1.5}b{display:block;font-size:25px;color:#fff;margin-bottom:4px}</style><main><h1>어떤 놀이를 해 볼까요?</h1><a href="play.html?m=369"><b>369</b>수를 세며 두더지를 잡고, 3·6·9가 들어간 수에는 짝!</a><a href="play.html?m=apt"><b>아파트</b>두더지가 쌓은 순서를 기억했다가, 부른 층의 두더지를 잡기</a><a href="play.html?m=mix"><b>섞어서</b>두 놀이가 번갈아 나옴</a></main></html>'); print('만듦',v)
+out('play.html',re.sub(r'<title>.*?</title>','<title>두더지팡 놀이 시험판</title>',h,1))
+out('index.html','<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>놀이 시험판</title><style>body{margin:0;min-height:100vh;background:#050d26;color:#fff;font-family:system-ui,"Malgun Gothic",sans-serif;display:grid;place-items:center;word-break:keep-all}main{width:min(90vw,380px);padding:24px 0}h1{font-size:25px;margin:0 0 16px}a{display:block;margin-top:12px;padding:18px;border-radius:16px;background:#0e2152;border:1.5px solid #57c8f2;color:#dff4ff;text-decoration:none;font-size:17px;line-height:1.5}b{display:block;font-size:25px;color:#fff;margin-bottom:4px}</style><main><h1>어떤 놀이를 해 볼까요?</h1><a href="play.html?m=red"><b>무궁화 꽃이 피었습니다</b>술래가 뒤돌았을 때만 두더지를 치고, 돌아보면 손을 멈추기</a><a href="play.html?m=369"><b>369</b>수를 세며 두더지를 잡고, 3·6·9가 들어간 수에는 짝!</a></main></html>'); print('만듦',v)
