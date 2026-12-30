@@ -87,6 +87,7 @@
       ['앞으로 넣게 되면 먼저 이 글을 고쳐서 알려 드릴게요.', 'If we add them, we will update this page first.']] },
     { icon: '✉️', h: ['문의', 'Contact'], p: [
       ['문의하기에 내용과 답변받을 이메일을 쓰면 휴대폰의 메일 앱이 열려요. 메일 앱에서 직접 보내야 우리에게 와요.', 'When you fill in Contact, your mail app opens. Nothing reaches us until you send it there.'],
+      ['문제를 찾기 쉽게 게임 버전과 휴대폰·브라우저 종류가 메일에 함께 적혀요. 보내기 전에 메일에서 보고 지울 수 있어요.', 'To help us find problems, the game version and your device and browser type are added to the mail. You can see and delete them before sending.'],
       ['받은 이메일 주소와 내용은 답변하는 데에만 써요. 게임 안에는 저장하지 않아요.', 'We use your email address and message only to reply. The game does not store them.']] },
     { icon: '🧒', h: ['어린이', 'Children'], p: [
       ['어린이의 개인정보를 일부러 모으지 않아요.', 'We do not knowingly collect personal information from children.'],
@@ -109,17 +110,20 @@
       ['효과음 라보(効果音ラボ) — soundeffect-lab.info', 'Sound Effect Lab (効果音ラボ) — soundeffect-lab.info'],
       ['Pixabay: crow sfx — kave_msri, ow sound · ough — freesound_community, Sound Effect by David Dumais', 'Pixabay: crow sfx — kave_msri, ow sound · ough — freesound_community, Sound Effect by David Dumais'],
       ['Pixabay: Are you ready — Sandritschka123, Are you ready — freesound_community', 'Pixabay: Are you ready — Sandritschka123, Are you ready — freesound_community'],
+      ['뿅망치 소리: 뽕~~ 효과음 — ALL SOUND EFFECT(유튜브 @allsoundeffect)', 'Mallet sound: Pong Sound Effects — ALL SOUND EFFECT (YouTube @allsoundeffect)'],
+      ['거위 놀람과 날갯짓, Fight!, 대포 폭발음 — Pixabay', 'Goose surprise and wings, Fight!, cannon explosions — Pixabay'],
       ['Melodic race countdown — Mixkit (Mixkit License)', 'Melodic race countdown — Mixkit (Mixkit License)'],
       ['Sci-fi Sounds — Kenney (CC0)', 'Sci-fi Sounds — Kenney (CC0)'],
       ['미사일 소리: 미 육군 공개 영상(퍼블릭 도메인)', 'Missile sound: U.S. Army footage (public domain)'],
-      ['팡팡캐논 구호: Kokoro-82M 음성 합성(Apache License 2.0)', 'Pang Pang Cannon calls: Kokoro-82M speech synthesis (Apache License 2.0)']] },
+      ['팡팡캐논 구호: Kokoro-82M 음성 합성(Apache License 2.0)', 'Pang Pang Cannon calls: Kokoro-82M speech synthesis (Apache License 2.0)'],
+      ['기타 효과음: 무료로 공개된 소리를 사용했어요.', 'Other sounds: we used freely shared sound effects.']] },
     { icon: '🔤', h: ['글꼴', 'Fonts'], p: [
       ['Jua, Dongle, Lilita One, Mochiy Pop One — SIL Open Font License 1.1', 'Jua, Dongle, Lilita One, Mochiy Pop One — SIL Open Font License 1.1'],
       ['카페24 써라운드 — 카페24', 'Cafe24 Ssurround — Cafe24']] },
     { icon: '🧩', h: ['그림과 프로그램', 'Art and software'], p: [
-      ['그림과 3D 모델은 직접 만들거나 이미지 생성 도구(OpenAI, Google)의 도움을 받아 만들었어요.', 'Art and 3D models were made by us, some with the help of image generation tools (OpenAI, Google).'],
+      ['그림과 3D 모델은 직접 만들거나 생성 도구(OpenAI, Google, Tripo)의 도움을 받아 만들었어요.', 'Art and 3D models were made by us, some with the help of generation tools (OpenAI, Google, Tripo).'],
       ['얼굴 찾기: MediaPipe Face Mesh — Google (Apache License 2.0)', 'Face detection: MediaPipe Face Mesh — Google (Apache License 2.0)'],
-      ['첨성대 별자리 자료: d3-celestial — Copyright (c) 2015, Olaf Frohn (BSD 3-Clause)', 'Observatory sky data: d3-celestial — Copyright (c) 2015, Olaf Frohn (BSD 3-Clause)']], file: 'assets/home3d/observatory-sky.LICENSE.txt' }
+      ['첨성대 별자리 자료: d3-celestial — Copyright (c) 2015, Olaf Frohn (BSD 3-Clause)', 'Observatory sky data: d3-celestial — Copyright (c) 2015, Olaf Frohn (BSD 3-Clause)']], files: [['assets/home3d/observatory-sky.LICENSE.txt', '별자리 자료 허락 글 전문 보기', 'Read the sky data license'], ['vendor/face_mesh/LICENSE.txt', '얼굴 찾기 프로그램 허락 글 전문 보기', 'Read the face detection license']] }
   ];
 
   function cards(list) {
@@ -136,10 +140,10 @@
         MG.GameGuide.weaponIds.forEach((id) => { const g = MG.GameGuide.gameLines('weapon', id); if (g.length) list(g.map(line), names[id][k]); });
         MG.CostumeTeams.teams().forEach((x) => list(MG.GameGuide.gameLines('costume', x.id).map(line), k ? x.nameEn : x.nameKo));
       }
-      if (c.file) { // 별자리 자료는 허락 글 전문을 함께 보여야 함
-        const f = el('details', 'info-license'); f.append(el('summary', '', k ? 'Read the full license' : '사용 허락 글 전문 보기')); const pre = el('pre'); f.appendChild(pre);
-        f.addEventListener('toggle', () => { if (f.open && !pre.textContent) fetch(c.file).then((r) => r.text()).then((x) => { pre.textContent = x; }).catch(() => { pre.textContent = k ? 'Could not load.' : '불러오지 못했어요.'; }); }); d.appendChild(f);
-      }
+      (c.files || []).forEach((file) => { // 허락 글 전문을 함께 보여야 하는 자료
+        const f = el('details', 'info-license'); f.append(el('summary', '', file[1 + k])); const pre = el('pre'); f.appendChild(pre);
+        f.addEventListener('toggle', () => { if (f.open && !pre.textContent) fetch(file[0]).then((r) => r.text()).then((x) => { pre.textContent = x; }).catch(() => { pre.textContent = k ? 'Could not load.' : '불러오지 못했어요.'; }); }); d.appendChild(f);
+      });
       if (c.foot) d.appendChild(el('p', 'info-foot', c.foot[k]));
       box.appendChild(d);
     });
