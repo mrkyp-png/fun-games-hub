@@ -73,3 +73,30 @@
 .mole-effect-list strong {font:900 15px/1.3 'Jua','Malgun Gothic',sans-serif;color:#752908;}
 .mole-effect-list em {margin-left:6px;padding:1px 7px;border-radius:8px;background:#3b8e66;color:#fff;font:800 11px/1.6 system-ui,sans-serif;font-style:normal;}
 .mole-effect-note {margin:4px 0 10px;color:#7a5530;font:12px/1.5 'Malgun Gothic',sans-serif;word-break:keep-all;}
+/* V2304 C 사용자: 튜토리얼 — 게임판 위 안내 글, 누를 버튼과 손(mole-tutorial.js) */
+.mole-tut {position:absolute;z-index:60;left:3%;right:3%;top:2%;padding:9px 12px 11px;box-sizing:border-box;border:2px solid #4fd0ff;border-radius:16px;background:#0b1a44f2;box-shadow:0 0 18px #2fb4ff66;color:#fff;text-align:center;pointer-events:none;}
+.mole-tut[hidden],.mole-tut-hand[hidden],.mole-tut-skip[hidden] {display:none!important;}
+.mole-tut p {margin:0;font:400 clamp(17px,5.1vw,25px)/1.35 'Jua','Malgun Gothic',sans-serif;white-space:pre-line;word-break:keep-all;}
+.mole-tut.is-in p {animation:mole-tut-in .3s cubic-bezier(.2,1.5,.4,1) both;}
+.mole-tut[data-tone=good] {border-color:#ffd24a;box-shadow:0 0 22px #ffc42888;} .mole-tut[data-tone=good] p {color:#ffe27a;}
+.mole-tut[data-tone=bad] {border-color:#ff5a6c;box-shadow:0 0 22px #ff465a88;} .mole-tut[data-tone=bad] p {color:#ffd0d5;}
+.mole-tut-dots {display:flex;justify-content:center;gap:6px;margin-bottom:5px;} .mole-tut-dots i {width:8px;height:8px;border-radius:4px;background:#ffffff40;transition:.2s;} .mole-tut-dots .is-done {background:#ffd24a;} .mole-tut-dots .is-now {width:20px;background:#4fd0ff;}
+.mole-tut-skip {position:absolute;z-index:61;left:3%;bottom:2%;min-width:84px;min-height:44px;border:1px solid #8fd4f580;border-radius:22px;background:#0b1a44d9;color:#cfeeff;font:400 15px 'Jua','Malgun Gothic',sans-serif;cursor:pointer;}
+.mole-tut-target {animation:mole-tut-pulse .8s ease-in-out infinite;}
+.mole-tut-hand {position:fixed;z-index:900;left:0;top:0;width:0;height:0;pointer-events:none;} .mole-tut-hand::before {content:'';position:absolute;left:0;top:0;width:var(--hs,80px);height:var(--hs,80px);background:url(assets/cyber-v2296/tut-hand.webp) 0 0/contain no-repeat;transform-origin:10% 10%;animation:mole-tut-tap .8s ease-in-out infinite;filter:drop-shadow(0 5px 6px #0008);}
+.mole-tut-ready {position:absolute;z-index:62;left:6%;right:6%;top:50%;transform:translateY(-50%);padding:18px 16px 16px;border:3px solid #ffd24a;border-radius:20px;background:#0b1a44f5;box-shadow:0 0 26px #ffc42866;color:#fff;text-align:center;font-family:'Jua','Malgun Gothic',sans-serif;}
+.mole-tut-ready strong {display:block;font-weight:400;font-size:clamp(23px,7vw,34px);color:#ffe27a;} .mole-tut-ready p {margin:8px 0 6px;font-size:clamp(17px,4.8vw,23px);line-height:1.4;white-space:pre-line;word-break:keep-all;}
+@keyframes mole-tut-in {from {opacity:0;transform:scale(.85);}} @keyframes mole-tut-pulse {50% {filter:brightness(1.6) drop-shadow(0 0 16px #ffd24a);}} @keyframes mole-tut-tap {0%,100% {transform:translate(14%,14%) scale(1.06);} 45%,60% {transform:none;}}
+@media (prefers-reduced-motion:reduce) {.mole-tut p,.mole-tut-target,.mole-tut-hand::before {animation:none!important;}}
+/* V2304 C: 게임설명서 글씨가 남색 바탕에 묻혀 안 보이던 것 */
+#help-screen#help-screen .info-body > p {color:#eaf4ff !important;font-size:16px;line-height:1.55;word-break:keep-all;}
+/* V2304 C 사용자: 모든 게임 튜토리얼 — 네모 표시·연결선·안내(game-coach.js) */
+.coach-mark {position:fixed;inset:0;width:100%;height:100%;z-index:2147483100;pointer-events:none;} .coach-shade {fill:#050a1fa8;}
+.coach-box {fill:none;stroke:#ffd24a;stroke-width:3;filter:drop-shadow(0 0 5px #ffb400);animation:coach-blink 1s ease-in-out infinite;} .coach-box.is-bad {stroke:#ff5a6c;filter:drop-shadow(0 0 5px #ff2f48);}
+.coach-line {fill:none;stroke:#7fe8ff;stroke-width:3.5;stroke-linecap:round;stroke-dasharray:9 9;filter:drop-shadow(0 0 4px #2fb4ff);animation:coach-flow .6s linear infinite;} .coach-dot {fill:#fff;stroke:#2fb4ff;stroke-width:2.5;}
+.coach-tags {position:fixed;inset:0;z-index:2147483200;pointer-events:none;} .coach-tags span {position:absolute;transform:translate(-50%,-50%);padding:3px 10px 4px;border-radius:12px;background:#ffd24a;color:#2b1c00;font:400 14px/1.2 'Jua','Malgun Gothic',sans-serif;white-space:nowrap;} .coach-tags span.is-bad {background:#ff5a6c;color:#fff;}
+.coach-layer {position:fixed;inset:0;z-index:2147483300;touch-action:none;user-select:none;-webkit-user-select:none;} .coach-bar.mole-tut {position:absolute;left:5%;right:5%;top:20%;max-width:460px;margin:0 auto;pointer-events:auto;} .coach-bar.mole-tut p {font-size:clamp(17px,4.8vw,23px);}
+.coach-row {display:flex;justify-content:space-between;gap:10px;margin-top:8px;} .coach-row button {min-width:92px;min-height:44px;border-radius:22px;border:1px solid #8fd4f580;background:none;color:#cfeeff;font:400 16px 'Jua','Malgun Gothic',sans-serif;cursor:pointer;} .coach-row .coach-next {border:0;background:#ffd24a;color:#2b1c00;font-size:18px;} .coach-row [hidden],.coach-ring[hidden] {display:none!important;}
+.coach-hand.mole-tut-hand {z-index:3;} .coach-ring {position:absolute;left:0;top:0;box-sizing:border-box;border:5px solid #7fe8ff;border-radius:50%;box-shadow:0 0 14px #2fb4ff;pointer-events:none;} .coach-ring.is-now {border-color:#ffd24a;box-shadow:0 0 22px #ffc428;}
+@keyframes coach-blink {50% {stroke-opacity:.45;}} @keyframes coach-flow {to {stroke-dashoffset:-18;}} @media (prefers-reduced-motion:reduce) {.coach-box,.coach-line {animation:none;}}
+#help-screen .help-rules {display:grid;grid-template-columns:1fr 1fr;gap:8px;}

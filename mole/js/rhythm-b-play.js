@@ -415,6 +415,7 @@
     state.beats=data.song&&Array.isArray(data.song.beats)?data.song.beats:null;state.beatCursor=0;
     state.bpm=Number(data.song&&data.song.bpm)||rules.config.song.bpm;state.firstBeat=Number.isFinite(data.song&&data.song.firstBeat)?data.song.firstBeat:rules.config.song.firstBeat;
     state.duration=Math.max(data.back.duration,(times[times.length-1]||0)+rules.diffs[diff].judge.lateMs/1000);
+     if(opts.beforePlay){startShade.hidden=true;label('');const go=await opts.beforePlay(()=>token===generation);if(!go||token!==generation)return false;}/* V2304 C 튜토리얼 */
      const readyAt=context.currentTime+.05,firstDuration=readyBuffers[0]?readyBuffers[0].duration:1.5,secondDuration=readyBuffers[1]?readyBuffers[1].duration:1;
      state.readyStart=readyAt;state.readySecondAt=firstDuration+.08;state.readyGoAt=state.readySecondAt+secondDuration+.08;state.countIn=Math.max(rules.config.countIn,state.readyGoAt+.4);state.playAt=state.readyStart+state.countIn;const musicLead=Math.min(.85,secondDuration*.55);state.t0=state.playAt-musicLead;state.loading=false;
     playReadyAudio(readyBuffers[0],readyAt);playReadyAudio(readyBuffers[1],readyAt+state.readySecondAt);

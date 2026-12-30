@@ -138,28 +138,29 @@
       adBusy=true;var token=resultSerial;document.body.classList.add('rhythm-ad-active');
       Promise.resolve().then(function(){return MG.Ads.rewarded();}).then(function(ok){adBusy=false;if(token===resultSerial&&!el.hidden&&ok)done();else if(token===resultSerial)$('[data-rp-song-message]').textContent=root.FGH.I18N.t('mole.rp.ad.once');}).catch(function(){if(token===resultSerial)$('[data-rp-song-message]').textContent=root.FGH.I18N.t('mole.rp.ad.fail');}).finally(function(){adBusy=false;document.body.classList.remove('rhythm-ad-active');});
     }
-    /* V2208 C 사용자: 리듬팡 진입 시 두더지팡과 같은 설명 창(비치·네온 따로, 앱 켜고 처음 한 번 · 다시 보지 않기 가능) */
-    var guideShown={};
-    function rhythmGuide(neon,done){
-      var G=MG.GameGuide,key=neon?'mole.rp.guide.neon.v1':'mole.rp.guide.beach.v1',ko=root.FGH.I18N.lang==='ko',t=function(a,b){return ko?a:b;};
-      if(!G||!G.showInfo||guideShown[key]||!G.shouldShow(key))return false;guideShown[key]=true;
-      var common=[t('판정 점수: PERFECT 300 · GREAT 200 · GOOD 100. 놓치면 MISS가 되고 콤보가 끊겨요.','Scores: PERFECT 300 · GREAT 200 · GOOD 100. A MISS breaks your combo.'),
-        t('콤보가 쌓일수록 점수가 올라가요(100콤보에서 최대 +50%).','Your score rises with your combo (up to +50% at 100 combo).'),
-        t('100콤보부터 점수 배율! 쉬움 1.5배 · 노말 2배 · 어려움 3배. 콤보가 끊기면 원래대로 돌아가요.','From 100 combo: Easy ×1.5 · Normal ×2 · Hard ×3. The bonus ends when your combo breaks.')];
-      var notes=neon?[t('노트 테두리가 버튼 빛에 닿는 순간 그 칸을 눌러요. 긴 노트는 끝날 때까지 누르고 있어요.','Tap a lane as its note ring reaches the glowing button. Hold long notes until they end.')].concat(common,[
-        t('네온 판정 배율: 평소 PERFECT 2배 · GREAT·GOOD 1배 / 피버 중 PERFECT 4배 · GREAT·GOOD 2배.','Neon judgement bonus: normally PERFECT ×2 · GREAT/GOOD ×1; during Fever PERFECT ×4 · GREAT/GOOD ×2.'),
-        t('9칸을 모두 PERFECT로 불 켜면 8초 피버타임! MISS가 나면 켜진 칸 하나가 꺼져요.','Light all 9 lanes with PERFECT for an 8-second Fever. A MISS turns off one lit lane.'),
-        t('피버타임(9칸 퍼펙트)은 100콤보 배율과 다른 규칙이라 둘 다 겹쳐 적용돼요. 예) 어려움 100콤보 + 피버: PERFECT = 3배 × 4배, GREAT·GOOD = 3배 × 2배.','Fever (all 9 lanes) is separate from the 100-combo bonus, so both stack. e.g. Hard 100 combo + Fever: PERFECT ×3 × ×4, GREAT/GOOD ×3 × ×2.')])
-       :[t('무기가 타겟창에 들어오는 순간 그 칸 버튼을 눌러 두더지를 점프시켜 맞혀요.','Tap a lane as its weapon enters the target ring to make the mole jump and hit it.')].concat(common,[
-        t('비치볼을 맞히면 점수 2배예요.','Hitting a beach ball scores double.'),
-        t('스킬: 실드는 MISS 1번에도 콤보를 지켜 줘요. 타겟팅·AI도 아래 버튼으로 쓸 수 있어요.','Skills: Shield keeps your combo through one MISS. Targeting and AI are on the buttons below.')]);
-      notes.push(t('정확도에 따라 SSS~F 등급을 받아요.','You get a rank from SSS to F based on accuracy.'));
-      G.showInfo({skipKey:key,title:neon?t('리듬팡 네온 게임 규칙','Rhythm Pang Neon rules'):t('리듬팡 비치 게임 규칙','Rhythm Pang Beach rules'),clearCondition:t('곡을 끝까지 연주 · A 등급 이상이면 다음 곡이 열려요','Play to the end · Rank A or higher unlocks the next song'),notes:notes,onDone:done});
-      return true;
+    // V2304 C 사용자: 첫 판은 튜토리얼(game-coach.js). 규칙 창은 설정 > 게임설명서로 옮김
+    function coachSteps(neon){
+      var S=neon?$('[data-rp-b]'):el,lane=neon?4:1;
+      var button=function(){return neon?S.querySelectorAll('.rb-hit')[lane]:el.querySelectorAll('.rp-btn')[lane];};
+      var all=function(){var a=Array.from(S.querySelectorAll('.rb-hit'),function(b){return b.getBoundingClientRect();}),m=function(f,k){return Math[f].apply(Math,a.map(function(r){return r[k];}));};if(!a.length)return null;var x=m('min','left'),y=m('min','top');return{x:x,y:y,w:m('max','right')-x,h:m('max','bottom')-y};};
+      if(neon)return[
+        {say:['빛 고리가 줄어들어 버튼에 딱 맞는 순간\n버튼을 누르세요!','Tap the button right when\nthe light ring fits it!'],boxes:[{at:button,label:['버튼','Button']}],tap:0,ring:true,ok:['PERFECT! 박자가 딱 맞았어요','PERFECT! Right on the beat']},
+        {say:['긴 노트는 끝날 때까지\n누르고 있어요','Hold long notes\nuntil they end'],boxes:[{at:button,label:['꾹 누르기','Hold']}]},
+        {say:['9칸을 모두 PERFECT로 불 켜면\n8초 피버타임!','Light all 9 lanes with PERFECT\nfor an 8-second Fever!'],boxes:[{at:all,label:['9칸','9 lanes']}]}];
+      var lay=function(f){return function(){var r=stage.getBoundingClientRect(),k=r.width/(stage.offsetWidth||r.width),v=L&&f();return v?{x:r.left+v[0]*k,y:r.top+v[1]*k,w:v[2]*k,h:v[3]*k}:null;};};
+      var ln=function(){return el.querySelectorAll('.rp-lane')[lane];},laneX=function(){return ln().offsetLeft;};
+      var ring=function(){return el.querySelectorAll('.rp-target')[lane];},mole=lay(function(){return[laneX(),L.moleBottom-L.laneW*1.05,L.laneW,L.laneW*1.1];});
+      return[
+        {say:['버튼과 두더지는 같은 줄끼리 짝이에요\n누르면 두더지가 점프해요!','Each button matches the mole in its lane.\nTap to make it jump!'],boxes:[{at:mole,label:['두더지','Mole']},{at:button,label:['버튼','Button']}],links:[[1,0]],tap:1},
+        {say:['무기가 타겟에 들어오는 순간\n버튼을 누르세요!','Tap when the weapon\nreaches the target!'],boxes:[{at:ring,label:['타겟','Target']},{at:button,label:['버튼','Button']}],links:[[1,0]],tap:1,ring:true,ok:['PERFECT! 박자가 딱 맞았어요','PERFECT! Right on the beat']},
+        {say:['연속으로 맞히면 콤보가 쌓여\n점수가 더 커져요','Keep hitting to build a combo\nfor a bigger score'],boxes:[]}];
+    }
+    function coachGate(neon,alive){
+      var C=MG.GameCoach,id=neon?'neon':'beach';if(!C||!C.shouldShow(id))return Promise.resolve(true);
+      return C.gate({id:id,steps:coachSteps(neon),alive:alive});
     }
     function launchSong(modal){
       if(entryBusy||adBusy)return;
-      if(rhythmGuide(activeB,function(){launchSong(modal);}))return;
       if(adRequired&&!adReady){watchSongAd(function(){adReady=true;launchSong(modal);});return;}
       var paid=MG.Economy&&MG.Economy.spendRhythmPlay?MG.Economy.spendRhythmPlay():'free';if(!paid){showSelect();$('[data-rp-selected-song]').textContent=(activeB?selectedBSong:selectedASong).title+' · '+root.FGH.I18N.t('mole.rp.ticket.none');return;}entryPaid=paid;paintTickets();
       var token=++entryGeneration,choice=activeB?selectedBSong:selectedASong,wasB=activeB,completed=0,total=wasB?3:6,loader=$('[data-rp-preloader]'),loaderShownAt=0;entryBusy=true;
@@ -611,6 +612,10 @@
         st = { notes: notes, score: 0, combo: 0, maxCombo: 0, hp: CONFIG.hpMax, cnt: { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 }, cos: (MG.CostumeTeams && MG.CostumeTeams.activeEffects()) || {}, /* 사용자: 장착 코스튬 효과 */
           moles: [0, 1, 2, 3].map(function () { return { jumpAt: -9, hurtAt: -9 }; }), over: false, paused: false, practice: practice, songId: selectedASong.id, renderQueue:notes.slice().sort(function(a,b){return a.spawnTime-b.spawnTime;}), spawnCursor:0, activeNotes:[], doneCount:0 };
         moleFrame = [-1, -1, -1, -1]; for (var i = 0; i < 4; i++) setMoleFrame(i, 0);
+        var idle = 0, idleMoles = function () { idle = requestAnimationFrame(idleMoles); beachVisual.update(0); for (var lane = 0; lane < 4; lane++) headAt(lane, 0, frameHeads[lane].h); beachMoles.render(ctx.currentTime, L, frameHeads, st.moles, 7 * CONFIG.jumpFrameMs / 1000); };
+        if (MG.GameCoach && MG.GameCoach.shouldShow('beach')) { beachVisual.start(song && song.bpm); idleMoles(); } // 튜토리얼 동안 두더지가 서 있게
+        return coachGate(false, function () { return token === resultSerial && !activeB && !el.hidden; }).then(function (go) {
+        cancelAnimationFrame(idle); if (!go || token !== resultSerial || activeB || el.hidden) return;
         // 3·2·1·JUMP 음성이 끝난 뒤 음악과 실제 플레이 시계를 시작한다.
         var countdownAt = ctx.currentTime + 0.05;
         var countdownBuffer = sfxBuf[SFX.countdown[0]];
@@ -632,6 +637,7 @@
         hud(); // (무기 풀은 위에서 생성 — 여기서 비우지 않음)
         el.querySelector('[data-rp-result]').hidden = true;
         cancelAnimationFrame(raf); raf = requestAnimationFrame(loop); return true;
+        });
       }).catch(function () {
         if (token !== resultSerial || activeB || el.hidden) return;
         showSelect(); $('[data-rp-selected-song]').textContent = selectedASong.title + ' · ' + root.FGH.I18N.t('mole.rp.err.reselect'); return false;
@@ -1057,7 +1063,7 @@
       $('[data-rp-types]').hidden = true;
       $('[data-rp-b]').hidden = false;
       el.classList.add('is-type-b'); activeB = true;
-      if (!bGame) bGame = root.__rhythmB = MG.RhythmB.create({
+      if (!bGame) bGame = root.__rhythmB = MG.RhythmB.create({ beforePlay: function (alive) { return coachGate(true, function () { return alive() && activeB && !el.hidden; }); },
         root: $('[data-rp-b]'), rules: sharedRules,
         loadSong: function () {
           if (!ctx) ctx = new (root.AudioContext || root.webkitAudioContext)();

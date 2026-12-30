@@ -42,7 +42,7 @@
    box.append(label,document.createTextNode(' '+t(...options.weaponNote.body)));details.appendChild(box);
   }
   if(options.notes){const notes=document.createElement('ul');notes.className='mole-guide-notes';options.notes.forEach(text=>{const li=document.createElement('li');li.textContent=text;notes.appendChild(li);});details.appendChild(notes);}
-  let checkbox;if(!options.mission){const row=document.createElement('label');row.className='mole-guide-skip';checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=!shouldShow(options.skipKey);row.append(checkbox,document.createTextNode(t('다시 보지 않기','Do not show again')));card.appendChild(row);}
+  let checkbox;if(!options.mission&&!options.noSkip){const row=document.createElement('label');row.className='mole-guide-skip';checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=!shouldShow(options.skipKey);row.append(checkbox,document.createTextNode(t('다시 보지 않기','Do not show again')));card.appendChild(row);}
   const button=document.createElement('button');button.type='button';button.className='mole-guide-confirm ws-action-frame';button.textContent=options.mission?t('시작','Start'):t('이해했어요','Got it');button.disabled=samples.length>0;card.appendChild(button);overlay.appendChild(card);document.body.appendChild(overlay);
   function fit(){if(root.getComputedStyle)card.querySelectorAll('h2,h3,.mole-guide-copy-line').forEach(heading=>{heading.style.fontSize='';if(heading.clientWidth&&heading.scrollWidth>heading.clientWidth){const size=parseFloat(root.getComputedStyle(heading).fontSize);heading.style.fontSize=(Math.floor(size*heading.clientWidth/heading.scrollWidth*10)/10)+'px';}});}
   fit();const observer=root.ResizeObserver?new root.ResizeObserver(fit):null;if(observer)observer.observe(card);if(root.addEventListener)root.addEventListener('resize',fit);if(root.visualViewport)root.visualViewport.addEventListener('resize',fit);
@@ -114,7 +114,7 @@
   if(light!=='easy'&&mode==='colored')avoidSamples.push({kind:'mole',behavior:'thief',label:t('장난꾸러기 두더지','Prankster mole')});
   const percent = MG.Progress.CLEAR_PERCENT + '%';
   const clearCondition = t('60초 완주 + 타격 대상 ' + percent + ' 이상 잡기','Finish the 60-second round and catch at least ' + percent + ' of targets.');
-  return panel({required:!!options.required,title:difficulty+t(' 게임 규칙',' game rules'),clearCondition,sections:[
+  return panel({noSkip:options.noSkip,required:!!options.required,title:difficulty+t(' 게임 규칙',' game rules'),clearCondition,sections:[
    {tone:'catch',title:mode==='colored'?t('장난꾸러기 색깔 두더지를 잡으세요','Catch colored prankster moles'):t('장난꾸러기 두더지를 잡으세요','Catch prankster moles'),samples:catchSamples},
    {tone:'avoid',title:t('때리면 안 되는 두더지예요','Do not hit these moles'),samples:avoidSamples},
    {tone:'gold',title:t('황금두더지는 꼭 잡으세요','Be sure to catch golden moles'),samples:[{golden:true,label:t('황금 두더지','Golden mole')}],sideText:bonus()}
@@ -123,9 +123,9 @@
  function showMission(options){const ms=options.mission;return panel({mission:true,required:true,title:t('이번 라운드 추가 미션','Round bonus mission'),description:options.label,sections:[{title:t('미션 대상','Mission targets'),samples:samplesFor(options.mode||'prankster',ms.kind)}],progress:Math.min(ms.count,ms.n)+' / '+ms.n+'  ·  '+t('보상 ','Reward ')+options.reward+t(' 코인',' coins'),notes:[t('기본 규칙은 그대로! 다른 정답 두더지도 계속 잡으세요.','Keep following the rules and catch other valid targets too.'),t('미션을 달성하면 추가 보상을 받습니다.','Complete this goal for an extra reward.')],onDone:options.onDone});}
  /* V2162 C 사용자: 보스 스테이지(순서대로 잡아라) 설명 = 첫 게임 규칙 창과 같은 틀, 다시 보지 않기는 따로 저장 */
  const BOSS_KEY='mole.bossRules.skip.v1';
- function showBossRules({round,stage,required=false,onDone}){
+ function showBossRules({round,stage,required=false,noSkip=false,onDone}){
   const {roundSeconds,hearts,clues,missionGoal}=MG.OrderGame.CONFIG;
-  return panel({required,skipKey:BOSS_KEY,title:stage,sections:[],
+  return panel({required,noSkip,skipKey:BOSS_KEY,title:stage,sections:[],
    clearCondition:t(roundSeconds+'초 안에 미션 '+missionGoal[round]+'회 완료', 'Complete '+missionGoal[round]+' missions in '+roundSeconds+' seconds'),
    notes:[
     t('미션마다 화면 위 제시어 '+clues[round]+'개를 순서대로 맞히세요.','Match the '+clues[round]+' clues at the top in order to complete each mission.'),
@@ -135,5 +135,40 @@
  }
  /* V2208 C 사용자: 리듬팡(비치·네온)·네온 스네이크 첫 진입 설명 = 두더지팡 규칙 창과 같은 틀(다시 보지 않기는 게임마다 따로) */
  function showInfo({skipKey,title,clearCondition,notes,onDone}){return panel({skipKey,title,clearCondition,notes,sections:[],onDone});}
- MG.GameGuide={modeFor,shouldShow,showRules,showMission,close,samplesFor,showBossRules,BOSS_KEY,showInfo,showEffects,gameLines};
+ /* V2304 C 사용자: 게임 시작 전에 뜨던 게임별 규칙 창 → 설정 > 게임설명서에서만 봄(글은 그대로 옮김) */
+ function showGameRules(id){
+  if(id==='boss')return showBossRules({round:1,stage:t('보스전 규칙','Boss stage rules'),noSkip:true});
+  if(id==='snake'){
+  const notes=[
+    t('방향 버튼으로 선두 두더지의 방향을 바꿔요. 별사탕을 먹으면 점수가 오르고 꼬리 두더지가 늘어나요.','Turn the lead mole with the direction buttons. Star candies add points and tail moles.'),
+    t('벽에 부딪히면 멈추고 꼬리 1마리를 잃어요. 방향을 바꾸면 다시 출발해요.','Hitting a wall stops you and costs one tail mole. Turn to move again.'),
+    t('자기 몸에 부딪히면 게임이 끝나요. 벽·돌 앞에 막혀 10초 동안 못 움직여도 끝나요.','Running into your own body ends the game, as does being stuck for 10 seconds.'),
+    t('앞이 내 몸·돌·불덩이이고 너머에 내려앉을 수 있으면 JUMP 버튼이 켜져요. 눌러서 한 칸 뛰어넘어요.','JUMP lights up when your body, a rock or a fireball is ahead and you can land beyond it.'),
+    t('2라운드부터 바위와 굴러오는 불덩이가 나와요. 불덩이에 선두가 맞으면 끝, 뒤 두더지가 맞으면 그 두더지만 사라져요.','From round 2, rocks and rolling fireballs appear. A fireball on the leader ends the game; on a tail mole, that mole is lost.'),
+    t('돌주먹을 착용하면 PUNCH로 바위·불덩이를 부숴 점수를 얻고, 별을 먹을 때 확률로 10초 무적이 돼요.','With Stone Fist equipped, PUNCH breaks rocks and fireballs for points, and candies can grant 10s of invincibility.'),
+    t('스킬: 실드(공격 1번 막기) · 타겟팅(로켓 펀치) · AI(자동 조종).','Skills: Shield (blocks one hit) · Targeting (rocket punch) · AI (autopilot).'),
+    t('AI 스킬은 실패할 확률이 약 10% 있어요. 몸에 갇힌 뒤에 켜면 실패가 약 50%로 늘어요. 갇히기 전에 쓰세요!','The AI skill fails about 10% of the time, and about 50% if you are already trapped. Use it early!'),
+    t('목표를 채우면 바로 보스가 나타나요. 보스를 이겨야 다음 라운드로 갈 수 있어요.','Clear the goal and the boss appears right away. Beat the boss to move on to the next round.')];
+   return panel({noSkip:true,title:t('네온 스네이크 게임 규칙','Neon Snake rules'),clearCondition:t('목표 개수만큼 별사탕을 먹으면 라운드 클리어','Eat the goal number of star candies to clear the round'),notes,sections:[]});
+  }
+  if(id==='cannon')return panel({noSkip:true,title:t('팡팡캐논 게임 규칙','Pang Pang Cannon rules'),clearCondition:t('적 배를 모두 막아 내면 다음 라운드로 가요','Sink the enemy fleet to reach the next round'),sections:[],notes:[
+   t('왼쪽 조이스틱으로 대포를 움직이고, 오른쪽 조이스틱으로 조준해요.','Move the cannon with the left stick and aim with the right stick.'),
+   t('조준점이 적에 닿으면 대포가 저절로 발사돼요.','The cannon fires by itself when the sight is on an enemy.'),
+   t('날아오는 무기를 쏘아 막으세요. 맞으면 하트가 줄어요.','Shoot down incoming weapons. A hit costs a heart.'),
+   ...['shield','targeting','ai'].map(k=>t({shield:'실드',targeting:'타겟팅',ai:'AI'}[k],{shield:'Shield',targeting:'Targeting',ai:'AI'}[k])+' : '+t(...SKILL_TEXT[k].cannon))]});
+  const neon=id==='neon';
+  const common=[t('판정 점수: PERFECT 300 · GREAT 200 · GOOD 100. 놓치면 MISS가 되고 콤보가 끊겨요.','Scores: PERFECT 300 · GREAT 200 · GOOD 100. A MISS breaks your combo.'),
+        t('콤보가 쌓일수록 점수가 올라가요(100콤보에서 최대 +50%).','Your score rises with your combo (up to +50% at 100 combo).'),
+        t('100콤보부터 점수 배율! 쉬움 1.5배 · 노말 2배 · 어려움 3배. 콤보가 끊기면 원래대로 돌아가요.','From 100 combo: Easy ×1.5 · Normal ×2 · Hard ×3. The bonus ends when your combo breaks.')];
+      const notes=neon?[t('노트 테두리가 버튼 빛에 닿는 순간 그 칸을 눌러요. 긴 노트는 끝날 때까지 누르고 있어요.','Tap a lane as its note ring reaches the glowing button. Hold long notes until they end.')].concat(common,[
+        t('네온 판정 배율: 평소 PERFECT 2배 · GREAT·GOOD 1배 / 피버 중 PERFECT 4배 · GREAT·GOOD 2배.','Neon judgement bonus: normally PERFECT ×2 · GREAT/GOOD ×1; during Fever PERFECT ×4 · GREAT/GOOD ×2.'),
+        t('9칸을 모두 PERFECT로 불 켜면 8초 피버타임! MISS가 나면 켜진 칸 하나가 꺼져요.','Light all 9 lanes with PERFECT for an 8-second Fever. A MISS turns off one lit lane.'),
+        t('피버타임(9칸 퍼펙트)은 100콤보 배율과 다른 규칙이라 둘 다 겹쳐 적용돼요. 예) 어려움 100콤보 + 피버: PERFECT = 3배 × 4배, GREAT·GOOD = 3배 × 2배.','Fever (all 9 lanes) is separate from the 100-combo bonus, so both stack. e.g. Hard 100 combo + Fever: PERFECT ×3 × ×4, GREAT/GOOD ×3 × ×2.')])
+       :[t('무기가 타겟창에 들어오는 순간 그 칸 버튼을 눌러 두더지를 점프시켜 맞혀요.','Tap a lane as its weapon enters the target ring to make the mole jump and hit it.')].concat(common,[
+        t('비치볼을 맞히면 점수 2배예요.','Hitting a beach ball scores double.'),
+        t('스킬: 실드는 MISS 1번에도 콤보를 지켜 줘요. 타겟팅·AI도 아래 버튼으로 쓸 수 있어요.','Skills: Shield keeps your combo through one MISS. Targeting and AI are on the buttons below.')]);
+      notes.push(t('정확도에 따라 SSS~F 등급을 받아요.','You get a rank from SSS to F based on accuracy.'));
+  return panel({noSkip:true,title:neon?t('리듬팡 네온 게임 규칙','Rhythm Pang Neon rules'):t('리듬팡 비치 게임 규칙','Rhythm Pang Beach rules'),clearCondition:t('곡을 끝까지 연주 · A 등급 이상이면 다음 곡이 열려요','Play to the end · Rank A or higher unlocks the next song'),notes,sections:[]});
+ }
+ MG.GameGuide={showGameRules,modeFor,shouldShow,showRules,showMission,close,samplesFor,showBossRules,BOSS_KEY,showInfo,showEffects,gameLines};
 })(window);

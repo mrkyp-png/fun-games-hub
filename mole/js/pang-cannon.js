@@ -338,7 +338,8 @@
     }
    }
    const duck=performance.now()<duckUntil,k=Math.min(1,dt*(duck?14:3));for(const [key,a]of Object.entries(tracks)){const target=key===musicMode?MUSIC_VOL*(duck?.5:1):0;a.volume=Math.max(0,Math.min(1,a.volume+(target-a.volume)*k));if(target===0&&a.volume<.02&&!a.paused)a.pause();}}
-  function active(){return game&&['COUNTDOWN','NORMAL_COMBAT','ROUND_RESOLVING'].includes(game.state.phase)&&!document.hidden&&!blocked;}
+  let coaching=false; // V2304 C 튜토리얼 동안 시간 정지
+  function active(){return game&&!coaching&&['COUNTDOWN','NORMAL_COMBAT','ROUND_RESOLVING'].includes(game.state.phase)&&!document.hidden&&!blocked;}
   function audio(){musicTick(1);syncKrakenRoar();}
   const countdownVoice=new Audio('audio/pang-cannon/countdown-go.mp3');
   countdownVoice.preload='auto';
@@ -985,8 +986,19 @@
    hide();
    lastPhase='';
    audio();
-   updatePhase();
+   if(MG.GameCoach?.shouldShow('cannon'))tutorial();else updatePhase();
    updateHUD();
+  }
+  // V2304 C 사용자: 첫 판은 튜토리얼(game-coach.js)
+  function tutorial(){
+   const mine=game;coaching=true;count.hidden=true;reticle.hidden=false;
+   const cannon=()=>{const r=host.getBoundingClientRect(),[x,y]=at(game.state.cannon),w=r.width*.24;return{x:r.left+x-w/2,y:r.top+y-w*.75,w,h:w*1.05};},stick=n=>()=>$('.ppc-stick-'+n);
+   const steps=[
+    {say:['왼쪽 조이스틱으로\n대포를 움직여요. 눌러 보세요!','Move the cannon\nwith the left stick. Try it!'],boxes:[{at:cannon,label:['대포','Cannon']},{at:stick('move'),label:['움직이기','Move']}],links:[[1,0]],tap:1},
+    {say:['오른쪽 조이스틱으로 조준해요\n적에 맞추면 저절로 발사!','Aim with the right stick.\nIt fires by itself on target!'],boxes:[{at:reticle,label:['조준점','Sight']},{at:stick('aim'),label:['조준하기','Aim']}],links:[[1,0]],tap:1},
+    {say:['위험할 때는 스킬!\n실드 · 타겟팅 · AI','In danger? Use skills!\nShield · Targeting · AI'],boxes:[{at:()=>{const a=controls.buttons.map(b=>b.getBoundingClientRect()).filter(r=>r.width);if(!a.length)return null;const x=Math.min(...a.map(r=>r.left)),y=Math.min(...a.map(r=>r.top));return{x,y,w:Math.max(...a.map(r=>r.right))-x,h:Math.max(...a.map(r=>r.bottom))-y};},label:['스킬','Skills']}]},
+    {say:['날아오는 무기를 쏘아 막으세요\n맞으면 하트가 줄어요!','Shoot down incoming weapons.\nA hit costs a heart!'],boxes:[{at:heartBadge,label:['하트','Hearts'],tone:'bad'}]}];
+   MG.GameCoach.start({id:'cannon',steps,alive:()=>!closed&&game===mine,onDone:()=>{coaching=false;reticle.hidden=true;last=0;if(!closed&&game===mine)updatePhase();}});
   }
   function pause(){
    if(!game||!game.pause())return;
@@ -1103,7 +1115,7 @@
    updatePhase();
    audio();
   }
-  function updatePhase(){if(!game||blocked||lastPhase===game.state.phase)return;const s=game.state;lastPhase=s.phase;count.hidden=s.phase!=='COUNTDOWN';reticle.hidden=!COMBAT.has(s.phase);if(s.phase!=='COUNTDOWN')countdownVoice.pause();if(!COMBAT.has(s.phase)){pendingShot=null;shotFlashAt=-Infinity;}if(s.phase==='COUNTDOWN'){
+  function updatePhase(){if(!game||blocked||coaching||lastPhase===game.state.phase)return;const s=game.state;lastPhase=s.phase;count.hidden=s.phase!=='COUNTDOWN';reticle.hidden=!COMBAT.has(s.phase);if(s.phase!=='COUNTDOWN')countdownVoice.pause();if(!COMBAT.has(s.phase)){pendingShot=null;shotFlashAt=-Infinity;}if(s.phase==='COUNTDOWN'){
    hide();
    paintCountdown(s);
    countdownVoice.currentTime=0;

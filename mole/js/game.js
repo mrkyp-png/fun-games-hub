@@ -2088,11 +2088,24 @@
       if (state.mission && !state.mission.shown) showMission(beginRoundIntro);
       else beginRoundIntro();
     };
-    if (MG.GameGuide.shouldShow()) {
-      MG.HitFx.roundEntryCue?.('notice');
-      MG.GameGuide.showRules({light:currentLight(),mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),weapon:state.weapon,required:true,onDone:beginMission});
-    } else beginMission();
+    // V2304 C 사용자: 게임 규칙 창은 설정(게임설명서)으로 옮기고, 처음 한 번은 직접 쳐 보는 튜토리얼
+    if (MG.MoleTutorial?.shouldShow()) startTutorial(beginMission);
+    else beginMission();
     if (home3d) home3d.revealGame();
+  }
+
+  function startTutorial(done) {
+    const st = state, gen = sessionGen, real = st.scheduler;
+    setHammerLayerVisible(true);
+    st.tutorial = MG.MoleTutorial.start({
+      board: document.getElementById('mole-board'), spawnPoints: st.spawnPoints, hammer: st.laneHammer,
+      alive: () => gen === sessionGen && state === st,
+      makeScheduler: () => MG.SpawnScheduler.create({ regions: st.regions, spawnPoints: st.spawnPoints, config: { popDuration: 9999 }, rng: st.rng }),
+      setScheduler: (s) => { st.scheduler = s; }, sync: syncPops,
+      flash: (id) => sharedPopElements.flash(id), moleRect,
+      frameKey: (id) => (sharedPopElements.frameKeyAt ? sharedPopElements.frameKeyAt(id) : null),
+      clear: () => { st.tutorial = null; st.scheduler = real; sharedPopElements.clear(); syncPops(); setHammerTargetRims(new Set()); }
+    }, () => { if (gen === sessionGen && state === st) done(); });
   }
 
   // 모든 라운드(1~8): "라운드 N" 타이틀·음성 없이 바로 Ready → GO! 카운트다운(줌인 + 색상,
@@ -2601,7 +2614,7 @@
   const targetRimImpacts = new WeakMap();
 
   function showsTargetRims() {
-    return !state.order && !state.feverEventActive && targetRimWeapons[currentLight()]?.includes(state.weapon);
+    return !!state.tutorial || !state.order && !state.feverEventActive && targetRimWeapons[currentLight()]?.includes(state.weapon);
   }
 
   function syncPops() {
@@ -2612,7 +2625,7 @@
 
     const targets = new Set(), avoid = new Set();
     const impacted = targetRimImpacts.get(state.scheduler);
-    if (!state.paused && !state.ended && !state.introActive && !state.feverTransitioning && !state.feverResultShown) {
+    if (!state.paused && !state.ended && (!state.introActive || state.tutorial) && !state.feverTransitioning && !state.feverResultShown) {
       for (const pop of pops) {
         // Hit resolution can happen before the animation reaches the target.
         if ((pop.dying && !pop.killed) || impacted?.has(pop.id)) continue;
@@ -2686,6 +2699,7 @@
   function handleCell(regionId, hitOptions) {
     const source = hitOptions && hitOptions.source || 'player';
     recordInputTrace('handler', { regionId });
+    if (state && state.tutorial) return state.tutorial.hit(regionId); // V2304 C 튜토리얼: 연습 판정만(하트·점수 그대로)
     if (state && state.order) return orderHandleCell(regionId); // V1722 C: '순서대로 잡아라'는 전용 판정
     if (state && state.feverField) {
       if (state.ended || state.paused || state.feverTransitioning || state.feverResultShown || performance.now() >= state.feverEventUntil) return false;
@@ -3659,10 +3673,34 @@
         showBossBanner(round);
         playRoundIntro(beginPlay, {});
       };
-      if (!retrying && MG.GameGuide.shouldShow(MG.GameGuide.BOSS_KEY)) {
-        MG.GameGuide.showBossRules({ round, stage: bossStageLabel(round), required: true, onDone: intro });
-      } else intro();
+      if (!retrying && MG.GameCoach?.shouldShow('boss')) bossTutorial(order, myGen, intro);
+      else intro();
     }
+  }
+  // V2304 C 사용자: 보스전 첫 판 튜토리얼 — 두더지를 먼저 세워 놓고(시간 정지) 제시어·두더지·버튼을 이어서 보여 줌
+  function bossTutorial(order, myGen, done) {
+    const alive = () => myGen === sessionGen && !!state && state.order === order;
+    order.deploy(); setHammerLayerVisible(true);
+    let last = performance.now(), going = true;
+    (function tick(now) { if (!going || !alive()) return; const dt = Math.min(0.1, Math.max(0, ((now || last) - last) / 1000)); last = now || last; order.tick(dt); state.laneHammer.update(dt); syncPops(); orderHud(); requestAnimationFrame(tick); })();
+    const answer = () => order.getActivePops().find((p) => MG.OrderGame.matches(p.traits, order.mission().clues[0]));
+    const wrong = () => order.getActivePops().find((p) => p.traits && p.traits.good);
+    const mole = (f) => () => { const p = f(); return p ? moleRect(p.regionId) : null; };
+    const button = () => { const p = answer(); return p ? document.querySelector('#lane-button-bar .lane-button[data-region="' + p.regionId + '"]') : null; };
+    const clue = () => document.querySelector('#order-clues .oc-chip');
+    const steps = [
+      { say: ['위에 나온 제시어와 같은\n두더지를 찾으세요!', 'Find the mole that\nmatches the clue above!'], boxes: [{ at: clue, label: ['제시어', 'Clue'] }, { at: mole(answer), label: ['정답', 'Match'] }], links: [[0, 1]] },
+      { say: ['찾았으면 같은 자리\n버튼을 누르세요!', 'Found it? Press the button\nin the same spot!'], boxes: [{ at: mole(answer), label: ['두더지', 'Mole'] }, { at: button, label: ['버튼', 'Button'] }], links: [[1, 0]], tap: 1 },
+      { say: ['제시어는 왼쪽부터 순서대로!\n틀리면 처음부터 다시 해요', 'Follow the clues left to right.\nA mistake starts them over'], boxes: [{ at: () => document.getElementById('order-clues'), label: ['순서대로', 'In order'] }] },
+      { say: ['일반 두더지는 치면 안 돼요\n하트가 줄어요!', 'Never hit a normal mole.\nIt costs a heart!'], boxes: [{ at: mole(wrong), label: ['치면 안 돼요', 'Leave it'], tone: 'bad' }] },
+      { say: [orderSeconds() + '초 안에 미션 ' + order.missionGoal + '번을\n끝내면 이겨요!', 'Finish ' + order.missionGoal + ' missions\nin ' + orderSeconds() + ' seconds to win!'], boxes: [{ at: () => document.getElementById('order-score'), label: ['미션', 'Mission'] }] }
+    ];
+    MG.GameCoach.start({ id: 'boss', steps, alive, onDone: () => { going = false; if (!alive()) return; sharedPopElements.clear(); state.holeLayer?.setOpenHoles?.(sharedPopElements.openRegions()); done(); } });
+  }
+  // 게임판에서 그 구멍 두더지가 보이는 네모(튜토리얼 표시용)
+  function moleRect(regionId) {
+    const cell = document.querySelector('#mole-board .checkerboard-cell[data-region="' + regionId + '"]'); if (!cell) return null;
+    const r = cell.getBoundingClientRect(); return { x: r.left + r.width * .04, y: r.top + r.height * .02, w: r.width * .92, h: r.height * 1.0 };
   }
   // 첫째 줄의 점수 칸은 미션 진행도에 쓰고, 둘째 줄은 제시어에 쓴다.
   function orderHudUnmount() {
@@ -4248,7 +4286,7 @@
         if (arcadeOrderRound) { beginOrderGame(arcadeOrderRound); return true; }
         { const bl = currentLight(); if (bossSelected(bl)) { startBossRun(bl); return true; } } // V2162 C 사용자: 8라운드를 깼는데 보스를 못 이겼으면 게임기 시작 = 보스부터
         if (MG.Economy.getHearts() <= 0) { beginGame(true); return true; }
-        if (MG.GameGuide.shouldShow()) beginGame(true);
+        if (MG.MoleTutorial?.shouldShow()) beginGame(true);
         else MG.ShapeTransition.run(1, () => beginGame(true));
         return true;
       },
@@ -4264,12 +4302,16 @@
   // 더보기 메뉴 + 하위 화면 모듈 인스턴스 생성·배선.
   function wireMoreMenu() {
     document.querySelectorAll('#help-screen [data-effects]').forEach((b) => b.addEventListener('click', () => MG.GameGuide.showEffects(b.dataset.effects))); // 사용자(V2236 C): 게임설명서의 코스튬·무기 효과 창
+    document.querySelectorAll('#help-screen [data-rules]').forEach((b) => b.addEventListener('click', () => MG.GameGuide.showGameRules(b.dataset.rules)));
+    document.getElementById('open-tutorial')?.addEventListener('click', (e) => { // V2304 C: 다음 게임 시작 때 튜토리얼 다시
+      MG.MoleTutorial.mark(false); MG.GameCoach.resetAll(); e.currentTarget.textContent = I18N.lang === 'ko' ? '게임을 시작하면 나와요!' : 'It will play when you start a game!';
+    });
   const rulesButton = document.getElementById('open-game-rules');
-    const rulesButtonText = () => { if(rulesButton)rulesButton.textContent=I18N.lang==='ko'?'움직이는 두더지 규칙 다시 보기':'Watch the animated mole rules'; };
+    const rulesButtonText = () => { if(rulesButton)rulesButton.textContent=I18N.lang==='ko'?'두더지팡 게임 규칙':'Mole Pang rules'; const tb=document.getElementById('open-tutorial'); if(tb)tb.textContent=I18N.lang==='ko'?'튜토리얼 다시 하기':'Replay the tutorial'; };
     rulesButtonText(); I18N.onChange(rulesButtonText);
     if(rulesButton)rulesButton.addEventListener('click',()=>{
       if (state?.order) MG.GameGuide.showBossRules({ round: state.order.round, stage: bossStageLabel(state.order.round) });
-      else MG.GameGuide.showRules({light:currentLight(),mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),weapon:state?.weapon || (isAmateurBoard() ? 'hammer' : equippedRoundWeapon())});
+      else MG.GameGuide.showRules({noSkip:true,light:currentLight(),mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),weapon:state?.weapon || (isAmateurBoard() ? 'hammer' : equippedRoundWeapon())});
     });
     screenNav = MG.ScreenNav.create({
       screens: ['face-maker', 'shop-screen', 'mailbox-screen', 'daily-screen', 'workshop-screen', 'score-screen', 'settings-screen', 'inventory-screen', 'help-screen', 'privacy-screen', 'quest-screen', 'friends-screen', 'light-popup', 'contact-screen']

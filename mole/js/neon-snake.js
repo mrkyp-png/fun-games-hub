@@ -410,7 +410,7 @@
   // V2024 C: 라운드 클리어 후 '다음 라운드'는 하트 없이 진출(advance=true), 처음·다시하기·라운드 선택은 하트 1개
   function start(id,previousCombo=0,advance=false){
    if(!ready)return;
-   const next=S.start(id),needsTutorial=!S.load().tutorial,hearts=MG.Economy.getHearts();
+   const next=S.start(id),hearts=MG.Economy.getHearts();
    C.placeTargets(next);
    if(!advance&&(!hearts||!MG.Economy.spendHeart())){
     resetMenu();
@@ -426,7 +426,7 @@
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
    clearPickupFx();resetAttack();attackSide=0;notice.textContent='';
    bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;
-   if(needsTutorial||(!guideShown&&MG.GameGuide?.shouldShow(GUIDE_KEY)))tutorial();else startCountdown();
+   if(MG.GameCoach?.shouldShow('snake'))tutorial();else startCountdown();
    updatePlayUi();
   }
   function resetMenu(){
@@ -462,19 +462,19 @@
    choices.push([t('뒤로','Back'),entryMenu,false,'ppc-round-back ws-action-frame']);
    show(t('라운드 선택','Select round'),'',choices,null,true);
   }
-  /* V2208 C 사용자: 첫 게임 진입 설명 = 두더지팡 규칙 창과 같은 틀(앱 켜고 처음 한 번 · 다시 보지 않기 가능). 예전 '벽에 부딪히면 끝' 문구는 지금 규칙과 달라 새로 씀 */
-  const GUIDE_KEY='mole.snake.guide.v1';let guideShown=false;
-  function tutorial(){state.state='tutorial';guideShown=true;hide();const notes=[
-    t('방향 버튼으로 선두 두더지의 방향을 바꿔요. 별사탕을 먹으면 점수가 오르고 꼬리 두더지가 늘어나요.','Turn the lead mole with the direction buttons. Star candies add points and tail moles.'),
-    t('벽에 부딪히면 멈추고 꼬리 1마리를 잃어요. 방향을 바꾸면 다시 출발해요.','Hitting a wall stops you and costs one tail mole. Turn to move again.'),
-    t('자기 몸에 부딪히면 게임이 끝나요. 벽·돌 앞에 막혀 10초 동안 못 움직여도 끝나요.','Running into your own body ends the game, as does being stuck for 10 seconds.'),
-    t('앞이 내 몸·돌·불덩이이고 너머에 내려앉을 수 있으면 JUMP 버튼이 켜져요. 눌러서 한 칸 뛰어넘어요.','JUMP lights up when your body, a rock or a fireball is ahead and you can land beyond it.'),
-    t('2라운드부터 바위와 굴러오는 불덩이가 나와요. 불덩이에 선두가 맞으면 끝, 뒤 두더지가 맞으면 그 두더지만 사라져요.','From round 2, rocks and rolling fireballs appear. A fireball on the leader ends the game; on a tail mole, that mole is lost.'),
-    t('돌주먹을 착용하면 PUNCH로 바위·불덩이를 부숴 점수를 얻고, 별을 먹을 때 확률로 10초 무적이 돼요.','With Stone Fist equipped, PUNCH breaks rocks and fireballs for points, and candies can grant 10s of invincibility.'),
-    t('스킬: 실드(공격 1번 막기) · 타겟팅(로켓 펀치) · AI(자동 조종).','Skills: Shield (blocks one hit) · Targeting (rocket punch) · AI (autopilot).'),
-    t('AI 스킬은 실패할 확률이 약 10% 있어요. 몸에 갇힌 뒤에 켜면 실패가 약 50%로 늘어요. 갇히기 전에 쓰세요!','The AI skill fails about 10% of the time, and about 50% if you are already trapped. Use it early!'),
-    t('목표를 채우면 바로 보스가 나타나요. 보스를 이겨야 다음 라운드로 갈 수 있어요.','Clear the goal and the boss appears right away. Beat the boss to move on to the next round.')];
-   MG.GameGuide.showInfo({skipKey:GUIDE_KEY,title:t('네온 스네이크 게임 규칙','Neon Snake rules'),clearCondition:t('목표 개수만큼 별사탕을 먹으면 라운드 클리어','Eat the goal number of star candies to clear the round'),notes,onDone:()=>{S.tutorial();if(!state||closed)return;state.state='countdown';startCountdown();}});syncMusic();}
+  // V2304 C 사용자: 첫 판은 튜토리얼(game-coach.js). 규칙 창은 설정 > 게임설명서로 옮김
+  function tutorial(){
+   state.state='tutorial';hide();syncMusic();const mine=state;
+   const cell=(x,y,k=1)=>{if(!camera||!state)return null;const arena=C.ARENAS[state.arenaId],r=fieldFx.getBoundingClientRect(),p=MG.NeonSnakeRenderer.projectCell(x,y,arena,camera),q=MG.NeonSnakeRenderer.projectCell(x+1,y,arena,camera),w=Math.abs(q[0]-p[0])*r.width*k;return p[0]<0||p[0]>1||p[1]<0||p[1]>1?null:{x:r.left+p[0]*r.width-w/2,y:r.top+p[1]*r.height-w*.8,w,h:w*1.15};};
+   const head=()=>cell(state.body[0].x,state.body[0].y,1.5),food=()=>{const h=state.body[0],list=[].concat(state.food||[],state.foods||[],state.candies||[]).filter(f=>f&&Number.isFinite(f.x)).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y));for(const f of list){const r=cell(f.x,f.y,1.2);if(r)return r;}return null;};
+   const steps=[
+    {say:['방향 버튼으로\n두더지를 움직여요. 눌러 보세요!','Steer the mole\nwith the direction pad. Try it!'],boxes:[{at:head,label:['두더지','Mole']},{at:dpadArt,label:['방향 버튼','Direction pad']}],links:[[1,0]],tap:1},
+    {say:['별사탕을 먹으면\n뒤따르는 두더지가 늘어나요','Eat star candies\nto grow your line of moles'],boxes:[{at:head,label:['두더지','Mole']},{at:food,label:['별사탕','Candy']}],links:[[0,1]]},
+    {say:['앞이 막히면 JUMP로 바뀌어요\n눌러서 뛰어넘으세요!','It turns into JUMP when blocked.\nTap to leap over!'],boxes:[{at:hitButton,label:['JUMP','JUMP']}],tap:0},
+    {say:['내 몸에 부딪히면 끝나요!\n벽에 부딪히면 꼬리를 잃어요','Hitting your own body ends the game!\nWalls cost you a tail mole'],boxes:[{at:head,label:['조심!','Careful!'],tone:'bad'}]},
+    {say:['별사탕을 다 모으면 보스가 나와요\n보스를 이기면 다음 라운드!','Collect enough candies to meet the boss.\nBeat it for the next round!'],boxes:[]}];
+   MG.GameCoach.start({id:'snake',steps,alive:()=>!closed&&state===mine,onDone:()=>{S.tutorial();if(state!==mine||closed)return;state.state='countdown';startCountdown();}});
+  }
   function pause(){if(!state||!C.pause(state))return;input.clear();down.clear();last=0;arrow.hidden=true;pauseMenu();syncMusic();}
   function pauseMenu(){
    renderedState='paused';
