@@ -1871,7 +1871,7 @@
     const ch = currentChapter();
     const amateur = currentLight() === 'easy'; // V1710 C 사용자: 아마추어 = 아이들도 하는 수준 — 색깔 두더지 없음(6라운드 목표 전환도 없음)
     const reverseTarget = ch === 6 && !amateur;              // 라운드6(구챕터8): 동물이 타겟, 두더지가 방해물
-    const dualTarget = ch === 8;                 // 라운드8(구챕터10): 두더지+동물 둘 다 타겟
+    const dualTarget = false;                    // V2305 C 사용자: 치면 안 되는 것 = 색깔·폭탄 두더지(6라운드만 색깔 두더지를 침) → 8라운드 '둘 다 치기' 없앰
     const config = {
       maxConcurrentMoles: isSmallBoardChapter() ? MG.SMALL_CHAPTER_MOLES[0] + 1 /* V2248 C 사용자: 동시 +1(아마추어 1라운드도) */
         : (reverseTarget ? Math.round(MG.interpolate(MG.MAX_CONCURRENT_ANIMALS, DIFFICULTY_CURVE_OFFSET, DIFFICULTY_CURVE_SECONDS)) : roundTargets(ch, 0)),
@@ -1892,7 +1892,7 @@
       reverseTarget: reverseTarget,
       dualTarget: dualTarget,
       relay: amateur && ch === 6, // V1710 C 사용자: 아마추어 6라운드 = 3마리씩 릴레이
-      goodChance: currentLight() === 'legend' ? 0.15 : 0.1, // V1716 C 사용자: 프로는 일반 두더지 더 자주
+      goodChance: 0, // V2305 C 사용자: '치면 안 되는 일반(빈손) 두더지' 없앰 — 그 자리는 장난꾸러기로
       obstacleRatioBoost: (!isSmallBoardChapter() && ch === 8) ? 1.1 : 1,  // 라운드8(구챕터10): 방해물 스폰 빈도 10% 상향
       cannonBurst: weapon === 'cannon',   // 대포 연사 스킬 (2·3타 두더지 연타 확률 10%)
       burstBonus: (MG.Workshop ? MG.Workshop.weaponChanceBonus('cannon') : 0), // 제작소 강화 +단계×1%p(v750)
@@ -2056,7 +2056,7 @@
       costumeStats: { safeRolls: 0, safeProcs: 0, doubleRolls: 0, doubleProcs: 0, doubleHits: 0 },
       regions, spawnPoints, scheduler, holeLayer, laneHammer, weapon, rng, config, goldCloneOpts, createFeverWeapon,
       timeRemaining: roundSeconds(),
-      mission: MISSIONS[currentChapter()] ? Object.assign({ count: 0, done: false, shown: false }, MISSIONS[currentChapter()]) : null, // V1710 C 사용자: 라운드 미션
+      mission: MISSIONS[currentChapter()] ? Object.assign({ count: 0, done: false }, MISSIONS[currentChapter()]) : null, // V1710 C 사용자: 라운드 미션(V2305 C: 시작할 때 뜨던 안내 창은 삭제, 달성 보상은 그대로)
       rushOn: false,
       aliClones: [], // 알리펀치 동시타격 분신 글러브들 — 메인 루프가 매 프레임 update() 돌려줘야 실제로 스윙한다.
       hitstopUntil: 0,
@@ -2083,21 +2083,21 @@
         rafId = requestAnimationFrame(loop);
       }, { homeEntry: !!(opts && opts.fresh && !opts.direct) });
     };
-    const beginMission = () => {
-      if (myGen !== sessionGen || !state) return;
-      if (state.mission && !state.mission.shown) showMission(beginRoundIntro);
-      else beginRoundIntro();
-    };
     // V2304 C 사용자: 게임 규칙 창은 설정(게임설명서)으로 옮기고, 처음 한 번은 직접 쳐 보는 튜토리얼
-    if (MG.MoleTutorial?.shouldShow()) startTutorial(beginMission);
-    else beginMission();
+    if (MG.MoleTutorial?.shouldShow(tutorialContext())) startTutorial(beginRoundIntro);
+    else beginRoundIntro();
     if (home3d) home3d.revealGame();
   }
 
+  // V2305 C 사용자: 무기별·난이도별 튜토리얼. rims = 외곽선 알림이 있는 무기인가(노말·프로 뿅망치는 없음 → 모습으로 구별하는 법을 알려 줌)
+  function tutorialContext() {
+    const light = currentLight(), weapon = isAmateurBoard() ? 'hammer' : equippedRoundWeapon();
+    return { light, weapon, round: currentChapter(), rims: !!targetRimWeapons[light]?.includes(weapon) };
+  }
   function startTutorial(done) {
     const st = state, gen = sessionGen, real = st.scheduler;
     setHammerLayerVisible(true);
-    st.tutorial = MG.MoleTutorial.start({
+    st.tutorial = MG.MoleTutorial.start({ ctx: tutorialContext(),
       board: document.getElementById('mole-board'), spawnPoints: st.spawnPoints, hammer: st.laneHammer,
       alive: () => gen === sessionGen && state === st,
       makeScheduler: () => MG.SpawnScheduler.create({ regions: st.regions, spawnPoints: st.spawnPoints, config: { popDuration: 9999 }, rng: st.rng }),
@@ -2361,7 +2361,9 @@
   }
 
   // V2303 C 사용자: 1~8라운드 = 라운드 숫자만큼 연속 출현. 라운드가 올라도 머무는 시간은 그대로, 다음 두더지까지의 간격만 좁아짐(라운드 뒤로 갈수록 더).
-  // 머무는 시간은 난이도 비율(popMult)만 따름. 아마추어 = 2·3타 없음. 노말·프로의 방해 두더지는 한 번에 1마리만.
+  // V2305 C 사용자: 노말·프로가 처음부터 빨랐음 → 머무는 시간(=몸짓 속도)은 느긋하게 시작해 라운드 안에서도, 높은 라운드일수록 짧아짐. 아마추어는 확정값 1.25초 그대로.
+  const WAVE_STAY = { mid: [1.9, 1.2], legend: [1.7, 1.05] }; // [1라운드 시작, 8라운드 끝] 초
+  // 아마추어 = 2·3타 없음. 노말·프로의 방해 두더지는 한 번에 1마리만.
   function tuneWave(cfg, k) {
     const round = currentChapter(), amateur = currentLight() === 'easy';
     cfg.relay = false;
@@ -2369,7 +2371,8 @@
     if (cfg.reverseTarget) { cfg.maxConcurrentAnimals = 12; cfg.maxConcurrentMoles = Math.min(cfg.maxConcurrentMoles, 1); }
     else { cfg.maxConcurrentMoles = 12; cfg.maxConcurrentAnimals = cfg.dualTarget && !amateur ? 12 : Math.min(cfg.maxConcurrentAnimals, 1); }
     cfg.maxConcurrentBombs = Math.min(cfg.maxConcurrentBombs, 1);
-    cfg.wave = { count: round, gap: (0.24 - 0.12 * (round - 1) / 7) * (1 - 0.25 * Math.max(0, Math.min(1, k))), stay: 1.25 * popMult() / AMATEUR_POP_MULT, rest: 0.03 };
+    const range = WAVE_STAY[currentLight()], late = 0.6 * (round - 1) / 7 + 0.4 * Math.max(0, Math.min(1, k));
+    cfg.wave = { count: round, gap: (0.24 - 0.12 * (round - 1) / 7) * (1 - 0.25 * Math.max(0, Math.min(1, k))), stay: range ? range[0] + (range[1] - range[0]) * late : 1.25, rest: 0.03 };
   }
 
   // ---------- 메인 루프 ----------
@@ -2434,7 +2437,7 @@
     // 계속 안전 취급되도록 스폰 순간에 낙인찍는다(spawn-scheduler.js 가 그대로 전달).
     if (alipunchInvincible()) {
       tickResult.spawned.forEach((p) => {
-        if ((effectiveHitType(state.config, p.type) === 'animal') || p.type === 'bomb') p.safeAlways = true;
+        if ((effectiveHitType(state.config, p.type) === 'animal') || p.type === 'bomb' || p.bombKind) p.safeAlways = true;
       });
     }
     state.laneHammer.update(rawDt); // 망치는 히트스톱과 무관하게 부드럽게
@@ -2478,14 +2481,6 @@
     5: { kind: 'smoke', n: 4 }, 6: { kind: 'phone', n: 5 }, 7: { kind: 'combo', n: 25 }, 8: { kind: 'any', n: 40 }
   };
   const MISSION_REWARD = 1000; // V1712 C 사용자: 미션 성공 코인 1000
-  function missionLabel(ms) {
-    const ko = I18N.lang === 'ko';
-    const nm = { any: ko ? '장난꾸러기 두더지' : 'prankster moles' /* V1728 C 사용자: '나쁜' 표현 없앰 */, thief: ko ? '도둑 두더지' : 'thief moles', drink: ko ? '콜라 두더지' : 'cola moles' /* V1725 C 사용자: 술 → 콜라 */, smoke: ko ? '방귀 두더지' : 'farting moles' /* V1727 C 사용자: 담배 → 방귀 */, phone: ko ? '게임 두더지' : 'gaming moles' }[ms.kind];
-    if (ms.kind === 'combo') return ko ? ms.n + ' 콤보 달성' : 'Reach ' + ms.n + ' combo';
-    const targetName = ms.kind === 'any' && state && state.config.dualTarget && currentLight() !== 'easy' ? (ko ? '대상 두더지' : 'target moles') : nm;
-    const colored = state && state.config.reverseTarget ? (ko ? '색깔 ' : 'colored ') : '';
-    return ko ? colored + targetName + ' ' + ms.n + '마리 잡기' : 'Catch ' + ms.n + ' ' + colored + targetName;
-  }
   function missionProgress(r) {
     const ms = state && state.mission; if (!ms || ms.done) return;
     if (ms.kind === 'combo') ms.count = Math.max(ms.count, run.combo.combo);
@@ -2503,12 +2498,6 @@
     const rush = isRush();
     if (rush && !state.rushOn) { state.rushOn = true; moleSfx().play('rush', .85); MG.HitFx.skillWord(board, I18N.lang === 'ko' ? '⚡ 러시! 점수 ×2' : '⚡ RUSH! Score ×2'); document.getElementById('game-screen')?.classList.add('gs-rush'); setBgmRate(1.15); }
     if (!rush && state.rushOn && state.timeRemaining > RUSH_SECONDS) { state.rushOn = false; document.getElementById('game-screen')?.classList.remove('gs-rush'); setBgmRate(1); }
-  }
-  function showMission(done) {
-    const st = state, token = sessionGen; st.mission.shown = true;
-    MG.HitFx.roundEntryCue?.('mission');
-    MG.GameGuide.showMission({mission:st.mission,label:missionLabel(st.mission),reward:MISSION_REWARD,
-      mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),onDone:() => { if(token===sessionGen&&state===st)done(); }});
   }
   function setBgmRate(k) { document.querySelectorAll('audio').forEach((a) => { try { a.playbackRate = k; } catch (e) { /* 무시 */ } }); } // 러시: 배경음 조금 빠르게
   function funTextAt(board, xFrac, yFrac, html) { return MG.HitFx.spawnTop(board, 'hit-fx-fun', xFrac, yFrac, html); } // V1717 C: 두더지 그림보다 앞
@@ -2614,7 +2603,7 @@
   const targetRimImpacts = new WeakMap();
 
   function showsTargetRims() {
-    return !!state.tutorial || !state.order && !state.feverEventActive && targetRimWeapons[currentLight()]?.includes(state.weapon);
+    return !state.order && !state.feverEventActive && targetRimWeapons[currentLight()]?.includes(state.weapon);
   }
 
   function syncPops() {
@@ -2997,6 +2986,13 @@
           MG.HitFx.scorePop(board, r.xFrac, r.yFrac, run.combo.score - before, r.regionId);
           checkComboLifeBonus();
           MG.HitFx.juggle(board, r.xFrac, r.yFrac);
+          moleHits += 1;
+        } else if (r.done && r.bombKind && (alipunchInvincible() || r.safe)) { // V2305 C 사용자: 돌주먹 무적 = 폭탄 두더지까지 전부 칠 수 있음(색깔 두더지와 같은 안전 타격)
+          const before = run.combo.score;
+          run.combo.onJuggle(JUGGLE_BONUS);
+          MG.HitFx.scorePop(board, r.xFrac, r.yFrac, run.combo.score - before, r.regionId);
+          checkComboLifeBonus();
+          MG.HitFx.shake(board, r.xFrac, r.yFrac); MG.HitFx.punch(); MG.HitFx.punchStar(board, r.xFrac, r.yFrac);
           moleHits += 1;
         } else if (r.done && r.bombKind) {
           // SAFE CHANCE covers both normal/strong carried bombs; never consumes a shield.
@@ -4286,7 +4282,7 @@
         if (arcadeOrderRound) { beginOrderGame(arcadeOrderRound); return true; }
         { const bl = currentLight(); if (bossSelected(bl)) { startBossRun(bl); return true; } } // V2162 C 사용자: 8라운드를 깼는데 보스를 못 이겼으면 게임기 시작 = 보스부터
         if (MG.Economy.getHearts() <= 0) { beginGame(true); return true; }
-        if (MG.MoleTutorial?.shouldShow()) beginGame(true);
+        if (MG.MoleTutorial?.shouldShow(tutorialContext())) beginGame(true);
         else MG.ShapeTransition.run(1, () => beginGame(true));
         return true;
       },
@@ -4304,7 +4300,7 @@
     document.querySelectorAll('#help-screen [data-effects]').forEach((b) => b.addEventListener('click', () => MG.GameGuide.showEffects(b.dataset.effects))); // 사용자(V2236 C): 게임설명서의 코스튬·무기 효과 창
     document.querySelectorAll('#help-screen [data-rules]').forEach((b) => b.addEventListener('click', () => MG.GameGuide.showGameRules(b.dataset.rules)));
     document.getElementById('open-tutorial')?.addEventListener('click', (e) => { // V2304 C: 다음 게임 시작 때 튜토리얼 다시
-      MG.MoleTutorial.mark(false); MG.GameCoach.resetAll(); e.currentTarget.textContent = I18N.lang === 'ko' ? '게임을 시작하면 나와요!' : 'It will play when you start a game!';
+      MG.MoleTutorial.resetAll(); MG.GameCoach.resetAll(); e.currentTarget.textContent = I18N.lang === 'ko' ? '게임을 시작하면 나와요!' : 'It will play when you start a game!';
     });
   const rulesButton = document.getElementById('open-game-rules');
     const rulesButtonText = () => { if(rulesButton)rulesButton.textContent=I18N.lang==='ko'?'두더지팡 게임 규칙':'Mole Pang rules'; const tb=document.getElementById('open-tutorial'); if(tb)tb.textContent=I18N.lang==='ko'?'튜토리얼 다시 하기':'Replay the tutorial'; };

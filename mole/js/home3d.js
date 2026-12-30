@@ -900,7 +900,7 @@
         { url: 'assets/home3d/decor-disco-top-v2302.glb', dyn: 'discoTop', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
         { url: 'assets/home3d/decor-board-v2302.glb', decor: 'board', world: boardWorld() },
         { url: 'assets/home3d/decor-board-score-v2302.glb', decor: 'board2', world: board2World() }];
-      let restoreTimer = 0, freshCanvas = false, booted = false, restoreTries = 0;
+      let slowTimer = 0, restoreTimer = 0, freshCanvas = false, booted = false, restoreTries = 0;
       function replaceRenderer(waitForNeonIsland = false) {
         clearTimeout(restoreTimer);
         freshCanvas = true;
@@ -935,6 +935,7 @@
             wake();
             return;
           }
+          MG.Home3DRenderer.gpuTight = true; /* V2305 C: 휴대폰이 광장 연결을 끊은 적이 있으면 선명도 2배까지만(다시 끊기지 않게) */
           restoreTimer = setTimeout(() => {
             if (!api.renderAllowed() || document.hidden) { pendingRestore = replaceRenderer; return; } /* 게임·다른 화면 중이면 돌아올 때 다시 켬 */
             if (freshCanvas && restoreTries >= 2) offerRetry('gpu lost x' + (restoreTries + 1));
@@ -950,6 +951,7 @@
       async function bootRenderer(canvas, waitForNeonIsland = false) {
         const renderer = rd = MG.Home3DRenderer.create(canvas);
         ui.setRetry(null);
+        clearTimeout(slowTimer); slowTimer = setTimeout(() => { if (rd === renderer && !ready) ui.setLoading(ko() ? '광장을 불러오는 중이에요…' : 'Loading the plaza…'); }, 3000); /* V2305 C 사용자: 검은 화면만 보이지 않게 — 3초 넘게 걸리면 알려 줌 */
         try {
           await renderer.boot(PLAZA_GLB, MOLE_GLB, 'assets/home3d/boat.glb', props, PLAZA_COSTUME_GLB, waitForNeonIsland);
           if (rd !== renderer || !renderer.active()) return;

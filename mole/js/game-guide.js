@@ -5,15 +5,15 @@
   hammer:{name:['뿅망치','Mallet'],body:['기본 타격 무기예요.','A basic striking weapon.']},
   cannon:{name:['팡팡 캐논','Pang Pang Cannon'],body:['2·3타 대상의 첫 타격에서 연사가 발동하면 남은 타격을 자동으로 쏴요.','A burst can trigger on the first hit and fire the remaining shots automatically.']},
   goldhammer:{name:['골드 묠니르','Gold Mjolnir'],body:['타격할 때 지진이 발동하면 주변 타격 대상도 함께 공격해요.','A hit can trigger a quake that strikes nearby targets.']},
-  alipunch:{name:['돌주먹','Stone Fist'],body:['타격 대상을 처치하면 무적이 발동할 수 있어요. 무적 5초 동안 일반 두더지와 색깔 두더지도 잡을 수 있어요. 폭탄을 든 두더지는 피하세요.','Defeating a target can grant 5 seconds of invincibility. You can catch both normal and colored moles during that time. Avoid moles carrying bombs.']}
+  alipunch:{name:['돌주먹','Stone Fist'],body:['타격 대상을 처치하면 무적이 발동할 수 있어요. 무적 5초 동안은 색깔 두더지와 폭탄 두더지까지 모두 칠 수 있어요.','Defeating a target can grant 5 seconds of invincibility. During that time you can hit everything, even colored and bomb moles.']}
  };
  const bonus=()=>t('추가 보너스를 줘요.\n확률에 따라 아이템과 소모품을\n획득할 수 있어요.\n당첨 보상은 메일함으로 지급됩니다.','Golden moles give bonuses.\nWin items and consumables\nbased on drop chances.\nRewards go to your mailbox.');
- function modeFor(light,round){return light!=='easy'&&round===6?'colored':light!=='easy'&&round===8?'mixed':'prankster';}
+ function modeFor(light,round){return light!=='easy'&&round===6?'colored':'prankster';}
  function shouldShow(k){try{return localStorage.getItem(k||KEY)!=='1';}catch(e){return true;}}
  function samplesFor(mode,kind){
   const ids=kind&&kind!=='any'&&kind!=='combo'?[kind]:['smoke','thief','drink','phone'];
   const list=ids.map((behavior,i)=>({behavior,label:t(...names[behavior]),kind:mode==='colored'?'animal':'mole',color:i%4,...(mode==='colored'?{tint:[4,2,1,0][i%4]}:{})}));
-  if(mode==='mixed'&&kind==='any')list.push({kind:'animal',color:1,behavior:'drink',label:t('색깔 두더지','Colored mole')});return list;
+  return list;
  }
  function close(){if(current)current.close(false);}
  function panel(options){
@@ -100,16 +100,15 @@
  }
  function showRules(options={}){
   const light=options.light||'easy',mode=light==='easy'?'prankster':options.mode||'prankster',difficulty=light==='easy'?t('아마추어','Amateur'):light==='legend'?t('프로','Pro'):t('노말','Normal');
-  const notes=[t('두더지는 라운드마다 다른 모자를 쓰고 등장해요. 금색 테두리는 칠 두더지, 빨간 테두리는 치면 안 되는 두더지예요.','Moles wear a different hat each round. A gold outline means hit it; a red outline means leave it alone.')];
+  const notes=[t('두더지는 라운드마다 다른 모자를 쓰고 등장해요. 금색 테두리는 칠 두더지, 빨간 테두리는 치면 안 되는 두더지예요. 노말·프로의 뿅망치와 프로의 팡팡 캐논은 테두리 표시가 없어요.','Moles wear a different hat each round. A gold outline means hit it; a red outline means leave it alone. The Mallet (Normal, Pro) and the Cannon (Pro) show no outlines.')];
   const catchSamples=samplesFor(mode);
   if(mode!=='colored'&&light!=='easy'){
    catchSamples.push({kind:'mole',tint:0,label:t('연타 두더지','Multi-hit mole')});
    notes.unshift(t('2·3연타 두더지는 첫 타격 뒤 빨갛게 변해요. 내려가기 전에 같은 칸을 한두 번 더 쳐서 잡으세요.','Two- and three-hit moles turn red after the first hit. Hit the same hole one or two more times before the mole retreats.'));
   }
-  if(light!=='easy')notes.push(t('6라운드는 색깔 두더지만, 8라운드는 장난꾸러기와 색깔 두더지 모두 잡으세요.','Round 6: colored moles only. Round 8: both prankster and colored moles.'));
-  if(light==='legend')notes.push(t('무적이 아닐 때 일반 두더지를 때리면 하트가 2개 줄어요.','Hitting a normal mole without invincibility costs 2 hearts.'));
+  if(light!=='easy')notes.push(t('6라운드만 반대로 색깔 두더지만 잡으세요.','Round 6 is reversed: hit colored moles only.'));
   const weaponNote=Object.hasOwn(weaponNotes,options.weapon)?weaponNotes[options.weapon]:null;
-  const avoidSamples=[{good:true,label:t('일반 두더지','Normal mole')},{bomb:true,label:t('폭탄 두더지','Bomb mole')}];
+  const avoidSamples=[{bomb:true,label:t('폭탄 두더지','Bomb mole')}];
   if(light!=='easy'&&mode==='prankster')avoidSamples.push({kind:'animal',tint:3,label:t('색깔 두더지','Colored mole')});
   if(light!=='easy'&&mode==='colored')avoidSamples.push({kind:'mole',behavior:'thief',label:t('장난꾸러기 두더지','Prankster mole')});
   const percent = MG.Progress.CLEAR_PERCENT + '%';
@@ -120,7 +119,6 @@
    {tone:'gold',title:t('황금두더지는 꼭 잡으세요','Be sure to catch golden moles'),samples:[{golden:true,label:t('황금 두더지','Golden mole')}],sideText:bonus()}
   ],notes,weaponNote,onDone:options.onDone});
  }
- function showMission(options){const ms=options.mission;return panel({mission:true,required:true,title:t('이번 라운드 추가 미션','Round bonus mission'),description:options.label,sections:[{title:t('미션 대상','Mission targets'),samples:samplesFor(options.mode||'prankster',ms.kind)}],progress:Math.min(ms.count,ms.n)+' / '+ms.n+'  ·  '+t('보상 ','Reward ')+options.reward+t(' 코인',' coins'),notes:[t('기본 규칙은 그대로! 다른 정답 두더지도 계속 잡으세요.','Keep following the rules and catch other valid targets too.'),t('미션을 달성하면 추가 보상을 받습니다.','Complete this goal for an extra reward.')],onDone:options.onDone});}
  /* V2162 C 사용자: 보스 스테이지(순서대로 잡아라) 설명 = 첫 게임 규칙 창과 같은 틀, 다시 보지 않기는 따로 저장 */
  const BOSS_KEY='mole.bossRules.skip.v1';
  function showBossRules({round,stage,required=false,noSkip=false,onDone}){
@@ -170,5 +168,5 @@
       notes.push(t('정확도에 따라 SSS~F 등급을 받아요.','You get a rank from SSS to F based on accuracy.'));
   return panel({noSkip:true,title:neon?t('리듬팡 네온 게임 규칙','Rhythm Pang Neon rules'):t('리듬팡 비치 게임 규칙','Rhythm Pang Beach rules'),clearCondition:t('곡을 끝까지 연주 · A 등급 이상이면 다음 곡이 열려요','Play to the end · Rank A or higher unlocks the next song'),notes,sections:[]});
  }
- MG.GameGuide={showGameRules,modeFor,shouldShow,showRules,showMission,close,samplesFor,showBossRules,BOSS_KEY,showInfo,showEffects,gameLines};
+ MG.GameGuide={showGameRules,modeFor,shouldShow,showRules,close,samplesFor,showBossRules,BOSS_KEY,showInfo,showEffects,gameLines};
 })(window);

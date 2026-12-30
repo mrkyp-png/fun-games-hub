@@ -785,7 +785,7 @@ void main(){
     const resetSize = () => { size = null; };
     /* V1877 C 사용자: 광장이 흐림(1.25배 고정) → 2배부터 그리고 fps 가 50 아래면 0.25씩 낮춤, 여유(57+)가 길게 이어지면 다시 올림. 낮춘 단계 위로는 30초 동안 안 올림 */
     /* V2302 C 사용자 '선명도는 팡팡캐논 기준' → 팡팡캐논과 같은 단계(2.5배로 시작, 여유 있으면 휴대폰 화면 그대로 3배, 느리면 한 칸씩 내림) */
-    const LEVELS = [1.25, 1.5, 1.75, 2, 2.5, 3], RES = { cap: 2.5, min: 1.25, max: 3, last: 0, frames: 0, time: 0, good: 0, blockAbove: 9, blockUntil: 0 };
+    const LEVELS = [1.25, 1.5, 1.75, 2, 2.5, 3], tight = !!root.MoleGame?.Home3DRenderer?.gpuTight, RES = { cap: tight ? 2 : 2.5, min: 1.25, max: tight ? 2 : 3, last: 0, frames: 0, time: 0, good: 0, blockAbove: 9, blockUntil: 0 };
     function adaptRes() {
       const t = performance.now(), dt = RES.last ? t - RES.last : 0; RES.last = t;
       if (!dt || dt > 120) return; /* 멈췄다 다시 그릴 때는 재지 않음 */

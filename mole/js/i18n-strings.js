@@ -389,7 +389,7 @@
 
       'mole.help.p1': '두더지를 망치로 때려서 점수를 얻어요. 8라운드, 각 60초.',
       'mole.help.p2': '위 구멍과 아래 버튼은 같은 자리끼리 짝이에요. 두더지가 나온 자리의 버튼을 누르면 망치가 내려쳐요.',
-      'mole.help.p3': '금색 테두리는 칠 두더지, 빨간 테두리는 치면 안 되는 두더지예요. 라운드가 올라갈수록 더 많이 줄줄이 나와요.',
+      'mole.help.p3': '금색 테두리는 칠 두더지, 빨간 테두리는 치면 안 되는 두더지예요. 노말·프로의 뿅망치와 프로의 팡팡 캐논은 테두리 표시가 없어요. 라운드가 올라갈수록 더 많이 줄줄이 나와요.',
       'mole.help.p4': '치면 안 되는 두더지를 때리면 하트가 줄어요. 콤보 100마다 하트 +1.',
       'mole.help.p5': '사람두더지: 사진으로 얼굴을 만들면 두더지 머리에 그 얼굴이 붙어요.',
       'mole.priv.h1': '사진',
@@ -783,7 +783,7 @@
 
       'mole.help.p1': 'Whack moles with the hammer to score. 8 rounds, 60s each.',
       'mole.help.p2': 'Each button matches the hole in the same spot. Press the button where a mole pops up and the hammer strikes.',
-      'mole.help.p3': 'Gold outline = hit it. Red outline = leave it alone. More moles pop up in a row as rounds go up.',
+      'mole.help.p3': 'Gold outline = hit it. Red outline = leave it alone. The Mallet (Normal, Pro) and the Cannon (Pro) show no outlines. More moles pop up in a row as rounds go up.',
       'mole.help.p4': 'Hitting the wrong mole costs a heart. Every 100 combo gives +1 heart.',
       'mole.help.p5': 'Face mole: make a face from a photo and it rides on the mole’s head.',
       'mole.priv.h1': 'Photos',

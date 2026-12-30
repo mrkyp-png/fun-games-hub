@@ -81,7 +81,7 @@
 .mole-tut[data-tone=good] {border-color:#ffd24a;box-shadow:0 0 22px #ffc42888;} .mole-tut[data-tone=good] p {color:#ffe27a;}
 .mole-tut[data-tone=bad] {border-color:#ff5a6c;box-shadow:0 0 22px #ff465a88;} .mole-tut[data-tone=bad] p {color:#ffd0d5;}
 .mole-tut-dots {display:flex;justify-content:center;gap:6px;margin-bottom:5px;} .mole-tut-dots i {width:8px;height:8px;border-radius:4px;background:#ffffff40;transition:.2s;} .mole-tut-dots .is-done {background:#ffd24a;} .mole-tut-dots .is-now {width:20px;background:#4fd0ff;}
-.mole-tut-skip {position:absolute;z-index:61;left:3%;bottom:2%;min-width:84px;min-height:44px;border:1px solid #8fd4f580;border-radius:22px;background:#0b1a44d9;color:#cfeeff;font:400 15px 'Jua','Malgun Gothic',sans-serif;cursor:pointer;}
+.mole-tut-skip {position:absolute;right:7px;top:6px;height:26px;padding:0 10px;border:1px solid #8fd4f580;border-radius:13px;background:none;color:#cfeeff;font:400 13px 'Jua','Malgun Gothic',sans-serif;cursor:pointer;pointer-events:auto;} .mole-tut-skip::after {content:'';position:absolute;inset:-10px -8px -12px -14px;} .mole-tut:not(.coach-bar) .mole-tut-dots {height:20px;align-items:center;}
 .mole-tut-target {animation:mole-tut-pulse .8s ease-in-out infinite;}
 .mole-tut-hand {position:fixed;z-index:900;left:0;top:0;width:0;height:0;pointer-events:none;} .mole-tut-hand::before {content:'';position:absolute;left:0;top:0;width:var(--hs,80px);height:var(--hs,80px);background:url(assets/cyber-v2296/tut-hand.webp) 0 0/contain no-repeat;transform-origin:10% 10%;animation:mole-tut-tap .8s ease-in-out infinite;filter:drop-shadow(0 5px 6px #0008);}
 .mole-tut-ready {position:absolute;z-index:62;left:6%;right:6%;top:50%;transform:translateY(-50%);padding:18px 16px 16px;border:3px solid #ffd24a;border-radius:20px;background:#0b1a44f5;box-shadow:0 0 26px #ffc42866;color:#fff;text-align:center;font-family:'Jua','Malgun Gothic',sans-serif;}
@@ -100,3 +100,4 @@
 .coach-hand.mole-tut-hand {z-index:3;} .coach-ring {position:absolute;left:0;top:0;box-sizing:border-box;border:5px solid #7fe8ff;border-radius:50%;box-shadow:0 0 14px #2fb4ff;pointer-events:none;} .coach-ring.is-now {border-color:#ffd24a;box-shadow:0 0 22px #ffc428;}
 @keyframes coach-blink {50% {stroke-opacity:.45;}} @keyframes coach-flow {to {stroke-dashoffset:-18;}} @media (prefers-reduced-motion:reduce) {.coach-box,.coach-line {animation:none;}}
 #help-screen .help-rules {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+@media (max-height:700px) {.mole-tut:not(.coach-bar) {padding:4px 10px 5px;top:1%;} .mole-tut:not(.coach-bar) p {font-size:15px;line-height:1.25;} .mole-tut:not(.coach-bar) .mole-tut-dots {margin-bottom:0;}}
