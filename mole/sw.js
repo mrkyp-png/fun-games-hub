@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v2311-C';
+const CACHE = 'mole-game-v2312-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -432,16 +432,6 @@ const SHELL = [
   './js/item-inventory.js',
   './js/shop-scenery-v1486.js',
   './assets/shop-background-v1486/market-v1558.jpg',
-  './assets/ui-transition-v1561/cloud.webp',
-  './assets/ui-transition-v1561/cloud-blue.webp',
-  './assets/ui-transition-v1561/cloud-sky.webp',
-  './assets/ui-transition-v1561/cloud-pink.webp',
-  './assets/ui-transition-v1561/cloud-orange.webp',
-  './assets/ui-transition-v1561/cloud-purple.webp',
-  './assets/ui-transition-v1568/cloud-green.webp',
-  './assets/ui-transition-v1568/cloud-teal.webp',
-  './assets/ui-transition-v1568/cloud-red.webp',
-  './assets/ui-transition-v1561/burst.webp',
   './assets/shop-background-v1486/night.jpg',
   './assets/skills/shop-hd-v1484/shield-clean.webp',
   './assets/skills/shop-hd-v1484/targeting-clean.webp',

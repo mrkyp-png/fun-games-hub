@@ -123,3 +123,111 @@ html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-message.sh
 html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame.shop-buy-frame {border-radius:999px!important;background:var(--tk-red)!important;color:#fff!important;font-weight:400!important;text-shadow:none!important;-webkit-text-stroke:0!important;}
 html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame.shop-buy-frame--cancel {background:#ece5da!important;color:var(--tk-ink)!important;}
 html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame.shop-buy-frame::before,html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame.shop-buy-frame::after {display:none!important;}
+
+/* ── V2312 C 사용자 "인벤토리 팝업 창도 안 바꿨네": 붉은 머리띠에 탭과 닫기, 안쪽은 금색·나무 틀 없는 흰 칸 ── */
+html body #inventory-screen#inventory-screen.inventory-panel {border:0;border-radius:16px;box-shadow:none;padding:4px 13px 13px;color:var(--tk-ink);background:linear-gradient(var(--tk-red) 0 50px,var(--tk-paper) 50px);-webkit-mask:var(--tk-notch);mask:var(--tk-notch);grid-template-rows:54px minmax(0,min(56%,calc((var(--sq) - 26px) * .8853))) minmax(0,1fr);}
+#inventory-screen#inventory-screen .inventory-topbar {align-self:start;height:42px;}
+#inventory-screen#inventory-screen .inventory-tabs button {--sr-edge:0px;--sr-radius:10px;--sr-face:linear-gradient(#fff,#fff);--sr-rim:none;--sr-highlight:transparent;--sr-outline:transparent;height:38px;}
+#inventory-screen#inventory-screen .inventory-tabs button[aria-pressed="false"] {--sr-face:linear-gradient(#ffffff4d,#ffffff4d);--sr-rim:none;--sr-highlight:transparent;--sr-outline:transparent;}
+html body #inventory-screen#inventory-screen .inventory-close.game-close {width:36px!important;height:36px!important;min-width:0!important;min-height:0!important;border:0!important;border-radius:50%!important;box-shadow:none!important;filter:none!important;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 4l12 12M16 4L4 16' stroke='%23c23d2d' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") center/16px no-repeat!important;}
+#inventory-screen#inventory-screen .inventory-close img {display:none!important;}
+#inventory-screen#inventory-screen .iw-stage::before {border:0;border-image:none;border-radius:44px;background:#dcebf6;}
+#inventory-screen#inventory-screen .ks-case {border:0;border-image:none;border-radius:44px;background:#dcebf6;}
+#inventory-screen#inventory-screen :is(.ks-slotpanel,.ks-card) {border:3px solid var(--tk-line);border-image:none;border-radius:44px;background:#fff;box-sizing:border-box;}
+#inventory-screen#inventory-screen .iw-stat-row:nth-child(n) {border:0;border-image:none;border-bottom:4px solid var(--tk-line);}
+#inventory-screen#inventory-screen .iw-stat-row:nth-child(3) {border-bottom:0;}
+#inventory-screen#inventory-screen :is(.iw-stat-label,.iw-stat-value,.ks-card-name,.ks-card-desc,.ks-count,.cs-effect-txt,.cs-acquire,.iw-name:not([hidden])) {color:var(--tk-ink);text-shadow:none;}
+#inventory-screen#inventory-screen :is(.inv-action-frame,.inv-title-frame,.inventory-upgrade) {--sr-edge:0px;--sr-face:linear-gradient(var(--tk-red),var(--tk-red));--sr-rim:none;--sr-highlight:transparent;--sr-outline:transparent;color:#fff;text-shadow:none;font-weight:400;}
+#inventory-screen#inventory-screen :is(.inv-action-frame,.inv-title-frame,.inventory-upgrade) > span {text-shadow:none;-webkit-text-stroke:0;}
+#inventory-screen#inventory-screen .iw-stage .iw-equip.inv-action-frame,#inventory-screen#inventory-screen .iw-stage > .inventory-upgrade {--sr-edge:0px;}
+#inventory-screen#inventory-screen .inv-action-frame.is-on {--sr-face:linear-gradient(#ece5da,#ece5da);filter:none;color:#6d655b;}
+#inventory-screen#inventory-screen .inventory-upgrade {--sr-face:linear-gradient(#ffc94d,#ffc94d);color:var(--tk-ink);}
+#inventory-screen#inventory-screen .iw-stat-title.inv-title-frame,#inventory-screen#inventory-screen .ks-slot-pill.inv-title-frame {background:none!important;color:var(--tk-ink);}
+#inventory-screen#inventory-screen :is(.iw-stat-title,.ks-slot-pill).inv-title-frame::before {display:none;}
+#inventory-screen#inventory-screen :is(.iw-stat-title,.ks-slot-pill).inv-title-frame::after {display:none;}
+#inventory-screen#inventory-screen .inventory-owned {background:none;color:var(--tk-ink);}
+#inventory-screen#inventory-screen .inventory-owned-head h2 {font-weight:400;}
+#inventory-screen#inventory-screen .inventory-cell {border:1px solid var(--tk-line);border-radius:12px;background:#fff;color:var(--tk-ink);font-weight:400;}
+#inventory-screen#inventory-screen .inventory-slot {border:1px dashed #d8cfc1;background:none;color:#cfc6b8;}
+#inventory-screen#inventory-screen .inventory-cell.is-equipped {border:2px solid var(--tk-red);background:#fff0ed;}
+#inventory-screen#inventory-screen .inventory-cell small {color:#c23d2d;font-weight:400;}
+/* 능력치 설명창 */
+html body #inventory-screen#inventory-screen .inv-weapon-guide {border:0;border-radius:16px;box-shadow:none;color:var(--tk-ink);padding:42px 18px 18px;background:linear-gradient(var(--tk-red) 0 26px,var(--tk-paper) 26px);-webkit-mask:var(--tk-tear);mask:var(--tk-tear);}
+#inventory-screen#inventory-screen .inv-guide-header h2 {font-weight:400;}
+#inventory-screen#inventory-screen .inv-guide-close {border:0;border-radius:99px;background:var(--tk-red);box-shadow:none;font-weight:400;}
+#inventory-screen#inventory-screen .inv-guide-basic {background:#f6f1e8;}
+#inventory-screen#inventory-screen .inv-guide-sections section {border:0;border-top:1px solid var(--tk-line);border-radius:0;background:none;padding:12px 2px 0;}
+#inventory-screen#inventory-screen :is(.inv-guide-sections h3,.inv-guide-games span) {color:#c23d2d;font-weight:400;}
+#inventory-screen#inventory-screen :is(.inv-guide-effect,.inv-guide-games b) {color:var(--tk-ink);font-weight:400;}
+#inventory-screen#inventory-screen .inv-guide-games {border-top-color:var(--tk-line);}
+
+/* ── V2312 C 사용자 "리듬팡 안쪽 일시정지 버튼, 팝업창 모든 것이 안 바뀌어 있네": 남색·금테 창 → 보라 머리띠 표 ── */
+#rhythm-screen {--tk-red:#7d4bd1;}
+html body #rhythm-screen#rhythm-screen .rx-card.rx-card.rx-card::before {content:''!important;position:absolute!important;inset:0!important;z-index:0!important;border:0!important;border-image:none!important;border-radius:16px!important;filter:none!important;background:linear-gradient(var(--tk-red) 0 26px,var(--tk-paper) 26px)!important;-webkit-mask:var(--tk-tear);mask:var(--tk-tear);}
+html body #rhythm-screen#rhythm-screen .rx-card.rx-card.rx-card::after {display:none!important;}
+html body #rhythm-screen#rhythm-screen .rx-card :is(h2,p,small,b,strong,.rx-sub,.rx-sub span,.rx-score-l,.rb-song-message) {color:var(--tk-ink)!important;-webkit-text-stroke:0!important;text-shadow:none!important;font-weight:400!important;}
+html body #rhythm-screen#rhythm-screen .rx-card .rx-btn:not(.game-back) {--rp-edge:0px!important;border:0!important;outline:0!important;box-shadow:none!important;border-radius:999px!important;background:var(--tk-red)!important;color:#fff!important;}
+html body #rhythm-screen#rhythm-screen .rx-card .rx-btn:not(.game-back) > span {color:#fff!important;-webkit-text-stroke:0!important;text-shadow:none!important;font-weight:400!important;}
+html body #rhythm-screen#rhythm-screen .rx-card .rx-btn:is([data-rp-quit],[data-rp-other],[data-rp-home],[data-rp-songs-home],[data-rp-sel-close],[data-rp-preload-cancel],.rx-btn--home) {background:#ece5da!important;}
+html body #rhythm-screen#rhythm-screen .rx-card .rx-btn:is([data-rp-quit],[data-rp-other],[data-rp-home],[data-rp-songs-home],[data-rp-sel-close],[data-rp-preload-cancel],.rx-btn--home) :is(span,i,em),html body #rhythm-screen#rhythm-screen .rx-card .rx-btn:is([data-rp-quit],[data-rp-other],[data-rp-home],[data-rp-preload-cancel]) > i {color:var(--tk-ink)!important;text-shadow:none!important;}
+html body #rhythm-screen#rhythm-screen .rx-card .rx-sub {aspect-ratio:auto!important;background:none!important;}
+html body #rhythm-screen#rhythm-screen .rb-song-choice {border:1px solid var(--tk-line)!important;border-radius:12px!important;background:#fff!important;box-shadow:none!important;animation:none!important;}
+html body #rhythm-screen#rhythm-screen .rb-song-album {border:0!important;}
+/* 제목 = 남색 간판 대신 글자만 */
+.tk-title {display:block;font:400 28px/1.2 'Jua','Malgun Gothic',sans-serif;text-align:center;margin:6px 0 8px;}
+html body #rhythm-screen#rhythm-screen .rx-card--pause .rx-plaque {display:none!important;}
+html body #rhythm-screen#rhythm-screen .rx-card--pause.rx-card--pause {padding:42px 20px 24px!important;gap:12px;}
+html body #rhythm-screen#rhythm-screen .rx-card :is(.rp-mode-sign,.rx-clear-title,.rx-go-title) {aspect-ratio:auto!important;width:100%!important;height:auto!important;max-height:none!important;margin:18px 0 2px!important;text-align:center;animation:none!important;}
+html body #rhythm-screen#rhythm-screen .rx-card :is(.rp-mode-sign,.rx-clear-title,.rx-go-title) > * {display:none!important;}
+html body #rhythm-screen#rhythm-screen .rx-card :is(.rp-mode-sign,.rx-clear-title,.rx-go-title)::before {display:block;position:static;font:400 34px/1.2 'Lilita One','Jua',sans-serif;color:var(--tk-red);}
+#rhythm-screen .rp-mode-sign::before {content:'BEACH';}
+#rhythm-screen.is-type-b .rp-mode-sign::before {content:'NEON';}
+#rhythm-screen .rx-clear-title::before {content:'COMPLETE';}
+#rhythm-screen .rx-go-title::before {content:'GAME OVER';}
+html body #rhythm-screen#rhythm-screen .rx-card .rx-go-title::before {color:#b3303a;}
+#rhythm-screen .rb-scroll-bar--top {background:linear-gradient(#fffdf8,#fffdf800);}
+#rhythm-screen .rb-scroll-bar--bottom {background:linear-gradient(#fffdf800,#fffdf8);}
+html body #rhythm-screen#rhythm-screen .rx-btn.game-back.game-back {border:0!important;border-radius:50%!important;box-shadow:0 0 0 1px var(--tk-line)!important;filter:none!important;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M12.5 4L6 10l6.5 6' fill='none' stroke='%237d4bd1' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/20px no-repeat!important;}
+html body #rhythm-screen#rhythm-screen .rx-btn.game-back.game-back > * {display:none!important;}
+/* 난이도 = 색 뜻(노랑·초록·빨강)은 그대로, 납작하게 */
+html body #rhythm-screen#rhythm-screen .rx-card .rx-btn.rx-dbtn.rx-dbtn {border-radius:16px!important;overflow:hidden!important;}
+html body #rhythm-screen#rhythm-screen .rx-card .rx-btn.rx-dbtn.rx-dbtn--easy {background:#f2b01e!important;}
+html body #rhythm-screen#rhythm-screen .rx-card .rx-btn.rx-dbtn.rx-dbtn--normal {background:#3fae52!important;}
+html body #rhythm-screen#rhythm-screen .rx-card .rx-btn.rx-dbtn.rx-dbtn--hard {background:#e0483f!important;}
+html body #rhythm-screen#rhythm-screen .rx-dbtn::before {-webkit-text-stroke:0!important;text-shadow:none!important;}
+html body #rhythm-screen#rhythm-screen .rx-dbtn small {inset:0 0 0 66%!important;border:0!important;border-radius:0!important;background:#ffffffd9!important;}
+html body #rhythm-screen#rhythm-screen .rx-card--sel [data-rp-sel-close] {aspect-ratio:auto!important;height:52px!important;}
+html body #rhythm-screen#rhythm-screen .rp-ticket-badge::before {background:#f1eadf!important;border-radius:99px;filter:none!important;}
+/* 결과표 = 분홍 판 없이 줄로 */
+html body #rhythm-screen#rhythm-screen .rx-card--res .rx-score {aspect-ratio:auto!important;background:none!important;padding:0!important;}
+html body #rhythm-screen#rhythm-screen .rx-card--res .rx-score b {font-size:46px!important;line-height:1.1;}
+html body #rhythm-screen#rhythm-screen .rx-card--res .rx-best {aspect-ratio:auto!important;min-height:36px;padding:4px 14px!important;border-radius:99px;background:#f1eadf!important;}
+html body #rhythm-screen#rhythm-screen .rx-card--res .rx-stats {aspect-ratio:auto!important;background:none!important;display:block!important;padding:0 6px!important;}
+html body #rhythm-screen#rhythm-screen .rx-card--res .rx-stats b {display:flex!important;justify-content:flex-end!important;align-items:center!important;height:34px;font-size:20px!important;border-top:1px solid var(--tk-line);}
+html body #rhythm-screen#rhythm-screen .rx-card--res .rx-stats b:first-child {border-top:0;}
+html body #rhythm-screen#rhythm-screen .rx-card--res .rx-stats b::before {left:0!important;font-size:16px!important;-webkit-text-stroke:0!important;color:var(--tk-ink)!important;}
+html body #rhythm-screen#rhythm-screen .rx-card--res .rx-rank-stamp {color:var(--tk-red)!important;}
+html body #rhythm-screen#rhythm-screen .rx-card--res .rx-rank-stamp[data-rank=F] {color:#b3303a!important;}
+html body #rhythm-screen#rhythm-screen .rx-card--res .rx-result-actions .rx-btn {height:52px!important;}
+/* 게임 안 일시정지 버튼 = 표와 같은 납작한 동그라미 */
+html body #rhythm-screen#rhythm-screen :is(.rp-pausebtn,.rb-pause-button--a) {border:0!important;border-radius:50%!important;box-shadow:none!important;filter:none!important;text-shadow:none!important;color:transparent!important;background:var(--tk-paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M7 5v10M13 5v10' stroke='%237d4bd1' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") center/62% no-repeat!important;}
+html body #rhythm-screen#rhythm-screen .rb-pause-button--a > * {display:none!important;}
+html body #rhythm-screen#rhythm-screen .rp-selection-frame-light {display:none!important;} /* 남색 창 둘레를 돌던 빛 = 흰 표에서는 얼룩으로 보임 */
+html body #rhythm-screen#rhythm-screen .rp-ticket-badge::before {border:0!important;}
+html body #rhythm-screen#rhythm-screen .rx-btn > .rx-cost {-webkit-text-stroke:0!important;text-shadow:none!important;}
+html body #rhythm-screen#rhythm-screen .rp-select .rx-card--sel {padding-bottom:28px!important;}
+html body #rhythm-screen#rhythm-screen .rp-type-card.rp-type-card {padding-top:44px!important;}
+html body #rhythm-screen#rhythm-screen .rx-card--res.rx-card--res {padding-top:22px!important;}
+#rhythm-screen:has(> [data-rp-result]:not([hidden])) > .rp-lyrics {visibility:hidden;}
+@media (max-height:700px) {
+  html body #rhythm-screen#rhythm-screen .rx-card--res .rx-stats b {height:26px;}
+  html body #rhythm-screen#rhythm-screen .rx-card--res .rx-rating {height:62px;}
+  html body #rhythm-screen#rhythm-screen .rx-card--res .rx-result-actions .rx-btn {height:42px!important;}
+}
+/* 인벤토리 코스튬 */
+#inventory-screen#inventory-screen .cs-stage .cs-effect {border:0;border-image:none;border-radius:99px;background:#f1eadf;}
+#inventory-screen#inventory-screen .cs-card.is-sel {filter:none;border-color:var(--tk-red);}
+#inventory-screen#inventory-screen .cs-card .ks-equip.is-off {--sr-face:linear-gradient(#ece5da,#ece5da);filter:none;color:#6d655b;}
+/* 인벤토리 능력치 값 */
+#inventory-screen#inventory-screen .iw-stat-value::before,#inventory-screen#inventory-screen .ks-count {border:0;border-image:none;border-radius:99px;background:#f1eadf;}
+#inventory-screen#inventory-screen .inv-guide-close:focus-visible {outline:2px solid #c23d2d;outline-offset:2px;border-radius:99px;}

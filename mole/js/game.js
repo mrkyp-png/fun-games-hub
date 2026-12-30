@@ -1365,9 +1365,6 @@
     'mailbox-screen': ['#5fe0cf', '#11a596'], /* V1637 C 사용자: 설정은 뿅망치·구름 전환 없음 */ 'rhythm-screen': ['#b07aff', '#6a2ee0'] };
   let lastTap = null;
   document.addEventListener('pointerdown', (e) => { lastTap = { x: e.clientX, y: e.clientY }; }, true);
-  // V1561 C 사용자: 화면별 구름 색(구름 그림 하나에 색만 입힘)
-  const CLOUD_TINT = { 'shop-screen': 'pink', 'inventory-screen': 'green', 'quest-screen': 'orange', 'daily-screen': 'sky', 'rhythm-screen': 'purple',
-    'workshop-screen': 'pink', 'score-screen': 'red', 'mailbox-screen': 'teal', 'settings-screen': 'blue' };
   // 전환 중 연타 잠금. 이미지 준비가 끝나면 해제하고, 예외 시에도 최대 5초 뒤 덮개와 잠금을 정리한다.
   const FULL_SCREEN_BOARD_PANELS = new Set(['score-screen', 'daily-screen', 'quest-screen']);
   let coverBusy = 0;
@@ -1375,7 +1372,6 @@
     if (!scr || !Element.prototype.animate) { open(); return; }
     const busyId = ++coverBusy; window.__coverBusy = true;
     const unlock = () => { if (coverBusy === busyId) window.__coverBusy = false; };
-    // 모든 구름 전환은 화면 전체와 화면 정중앙을 기준으로 한다.
     const R = { left: 0, top: 0, width: innerWidth, height: innerHeight };
     const host = document.createElement('div'); host.className = 'screen-cover';
     host.style.cssText = 'left:' + R.left + 'px;top:' + R.top + 'px;width:' + R.width + 'px;height:' + R.height + 'px';
@@ -1391,65 +1387,24 @@
       cleanup();
     }
     watchdog = setTimeout(checkCover, 12000);
-    // 구름 이미지의 투명한 틈으로 다음 화면이 먼저 보이지 않게, 덮인 순간에만 바탕을 켠다.
+    // V2312 C 사용자: 뿅망치·구름 없앰 — 색 한 장이 부드럽게 덮이고, 덮인 동안 화면을 열고 그림을 준비한 뒤 걷힌다.
     const veil = document.createElement('div');
-    veil.style.cssText = 'position:absolute;inset:0;opacity:0;pointer-events:none;background:' + tint[0];
+    veil.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:' + tint[0];
     host.appendChild(veil);
-    const S = R.width / 390, tx = R.width / 2, ty = R.height * 0.5;
-    const cloudColor = CLOUD_TINT[scr.id];
-    const cloudDir = ['green', 'red', 'teal'].includes(cloudColor) ? 'assets/ui-transition-v1568/' : 'assets/ui-transition-v1561/';
-    const cloudSrc = cloudDir + 'cloud' + (cloudColor ? '-' + cloudColor : '') + '.webp';
-    const T = (x, y, s, r) => ({ transform: 'translate(' + x + 'px,' + y + 'px) rotate(' + (r || 0) + 'deg) scale(' + s + ')' });
-    const sprite = (src, w) => { const i = document.createElement('img'); i.src = src; i.alt = ''; i.style.width = w + 'px'; i.style.marginLeft = (-w / 2) + 'px'; i.style.marginTop = (-w / 2) + 'px'; host.appendChild(i); return i; };
-    // 뿅망치 = 게임 타격 동작 그대로(lane-hammer.js: 대기 → 조준 0.09초 -30도 → 내려찍기 0.045초 -82도), 크기 2배(사용자)
-    const h = document.createElement('img'); h.className = 'screen-cover-hammer'; h.alt = ''; h.src = 'assets/weapons/mallet-clay-v1739.png';
-    h.style.width = (R.width * 0.272 * 2) + 'px'; host.appendChild(h);
-    const Hw = R.width * 0.272 * 2, aimX = tx + Hw * 0.49, aimY = ty + Hw * 0.125, homeX = R.width * 0.9, homeY = R.height * 0.965 /* 망치 머리 = 전체 화면 정중앙. 타격 각도에서 머리는 그립 기준 (-0.49, -0.125)×망치폭 */;
-    const put = (x, y, d, o) => { h.style.left = x + 'px'; h.style.top = y + 'px'; h.style.transform = 'translate(-33%,-83%) rotate(' + (d - 15) + 'deg)'; h.style.opacity = o; };
-    const FLY = 120, CHOP = 60, RISE = 140, t0 = performance.now();
-    let hit = false, puffs = [];
-    (function swing() {
-      const t = performance.now() - t0; let x = aimX, y = aimY, d, o = 1;
-      if (t < FLY) { const k = (t / FLY) ** 2; x = homeX + (aimX - homeX) * k; y = homeY + (aimY - homeY) * k; d = 18 - 48 * k; }
-      else if (t < FLY + CHOP) { const k = ((t - FLY) / CHOP) ** 2; d = -30 - 52 * k; }
-      else { if (!hit) { hit = true; boom(); } const k = Math.min(1, (t - FLY - CHOP) / RISE); d = -82 + 52 * k; o = 1 - k; }
-      put(x, y, d, o);
-      if (t < FLY + CHOP + RISE) requestAnimationFrame(swing); else h.remove();
-    })();
-    const P = [[0, 0], [-140, -160], [140, -150], [-150, 170], [150, 190], [0, -320], [0, 330], [-170, 0], [170, 10], [-60, 420], [80, -420], [-120, 300], [130, -300]];
-    function boom() {
-      const tBoom = performance.now();
-      const b = sprite('assets/ui-transition-v1561/burst.webp', 130 * S); b.style.opacity = 0;
-      b.animate([Object.assign(T(tx, ty, .2, 0), { opacity: 1 }), Object.assign(T(tx, ty, 1.2, 20), { opacity: 1, offset: .5 }), Object.assign(T(tx, ty, 1.5, 30), { opacity: 0 })], { duration: 220, fill: 'forwards', easing: 'ease-out' });
-      puffs = P.map((d, i) => {
-        const p = sprite(cloudSrc, 300 * S); p.style.opacity = 0;
-        const x = tx + d[0] * S, y = ty + d[1] * S, sc = 1.8 + (i % 3) * .2;
-        p.animate([Object.assign(T(tx, ty, .1), { opacity: 1 }), Object.assign(T(x, y, sc), { opacity: 1 })], { duration: 320, delay: i * 10, fill: 'forwards', easing: 'cubic-bezier(.2,.8,.3,1)' });
-        return { p, x, y, d };
-      });
-      const growthMs = 320 + (P.length - 1) * 10;
-      const cloudDecoded = puffs[0].p.decode ? puffs[0].p.decode().catch(() => {}) : Promise.resolve();
-      const growthDone = new Promise((resolve) => setTimeout(resolve, growthMs));
-      const decodeBound = new Promise((resolve) => setTimeout(resolve, 800));
-      Promise.all([growthDone, Promise.race([cloudDecoded, decodeBound])]).then(() => {
-        if (disposed) return;
-        veil.style.opacity = '1';
-        // 불투명 덮개를 실제 프레임에 그린 뒤에 화면을 연다(리듬팡 타입 선택 선노출 방지).
-        requestAnimationFrame(() => requestAnimationFrame(() => {
+    veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'forwards', easing: 'ease-out' });
+    setTimeout(() => {
+      // 불투명 덮개를 실제 프레임에 그린 뒤에 화면을 연다(리듬팡 타입 선택 선노출 방지).
+      requestAnimationFrame(() => requestAnimationFrame(() => {
         if (disposed) return;
         try { openOnce(); } catch (error) { clearTimeout(watchdog); cleanup(); throw error; }
         (function wait() {
           if (disposed) return;
-          const now = performance.now();
-          // V1562 C 사용자: 그림이 이미 준비돼도 구름은 최소 0.5초(터진 뒤부터) 머묾(사용자 지정) — 너무 빨리 걷히면 뒤 그림과 섞여 보였음
-          if (now - tBoom < 500 || scr.classList.contains('asset-preparing')) { requestAnimationFrame(wait); return; }
-          puffs.forEach(({ p, x, y, d }) => p.animate([Object.assign(T(x, y, 2), { opacity: 1 }), Object.assign(T(tx + d[0] * 3.2 * S, ty + d[1] * 3.2 * S, 2.5), { opacity: 0 })], { duration: 360, fill: 'forwards', easing: 'ease-in-out' }));
-          veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 360, fill: 'forwards', easing: 'ease-in-out' });
-          setTimeout(() => { clearTimeout(watchdog); cleanup(); }, 380);
+          if (scr.classList.contains('asset-preparing')) { requestAnimationFrame(wait); return; }
+          veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards', easing: 'ease-in-out' });
+          setTimeout(() => { clearTimeout(watchdog); cleanup(); }, 200);
         })();
-        }));
-      });
-    }
+      }));
+    }, 120);
   }
   function openMore(sub, originEl) {
     if (COVER_TINT[sub] && !openMore.covering) {

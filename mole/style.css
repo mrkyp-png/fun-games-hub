@@ -9639,10 +9639,8 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
   #rhythm-screen .rp-selection-frame-light :is(.rp-frame-light-core,.rp-frame-light-halo) { animation: none; }
 }
 
-/* 화면 전환 = 전체 화면 정중앙 뿅망치 + 전체 화면 구름(game.js coverOpen). */
+/* 화면 전환 = 전체 화면 색 덮개(V2312 C, game.js coverOpen). */
 .screen-cover { position: fixed; z-index: 2147482000; pointer-events: auto; overflow: hidden; }
-.screen-cover img { position: absolute; left: 0; top: 0; pointer-events: none; }
-.screen-cover-hammer { transform-origin: 33% 83%; z-index: 2; filter: drop-shadow(0 6px 6px rgba(0,0,0,.25)); }
 
 /* V1576 G: balances occupy only the newly extended enclosure space. */
 #shop-screen .shop-owned-balances { position:absolute; z-index:2; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.5cqw; min-height:0; pointer-events:none; }
