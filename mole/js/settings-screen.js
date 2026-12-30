@@ -12,6 +12,7 @@
     var el = opts.root;
     el.classList.add('st2-screen');
     el.innerHTML =
+      '<div class="tk-head"><b style="font-weight:400"></b><small></small></div>' + // V2307 C 입장권 머리띠(ticket.css)
       '<div class="mb-frame st2-frame">' +
         '<div class="st2-grid" data-set-list></div>' +
       '</div>';
@@ -113,6 +114,9 @@
 
     function rebuild() {
       list.innerHTML = '';
+      var tag = document.getElementById('build-tag');
+      el.querySelector('.tk-head b').textContent = S.get('lang') === 'en' ? 'Settings' : '설정';
+      el.querySelector('.tk-head small').textContent = 'No. ' + ((tag && tag.textContent.match(/\d+/)) || [''])[0];
       toggleCard('music', 'mole.set.bgm', 'music');
       toggleCard('sound', 'mole.set.sfx', 'sound');
       toggleCard('vib', 'mole.set.vib', 'vibration');

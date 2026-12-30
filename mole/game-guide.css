@@ -46,33 +46,6 @@
 
 .mole-guide-gallery--rules.mole-guide-gallery--two {grid-template-rows:repeat(2,1fr);} /* V2162 C 사용자: 보스 스테이지 설명 = 두 칸, 빈 셋째 줄 없앰 */
 /* 사용자(V2236 C): 설명서 안 '코스튬 효과'·'무기 효과' 버튼과 설명창 */
-.mole-guide-effect-btns {display:flex;gap:8px;justify-content:center;margin:10px 0 4px;}
-.mole-guide-effect-btn {flex:1 1 0;min-width:0;padding:8px 6px;border:2px solid #af712a;border-radius:10px;background:#fff0c3;color:#752908;font:900 14px/1.2 'Jua','Malgun Gothic',sans-serif;cursor:pointer;}
-.mole-guide-effect-btn:active {transform:translateY(1px);}
-.mole-effect-overlay {z-index:100001;}
-.mole-effect-list {list-style:none;margin:10px 0;padding:0;text-align:left;}
-.mole-effect-list>li {display:grid;grid-template-columns:60px 1fr;column-gap:10px;align-items:center;margin:0 0 8px;padding:8px 12px 10px;border:2px solid #e2c48c;border-radius:10px;background:#fffaf0;color:#4b2b13;word-break:keep-all;}
-.mole-effect-list>li.is-on {border-color:#3b8e66;background:#eefbf2;}
-.mole-effect-img {position:relative;display:block;width:60px;height:60px;}
-.mole-effect-img canvas,.mole-effect-img img {position:absolute;inset:0;width:100%!important;height:100%!important;}
-.mole-effect-body {min-width:0;}
-.mole-effect-list strong {font:900 16px/1.3 'Jua','Malgun Gothic',sans-serif;color:#752908;}
-.mole-effect-list em {margin-left:6px;padding:1px 7px;border-radius:8px;background:#3b8e66;color:#fff;font:800 11px/1.6 system-ui,sans-serif;font-style:normal;vertical-align:2px;}
-.mole-effect-games {grid-column:1/-1;list-style:none;margin:6px 0 0;padding:6px 0 0;border-top:1px dashed #e2c48c;}
-.mole-effect-games li {display:flex;justify-content:space-between;gap:8px;margin:3px 0;font:13px/1.4 'Malgun Gothic',sans-serif;white-space:nowrap;}
-.mole-effect-games span {color:#8a4a14;font-weight:800;}
-.mole-effect-games b {font-weight:600;color:#4b2b13;text-align:right;}
-.mole-effect-games li.is-all {justify-content:center;}
-.mole-effect-games li.is-up span,.mole-effect-games li.is-up b {color:#2f7a55;}
-.mole-effect-games li.is-up-first {margin-top:6px;padding-top:6px;border-top:1px dashed #e2c48c;}
-.mole-effect-card {max-height:calc(100% - 4px);display:flex;flex-direction:column;overflow:hidden;}
-.mole-effect-card>h2,.mole-effect-card>.mole-effect-note,.mole-effect-card>button {flex:none;}
-.mole-effect-list {flex:1 1 auto;overflow-y:auto;min-height:0;max-height:calc(100dvh - 250px);}.mole-effect-note,.mole-effect-card>button {flex:none;}
-.mole-effect-list {flex:1 1 auto;overflow-y:auto;min-height:0;max-height:calc(100dvh - 250px);}
-.mole-effect-list>li.is-on {border-color:#3b8e66;background:#eefbf2;}
-.mole-effect-list strong {font:900 15px/1.3 'Jua','Malgun Gothic',sans-serif;color:#752908;}
-.mole-effect-list em {margin-left:6px;padding:1px 7px;border-radius:8px;background:#3b8e66;color:#fff;font:800 11px/1.6 system-ui,sans-serif;font-style:normal;}
-.mole-effect-note {margin:4px 0 10px;color:#7a5530;font:12px/1.5 'Malgun Gothic',sans-serif;word-break:keep-all;}
 /* V2304 C 사용자: 튜토리얼 — 게임판 위 안내 글, 누를 버튼과 손(mole-tutorial.js) */
 .mole-tut {position:absolute;z-index:60;left:3%;right:3%;top:2%;padding:9px 12px 11px;box-sizing:border-box;border:2px solid #4fd0ff;border-radius:16px;background:#0b1a44f2;box-shadow:0 0 18px #2fb4ff66;color:#fff;text-align:center;pointer-events:none;}
 .mole-tut[hidden],.mole-tut-hand[hidden],.mole-tut-skip[hidden] {display:none!important;}
@@ -88,8 +61,6 @@
 .mole-tut-ready strong {display:block;font-weight:400;font-size:clamp(23px,7vw,34px);color:#ffe27a;} .mole-tut-ready p {margin:8px 0 6px;font-size:clamp(17px,4.8vw,23px);line-height:1.4;white-space:pre-line;word-break:keep-all;}
 @keyframes mole-tut-in {from {opacity:0;transform:scale(.85);}} @keyframes mole-tut-pulse {50% {filter:brightness(1.6) drop-shadow(0 0 16px #ffd24a);}} @keyframes mole-tut-tap {0%,100% {transform:translate(14%,14%) scale(1.06);} 45%,60% {transform:none;}}
 @media (prefers-reduced-motion:reduce) {.mole-tut p,.mole-tut-target,.mole-tut-hand::before {animation:none!important;}}
-/* V2304 C: 게임설명서 글씨가 남색 바탕에 묻혀 안 보이던 것 */
-#help-screen#help-screen .info-body > p {color:#eaf4ff !important;font-size:16px;line-height:1.55;word-break:keep-all;}
 /* V2304 C 사용자: 모든 게임 튜토리얼 — 네모 표시·연결선·안내(game-coach.js) */
 .coach-mark {position:fixed;inset:0;width:100%;height:100%;z-index:2147483100;pointer-events:none;} .coach-shade {fill:#050a1fa8;}
 .coach-box {fill:none;stroke:#ffd24a;stroke-width:3;filter:drop-shadow(0 0 5px #ffb400);animation:coach-blink 1s ease-in-out infinite;} .coach-box.is-bad {stroke:#ff5a6c;filter:drop-shadow(0 0 5px #ff2f48);}
@@ -99,5 +70,19 @@
 .coach-row {display:flex;justify-content:space-between;gap:10px;margin-top:8px;} .coach-row button {min-width:92px;min-height:44px;border-radius:22px;border:1px solid #8fd4f580;background:none;color:#cfeeff;font:400 16px 'Jua','Malgun Gothic',sans-serif;cursor:pointer;} .coach-row .coach-next {border:0;background:#ffd24a;color:#2b1c00;font-size:18px;} .coach-row [hidden],.coach-ring[hidden] {display:none!important;}
 .coach-hand.mole-tut-hand {z-index:3;} .coach-ring {position:absolute;left:0;top:0;box-sizing:border-box;border:5px solid #7fe8ff;border-radius:50%;box-shadow:0 0 14px #2fb4ff;pointer-events:none;} .coach-ring.is-now {border-color:#ffd24a;box-shadow:0 0 22px #ffc428;}
 @keyframes coach-blink {50% {stroke-opacity:.45;}} @keyframes coach-flow {to {stroke-dashoffset:-18;}} @media (prefers-reduced-motion:reduce) {.coach-box,.coach-line {animation:none;}}
-#help-screen .help-rules {display:grid;grid-template-columns:1fr 1fr;gap:8px;}
 @media (max-height:700px) {.mole-tut:not(.coach-bar) {padding:4px 10px 5px;top:1%;} .mole-tut:not(.coach-bar) p {font-size:15px;line-height:1.25;} .mole-tut:not(.coach-bar) .mole-tut-dots {margin-bottom:0;}}
+/* V2307 C 사용자: 게임설명서·개인정보·라이센스 = 눌러 펼치는 카드(info-pages.js) */
+#help-screen .info-body,#privacy-screen .info-body {max-height:calc(100dvh - 190px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;box-sizing:border-box;padding:12px 12px 16px;font-family:'Malgun Gothic',system-ui,sans-serif;}
+#privacy-screen .info-body h3 {margin:4px 4px 2px;color:#a5521f;font:400 18px 'Jua','Malgun Gothic',sans-serif;} #privacy-screen .info-body h3:not(:first-child) {margin-top:18px;}
+.info-card {border-bottom:1px solid #e2c48c;color:#3d2c1c;} .info-card:last-child {border-bottom:0;} #help-screen .info-body>.mole-guide-confirm {margin:0 0 4px;}
+.info-card>summary {display:flex;align-items:center;gap:9px;min-height:50px;padding:4px 8px;box-sizing:border-box;list-style:none;cursor:pointer;user-select:none;-webkit-user-select:none;} .info-card>summary::-webkit-details-marker {display:none;}
+.info-card>summary i {font-style:normal;font-size:20px;} .info-card>summary b {flex:1;font:400 17px/1.25 'Jua','Malgun Gothic',sans-serif;color:#752908;} .info-card>summary::after {content:'';width:9px;height:9px;border:solid #a5702f;border-width:0 3px 3px 0;transform:translateY(-3px) rotate(45deg);transition:transform .2s;} .info-card[open]>summary::after {transform:translateY(3px) rotate(225deg);}
+.info-card ul {margin:0;padding:2px 14px 12px 30px;} .info-card li {margin:0 0 7px;font-size:15px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere;} .info-card li::marker {color:#c98a2b;} .info-card li:last-child {margin-bottom:0;}
+.info-card h4 {margin:0;padding:4px 14px 6px 16px;font:400 16px/1.3 'Jua','Malgun Gothic',sans-serif;color:#a5521f;} .info-foot {margin:0!important;padding:0 14px 12px;font-size:13px;color:#7a5530;text-align:right;}
+.info-license {padding:0 14px 12px;font-size:13px;} .info-license summary {min-height:32px;color:#2a6fa8;text-decoration:underline;cursor:pointer;} .info-license pre {margin:4px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.45 system-ui,sans-serif;color:#5a4632;}
+.info-card :is(summary,button):focus-visible {outline:3px solid #2870b4;outline-offset:-3px;}
+#help-screen:not([hidden]),#privacy-screen:not([hidden]) {height:calc(100dvh - 128px) !important;max-height:none !important;} #help-screen .info-body,#privacy-screen .info-body {max-height:none;flex:1 1 auto;min-height:0;}
+#help-screen:not([hidden]),#privacy-screen:not([hidden]) {background:#fff5d9 !important;border:var(--popup-gold-border,7px solid #d6ad63) !important;border-radius:var(--popup-gold-radius,22px) !important;box-shadow:none !important;overflow:hidden;box-sizing:border-box;} :is(#help-screen,#privacy-screen)::before,:is(#help-screen,#privacy-screen)::after {display:none !important;}
+:is(#help-screen,#privacy-screen) .board-screen-bar {justify-content:center;min-height:50px;box-sizing:border-box;border-bottom:1px solid #e2c48c !important;background:none !important;} :is(#help-screen,#privacy-screen) .bs-title {font:400 20px 'Jua','Malgun Gothic',sans-serif;color:#752908;}
+#game-screen:has(:is(#help-screen,#privacy-screen,#contact-screen):not([hidden])) #more-menu { visibility:hidden; } /* V2307 C 사용자: 설명서 뒤에 더보기 창이 겹쳐 보여 창 속의 창 같던 것(문의하기도 같음) */
+#open-tutorial {font-family:'Jua','Malgun Gothic',sans-serif !important;}

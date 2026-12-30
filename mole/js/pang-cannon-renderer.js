@@ -191,7 +191,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
      shipGeometry.set(item.primitive,{positions:R.accessor(model,attributes.POSITION),indices:indices===undefined?null:R.accessor(model,indices),collider:null});
     }
     parts.push({mesh:primitive(model,item.primitive),world:normalize?R.multiply(normalization,item.world):item.world,color:pbr.baseColorFactor||[1,1,1,1],texture,materialName:mat.name||'',node:item.name,prim:item.primitive,nodeWorld:item.world,positionBounds:model.json.accessors[item.primitive.attributes.POSITION],local:R.identity()});}return parts;}
-   const boatTypes=await Promise.all(MG.PangCannonConfig.boats.map(async b=>{const m=b.model===MG.PangCannonConfig.assets.boat?boatModel:await load(b.model);return prop(m,R.instances(m),false);})),boatParts=boatTypes[0],boatFar=await load('assets/pang-cannon/hd-v2285/boat-far.glb').then(m=>prop(m,R.instances(m),false)),weaponParts={},ballModel=await load(MG.PangCannonConfig.assets.cannonBall3d),ballParts=await prop(ballModel,R.instances(ballModel)),loadTex=async(src,premultiplied=false)=>{const r=await fetch(src,{signal:options.signal});if(!r.ok)throw Error('Cannon fx '+r.status+' '+src);return(await makeTexture(await r.arrayBuffer(),'image/webp',premultiplied)).texture;},loadFlag=src=>loadTex(src,true),flagTextures=await Promise.all(MG.PangCannonConfig.assets.warFlag.map(loadFlag)),wallTexture=await loadTex(MG.PangCannonConfig.assets.iceWall),wallShade=await loadTex('assets/pang-cannon/hd-v2285/shadow-wall.webp'),cannonShade=await loadTex('assets/pang-cannon/hd-v2285/shadow-cannon.webp'),boatShade=await loadTex('assets/pang-cannon/hd-v2285/shadow-boat.webp'),cannonAtlas=await loadTex('assets/pang-cannon/hd-v2285/cannon-atlas.webp'),mzTex={smoke:await Promise.all([1,2,3,4].map(i=>loadTex('assets/pang-cannon/fx-v1763c/msmoke-'+i+'.webp')))};await Promise.all(MG.PangCannonConfig.enemyWeapons.map(async kind=>{const model=await load(MG.PangCannonConfig.assets.projectiles[kind]);weaponParts[kind]=await prop(model,R.instances(model));}));
+   const boatTypes=await Promise.all(MG.PangCannonConfig.boats.map(async b=>{const m=b.model===MG.PangCannonConfig.assets.boat?boatModel:await load(b.model);return prop(m,R.instances(m),false);})),boatParts=boatTypes[0],boatFar=await load('assets/pang-cannon/hd-v2285/boat-far.glb').then(m=>prop(m,R.instances(m),false)),weaponParts={},ballModel=await load(MG.PangCannonConfig.assets.cannonBall3d),ballParts=await prop(ballModel,R.instances(ballModel)),loadTex=async(src,premultiplied=false)=>{const r=await fetch(src,{signal:options.signal});if(!r.ok)throw Error('Cannon fx '+r.status+' '+src);return(await makeTexture(await r.arrayBuffer(),'image/webp',premultiplied)).texture;},loadFlag=src=>loadTex(src,true),flagTextures=await Promise.all(MG.PangCannonConfig.assets.warFlag.map(loadFlag)),wallTexture=await loadTex(MG.PangCannonConfig.assets.iceWall),wallShade=await loadTex('assets/pang-cannon/hd-v2285/shadow-wall.webp'),cannonShade=await loadTex('assets/pang-cannon/hd-v2285/shadow-cannon-v2307.webp'),boatShade=await loadTex('assets/pang-cannon/hd-v2285/shadow-boat.webp'),cannonAtlas=await loadTex('assets/pang-cannon/hd-v2285/cannon-atlas.webp'),mzTex={smoke:await Promise.all([1,2,3,4].map(i=>loadTex('assets/pang-cannon/fx-v1763c/msmoke-'+i+'.webp')))};await Promise.all(MG.PangCannonConfig.enemyWeapons.map(async kind=>{const model=await load(MG.PangCannonConfig.assets.projectiles[kind]);weaponParts[kind]=await prop(model,R.instances(model));}));
    // V1781 C: 1~2라운드 보스 = 사용자 Tripo 배 + 대포 5개(배 원형판 가운데에 받침 중심), 대포는 플레이어 캐논 쪽으로 돈다. 대포 모델: 포신 +x, 받침 중심 (-.071,0), 포구 (.5,.55,0).
    const bossPart=async p=>{const m=await load(p);return prop(m,R.instances(m),false,true);},bossHull=await bossPart(MG.PangCannonConfig.assets.bossCannon.hull),bossTurret=await bossPart(MG.PangCannonConfig.assets.bossCannon.turret),bossLauncher=await bossPart(MG.PangCannonConfig.assets.bossCannon.rocket),bossSub=await bossPart(MG.PangCannonConfig.assets.bossCannon.sub),bossNeon=await bossPart(MG.PangCannonConfig.assets.bossCannon.neon),bossMid=await bossPart(MG.PangCannonConfig.assets.bossCannon.mid);
    // V1785 C 사용자: 8라운드 보스 = 거대한 대머리 두더지 크라켄(블렌더 build_kraken.py). 머리(kr_head)는 가끔만 살짝 나오고, 다리 8개(leg0..7, 원점=뿌리)는 늘 꿈틀거리며 배·잠수함을 집어 던짐.
@@ -438,18 +438,6 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     const origin=cannonOrigin||cannonStart();
     const depth=state.trappedByLargeShip ? .48*rig.height*rig.scale*foregroundScale(origin) : 3.2;
     return -depth*progress*progress;
-   }
-   function cannonChassis(pose,camera){
-    const u=M.project(camera.vp,cannonOrigin||cannonStart())[0];
-    const edge=(u-.5)*2;
-    const t=Math.max(0,Math.min(1,(Math.abs(edge)-.12)/.48));
-    if(!t)return pose.body;
-    // Keep the turret seated at its pivot while the inner wheels lean down toward screen center.
-    const angle=Math.sign(edge)*(Math.PI/18)*t*t*(3-2*t),s=Math.sin(angle/2);
-    const rotation=[camera.view[2]*s,camera.view[6]*s,camera.view[10]*s,Math.cos(angle/2)];
-    const tilt=R.multiply(R.transform({translation:pose.pivot,rotation}),
-     R.transform({translation:pose.pivot.map(v=>-v)}));
-    return R.multiply(tilt,pose.body);
    }
    function muzzleForShot(target,state){
     const pose=cannonPose(target,0,cannonDrop(state));
@@ -904,7 +892,7 @@ void main(){paintScene();inkMask=vec4(float(crewInk==1),float(crewInk>0||palette
     if(cannonOrigin&&rollOrigin)wheelRoll+=((cannonOrigin[0]-rollOrigin[0])*Math.sin(pose.yaw)+(cannonOrigin[2]-rollOrigin[2])*Math.cos(pose.yaw))/(.43*pose.scale);
     rollOrigin=cannonOrigin?[...cannonOrigin]:null;
     const spinWheel=R.transform({rotation:[0,Math.sin(wheelRoll/2),0,Math.cos(wheelRoll/2)]});
-    const chassis=cannonChassis(pose,camera);
+    const chassis=pose.body;/* V2307 C 사용자: 왼쪽으로 가면 캐논이 들려 보임 → 가장자리에서 차체를 최대 10도 기울이던 것(V1902) 없앰 */
     /* V2206 C 사용자: 눈 쌓인 바닥 → 캐논이 살짝 파묻히게(몸 전체를 조금 내리고 바닥 아래는 잘라 냄) */const sink=drop?0:.035*pose.scale/* 사용자 "아주살짝" */;
     const fallW=R.transform({translation:[0,drop-sink,0]}),turretW=R.transform({translation:[pose.mountOffset[0],pose.mountOffset[1]-sink,pose.mountOffset[2]]});
     const barrel=k?R.multiply(pose.barrel,R.transform({translation:P.mul(barrelAxis,-.22*k)})):pose.barrel;

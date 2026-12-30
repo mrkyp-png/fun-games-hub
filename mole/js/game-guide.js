@@ -42,8 +42,8 @@
    box.append(label,document.createTextNode(' '+t(...options.weaponNote.body)));details.appendChild(box);
   }
   if(options.notes){const notes=document.createElement('ul');notes.className='mole-guide-notes';options.notes.forEach(text=>{const li=document.createElement('li');li.textContent=text;notes.appendChild(li);});details.appendChild(notes);}
-  let checkbox;if(!options.mission&&!options.noSkip){const row=document.createElement('label');row.className='mole-guide-skip';checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=!shouldShow(options.skipKey);row.append(checkbox,document.createTextNode(t('다시 보지 않기','Do not show again')));card.appendChild(row);}
-  const button=document.createElement('button');button.type='button';button.className='mole-guide-confirm ws-action-frame';button.textContent=options.mission?t('시작','Start'):t('이해했어요','Got it');button.disabled=samples.length>0;card.appendChild(button);overlay.appendChild(card);document.body.appendChild(overlay);
+  let checkbox;if(!options.mission){const row=document.createElement('label');row.className='mole-guide-skip';checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=!shouldShow(options.skipKey);row.append(checkbox,document.createTextNode(t('다시 보지 않기','Do not show again')));card.appendChild(row);}
+  const button=document.createElement('button');button.type='button';button.className='mole-guide-confirm ws-action-frame';button.textContent=options.mission?t('시작','Start'):t('이해했어요','Got it');button.disabled=samples.length>0;card.appendChild(button);
   function fit(){if(root.getComputedStyle)card.querySelectorAll('h2,h3,.mole-guide-copy-line').forEach(heading=>{heading.style.fontSize='';if(heading.clientWidth&&heading.scrollWidth>heading.clientWidth){const size=parseFloat(root.getComputedStyle(heading).fontSize);heading.style.fontSize=(Math.floor(size*heading.clientWidth/heading.scrollWidth*10)/10)+'px';}});}
   fit();const observer=root.ResizeObserver?new root.ResizeObserver(fit):null;if(observer)observer.observe(card);if(root.addEventListener)root.addEventListener('resize',fit);if(root.visualViewport)root.visualViewport.addEventListener('resize',fit);
   let dispose=null,timer=0,closed=false;const entry={close(confirmed){if(closed)return;closed=true;clearTimeout(timer);if(observer)observer.disconnect();if(root.removeEventListener)root.removeEventListener('resize',fit);if(root.visualViewport)root.visualViewport.removeEventListener('resize',fit);if(dispose)dispose();overlay.remove();if(current===entry)current=null;if(previous&&previous.isConnected)previous.focus({preventScroll:true});if(confirmed){if(checkbox)try{localStorage.setItem(options.skipKey||KEY,checkbox.checked?'1':'0');}catch(e){}if(options.onDone)options.onDone();}}};current=entry;
@@ -81,23 +81,6 @@
   if(kind==='costume'){const info=MG.CostumeTeams.effectInfo(id);if(!info)return[];const txt=COSTUME_TEXT[info.type](info.value);return Object.keys(GAME_NAME).map(g=>[t(...GAME_NAME[g]),txt[g]]);}
   const w=WEAPONS.find(x=>x.id===id);return w?w.lines().filter(([g])=>GAME_NAME[g]).map(([g,x])=>[t(...GAME_NAME[g]),x]):[];
  }
- function showEffects(kind){
-  const CT=MG.CostumeTeams,items=[];
-  if(kind==='costume'){const on=CT.equippedId();CT.teams().forEach(team=>{const info=CT.effectInfo(team.id),txt=COSTUME_TEXT[info.type](info.value);const up=info.step?[['up',t('단계당 '+(info.unit==='seconds'?sec(info.step):'+'+pct(info.step))+' · 현재 '+info.level+'/'+CT.MAX_UPGRADE_LEVEL+'단계','Per level '+(info.unit==='seconds'?sec(info.step):'+'+pct(info.step))+' · Lv '+info.level+'/'+CT.MAX_UPGRADE_LEVEL)]]:[['up',t('강화 보너스 없음','No enhancement bonus')]];items.push({name:t(team.nameKo,team.nameEn),outfit:team.preview,on:team.id===on,lines:Object.keys(GAME_NAME).map(g=>[g,txt[g]]).concat(up)});});}
-  else{const on=MG.ItemInventory&&MG.ItemInventory.equippedWeapon?MG.ItemInventory.equippedWeapon():'hammer';WEAPONS.forEach(w=>{const lv=MG.Workshop&&MG.Workshop.weaponLevel&&w.id!=='hammer'?MG.Workshop.weaponLevel(w.id):0;/* 강화(제작소) = 단계당 발동 확률 +1%, 최대 5단계(V2249 C 사용자: 점수 +1% 없앰). 뿅망치는 강화 없음 */items.push({name:t(...w.name),weapon:w.id,on:w.id===on,lines:w.lines().concat(w.id==='hammer'?[['up',t('강화 불가','Cannot be enhanced')]]:[['up',t('단계당 확률 +1% · 현재 '+lv+'/5단계','Per level chance +1% · Lv '+lv+'/5')]])});});}
-  const overlay=document.createElement('div');overlay.className='mole-guide-overlay mole-effect-overlay';overlay.setAttribute('role','dialog');overlay.tabIndex=-1;
-  const card=document.createElement('div');card.className='mole-guide-card mole-effect-card';const h=document.createElement('h2');h.textContent=kind==='costume'?t('코스튬 효과','Costume effects'):t('무기 효과','Weapon effects');card.appendChild(h);
-  const list=document.createElement('ul');list.className='mole-effect-list';
-  items.forEach(r=>{const li=document.createElement('li');if(r.on)li.className='is-on';const img=document.createElement('span');img.className='mole-effect-img';if(r.outfit)img.dataset.invOutfit=r.outfit;li.appendChild(img);const body=document.createElement('div');body.className='mole-effect-body';const b=document.createElement('strong');b.textContent=r.name;body.appendChild(b);if(r.on){const tag=document.createElement('em');tag.textContent=t('장착 중','Equipped');body.appendChild(tag);}
-   const ul=document.createElement('ul');ul.className='mole-effect-games';r.lines.forEach(([g,text])=>{const row=document.createElement('li');if(!g)row.className='is-all';if(g==='up'||g==='up2')row.className='is-up'+(g==='up'?' is-up-first':'');if(g){const s=document.createElement('span');s.textContent=g==='up'?t('강화','Enhance'):g==='up2'?'':t(...GAME_NAME[g]);row.appendChild(s);}const v=document.createElement('b');v.textContent=text;row.appendChild(v);ul.appendChild(row);});li.appendChild(body);li.appendChild(ul);list.appendChild(li);});
-  card.appendChild(list);
-  const note=document.createElement('p');note.className='mole-effect-note';note.textContent=kind==='costume'?t('아이템 보관함에서 장착한 코스튬 1벌의 효과만 적용돼요. 강화하면 수치가 올라가요.','Only the equipped costume applies. Enhancing raises the value.'):t('아이템 보관함에서 장착한 무기의 효과가 적용돼요.','The equipped weapon applies.');card.appendChild(note);
-  const btn=document.createElement('button');btn.type='button';btn.className='mole-guide-confirm ws-action-frame';btn.textContent=t('닫기','Close');card.appendChild(btn);
-  overlay.appendChild(card);document.body.appendChild(overlay);
-  /* 사용자: 그림 = 상점·보관함과 같은 3D 모델 */
-  if(kind==='costume'){if(MG.CostumeModels)MG.CostumeModels.attachOutfits(list);}else if(MG.WeaponModels)list.querySelectorAll('.mole-effect-img').forEach((host,i)=>MG.WeaponModels.create(host,items[i].weapon,{static:true,maxPixels:256,hiDpr:true}));
-  const close=()=>overlay.remove();btn.addEventListener('click',close);overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();close();}});btn.focus({preventScroll:true});
- }
  function showRules(options={}){
   const light=options.light||'easy',mode=light==='easy'?'prankster':options.mode||'prankster',difficulty=light==='easy'?t('아마추어','Amateur'):light==='legend'?t('프로','Pro'):t('노말','Normal');
   const notes=[t('두더지는 라운드마다 다른 모자를 쓰고 등장해요. 금색 테두리는 칠 두더지, 빨간 테두리는 치면 안 되는 두더지예요. 노말·프로의 뿅망치와 프로의 팡팡 캐논은 테두리 표시가 없어요.','Moles wear a different hat each round. A gold outline means hit it; a red outline means leave it alone. The Mallet (Normal, Pro) and the Cannon (Pro) show no outlines.')];
@@ -113,7 +96,7 @@
   if(light!=='easy'&&mode==='colored')avoidSamples.push({kind:'mole',behavior:'thief',label:t('장난꾸러기 두더지','Prankster mole')});
   const percent = MG.Progress.CLEAR_PERCENT + '%';
   const clearCondition = t('60초 완주 + 타격 대상 ' + percent + ' 이상 잡기','Finish the 60-second round and catch at least ' + percent + ' of targets.');
-  return panel({noSkip:options.noSkip,required:!!options.required,title:difficulty+t(' 게임 규칙',' game rules'),clearCondition,sections:[
+  return panel({required:!!options.required,title:difficulty+t(' 게임 규칙',' game rules'),clearCondition,sections:[
    {tone:'catch',title:mode==='colored'?t('장난꾸러기 색깔 두더지를 잡으세요','Catch colored prankster moles'):t('장난꾸러기 두더지를 잡으세요','Catch prankster moles'),samples:catchSamples},
    {tone:'avoid',title:t('때리면 안 되는 두더지예요','Do not hit these moles'),samples:avoidSamples},
    {tone:'gold',title:t('황금두더지는 꼭 잡으세요','Be sure to catch golden moles'),samples:[{golden:true,label:t('황금 두더지','Golden mole')}],sideText:bonus()}
@@ -121,9 +104,9 @@
  }
  /* V2162 C 사용자: 보스 스테이지(순서대로 잡아라) 설명 = 첫 게임 규칙 창과 같은 틀, 다시 보지 않기는 따로 저장 */
  const BOSS_KEY='mole.bossRules.skip.v1';
- function showBossRules({round,stage,required=false,noSkip=false,onDone}){
+ function showBossRules({round,stage,required=false,onDone}){
   const {roundSeconds,hearts,clues,missionGoal}=MG.OrderGame.CONFIG;
-  return panel({required,noSkip,skipKey:BOSS_KEY,title:stage,sections:[],
+  return panel({required,skipKey:BOSS_KEY,title:stage,sections:[],
    clearCondition:t(roundSeconds+'초 안에 미션 '+missionGoal[round]+'회 완료', 'Complete '+missionGoal[round]+' missions in '+roundSeconds+' seconds'),
    notes:[
     t('미션마다 화면 위 제시어 '+clues[round]+'개를 순서대로 맞히세요.','Match the '+clues[round]+' clues at the top in order to complete each mission.'),
@@ -133,9 +116,8 @@
  }
  /* V2208 C 사용자: 리듬팡(비치·네온)·네온 스네이크 첫 진입 설명 = 두더지팡 규칙 창과 같은 틀(다시 보지 않기는 게임마다 따로) */
  function showInfo({skipKey,title,clearCondition,notes,onDone}){return panel({skipKey,title,clearCondition,notes,sections:[],onDone});}
- /* V2304 C 사용자: 게임 시작 전에 뜨던 게임별 규칙 창 → 설정 > 게임설명서에서만 봄(글은 그대로 옮김) */
- function showGameRules(id){
-  if(id==='boss')return showBossRules({round:1,stage:t('보스전 규칙','Boss stage rules'),noSkip:true});
+ /* V2307 C 사용자: 설명서 창 위에 규칙 창이 또 뜨지 않게 — 게임별 규칙은 줄 목록만 돌려주고 info-pages.js 가 카드 안에 펼침 */
+ function gameRules(id){
   if(id==='snake'){
   const notes=[
     t('방향 버튼으로 선두 두더지의 방향을 바꿔요. 별사탕을 먹으면 점수가 오르고 꼬리 두더지가 늘어나요.','Turn the lead mole with the direction buttons. Star candies add points and tail moles.'),
@@ -147,13 +129,13 @@
     t('스킬: 실드(공격 1번 막기) · 타겟팅(로켓 펀치) · AI(자동 조종).','Skills: Shield (blocks one hit) · Targeting (rocket punch) · AI (autopilot).'),
     t('AI 스킬은 실패할 확률이 약 10% 있어요. 몸에 갇힌 뒤에 켜면 실패가 약 50%로 늘어요. 갇히기 전에 쓰세요!','The AI skill fails about 10% of the time, and about 50% if you are already trapped. Use it early!'),
     t('목표를 채우면 바로 보스가 나타나요. 보스를 이겨야 다음 라운드로 갈 수 있어요.','Clear the goal and the boss appears right away. Beat the boss to move on to the next round.')];
-   return panel({noSkip:true,title:t('네온 스네이크 게임 규칙','Neon Snake rules'),clearCondition:t('목표 개수만큼 별사탕을 먹으면 라운드 클리어','Eat the goal number of star candies to clear the round'),notes,sections:[]});
+   return notes;
   }
-  if(id==='cannon')return panel({noSkip:true,title:t('팡팡캐논 게임 규칙','Pang Pang Cannon rules'),clearCondition:t('적 배를 모두 막아 내면 다음 라운드로 가요','Sink the enemy fleet to reach the next round'),sections:[],notes:[
+  if(id==='cannon')return [
    t('왼쪽 조이스틱으로 대포를 움직이고, 오른쪽 조이스틱으로 조준해요.','Move the cannon with the left stick and aim with the right stick.'),
    t('조준점이 적에 닿으면 대포가 저절로 발사돼요.','The cannon fires by itself when the sight is on an enemy.'),
    t('날아오는 무기를 쏘아 막으세요. 맞으면 하트가 줄어요.','Shoot down incoming weapons. A hit costs a heart.'),
-   ...['shield','targeting','ai'].map(k=>t({shield:'실드',targeting:'타겟팅',ai:'AI'}[k],{shield:'Shield',targeting:'Targeting',ai:'AI'}[k])+' : '+t(...SKILL_TEXT[k].cannon))]});
+   ...['shield','targeting','ai'].map(k=>t({shield:'실드',targeting:'타겟팅',ai:'AI'}[k],{shield:'Shield',targeting:'Targeting',ai:'AI'}[k])+' : '+t(...SKILL_TEXT[k].cannon))];
   const neon=id==='neon';
   const common=[t('판정 점수: PERFECT 300 · GREAT 200 · GOOD 100. 놓치면 MISS가 되고 콤보가 끊겨요.','Scores: PERFECT 300 · GREAT 200 · GOOD 100. A MISS breaks your combo.'),
         t('콤보가 쌓일수록 점수가 올라가요(100콤보에서 최대 +50%).','Your score rises with your combo (up to +50% at 100 combo).'),
@@ -166,7 +148,7 @@
         t('비치볼을 맞히면 점수 2배예요.','Hitting a beach ball scores double.'),
         t('스킬: 실드는 MISS 1번에도 콤보를 지켜 줘요. 타겟팅·AI도 아래 버튼으로 쓸 수 있어요.','Skills: Shield keeps your combo through one MISS. Targeting and AI are on the buttons below.')]);
       notes.push(t('정확도에 따라 SSS~F 등급을 받아요.','You get a rank from SSS to F based on accuracy.'));
-  return panel({noSkip:true,title:neon?t('리듬팡 네온 게임 규칙','Rhythm Pang Neon rules'):t('리듬팡 비치 게임 규칙','Rhythm Pang Beach rules'),clearCondition:t('곡을 끝까지 연주 · A 등급 이상이면 다음 곡이 열려요','Play to the end · Rank A or higher unlocks the next song'),notes,sections:[]});
+  return notes;
  }
- MG.GameGuide={showGameRules,modeFor,shouldShow,showRules,close,samplesFor,showBossRules,BOSS_KEY,showInfo,showEffects,gameLines};
+ MG.GameGuide={gameRules,modeFor,shouldShow,showRules,close,samplesFor,showBossRules,BOSS_KEY,showInfo,gameLines,weaponIds:WEAPONS.map(w=>w.id)};
 })(window);

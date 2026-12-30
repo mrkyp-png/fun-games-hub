@@ -4297,17 +4297,9 @@
 
   // 더보기 메뉴 + 하위 화면 모듈 인스턴스 생성·배선.
   function wireMoreMenu() {
-    document.querySelectorAll('#help-screen [data-effects]').forEach((b) => b.addEventListener('click', () => MG.GameGuide.showEffects(b.dataset.effects))); // 사용자(V2236 C): 게임설명서의 코스튬·무기 효과 창
-    document.querySelectorAll('#help-screen [data-rules]').forEach((b) => b.addEventListener('click', () => MG.GameGuide.showGameRules(b.dataset.rules)));
-    document.getElementById('open-tutorial')?.addEventListener('click', (e) => { // V2304 C: 다음 게임 시작 때 튜토리얼 다시
-      MG.MoleTutorial.resetAll(); MG.GameCoach.resetAll(); e.currentTarget.textContent = I18N.lang === 'ko' ? '게임을 시작하면 나와요!' : 'It will play when you start a game!';
-    });
-  const rulesButton = document.getElementById('open-game-rules');
-    const rulesButtonText = () => { if(rulesButton)rulesButton.textContent=I18N.lang==='ko'?'두더지팡 게임 규칙':'Mole Pang rules'; const tb=document.getElementById('open-tutorial'); if(tb)tb.textContent=I18N.lang==='ko'?'튜토리얼 다시 하기':'Replay the tutorial'; };
-    rulesButtonText(); I18N.onChange(rulesButtonText);
-    if(rulesButton)rulesButton.addEventListener('click',()=>{
-      if (state?.order) MG.GameGuide.showBossRules({ round: state.order.round, stage: bossStageLabel(state.order.round) });
-      else MG.GameGuide.showRules({noSkip:true,light:currentLight(),mode:MG.GameGuide.modeFor(currentLight(),currentChapter()),weapon:state?.weapon || (isAmateurBoard() ? 'hammer' : equippedRoundWeapon())});
+    document.getElementById('help-screen').addEventListener('click', (e) => { // 게임설명서(글은 info-pages.js): 다음 게임 시작 때 튜토리얼 다시
+      const b = e.target.closest('#open-tutorial'); if (!b) return;
+      MG.MoleTutorial.resetAll(); MG.GameCoach.resetAll(); b.textContent = I18N.lang === 'ko' ? '게임을 시작하면 나와요!' : 'It will play when you start a game!';
     });
     screenNav = MG.ScreenNav.create({
       screens: ['face-maker', 'shop-screen', 'mailbox-screen', 'daily-screen', 'workshop-screen', 'score-screen', 'settings-screen', 'inventory-screen', 'help-screen', 'privacy-screen', 'quest-screen', 'friends-screen', 'light-popup', 'contact-screen']
@@ -4377,7 +4369,7 @@
       root: document.getElementById('settings-screen'),
       onClose: () => closeMore(),
       onPrivacy: () => screenNav.show('privacy-screen'),
-      onHelp: () => screenNav.show('help-screen'),
+      onHelp: () => { MG.InfoPages.render(); screenNav.show('help-screen'); }, // 강화한 효과 값이 지금 값으로 보이게
       onContact: () => { window.__contact.show(); } // Settings stays visible behind its contact popup.
     });
     inventoryScreen = MG.InventoryScreen.create({

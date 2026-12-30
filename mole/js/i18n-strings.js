@@ -387,15 +387,6 @@
       'mole.set.on': 'ON',
       'mole.set.off': 'OFF',
 
-      'mole.help.p1': '두더지를 망치로 때려서 점수를 얻어요. 8라운드, 각 60초.',
-      'mole.help.p2': '위 구멍과 아래 버튼은 같은 자리끼리 짝이에요. 두더지가 나온 자리의 버튼을 누르면 망치가 내려쳐요.',
-      'mole.help.p3': '금색 테두리는 칠 두더지, 빨간 테두리는 치면 안 되는 두더지예요. 노말·프로의 뿅망치와 프로의 팡팡 캐논은 테두리 표시가 없어요. 라운드가 올라갈수록 더 많이 줄줄이 나와요.',
-      'mole.help.p4': '치면 안 되는 두더지를 때리면 하트가 줄어요. 콤보 100마다 하트 +1.',
-      'mole.help.p5': '사람두더지: 사진으로 얼굴을 만들면 두더지 머리에 그 얼굴이 붙어요.',
-      'mole.priv.h1': '사진',
-      'mole.priv.p1': '사진은 이 기기 안에서만 처리돼요. 서버에 올리지 않아요. 저장되는 것은 얼굴을 원형으로 자른 이미지 한 장뿐이고, 기기에만 저장돼요(설정 → 데이터 초기화로 삭제).',
-      'mole.priv.h2': '라이센스·크레딧',
-      'mole.priv.p2': '타격 효과음: 효과음ラボ(soundeffect-lab.info) — 상용 무료, 크레딧 불필요. 두더지팡 음악(Pixabay): "Catch My Cartoon (Old Version)" AberrantRealities, "Cartoon - Cartoon Music" Tatamusic, "Cartoon Funland" CocosMusic. "달빛축제(Moonlight Festival)" — Music by NAVIG Sound Team. 라운드 음성 "Round One to Ten Deep Voice" by dersuperanton (freesound.org). 팡팡캐논 음악(Pixabay): "Battle Drums" atlasaudio, "Intense"·"Epic Music" nastelbom, "The Glorious Stride" jean-paul-v, "Victory" sonican, "Victory March" CSCProd. 홈 음악(Pixabay): "Summer" sub_clair, "Puzzle & Casual Game Music" sounovamusic, "Bouncy Plant Parade" ncone.'
     },
     en: {
       'mole.title': 'Mole Pang!',
@@ -781,15 +772,6 @@
       'mole.set.on': 'ON',
       'mole.set.off': 'OFF',
 
-      'mole.help.p1': 'Whack moles with the hammer to score. 8 rounds, 60s each.',
-      'mole.help.p2': 'Each button matches the hole in the same spot. Press the button where a mole pops up and the hammer strikes.',
-      'mole.help.p3': 'Gold outline = hit it. Red outline = leave it alone. The Mallet (Normal, Pro) and the Cannon (Pro) show no outlines. More moles pop up in a row as rounds go up.',
-      'mole.help.p4': 'Hitting the wrong mole costs a heart. Every 100 combo gives +1 heart.',
-      'mole.help.p5': 'Face mole: make a face from a photo and it rides on the mole’s head.',
-      'mole.priv.h1': 'Photos',
-      'mole.priv.p1': 'Photos are processed on this device only, never uploaded. Only a circular face crop is stored, on the device (Settings → Reset data to delete).',
-      'mole.priv.h2': 'Licenses & credits',
-      'mole.priv.p2': 'Hit SFX: Soundeffect-Lab (soundeffect-lab.info) — free for commercial use, no credit required. Mole Pang music (Pixabay): "Catch My Cartoon (Old Version)" by AberrantRealities, "Cartoon - Cartoon Music" by Tatamusic, "Cartoon Funland" by CocosMusic. "Moonlight Festival" — Music by NAVIG Sound Team. Round-call voice "Round One to Ten Deep Voice" by dersuperanton (freesound.org). Pang Pang Cannon music (Pixabay): "Battle Drums" by atlasaudio, "Intense" and "Epic Music" by nastelbom, "The Glorious Stride" by jean-paul-v, "Victory" by sonican, "Victory March" by CSCProd. Home music (Pixabay): "Summer" by sub_clair, "Puzzle & Casual Game Music" by sounovamusic, "Bouncy Plant Parade" by ncone.'
     }
   });
 })(typeof window !== 'undefined' ? window : null);

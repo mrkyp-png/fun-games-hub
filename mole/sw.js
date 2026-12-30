@@ -243,7 +243,7 @@
 // V1894 C: rhythm game loads like pang cannon - beach/neon/entry mole 3D freed on exit, rebuilt on next entry.
 // V1895 G: Mole Pang entry/exit resources and Pang Cannon muzzle charge, flash, and recoil.
 // V1896 G: arcade jacket isolation and Pang Cannon shared hearts, alert art, and smaller cannon.
-const CACHE = 'mole-game-v2306-C';
+const CACHE = 'mole-game-v2307-C';
 
 // 화면별 BGM(audio/bgm-*.mp3)은 v275 부터 SHELL 에 포함 — 기본 켜짐(v272)이라 항상 필요하고,
 // 캐시가 안 돼 있으면 오프라인/느린망에서 재생 실패했음.
@@ -251,6 +251,7 @@ const CACHE = 'mole-game-v2306-C';
 // 처음 요청될 때 아래 fetch 핸들러가 알아서 캐시한다.
 const SHELL = [
   './home3d.css',
+  './ticket.css',
   './js/home3d-rhythm-tunnel.js',
   './js/home3d-renderer.js',
   './js/home3d-layout.js',
@@ -1227,6 +1228,7 @@ const SHELL = [
   './js/game-guide.js',
   './js/mole-tutorial.js',
   './js/game-coach.js',
+  './js/info-pages.js',
   './assets/cyber-v2296/tut-hand.webp',
   './game-guide.css',
   './assets/neon-snake-hud-v1/star.webp',
@@ -1297,7 +1299,7 @@ const SHELL = [
   './assets/pang-cannon/hd-v2285/cannon-hd.glb',
   './assets/pang-cannon/hd-v2285/floor-level-v2292.webp',
   './assets/pang-cannon/hd-v2285/shadow-boat.webp',
-  './assets/pang-cannon/hd-v2285/shadow-cannon.webp',
+  './assets/pang-cannon/hd-v2285/shadow-cannon-v2307.webp',
   './assets/pang-cannon/hd-v2285/shadow-wall.webp',
   './assets/pang-cannon/hd-v2285/flow-air.webp',
   './assets/pang-cannon/hd-v2285/flow-ground.webp',

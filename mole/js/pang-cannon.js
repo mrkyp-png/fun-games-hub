@@ -29,6 +29,7 @@
    const button=document.createElement('button');
    button.type='button';
    button.className=buttonClass||'ppc-action';
+   if(/^(광장 복귀|Back to plaza)$/.test(label))button.classList.add('is-plaza'); // 사용자: '광장 복귀'는 어느 창에서나 같은 밝은 색
    if(typeof label==='string')button.textContent=label;
    else button.append(label);
    button.disabled=!!disabled;

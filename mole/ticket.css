@@ -1,0 +1,125 @@
+/* V2307 C 사용자: 창 모양 = 놀이공원 입장권(5번 시안). 설정함·게임설명서·개인정보부터. 붉은 머리띠 + 크림색 종이 + 절취선. 바코드는 로딩 창에만(사용자 "로딩이 걸리는건 바코드 넣고, 일반 팝업창은 바코드 없게") */
+:root {
+  --tk-red:#f4604f; --tk-paper:#fffdf8; --tk-ink:#33302c; --tk-line:#ece5da;
+  --tk-row:clamp(34px, calc((100dvh - 228px) / 9), 52px);
+  --tk-list:min(calc(var(--tk-row) * 9), calc(100dvh - 168px)); /* 가로 화면처럼 낮으면 목록만 밀어 봄 */
+  --tk-top:max(8px, calc((100dvh - var(--tk-list) - 144px) / 2)); /* 표 + 아래 닫기 버튼까지 한 덩어리로 가운데 */
+  --tk-notch:radial-gradient(circle 10px at 0 50px,#0000 96%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 10px at 100% 50px,#0000 96%,#000) 100% 0/51% 100% no-repeat; /* 머리띠와 종이 사이를 뜯는 자리 */
+  --tk-tear:radial-gradient(circle 8px at 0 26px,#0000 95%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 8px at 100% 26px,#0000 95%,#000) 100% 0/51% 100% no-repeat; /* 작은 창 */
+  --tk-bars:repeating-linear-gradient(90deg,#33302c 0 2px,#0000 2px 5px,#33302c 5px 9px,#0000 9px 11px,#33302c 11px 12px,#0000 12px 16px,#33302c 16px 19px,#0000 19px 23px);
+}
+/* 설정함 */
+html body #settings-screen#settings-screen.st2-screen {top:var(--tk-top)!important;height:auto!important;padding:62px 20px 12px!important;box-sizing:border-box!important;}
+html body #settings-screen#settings-screen.st2-screen::before {border:0!important;border-radius:16px!important;box-shadow:none!important;background:linear-gradient(var(--tk-red) 0 50px,var(--tk-paper) 50px)!important;-webkit-mask:var(--tk-notch);mask:var(--tk-notch);}
+#settings-screen .tk-head {position:absolute;left:22px;right:22px;top:0;height:50px;display:flex;align-items:center;justify-content:space-between;color:#fff;font:400 21px 'Jua','Malgun Gothic',sans-serif;}
+#settings-screen .tk-head small {font-size:14px;opacity:.9;}
+html body #settings-screen#settings-screen .st2-frame {height:auto!important;padding:0!important;position:static!important;}
+html body #settings-screen#settings-screen .st2-grid {display:block!important;margin:0!important;height:var(--tk-list)!important;padding:0!important;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;}
+html body #settings-screen#settings-screen .st2-card {position:relative!important;display:flex!important;flex-direction:row!important;align-items:center!important;gap:12px!important;width:100%!important;height:var(--tk-row)!important;min-height:0!important;aspect-ratio:auto!important;padding:0 6px!important;margin:0!important;box-sizing:border-box!important;}
+#settings-screen#settings-screen .st2-card + .st2-card {border-top:1px solid var(--tk-line)!important;}
+html body #settings-screen#settings-screen .st2-card::before {display:none!important;}
+html body #settings-screen#settings-screen .st2-card-bg {display:none!important;}
+html body #settings-screen#settings-screen .st2-nav-frame::before {display:none!important;}
+html body #settings-screen#settings-screen .st2-nav-frame::after {display:none!important;}
+html body #settings-screen#settings-screen .st2-art {position:static!important;flex:0 0 40px!important;width:40px!important;height:100%!important;margin:0!important;transform:none!important;display:flex!important;align-items:center;justify-content:center;}
+html body #settings-screen#settings-screen .st2-ic {position:static!important;width:auto!important;height:calc(var(--tk-row) - 14px)!important;max-width:40px!important;transform:none!important;margin:0!important;object-fit:contain!important;}
+html body #settings-screen#settings-screen .st2-plank {position:static!important;flex:1 1 auto!important;width:auto!important;min-width:0;aspect-ratio:auto!important;height:auto!important;margin:0!important;transform:none!important;justify-content:flex-start!important;border:0!important;background:none!important;box-shadow:none!important;}
+html body #settings-screen#settings-screen .st2-lbl {font-size:18px!important;white-space:nowrap;color:var(--tk-ink)!important;transform-origin:0 50%;}
+html body #settings-screen#settings-screen .st2-switch {position:relative!important;flex:0 0 68px!important;width:68px!important;height:min(32px,calc(var(--tk-row) - 6px))!important;min-height:0!important;margin:0!important;aspect-ratio:auto!important;inset:auto!important;transform:none!important;filter:none!important;text-shadow:none!important;--sr-edge:0px!important;--sr-highlight:transparent!important;--sr-outline:transparent!important;--sr-rim:none!important;--sr-face:linear-gradient(var(--tk-red),var(--tk-red))!important;}
+html body #settings-screen#settings-screen .st2-switch:not(.is-on) {--sr-face:linear-gradient(#bfc3ca,#bfc3ca)!important;}
+html body #settings-screen#settings-screen .st2-switch::after {inset:-8px!important;border:0!important;box-shadow:none!important;background:none!important;}
+/* 화살표 줄 = 줄 전체가 버튼 */
+html body #settings-screen#settings-screen .st2-nav-frame {position:absolute!important;z-index:5!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;margin:0!important;aspect-ratio:auto!important;transform:none!important;filter:none!important;background:none!important;box-shadow:none!important;color:#8d857a!important;justify-content:flex-end!important;gap:10px;padding:0 12px 0 0!important;border-radius:10px!important;}
+html body #settings-screen#settings-screen .st2-nav-frame .st2-glyph {height:15px!important;}
+html body #settings-screen#settings-screen .st2-nav-frame .st2-glyph[viewBox="0 0 16 10"] {height:9px!important;}
+html body #settings-screen#settings-screen .st2-nav-frame:active {background:#f4604f1f!important;}
+html body #settings-screen#settings-screen .st2-card.is-off::after {position:static!important;order:3;transform:none!important;border:0!important;box-shadow:none!important;background:none!important;color:#857d73!important;font-size:14px!important;width:auto!important;padding:0 6px 0 0!important;white-space:nowrap;}
+#settings-screen#settings-screen .st2-card.is-off .st2-bottom {display:none!important;}
+html body #settings-screen#settings-screen .st2-card.is-off .st2-lbl {color:#857d73!important;}
+#game-screen.gs-open-settings-screen #home3d .h3-close {top:calc(var(--tk-top) + var(--tk-list) + 92px);}
+/* 게임설명서·개인정보 */
+html body :is(#help-screen,#privacy-screen):not([hidden]) {background:linear-gradient(var(--tk-red) 0 50px,var(--tk-paper) 50px)!important;border:0!important;border-radius:16px!important;-webkit-mask:var(--tk-notch);mask:var(--tk-notch);}
+html body :is(#help-screen,#privacy-screen) .board-screen-bar {min-height:50px;height:50px;border-bottom:0!important;}
+html body :is(#help-screen,#privacy-screen) .bs-title {color:#fff!important;}
+:is(#help-screen,#privacy-screen) .info-card {border-bottom-color:var(--tk-line);color:var(--tk-ink);}
+:is(#help-screen,#privacy-screen) .info-card>summary b {color:var(--tk-ink);}
+:is(#help-screen,#privacy-screen) .info-card>summary::after {border-color:#8d857a;}
+:is(#help-screen,#privacy-screen) .info-card li::marker {color:var(--tk-red);}
+:is(#help-screen,#privacy-screen) :is(.info-card h4,.info-body h3) {color:#c23d2d!important;}
+:is(#help-screen,#privacy-screen) :is(.info-foot,.info-license pre) {color:#6d655b;}
+#help-screen #open-tutorial {--sr-edge:0px;--sr-face:linear-gradient(var(--tk-red),var(--tk-red));--sr-rim:none;--sr-highlight:transparent;color:#fff;text-shadow:none;}
+html body #settings-screen#settings-screen .mb-frame {margin:0!important;border:0!important;inset:auto!important;}
+/* 일반 팝업(확인·선택) = 작은 표: 얇은 붉은 띠 + 버튼 위 절취선. 지금은 설정함 안의 창만 */
+html body #settings-screen#settings-screen .shop-coin-choice-dialog {position:fixed!important;padding:0!important;}
+html body #settings-screen#settings-screen .shop-coin-choice-dialog:not(:has(.ct-popup-card)) .shop-coin-choice-card {padding:44px 20px 0!important;border:0!important;border-radius:16px!important;box-shadow:none!important;background:linear-gradient(var(--tk-red) 0 26px,var(--tk-paper) 26px)!important;-webkit-mask:var(--tk-tear);mask:var(--tk-tear);}
+html body #settings-screen#settings-screen .shop-coin-choice-message {color:var(--tk-ink)!important;font-weight:400!important;font-size:19px!important;margin-bottom:4px!important;}
+html body #settings-screen#settings-screen .shop-coin-choice-dialog:not(:has(.ct-popup-card)) .shop-coin-choice-actions {height:78px!important;margin:0!important;align-items:center!important;gap:12px!important;}
+html body #settings-screen#settings-screen .shop-coin-choice-dialog:not(:has(.ct-popup-card)) .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame {position:relative!important;inset:auto!important;align-self:center!important;margin:0!important;transform:none!important;height:46px!important;font:400 18px 'Jua','Malgun Gothic',sans-serif!important;text-shadow:none!important;border-radius:999px!important;background:var(--tk-red)!important;color:#fff!important;}
+html body #settings-screen#settings-screen .shop-coin-choice-dialog:not(:has(.ct-popup-card)) .shop-coin-choice-actions button.shop-buy-frame--cancel.shop-card-btn.shop-buy-frame {background:#ece5da!important;color:var(--tk-ink)!important;}
+html body #settings-screen#settings-screen .shop-coin-choice-dialog:not(:has(.ct-popup-card)) .shop-coin-choice-actions button.shop-buy-frame:is(*,*)::before,html body #settings-screen#settings-screen .shop-coin-choice-dialog:not(:has(.ct-popup-card)) .shop-coin-choice-actions button.shop-buy-frame::after {display:none!important;}
+html body #settings-screen#settings-screen .st2-nav-frame .st2-flag {position:static!important;order:-1;margin:0!important;transform:none!important;font-size:15px!important;}
+/* 문의하기 */
+html body #settings-screen#settings-screen .ct-popup-card {border:0!important;border-radius:16px!important;box-shadow:none!important;background:linear-gradient(var(--tk-red) 0 26px,var(--tk-paper) 26px)!important;padding-top:36px!important;}
+html body #settings-screen#settings-screen #contact-screen :is(.ct-field,.ct-drop,.ct-menu) {border:1px solid #cfc6b8!important;background:#fff!important;box-shadow:none!important;color:var(--tk-ink)!important;}
+html body #settings-screen#settings-screen #contact-screen .ct-lbl {color:var(--tk-ink)!important;}
+html body #settings-screen#settings-screen #contact-screen .shop-coin-choice-actions button.shop-buy-frame {--sr-edge:0px!important;--sr-rim:none!important;--sr-highlight:transparent!important;--sr-outline:transparent!important;--sr-face:linear-gradient(var(--tk-red),var(--tk-red))!important;text-shadow:none!important;filter:none!important;font-weight:400!important;}
+html body :is(#help-screen,#privacy-screen) .board-screen-bar .bs-back {width:38px!important;height:38px!important;min-width:0!important;min-height:0!important;top:6px!important;right:7px!important;margin:0!important;transform:none!important;}
+html body :is(#help-screen,#privacy-screen) .board-screen-bar .bs-back img {width:100%!important;height:100%!important;}
+html body :is(#help-screen,#privacy-screen) .board-screen-bar .bs-back::after {content:'';position:absolute;inset:-6px;}
+html body #settings-screen#settings-screen .shop-coin-choice-actions button.shop-buy-frame {-webkit-text-stroke:0!important;paint-order:normal!important;text-shadow:none!important;color:#fff!important;}
+html body #settings-screen#settings-screen .shop-coin-choice-actions button.shop-buy-frame.shop-buy-frame--cancel {color:var(--tk-ink)!important;}
+
+/* ── 사용자 "로딩, 게임별 팝업창도 변경": 같은 표, 머리띠 색만 게임마다 다르게 ── */
+.pang-cannon,.pang-cannon-screen {--tk-red:#3576cf;}
+.neon-snake,.ns-entry-loading,.ns-result-overlay {--tk-red:#128a7c;}
+#rhythm-entry-loading {--tk-red:#7d4bd1;}
+.star-info {--tk-red:#6552c4;}
+html body .ppc-overlay .ppc-dialog.ppc-dialog,html body .ns-overlay .ns-dialog.ns-dialog {
+  border:0!important; border-radius:16px!important; box-shadow:none!important; color:var(--tk-ink)!important; padding:42px 18px 20px!important; gap:12px;
+  background:linear-gradient(var(--tk-red) 0 26px,var(--tk-paper) 26px)!important; -webkit-mask:var(--tk-tear); mask:var(--tk-tear);
+}
+html body .ppc-overlay .ppc-dialog h2 {padding:0!important;border:0!important;background:none!important;box-shadow:none!important;text-shadow:none!important;color:var(--tk-ink)!important;font-weight:400!important;font-family:'Jua','Malgun Gothic',sans-serif!important;}
+html body .ppc-overlay .mole-failure-caption h2 {color:#b3303a!important;}
+html body .ppc-overlay .ppc-dialog :is(.ppc-clear-stats,.ppc-defeat-stats) {gap:0!important;}
+html body .ppc-overlay .ppc-dialog :is(.ppc-clear-stats,.ppc-defeat-stats) p {border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;padding:7px 4px!important;font-weight:400!important;color:var(--tk-ink)!important;}
+html body .ppc-overlay .ppc-dialog :is(.ppc-clear-stats,.ppc-defeat-stats) p + p {border-top:1px solid var(--tk-line)!important;}
+html body .ppc-overlay .ppc-dialog :is(.ppc-clear-stats,.ppc-defeat-stats) b {color:var(--tk-ink)!important;font-weight:400;}
+html body .ppc-overlay .ppc-dialog .ppc-action {color:#fff!important;text-shadow:none!important;font-weight:400!important;font-size:17px;min-height:46px;}
+html body .ppc-overlay .ppc-dialog .ppc-action::before {border:0!important;background:var(--tk-red)!important;}
+html body .ppc-overlay .ppc-dialog .ppc-action::after {border:0!important;}
+html body .ppc-overlay .ppc-dialog .ppc-action.is-plaza {color:var(--tk-ink)!important;}
+html body .ppc-overlay .ppc-dialog .ppc-action.is-plaza::before {background:#ece5da!important;}
+html body .mole-fever-light {display:none!important;}
+/* 로딩 = 바코드가 차오르는 표 */
+html body .ppc-overlay .ppc-dialog.ppc-dialog--loading {width:min(80%,300px);padding:32px 22px 24px!important;gap:16px;background:linear-gradient(90deg,#cfc6b8 60%,#0000 0) 16px calc(100% - 65px)/10px 2px repeat-x,linear-gradient(var(--tk-red) 0 14px,var(--tk-paper) 14px)!important;-webkit-mask:radial-gradient(circle 11px at 0 calc(100% - 66px),#0000 97%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 11px at 100% calc(100% - 66px),#0000 97%,#000) 100% 0/51% 100% no-repeat;mask:radial-gradient(circle 11px at 0 calc(100% - 66px),#0000 97%,#000) 0 0/51% 100% no-repeat,radial-gradient(circle 11px at 100% calc(100% - 66px),#0000 97%,#000) 100% 0/51% 100% no-repeat;}
+html body .ppc-dialog--loading .ppc-loading-bar {width:100%;height:28px;margin-top:20px;border-radius:0;background:var(--tk-bars);opacity:1;}
+html body .ppc-dialog--loading .ppc-loading-bar::before {width:34%;border-radius:0;background:var(--tk-red);mix-blend-mode:screen;}
+html body #home3d .h3-loading {background:linear-gradient(var(--tk-red) 0 10px,var(--tk-paper) 10px);border:0;border-radius:16px;padding:30px 20px 20px;color:var(--tk-ink);font:400 17px 'Jua','Malgun Gothic',sans-serif;}
+html body #home3d .h3-loading[hidden] {display:none;}
+html body #mole-entry-loading:not(.ppc-overlay) > div {border:0;border-radius:16px;padding:44px 22px 22px;background:linear-gradient(var(--tk-red) 0 26px,var(--tk-paper) 26px);-webkit-mask:var(--tk-tear);mask:var(--tk-tear);color:var(--tk-ink);font-family:'Jua','Malgun Gothic',sans-serif;}
+html body #mole-entry-loading:not(.ppc-overlay) button:not([hidden]) {border-radius:999px;background:var(--tk-red);color:#fff;font-weight:400;}
+/* 게임 시작 안내·첨성대 안내 */
+html body .mole-guide-card {border:0;border-radius:16px;box-shadow:none;color:var(--tk-ink);padding-top:42px;background:linear-gradient(var(--tk-red) 0 26px,var(--tk-paper) 26px);-webkit-mask:var(--tk-tear);mask:var(--tk-tear);}
+html body .star-info {border:0;border-radius:16px;box-shadow:none;color:var(--tk-ink);background:var(--tk-paper);}
+html body .star-info__header {background:var(--tk-red);} html body .star-info__header h3 {color:#fff;font-weight:400;} html body .star-info__body {padding-top:14px;} html body .star-info__body h4 {color:var(--tk-red);} html body .star-info__body p {color:var(--tk-ink);}
+html body .ppc-overlay .ppc-dialog :is(.ppc-clear-stats,.ppc-defeat-stats) p {font-size:16px;}
+html body .ppc-overlay .ppc-dialog .ppc-round-back.ppc-round-back {min-height:46px;border:0!important;border-radius:999px!important;background:#ece5da!important;color:var(--tk-ink)!important;font-weight:400!important;font-size:17px!important;text-shadow:none!important;box-shadow:none!important;}
+html body .ppc-overlay .ppc-dialog .ppc-round-back::before,html body .ppc-overlay .ppc-dialog .ppc-round-back::after {display:none!important;}
+html body .mole-guide-card .mole-guide-confirm.ws-action-frame {border-radius:999px;background:var(--tk-red)!important;color:#fff;font-weight:400;text-shadow:none;}
+html body .mole-guide-card .mole-guide-confirm::before,html body .mole-guide-card .mole-guide-confirm::after {display:none!important;}
+/* 사용자 "닫기 버튼도 이쁘게": 아래 닫기 = 떼어 낸 표 조각, 창 안 X = 단순한 동그라미 */
+html body #home3d .h3-close:not([hidden]) {gap:0;min-width:0;width:158px;min-height:52px;height:52px;padding:0;border:0;border-radius:12px;box-shadow:none;color:var(--tk-ink);font:400 19px 'Jua','Malgun Gothic',sans-serif;
+  background:linear-gradient(#cfc6b8 55%,#0000 0) 50px 5px/2px 9px repeat-y,linear-gradient(90deg,var(--tk-red) 0 51px,var(--tk-paper) 51px);padding-left:51px;box-sizing:border-box;
+  -webkit-mask:radial-gradient(circle 7px at 51px 0,#0000 96%,#000) 0 0/100% 51% no-repeat,radial-gradient(circle 7px at 51px 100%,#0000 96%,#000) 0 100%/100% 51% no-repeat;mask:radial-gradient(circle 7px at 51px 0,#0000 96%,#000) 0 0/100% 51% no-repeat,radial-gradient(circle 7px at 51px 100%,#0000 96%,#000) 0 100%/100% 51% no-repeat;transition:transform .12s;}
+html body #home3d .h3-close:not([hidden])::before {content:'';position:absolute;left:0;top:0;width:51px;height:52px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 4l12 12M16 4L4 16' stroke='%23fff' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E") center/19px no-repeat;}
+html body #home3d .h3-close:active {transform:scale(.95);}
+html body :is(#help-screen,#privacy-screen,#contact-screen,.star-info) .game-close.game-close {border:0!important;border-radius:50%!important;box-shadow:none!important;filter:none!important;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 4l12 12M16 4L4 16' stroke='%23c23d2d' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E") center/16px no-repeat!important;}
+html body :is(#help-screen,#privacy-screen,#contact-screen,.star-info) .game-close.game-close img {display:none!important;}
+html body #settings-screen #contact-screen .game-close.game-close {width:38px!important;height:38px!important;min-width:0!important;min-height:0!important;top:34px!important;background-color:#f1eadf!important;}
+html body :is(#gameover-overlay,.ns-result-overlay) .ppc-dialog.ppc-dialog {aspect-ratio:24/29;}
+/* 광장·상점·메일함의 일반 팝업 */
+html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-card.shop-coin-choice-card {border:0!important;border-radius:16px!important;box-shadow:none!important;padding-top:44px!important;background:linear-gradient(var(--tk-red) 0 26px,var(--tk-paper) 26px)!important;-webkit-mask:var(--tk-tear);mask:var(--tk-tear);}
+html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-message.shop-coin-choice-message {color:var(--tk-ink)!important;font-weight:400!important;}
+html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame.shop-buy-frame {border-radius:999px!important;background:var(--tk-red)!important;color:#fff!important;font-weight:400!important;text-shadow:none!important;-webkit-text-stroke:0!important;}
+html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame.shop-buy-frame--cancel {background:#ece5da!important;color:var(--tk-ink)!important;}
+html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame.shop-buy-frame::before,html body :is(#shop-screen,#mailbox-screen,#home3d) .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame.shop-buy-frame::after {display:none!important;}

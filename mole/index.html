@@ -86,7 +86,7 @@ d.textContent=head.concat(['그리기 '+n+'회/초  계산 평균 '+(n?(js/n).to
 <link rel="stylesheet" href="order-game.css?v=1910-G">
 <link rel="stylesheet" href="arcade-skin.css?v=2291-C">
 <link rel="stylesheet" href="cyber-skin.css?v=2301-C">
-<link rel="stylesheet" href="game-guide.css?v=2305-C">
+<link rel="stylesheet" href="game-guide.css?v=2307-C">
 <link rel="stylesheet" href="neon-snake.css?v=2267-C">
 <link rel="stylesheet" href="pang-cannon.css?v=2286-C">
 <link rel="stylesheet" href="rhythm-buttons-v1568.css?v=1910-G">
@@ -520,6 +520,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
 </style>
 <link rel="stylesheet" href="workshop-enhance.css?v=1910-G">
 <link rel="stylesheet" href="home3d.css?v=2303-C">
+<link rel="stylesheet" href="ticket.css?v=2307-C">
 </head>
 <body class="has-splash">
 <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true"><defs><filter id="checkerboard-round-tint" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feColorMatrix id="checkerboard-round-matrix" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/></filter></defs></svg>
@@ -962,16 +963,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
           <button type="button" class="bs-back game-close" data-back="help" aria-label="닫기" data-i18n-aria-label="common.back"><img loading="lazy" decoding="async" src="assets/score/icon-close-red.svg" alt=""></button>
           <span class="bs-title" data-i18n="mole.more.help">게임설명서</span>
         </div>
-        <div class="info-body">
-          <button type="button" id="open-tutorial" class="mole-guide-confirm">튜토리얼 다시 하기</button>
-          <button type="button" id="open-game-rules" class="mole-guide-confirm">두더지팡 게임 규칙</button>
-          <div class="mole-guide-effect-btns help-rules"><button type="button" class="mole-guide-effect-btn" data-rules="boss">보스전 규칙</button><button type="button" class="mole-guide-effect-btn" data-rules="beach">리듬팡 비치 규칙</button><button type="button" class="mole-guide-effect-btn" data-rules="neon">리듬팡 네온 규칙</button><button type="button" class="mole-guide-effect-btn" data-rules="cannon">팡팡캐논 규칙</button><button type="button" class="mole-guide-effect-btn" data-rules="snake">네온 스네이크 규칙</button></div>
-          <div class="mole-guide-effect-btns"><button type="button" class="mole-guide-effect-btn" data-effects="costume">코스튬 효과</button><button type="button" class="mole-guide-effect-btn" data-effects="weapon">무기 효과</button></div><!-- 사용자(V2236 C): 코스튬·무기 효과 설명창 -->
-          <p data-i18n="mole.help.p1">두더지를 망치로 때려서 점수를 얻어요. 8라운드, 각 60초.</p>
-          <p data-i18n="mole.help.p2">위 구멍과 아래 버튼은 같은 자리끼리 짝이에요. 두더지가 나온 자리의 버튼을 누르면 망치가 내려쳐요.</p>
-          <p data-i18n="mole.help.p3">금색 테두리는 칠 두더지, 빨간 테두리는 치면 안 되는 두더지예요. 노말·프로의 뿅망치와 프로의 팡팡 캐논은 테두리 표시가 없어요. 라운드가 올라갈수록 더 많이 줄줄이 나와요.</p>
-          <p data-i18n="mole.help.p4">치면 안 되는 두더지를 때리면 하트가 줄어요. 콤보 100마다 하트 +1.</p>
-          <p data-i18n="mole.help.p5">사람두더지: 사진으로 얼굴을 만들면 두더지 머리에 그 얼굴이 붙어요.</p>
+        <div class="info-body"><!-- 글 = js/info-pages.js -->
         </div>
       </div>
 
@@ -985,11 +977,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
           <button type="button" class="bs-back game-close" data-back="privacy" aria-label="닫기" data-i18n-aria-label="common.back"><img loading="lazy" decoding="async" src="assets/score/icon-close-red.svg" alt=""></button>
           <span class="bs-title" data-i18n="mole.more.privacy">개인정보·라이센스</span>
         </div>
-        <div class="info-body">
-          <h3 data-i18n="mole.priv.h1">사진</h3>
-          <p data-i18n="mole.priv.p1">사진은 이 기기 안에서만 처리돼요. 서버에 올리지 않아요. 저장되는 것은 얼굴을 원형으로 자른 이미지 한 장뿐이고, 기기에만 저장돼요(설정 → 데이터 초기화로 삭제).</p>
-          <h3 data-i18n="mole.priv.h2">라이센스·크레딧</h3>
-          <p data-i18n="mole.priv.p2">타격 효과음: 효과음ラボ(soundeffect-lab.info). 두더지팡 음악(Pixabay): "Catch My Cartoon (Old Version)" AberrantRealities, "Cartoon - Cartoon Music" Tatamusic, "Cartoon Funland" CocosMusic. "달빛축제(Moonlight Festival)" — Music by NAVIG Sound Team.</p>
+        <div class="info-body"><!-- 글 = js/info-pages.js -->
         </div>
       </div>
 
@@ -1045,7 +1033,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2306 C</div>
+        <div id="build-tag" aria-hidden="true">V 2307 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1056,7 +1044,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
 
 <script src="../common/settings.js"></script>
 <script src="../common/i18n.js"></script>
-<script src="js/i18n-strings.js?v=2305-C"></script>
+<script src="js/i18n-strings.js?v=2307-C"></script>
 <script src="js/screen-nav.js?v=2190-G"></script>
 <script src="js/item-inventory.js?v=2235-C"></script>
 <script src="js/economy.js?v=2234-C"></script>
@@ -1160,7 +1148,7 @@ window.FGH.revealWithWipe = function (el, reveal, done, incoming) {
 <script src="js/rhythm-button-feedback-v1568.js?v=1568-G"></script>
 <script src="js/rhythm-type-lighting-v1569.js?v=1910-G"></script>
 <script src="js/score-screen.js?v=2209-C"></script>
-<script src="js/settings-screen.js?v=1527-C"></script>
+<script src="js/settings-screen.js?v=2307-C"></script>
 <script src="js/inventory-screen.js?v=2262-C"></script>
 <script src="js/mailbox-daily.js?v=1910-G"></script>
 <script src="js/mailbox.js?v=2118-C"></script>
@@ -1329,9 +1317,10 @@ try {
 <script src="js/order-game.js?v=2298-C"></script>
 <script src="js/golden-rewards.js?v=1910-G"></script>
 <script src="js/guide-actors.js?v=2217-C"></script>
-<script src="js/game-guide.js?v=2305-C"></script>
+<script src="js/game-guide.js?v=2307-C"></script>
 <script src="js/game-coach.js?v=2304-C"></script>
 <script src="js/mole-tutorial.js?v=2305-C"></script>
+<script src="js/info-pages.js?v=2307-C"></script>
 <script src="js/neon-snake-core.js?v=2266-C"></script>
 <script src="js/neon-snake-input.js?v=1910-G"></script>
 <script src="js/neon-snake-store.js?v=2256-C"></script>
@@ -1347,9 +1336,9 @@ try {
 
 <script src="js/pang-cannon-shapes.js?v=1910-G"></script>
 <script src="js/pang-cannon-controls.js?v=2252-C"></script>
-<script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-shield.js?v=2287-C"></script><script src="js/pang-cannon-boom.js?v=2288-C"></script><script src="js/pang-cannon-renderer.js?v=2306-C"></script>
-<script src="js/pang-cannon.js?v=2306-C"></script>
-<script src="js/game.js?v=2306-C"></script>
+<script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-shield.js?v=2287-C"></script><script src="js/pang-cannon-boom.js?v=2288-C"></script><script src="js/pang-cannon-renderer.js?v=2307-C"></script>
+<script src="js/pang-cannon.js?v=2307-C"></script>
+<script src="js/game.js?v=2307-C"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=2253-C"></script>
 <script>
