@@ -21,7 +21,7 @@
     return { ...view, pitch: Math.max(.09, view.pitch - .34 * night) };
   }
 
-  const PLAZA_GLB = 'assets/home3d/plaza.glb?v=1807-C'; // review/build-home-plaza.py (V1807 C: 뿅망치 빨간 머리 면 수 0.15→0.6, 만든 뒤 아래 후처리 다시 적용) (V1790 C: review/flatten-shop-lintel-v1790.cjs 로 상점 문 위 턱 평평하게)
+  const PLAZA_GLB = 'assets/home3d/plaza-v2309.glb'; // review/build-home-plaza.py (V1807 C: 뿅망치 빨간 머리 면 수 0.15→0.6, 만든 뒤 아래 후처리 다시 적용) (V1790 C: review/flatten-shop-lintel-v1790.cjs 로 상점 문 위 턱 평평하게)
   const MOLE_GLB = 'assets/characters-v2218/mole-clay-v48-grow.glb'; /* V2218 C 사용자: 다마고치 성장 — v47 에 팔(ArmLow)·다리(Thigh·Calf)·허리(Waist) 뼈를 심은 것(55뼈, review/add-leg-bones.py) */ /* V1671 C: + Flap 동작·겨털 위치 */ /* V1670 C 사용자 확정: v44 손 다듬기(손가락 가늘게·손등 90%·손 133%·손가락 바깥으로·가운데 120%·앞 손가락 107%, review/slim-mole-thumb.py) */ // /* V1656 C 사용자: 기존 두더지로 되돌림(신규 Tripo 두더지는 노이즈·배 없음) — 기존 두더지를 다듬기로 */
   const PLAZA_COSTUME_GLB = 'assets/home3d/mole-arcade-repair.glb';
   const SPEED = 2.8;
@@ -890,12 +890,13 @@
         (()=>{const s=L.SITES.find(x=>x.id==='pangCannon');return {url:'assets/shop-models-v1509/cannon-v1-batched-v1509.glb',dyn:'cannonLook',look:{x:s.x,y:s.groundY,z:s.z,yaw:Math.PI},world:root.StudioRig.transform({translation:[s.x,s.groundY,s.z],rotation:[0,1,0,0]})};})(),
         (()=>{const s=L.SITES.find(x=>x.id==='neonSnake');return {url:'assets/home3d/neon-snake-cabinet.glb',action:s.action,signNode:'Sign_neonSnake',world:root.StudioRig.transform({translation:[s.x,s.groundY,s.z],rotation:[0,Math.sin(s.faceYaw/2),0,Math.cos(s.faceYaw/2)]})};})(),
         { url: 'assets/home3d/islands/island_west_volcano.glb', world: root.StudioRig.transform({}) }, /* V1709 C 사용자: 서쪽 섬 화산 = GPT 시안 → 3D(동굴 입구, 그림 텍스처) */
-        { url: 'assets/home3d/disco-base.glb?v=1690-G', dyn: 'discoBase', /* 내용 바뀐 모델 = 버전 붙여 폰이 새로 받게 */ world: root.StudioRig.transform({ translation: [L.DISCO.x, 0, L.DISCO.z], scale: [L.DISCO.baseS, L.DISCO.baseS, L.DISCO.baseS] }) },
-        { url: 'assets/home3d/disco-top.glb?v=1690-G', dyn: 'discoTop', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
-        { url: 'assets/home3d/board.glb?v=1690-G', world: boardWorld() },
-        { url: 'assets/home3d/board-score.glb?v=1776-C', world: board2World() },
+        { url: 'assets/home3d/disco-base-v2309.glb', dyn: 'discoBase', /* 내용 바뀐 모델 = 버전 붙여 폰이 새로 받게 */ world: root.StudioRig.transform({ translation: [L.DISCO.x, 0, L.DISCO.z], scale: [L.DISCO.baseS, L.DISCO.baseS, L.DISCO.baseS] }) },
+        { url: 'assets/home3d/disco-top-v2309.glb', dyn: 'discoTop', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
+        { url: 'assets/home3d/board-v2309.glb', world: boardWorld() },
+        { url: 'assets/home3d/board-score-v2309.glb', world: board2World() },
+        /* V2309 C 사용자: 건물 색 또렷하게(빨간 지붕 상점·보라 리듬팡·빨강 게임기) — 색은 파일에 입힘(review/plaza-up/bake-colors.cjs) */
         /* V2302 C 사용자 '건물 디자인 업그레이드': 기존 건물 위에 얹는 새 부품(review/plaza-up/build-decor.py) */
-        ...['mole', 'rhythm', 'shop'].map((id) => { const s = L.SITES.find((x) => x.id === id); return { url: 'assets/home3d/decor-' + id + ({ mole: '-v2303.glb', shop: '-v2308.glb' }[id] || '-v2302.glb'), decor: id, world: root.StudioRig.transform({ translation: [s.x, 0, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) }; }),
+        ...['mole', 'rhythm', 'shop'].map((id) => { const s = L.SITES.find((x) => x.id === id); return { url: 'assets/home3d/decor-' + id + (id === 'rhythm' ? '-v2302.glb' : '-v2309.glb'), decor: id, world: root.StudioRig.transform({ translation: [s.x, 0, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) }; }),
         { url: 'assets/home3d/decor-disco-base-v2302.glb', dyn: 'discoBase', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, 0, L.DISCO.z], scale: [L.DISCO.baseS, L.DISCO.baseS, L.DISCO.baseS] }) },
         { url: 'assets/home3d/decor-disco-top-v2302.glb', dyn: 'discoTop', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
         { url: 'assets/home3d/decor-board-v2302.glb', decor: 'board', world: boardWorld() },
