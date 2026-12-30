@@ -1,6 +1,13 @@
 ## 최신 버전 작업 기준 — Codex / Claude Code
 - 작업을 시작하기 전에 원격 기본 브랜치의 최신 버전과 공개 사이트의 배포 버전을 확인하고, 원래 로컬 작업 폴더를 그 최신 작업 기준과 대조한다. 로컬의 미배포 수정과 사용자 파일은 보존하며, 오래된 커밋이나 별도 프로젝트 복사본을 작업 기준으로 삼지 않는다. 로컬 Git 이력과 실제 제품 파일의 기준이 다르면 변경 전에 확인 결과를 기록한다.
 
+## 2026-12-30 / V2308 C 배포 — 상점 벽돌, 출시 전 출처 검증
+- 상점 받침 벽돌: 뒷면에 없고 옆면 윗줄이 뒤 모서리 밖으로 나오던 것(사용자 사진) → 뒤까지 한 바퀴, 모서리 엇갈림, 흰 테두리도 뒤까지. `ONLY=shop blender -b -P review/plaza-up/build-decor.py` → decor-shop-v2308.glb, home3d.js 주소 변경. 배포 때 home3d.js 버전 글자도 올릴 것.
+- 두더지팡 몸짓(사용자 "행동이 처음부터 엄청 빠른데. 8라운드보니"): 3~5.5초 동작을 머무는 시간에 다 넣느라 4~7배로 돌던 것 → 제 속도로 시작(game.js tuneWave 의 wave.pace 1~1.6배, 스케줄러→pop-elements→clay-round1-local _behRate), 술병은 0.55초에 입까지. 머무는 시간·출현 간격·난이도는 안 바꿈. 측정 review/wave/pace.cjs.
+- 소리 출처 확인(파일 대조+윈도우 다운로드 주소): alipunch-fight·goose-surprise·goose-wings = Pixabay / goldhammer-spin(whip-gesture3)·cannon-rotate-click(car-gear-change1) = soundeffect-lab / mole-emerge·ui-tap1 = 직접 합성 / countdown-go·countdown-jump = Mixkit 1955 / cannon-aihit = Kenney CC0 / rhythm-entry·be-my-destiny·take-this-night-around = Suno. **문제 남음**: hammer-sfx-01·02 = 유튜브 @allsoundeffect "뽕~~ 효과음" 화면 녹화(상업 사용 조건 미확인), goldhammer-sfx 7개·goose-idle-quack(오리소리)·kraken-roar = 출처 못 찾음, punch-*.mp3 = 유튜브 @beatboxing486(허락 없음)이나 HitFx.punchVoice 를 부르는 곳이 없어 게임에서 소리는 안 남(파일만 받음). Tripo 는 유료(사용자 확인).
+- 쓰지 않던 돌주먹 음성(punch-*.mp3 5개)과 읽는 코드 삭제(사용자 허락). 뿅망치 소리 영상 제목에 "저작권 없는 효과음·무료 다운로드" 확인(youtube zA2OvN6QQtQ), 상업 이용 문구는 없음.
+- 개인정보 글에 빠진 것: 문의 메일에 게임 버전과 기기·브라우저 종류가 자동으로 적힘.
+
 ## 2026-12-30 / V2307 C 배포 — 게임설명서·개인정보·라이센스, 팡팡캐논 자세
 - **창 모양 = 놀이공원 입장권(사용자 "입장권으로 하자"·"로딩, 게임별 팝업창도 변경"·"닫기 버튼도 이쁘게", V2307 C)**: `mole/ticket.css`(home3d.css 다음, 가장 나중에 읽음). 색 머리띠 + 크림 종이 + 옆 홈, 금색 테두리 없음. **바코드는 로딩 창에만(사용자 규칙), 다른 창에는 넣지 말 것.** 머리띠·버튼 색(--tk-red) = 기본·두더지팡 붉은색, 팡팡캐논 파랑, 네온 스네이크 청록, 리듬팡 로딩 보라, 첨성대 안내 보라. 적용 = 로딩 창 4개, 게임 공통 .ppc-dialog(시작·라운드 선택·멈춤·승리·실패·피버 결과), 시작 안내(.mole-guide-card), 설정함과 그 안의 창, 게임설명서·개인정보, 상점·메일함·광장 확인 창, 첨성대 안내, 아래 닫기 버튼(표 조각)·창 안 X. "광장 복귀"는 어느 창에서나 밝은 색(paintDialog 에서 is-plaza). 피버 결과 창 둘레를 도는 금빛은 뺌. **아직 옛 모습 = 상점·인벤토리·퀘스트·점수·출석·메일함 본 창, 두더지 키우기 창, 리듬팡 남색 창(노래 선택·멈춤·결과)** — 허락 후 적용. 촬영 도구 review/tutorial/{ticket,pops,live}.cjs.
 - 게임설명서·개인정보·라이센스 글 = `mole/js/info-pages.js`(한글·영어, 눌러 펼치는 줄). 전체 코드 확인 후 작성(저장 이름·인터넷 주소·기기 기능·쓰이는 소리). 옛 i18n 글(mole.help.p*, mole.priv.*) 삭제.

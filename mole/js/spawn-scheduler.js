@@ -285,7 +285,7 @@
           const p = trySpawn(type, true);
           if (p) {
             p.remaining = W.stay * (p.golden || p.good ? 0.8 : 1) * (DURATION_MULT[p.hitsRequired] || 1) + (type === 'mole' ? (config.moleUpBonus || 0) + (config.costumeUpBonus || 0) : 0);
-            p.life = p.remaining; spawned.push(p); waveLeft -= 1; waveGap = W.gap;
+            p.life = p.remaining; p.pace = W.pace; spawned.push(p); waveLeft -= 1; waveGap = W.gap;
           }
         }
       } else if (config.relay) {

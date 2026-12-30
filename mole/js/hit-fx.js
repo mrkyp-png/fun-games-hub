@@ -312,16 +312,6 @@
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
 
-  // 알리 펀치 전용 — 펀치가 날아갈 때(글러브 스타일별) 아나운서 보이스 1개씩(사용자 제공).
-  const PUNCH_VOICE_URLS = {
-    jab: 'audio/punch-jab.mp3',
-    straight: 'audio/punch-straight.mp3',
-    upper: 'audio/punch-upper.mp3',
-    hookL: 'audio/punch-hookL.mp3',
-    hookR: 'audio/punch-hookR.mp3'
-  };
-  let punchVoiceBuffers = null; // { style: AudioBuffer }
-  let punchVoiceLoading = false;
   function isAlipunchEquipped() {
     try { return ((window.MoleGame && window.MoleGame.roundWeapon) || localStorage.getItem('mole.weapon')) === 'alipunch'; } catch (e) { return false; }
   }
@@ -339,35 +329,6 @@
     )).then((bufs) => { alipunchHitBuffers = bufs; })
       .catch(() => { alipunchHitLoading = false; });
   }
-  function loadPunchVoiceBuffers(ctx) {
-    if (punchVoiceBuffers || punchVoiceLoading || typeof fetch !== 'function') return;
-    punchVoiceLoading = true;
-    const keys = Object.keys(PUNCH_VOICE_URLS);
-    Promise.all(keys.map((k) =>
-      fetch(PUNCH_VOICE_URLS[k]).then((r) => r.arrayBuffer()).then((b) => ctx.decodeAudioData(b))
-    )).then((bufs) => {
-      punchVoiceBuffers = {};
-      keys.forEach((k, i) => { punchVoiceBuffers[k] = bufs[i]; });
-    }).catch(() => { punchVoiceLoading = false; });
-  }
-  // 펀치 스타일별 보이스 재생 — game.js/lane-boxing.js 가 펀치 시작(글러브가 뻗는 순간) 호출.
-  function punchVoice(style) {
-    if (sfxOff()) return;
-    try {
-      const ctx = getCtx();
-      const buf = ctx && punchVoiceBuffers && punchVoiceBuffers[style];
-      if (!buf) return;
-      whenReady(ctx, () => {
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        const g = ctx.createGain();
-        g.gain.value = 0.5; // 두더지 비명에 묻힌다는 사용자 지적 — 낮춤
-        src.connect(g).connect(effectDestination(ctx));
-        src.start();
-      });
-    } catch (e) { /* 오디오 불가 환경 무시 */ }
-  }
-
   // 알리 펀치 라운드 인트로 — 좌우 글러브가 만나는 순간 "Fight!" 음향(사용자 제공).
   // 라운드2~10: 만남 제스처 1회. 라운드1: 마지막(GO!) 만남에만(첫 만남엔 안 넣음, 사용자 지정).
   const FIGHT_URL = 'audio/alipunch-fight.mp3';
@@ -538,7 +499,7 @@
     loadBombBlastBuffer(audioCtx); // 폭탄 든 두더지 처치음도 무기 무관 항상 프리로드
     loadEmergeBuffer(audioCtx); // 등장(구멍에서 올라올 때) 소리도 무기 무관 항상 프리로드
     if (isCannonEquipped()) { loadCannonBuffers(audioCtx); loadCannonRotateBuffer(audioCtx); loadCannonWheelBuffer(audioCtx); } // 대포 장착 중일 때만 폭발음·회전음·바퀴음 로드(망치 유저는 불필요한 다운로드 안 함)
-    if (isAlipunchEquipped()) { loadPunchVoiceBuffers(audioCtx); loadFightBuffer(audioCtx); loadAlipunchHitBuffers(audioCtx); } // 알리 펀치 장착 중일 때만 보이스·fight음·타격 충격음 로드
+    if (isAlipunchEquipped()) { loadFightBuffer(audioCtx); loadAlipunchHitBuffers(audioCtx); } // 알리 펀치 장착 중일 때만 fight음·타격 충격음 로드
     if (isGoldhammerEquipped()) { loadGoldhammerSpinBuffer(audioCtx); loadGoldhammerHitBuffers(audioCtx); } // 골드해머 장착 중일 때만 회전 등장음+타격음 로드
     loadTapBuffers(audioCtx); // UI 탭음도 같이 프리로드
     return audioCtx;
@@ -1178,7 +1139,7 @@
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
 
-  const api = { audioContext: getCtx, effectBus: effectDestination, spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, crowFly, feverFlash, feverEmbers, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, punchVoice, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
+  const api = { audioContext: getCtx, effectBus: effectDestination, spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, crowFly, feverFlash, feverEmbers, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio, playCountdownVoice, clearRoundEffects }; }
 })(typeof window !== 'undefined' ? window : null);
 

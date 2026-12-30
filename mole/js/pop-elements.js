@@ -94,7 +94,7 @@
       if (onEmerge) onEmerge(pop.x, pop.y, pop.type, pop.regionId); // 구멍에서 올라오는 순간 연출 (흙먼지·링·글로우)
       const m = {
         el, img, bombEl, kind: pop.type, poseIndex: pop.poseIndex || 0, regionId: pop.regionId,
-        shownDepth: GONE_DEPTH, targetDepth: 0, shownFile: null, dying: false, remaining: pop.remaining,
+        shownDepth: GONE_DEPTH, targetDepth: 0, shownFile: null, dying: false, remaining: pop.remaining, pace: pop.pace,
         tint: pop.tint == null ? null : pop.tint, appearance: pop.appearance || null, bald: !!pop.bald, hat: pop.hat ?? null, // V1722 C '순서대로 잡아라': 몸 색·머리 모양 지정(다른 게임은 값 없음 = 기존 그대로)
         blast: false, punch: false, dyingFrom: 0, good: !!pop.good, behavior: pop.behavior || null, golden: !!pop.golden, multi: pop.type === 'mole' && pop.hitsRequired > 1, // V1714 C 사용자: 2·3·4타 두더지 = 빨강
         // 다타 동물(챕터8)만 빠끔 프레임 사용 — 아니면 등장(emerge) 애니메이션이 깊이값

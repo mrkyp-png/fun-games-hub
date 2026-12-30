@@ -895,7 +895,7 @@
         { url: 'assets/home3d/board.glb?v=1690-G', world: boardWorld() },
         { url: 'assets/home3d/board-score.glb?v=1776-C', world: board2World() },
         /* V2302 C 사용자 '건물 디자인 업그레이드': 기존 건물 위에 얹는 새 부품(review/plaza-up/build-decor.py) */
-        ...['mole', 'rhythm', 'shop'].map((id) => { const s = L.SITES.find((x) => x.id === id); return { url: 'assets/home3d/decor-' + id + (id === 'mole' ? '-v2303.glb' : '-v2302.glb'), decor: id, world: root.StudioRig.transform({ translation: [s.x, 0, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) }; }),
+        ...['mole', 'rhythm', 'shop'].map((id) => { const s = L.SITES.find((x) => x.id === id); return { url: 'assets/home3d/decor-' + id + ({ mole: '-v2303.glb', shop: '-v2308.glb' }[id] || '-v2302.glb'), decor: id, world: root.StudioRig.transform({ translation: [s.x, 0, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) }; }),
         { url: 'assets/home3d/decor-disco-base-v2302.glb', dyn: 'discoBase', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, 0, L.DISCO.z], scale: [L.DISCO.baseS, L.DISCO.baseS, L.DISCO.baseS] }) },
         { url: 'assets/home3d/decor-disco-top-v2302.glb', dyn: 'discoTop', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
         { url: 'assets/home3d/decor-board-v2302.glb', decor: 'board', world: boardWorld() },

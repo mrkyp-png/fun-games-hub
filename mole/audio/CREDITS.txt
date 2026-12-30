@@ -91,15 +91,17 @@
   원본(바탕화면 "라운드.wav", 19.48s 단일 파일, 스크린샷 "라운드 음원.PNG"로 출처 확인)을
   무음 구간 기준 10등분해 트림(round-announce-N.mp3 = "Round N").
 
-■ punch-jab.mp3, punch-straight.mp3, punch-upper.mp3, punch-hookL.mp3, punch-hookR.mp3
-  (알리펀치 — 펀치 스타일별 아나운서 보이스, 2026-09-13 교체)
-  출처: 사용자 제공 화면녹화(바탕화면 "복싱.mp4", 11s) — YouTube Shorts,
-  @beatboxing486 "잽크로스바디롤어퍼컷훅 콤보 마스터!" 영상에서 캡션 타이밍 +
-  무음구간 분석으로 JAB/CROSS/UPPERCUT/HOOK 4단어를 잘라냄(BODY·ROLL 미사용).
-  straight = CROSS(리어핸드 스트레이트와 동일 펀치라 대응), hookL·hookR 모두
-  HOOK 하나로 동일 사용(사용자 지정).
-  ⚠️ 라이선스 미확인 — 원 영상 저작권자 크레딧/허락 확인 안 됨. 배포 범위 넓힐
-  계획이면 재검토 필요.
+■ 2026-12-30 원본 파일과 대조해 확인한 출처
+  - hammer-sfx-01·02.mp3 (뿅망치 타격음): 유튜브 ALL SOUND EFFECT(@allsoundeffect)
+    "뽕~~ 효과음!! Pong Sound Effects!! [저작권 없는 효과음] FREE SOUND EFFECTS -무료 다운로드-"
+    https://www.youtube.com/watch?v=zA2OvN6QQtQ (2026-12-30 제목 확인. 상업 이용 조건은 따로 적혀 있지 않음)
+  - alipunch-fight.mp3, goose-surprise.mp3, goose-wings.mp3: Pixabay (Pixabay Content License)
+  - goldhammer-spin.mp3 (whip-gesture3), cannon-rotate-click.mp3 (car-gear-change1): 効果音ラボ soundeffect-lab.info
+  - countdown-jump-mixkit.mp3, pang-cannon/countdown-go.mp3, mole-countdown-go.mp3: Mixkit 1955 (Mixkit License)
+  - cannon-aihit1~3-v2289.mp3: Kenney Sci-fi Sounds (CC0)
+  - mole-emerge.mp3, ui-tap1.mp3: 직접 합성
+  - rhythm-entry.mp3, rp/be-my-destiny.mp3, rp/take-this-night-around.mp3: Suno 로 직접 제작
+  - 확인 중: goldhammer-sfx-*.mp3, goose-idle-quack-v1579.mp3, pang-cannon/kraken-roar-*.mp3
 
 ■ fail-crow.mp3  (실패 타격 — 동물·폭탄을 쳤을 때 까마귀가 날아가며 '까악' 3번)
   출처: Pixabay Sound Effects — kave_msri "crow sfx" (https://pixabay.com/sound-effects/crow-sfx-318131/)

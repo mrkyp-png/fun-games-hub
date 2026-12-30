@@ -2372,7 +2372,8 @@
     else { cfg.maxConcurrentMoles = 12; cfg.maxConcurrentAnimals = cfg.dualTarget && !amateur ? 12 : Math.min(cfg.maxConcurrentAnimals, 1); }
     cfg.maxConcurrentBombs = Math.min(cfg.maxConcurrentBombs, 1);
     const range = WAVE_STAY[currentLight()], late = 0.6 * (round - 1) / 7 + 0.4 * Math.max(0, Math.min(1, k));
-    cfg.wave = { count: round, gap: (0.24 - 0.12 * (round - 1) / 7) * (1 - 0.25 * Math.max(0, Math.min(1, k))), stay: range ? range[0] + (range[1] - range[0]) * late : 1.25, rest: 0.03 };
+    cfg.wave = { count: round, gap: (0.24 - 0.12 * (round - 1) / 7) * (1 - 0.25 * Math.max(0, Math.min(1, k))), stay: range ? range[0] + (range[1] - range[0]) * late : 1.25, rest: 0.03,
+      pace: 1 + 0.6 * (0.35 * (round - 1) / 7 + 0.65 * Math.max(0, Math.min(1, k))) }; // 몸짓 빠르기: 1라운드 시작 1배 → 8라운드 시작 1.2배 → 8라운드 끝 1.6배
   }
 
   // ---------- 메인 루프 ----------

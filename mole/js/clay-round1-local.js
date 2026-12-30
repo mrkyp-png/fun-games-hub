@@ -33,15 +33,14 @@ function behaviorActor(m,now){
  if(!m._behavior||m.dying||m.hits>0||m._clayRestTime==null||now<m._clayRestTime)return null;
  const b=behaviorActors.get(m._behavior)||null;
  if(b&&m._behRate==null){
-  // 뒤 라운드일수록 머무는 시간이 짧음 → 머무는 동안 동작 한 바퀴가 다 나오게 빠르게(원래보다 느려지진 않음)
-  const clip=b.clip&&b.runtime.animations.find(c=>c.name===b.clip),stay=(m._lifeAtSpawn??3)-(m._clayAppearDuration||.4)-.15;
-  m._behRate=clip?Math.max(1,clip.duration/Math.max(.35,stay)):1;
+  // V2308 C 사용자 "행동이 처음부터 엄청 빠른데": 한 바퀴를 다 보이려고 4~7배로 감던 것 없앰 → 제 속도로 시작, 라운드 뒤로 갈수록 조금씩 빨라짐(game.js tuneWave pace)
+  m._behRate=m.pace||1;
  }
  return b;
 }
 /* V1729 C 사용자: 방귀 두더지는 구멍에서 올라오며 뒤로 돎(꼭대기 무렵 180°) — 착지 뒤 방귀 동작이 뒤를 본 채 이어받음 */
 function spinUp(m,motion){if(!motion.appearing||m._behavior!=='smoke'||m.dying)return R.transform({});const a=Math.PI*smooth(motion.progress/.6);return R.transform({rotation:[0,Math.sin(a/2),0,Math.cos(a/2)]})}
-function behaviorTime(m,now){const t=(now-m._clayRestTime)*(m._behRate||1);return m._behavior==='smoke'&&t>3?1.5+(t-1.5)%1.5:t} /* V1727 C: 방귀 두더지는 뒤돌아 뿡을 한 번만 */
+function behaviorTime(m,now){let t=(now-m._clayRestTime)*(m._behRate||1);if(m._behavior==='drink')t=t<.55?t*1.5/.55:t+.95; /* 술병은 0.55초에 입까지(원래 1.5초) — 짧게 머물러도 마시는 모습이 보임 */ return m._behavior==='smoke'&&t>3?1.5+(t-1.5)%1.5:t} /* V1727 C: 방귀 두더지는 뒤돌아 뿡을 한 번만 */
 // 맞으면 소품이 무작위 방향으로 빙글 돌며 날아감(0.8초). 도둑 복면은 맞아도 머리에 그대로.
 // V1710 C 사용자: 술병·시가·돈자루만 1.3배(손은 그대로) — 쥔 곳(묶음 노드 원점) 기준으로 키움. 휴대폰은 그대로
 const PROP_SCALE=1.3,PROP_PIVOT={drink:'FrontHeldBottle',smoke:'Cigarette',thief:'Money sack'};
@@ -858,7 +857,7 @@ function renderPop(m){
  if(!entries.has(m.el)){
   m._appearance=m.kind==='mole'?(m.appearance||AP.random()):null; /* V1722 C: m.appearance = 머리 모양 지정(없으면 무작위) */
   // V1703 C: 두더지는 게임 규칙이 정한 종류 그대로(일반=good 은 소품 없음, 나쁜=behavior). 색깔 두더지는 모양만 무작위.
-  m._behavior=isBombCarrier(m)?null:m.kind==='mole'?(m.good||m.golden?null:(m.behavior||pickBehavior())):m.kind==='animal'?(m.behavior||pickBehavior()):null;m._lifeAtSpawn=m.remaining;m._behRate=null;m._hat=!wearsHat(m)?null:roundHat==='mixed'?m.hat??Math.floor(Math.random()*8):roundHat;
+  m._behavior=isBombCarrier(m)?null:m.kind==='mole'?(m.good||m.golden?null:(m.behavior||pickBehavior())):m.kind==='animal'?(m.behavior||pickBehavior()):null;m._behRate=null;m._hat=!wearsHat(m)?null:roundHat==='mixed'?m.hat??Math.floor(Math.random()*8):roundHat;
   m._clayBorn=clockTime;m._clayHits=0;m._clayHit=-10;
   m._clayAppearDuration=Math.max(.18,Math.min(.45,(m.remaining??2)*.28));entries.set(m.el,m);
  }
