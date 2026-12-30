@@ -2989,7 +2989,7 @@
           moleHits += 1;
         } else if (r.done && r.bombKind && (alipunchInvincible() || r.safe)) { // V2305 C 사용자: 돌주먹 무적 = 폭탄 두더지까지 전부 칠 수 있음(색깔 두더지와 같은 안전 타격)
           const before = run.combo.score;
-          run.combo.onJuggle(JUGGLE_BONUS);
+          run.combo.onMoleHit(false); // V2306 C 사용자: 무적으로 친 폭탄·색깔도 콤보에 따라 점수가 커짐
           MG.HitFx.scorePop(board, r.xFrac, r.yFrac, run.combo.score - before, r.regionId);
           checkComboLifeBonus();
           MG.HitFx.shake(board, r.xFrac, r.yFrac); MG.HitFx.punch(); MG.HitFx.punchStar(board, r.xFrac, r.yFrac);
@@ -3072,7 +3072,7 @@
       } else if (effType === 'animal') {
         if (alipunchInvincible() || r.safe) {      // 무적 중(또는 무적 중 스폰돼 낙인찍힌 개체) — 페널티 무효, 안전 타격 취급(점수·콤보도 반영)
           const before = run.combo.score;
-          run.combo.onJuggle(JUGGLE_BONUS);
+          run.combo.onMoleHit(false); // V2306 C 사용자: 무적으로 친 폭탄·색깔도 콤보에 따라 점수가 커짐
           MG.HitFx.scorePop(board, r.xFrac, r.yFrac, run.combo.score - before, r.regionId);
           checkComboLifeBonus();
           MG.HitFx.shake(board, r.xFrac, r.yFrac);
@@ -3089,7 +3089,7 @@
       } else if (effType === 'bomb') {
         if (alipunchInvincible() || r.safe) {      // 무적 중(또는 무적 중 스폰돼 낙인찍힌 개체) — 페널티 무효, 안전 타격 취급(점수·콤보도 반영)
           const before = run.combo.score;
-          run.combo.onJuggle(JUGGLE_BONUS);
+          run.combo.onMoleHit(false); // V2306 C 사용자: 무적으로 친 폭탄·색깔도 콤보에 따라 점수가 커짐
           MG.HitFx.scorePop(board, r.xFrac, r.yFrac, run.combo.score - before, r.regionId);
           checkComboLifeBonus();
           MG.HitFx.juggle(board, r.xFrac, r.yFrac);

@@ -1232,7 +1232,7 @@
    modal(t('로딩 중','Loading'),'',[],bar);
    dialog.classList.add('ppc-dialog--loading');
   }
-  async function prepare(){try{loading();S.recover();if(!viewer)viewer=await MG.PangCannonRenderer.create(canvas,{signal:abort.signal,onLost(){pause();error(Error('Graphics context lost'),close);}});if(closed){viewer.dispose();return;}ready=true;blocked=false;viewer.render(controls.aim(),0);preGame();raf=requestAnimationFrame(frame);}catch(e){if(!closed)error(e,prepare);}}
+  async function prepare(){try{loading();S.recover();if(!viewer)viewer=await MG.PangCannonRenderer.create(canvas,{signal:abort.signal,onLost(){pause();error(Error('Graphics context lost'),close);}});if(closed){viewer.dispose();return;}ready=true;blocked=false;viewer.render(controls.aim(),0);await viewer.warm(controls.aim());if(closed){viewer.dispose();return;}preGame();raf=requestAnimationFrame(frame);}catch(e){if(!closed)error(e,prepare);}}
   await prepare();return{close,state:()=>game?.state||null,stats:()=>viewer?.stats()};
  }
  MG.PangCannon={open,paintDialog,paintResult,paintMoleResult,clearMoleResult,createCelebration,entryHeartLabel,rewardedAdAvailable,runRewardedAd,moleResultArt:MOLE_RESULT_ART,isActive:()=>!!document.querySelector('.pang-cannon-screen')};
