@@ -88,10 +88,16 @@
     { icon: '✉️', h: ['문의', 'Contact'], p: [
       ['문의하기에 내용과 답변받을 이메일을 쓰면 휴대폰의 메일 앱이 열려요. 메일 앱에서 직접 보내야 우리에게 와요.', 'When you fill in Contact, your mail app opens. Nothing reaches us until you send it there.'],
       ['문제를 찾기 쉽게 게임 버전과 휴대폰·브라우저 종류가 메일에 함께 적혀요. 보내기 전에 메일에서 보고 지울 수 있어요.', 'To help us find problems, the game version and your device and browser type are added to the mail. You can see and delete them before sending.'],
-      ['받은 이메일 주소와 내용은 답변하는 데에만 써요. 게임 안에는 저장하지 않아요.', 'We use your email address and message only to reply. The game does not store them.']] },
+      ['받은 이메일 주소와 내용은 답변하는 데에만 써요. 게임 안에는 저장하지 않아요.', 'We use your email address and message only to reply. The game does not store them.'],
+      ['문의 메일은 답변한 날부터 1년 동안 보관하고 지워요. 그 전에 지워 달라고 하시면 바로 지워요.', 'We keep contact mail for one year after replying, then delete it. We delete it sooner if you ask.']] },
     { icon: '🧒', h: ['어린이', 'Children'], p: [
       ['어린이의 개인정보를 일부러 모으지 않아요.', 'We do not knowingly collect personal information from children.'],
       ['만 14세 미만이라면 문의 메일은 보호자와 함께 보내 주세요.', 'If you are under 14, please send contact mail together with a parent or guardian.']] },
+    { icon: '👤', h: ['운영자와 안전 관리', 'Operator and safety'], p: [
+      ['운영자와 개인정보 담당: MOLE PANG', 'Operator and privacy contact: MOLE PANG'],
+      ['개인정보에 대한 질문이나 내용 확인, 수정, 삭제 요청은 설정의 문의하기로 보내 주세요.', 'For privacy questions, or to see, correct or delete your information, use Contact in Settings.'],
+      ['문의 메일은 답변하는 운영자만 봐요.', 'Only the operator who replies reads contact mail.'],
+      ['이 글이 바뀌면 게임의 이 화면에 새 내용과 시행일을 적어요.', 'If this policy changes, we will show the new text and effective date on this page.']] },
     { icon: '🗑️', h: ['지우는 방법', 'How to delete'], p: [
       ['설정의 데이터 초기화를 누르면 기록, 사진, 설정이 모두 지워져요. 되돌릴 수 없어요.', 'Reset data in Settings erases all progress, photos and settings. This cannot be undone.'],
       ['미리 받아 둔 그림과 소리까지 지우려면 앱을 삭제하거나 브라우저의 사이트 데이터를 지워 주세요.', 'To also remove the stored pictures and sounds, delete the app or clear the site data in your browser.'],
