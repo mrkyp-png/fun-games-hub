@@ -939,15 +939,15 @@
       return MG.StarObservatory?.open({ lang: I18N.lang, duckMusic: duckBgm, onClose: () => home3d?.homeShown() }) ?? false;
     }
     if (action === 'pangCannon') {
-      if(!MG.PangCannon) return false;
+      if(!MG.PangCannon || window.__coverBusy) return false;
       stopBgm();
-      MG.PangCannon.open({transitionOut: returnFeatureToPlaza, onClose: finishFeatureReturn}).catch(err=>{console.error('PANG PANG CANNON entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();});
+      coverOpen(null, () => MG.PangCannon.open({transitionOut: returnFeatureToPlaza, onClose: finishFeatureReturn}).catch(err=>{console.error('PANG PANG CANNON entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();}));
       return true;
     }
     if (action === 'neonSnake') {
-      if(!MG.NeonSnake) return false;
+      if(!MG.NeonSnake || window.__coverBusy) return false;
       stopBgm();
-      MG.NeonSnake.open({transitionOut: returnNeonToPlaza, onClose: finishFeatureReturn}).then(()=>{if(home3d)home3d.releaseGpu?.();}).catch(err=>{console.error('NEON SNAKE entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();});
+      coverOpen(null, () => MG.NeonSnake.open({transitionOut: returnNeonToPlaza, onClose: finishFeatureReturn}).then(()=>{if(home3d)home3d.releaseGpu?.();}).catch(err=>{console.error('NEON SNAKE entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();}));
       return true;
     }
     // V1531 C 사용자: 두더지팡 그림은 GO 와 같이 홈일 때만 진입(메일함·설정·아이템이 위에 열려 있으면 무시).
@@ -1360,56 +1360,46 @@
   // V1156: immediate navigation keeps selection and panel in sync.
   // V1561 C 사용자: 화면 전환 — 뿅망치가 가운데를 게임처럼 쾅 → 구름이 퍼져 덮고, 덮인 동안 화면 열기·그림 준비,
   // 준비되면 구름이 흩어지며 창이 통 튀어나옴. 그림이 따로따로 뜨거나 빈 판이 보이지 않게.
-  const COVER_TINT = { 'shop-screen': ['#ff7a9a', '#e8365f'], 'daily-screen': ['#6fb6ff', '#2a6fe0'],
-    'quest-screen': ['#ffc04d', '#f08a00'], 'score-screen': ['#ff7a6a', '#d8281c'],
-    'mailbox-screen': ['#5fe0cf', '#11a596'], /* V1637 C 사용자: 설정은 뿅망치·구름 전환 없음 */ 'rhythm-screen': ['#b07aff', '#6a2ee0'] };
+  const COVER_SCREENS = new Set(['shop-screen', 'daily-screen', 'quest-screen', 'score-screen', 'mailbox-screen']); /* V1637 C 사용자: 설정은 화면 전환 없음 */
   let lastTap = null;
   document.addEventListener('pointerdown', (e) => { lastTap = { x: e.clientX, y: e.clientY }; }, true);
-  // 전환 중 연타 잠금. 이미지 준비가 끝나면 해제하고, 예외 시에도 최대 5초 뒤 덮개와 잠금을 정리한다.
+  // 전환 중 연타 잠금. 이미지 준비가 끝나면 해제한다.
   const FULL_SCREEN_BOARD_PANELS = new Set(['score-screen', 'daily-screen', 'quest-screen']);
   let coverBusy = 0;
-  function coverOpen(scr, tint, open) {
-    if (!scr || !Element.prototype.animate) { open(); return; }
+  // V2313 C 사용자 "통일": 화면이 통째로 바뀌는 곳(상점·게시판·랭킹·모든 게임)은 모두 두더지팡 시작과 같은 네 가지 색 띠.
+  // 덮인 동안 화면을 열고, 그림 준비가 0.4초를 넘으면 띠 위에 바코드 로딩 창. scr 없음 = 제 로딩 창을 가진 게임.
+  function coverOpen(scr, open) {
+    if (!Element.prototype.animate) { open(); return; }
     const busyId = ++coverBusy; window.__coverBusy = true;
-    const unlock = () => { if (coverBusy === busyId) window.__coverBusy = false; };
-    const R = { left: 0, top: 0, width: innerWidth, height: innerHeight };
-    const host = document.createElement('div'); host.className = 'screen-cover';
-    host.style.cssText = 'left:' + R.left + 'px;top:' + R.top + 'px;width:' + R.width + 'px;height:' + R.height + 'px';
-    document.body.appendChild(host);
-    let opened = false, disposed = false;
-    const cleanup = () => { disposed = true; host.remove(); unlock(); };
-    const openOnce = () => { if (!opened) { opened = true; open(); } };
-    let watchdog;
-    function checkCover() {
-      if (disposed) return;
-      openOnce();
-      if (scr.classList.contains('asset-preparing')) { watchdog = setTimeout(checkCover, 1000); return; }
-      cleanup();
-    }
-    watchdog = setTimeout(checkCover, 12000);
-    // V2312 C 사용자: 뿅망치·구름 없앰 — 색 한 장이 부드럽게 덮이고, 덮인 동안 화면을 열고 그림을 준비한 뒤 걷힌다.
-    const veil = document.createElement('div');
-    veil.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:' + tint[0];
-    host.appendChild(veil);
-    veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, fill: 'forwards', easing: 'ease-out' });
-    setTimeout(() => {
-      // 불투명 덮개를 실제 프레임에 그린 뒤에 화면을 연다(리듬팡 타입 선택 선노출 방지).
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        if (disposed) return;
-        try { openOnce(); } catch (error) { clearTimeout(watchdog); cleanup(); throw error; }
-        (function wait() {
-          if (disposed) return;
-          if (scr.classList.contains('asset-preparing')) { requestAnimationFrame(wait); return; }
-          veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, fill: 'forwards', easing: 'ease-in-out' });
-          setTimeout(() => { clearTimeout(watchdog); cleanup(); }, 200);
-        })();
-      }));
-    }, 120);
+    const host = document.createElement('div'); host.className = 'screen-cover'; document.body.appendChild(host); // 투명 판: 전환 중 뒤 화면 눌림 막기
+    let opened = false, loading = null, shownAt = 0, timer = 0;
+    const waiting = () => {
+      if (!opened || (scr && scr.classList.contains('asset-preparing'))) return true;
+      clearTimeout(timer);
+      if (loading && performance.now() - shownAt < 500) return true; // 로딩 창이 번쩍하고 사라지지 않게
+      loading?.remove();
+      return false;
+    };
+    MG.ShapeTransition.run(1, () => {
+      if (scr) timer = setTimeout(() => { loading = entryLoading(scr.id); shownAt = performance.now(); }, 400);
+      // 띠가 다 덮인 장면을 실제로 그린 뒤에 화면을 연다(리듬팡 타입 선택 선노출 방지).
+      requestAnimationFrame(() => requestAnimationFrame(() => { try { open(); } finally { opened = true; } }));
+    }, null, () => { host.remove(); if (coverBusy === busyId) window.__coverBusy = false; }, waiting);
+  }
+  function entryLoading(screenId) {
+    const loading = document.createElement('div');
+    loading.id = 'screen-entry-loading'; loading.className = 'ppc-overlay'; loading.dataset.screen = screenId;
+    loading.setAttribute('role', 'status');
+    const panel = document.createElement('div'); panel.className = 'ppc-dialog ppc-dialog--loading';
+    const title = document.createElement('h2'); title.textContent = I18N.lang === 'ko' ? '로딩 중' : 'Loading';
+    const bar = document.createElement('div'); bar.className = 'ppc-loading-bar'; bar.setAttribute('aria-hidden', 'true');
+    panel.append(title, bar); loading.append(panel); document.body.append(loading);
+    return loading;
   }
   function openMore(sub, originEl) {
-    if (COVER_TINT[sub] && !openMore.covering) {
+    if (COVER_SCREENS.has(sub) && !openMore.covering) {
       if (window.__coverBusy) return false; // 전환 중 연타 무시
-      coverOpen(document.getElementById(sub), COVER_TINT[sub], () => { openMore.covering = true; try { openMore(sub, originEl); } finally { openMore.covering = false; } });
+      coverOpen(document.getElementById(sub), () => { openMore.covering = true; try { openMore(sub, originEl); } finally { openMore.covering = false; } });
       return;
     }
     var isStart = document.getElementById('game-screen').classList.contains('is-start');
@@ -1512,7 +1502,7 @@
   function openRhythm() {
     if (!openRhythm.covering) {
       if (window.__coverBusy) return;
-      coverOpen(document.getElementById('rhythm-screen'), COVER_TINT['rhythm-screen'], () => { openRhythm.covering = true; try { openRhythm(); } finally { openRhythm.covering = false; } });
+      coverOpen(document.getElementById('rhythm-screen'), () => { openRhythm.covering = true; try { openRhythm(); } finally { openRhythm.covering = false; } });
       return;
     }
     const el = document.getElementById('rhythm-screen');
@@ -1537,27 +1527,7 @@
     stopBgm();
     const ready = rhythm.open();
     const reveal = window.MoleAssetLoader?.revealWhenReady(el) ?? ready;
-    let loading = null;
-    const timer = setTimeout(() => {
-      if (el.hidden) return;
-      loading = document.createElement('div');
-      loading.id = 'rhythm-entry-loading';
-      loading.className = 'ppc-overlay';
-      loading.setAttribute('role', 'status');
-      const panel = document.createElement('div');
-      panel.className = 'ppc-dialog ppc-dialog--loading';
-      const title = document.createElement('h2');
-      title.textContent = I18N.lang === 'ko' ? '로딩 중' : 'Loading';
-      const bar = document.createElement('div');
-      bar.className = 'ppc-loading-bar';
-      bar.setAttribute('aria-hidden', 'true');
-      panel.append(title, bar);
-      loading.append(panel);
-      document.body.append(loading);
-    }, 150);
     Promise.resolve(reveal).finally(() => {
-      clearTimeout(timer);
-      loading?.remove();
       // V2131 C 사용자: 리듬팡 진입 음악은 로딩이 끝나 두더지가 나올 때부터
       if (!el.hidden) setRhythmEntryBgm(true);
     }).catch((error) => console.warn('Rhythm Pang entry assets unavailable', error));

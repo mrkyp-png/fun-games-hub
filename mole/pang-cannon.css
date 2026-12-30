@@ -125,9 +125,12 @@
 .ppc-dialog--loading h2 {
   font-size: 19px;
 }
-#rhythm-entry-loading {
+#screen-entry-loading {
   position: fixed;
-  z-index: 2147482100;
+  z-index: 2147483100; /* 색 띠 위 */
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 .ppc-loading-bar {
   position: relative;

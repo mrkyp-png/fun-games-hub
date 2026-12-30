@@ -9639,8 +9639,8 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
   #rhythm-screen .rp-selection-frame-light :is(.rp-frame-light-core,.rp-frame-light-halo) { animation: none; }
 }
 
-/* 화면 전환 = 전체 화면 색 덮개(V2312 C, game.js coverOpen). */
-.screen-cover { position: fixed; z-index: 2147482000; pointer-events: auto; overflow: hidden; }
+/* 화면 전환 = 네 가지 색 띠(V2313 C, game.js coverOpen). 이 판은 전환 중 눌림 막기. */
+.screen-cover { position: fixed; inset: 0; z-index: 2147482000; pointer-events: auto; overflow: hidden; }
 
 /* V1576 G: balances occupy only the newly extended enclosure space. */
 #shop-screen .shop-owned-balances { position:absolute; z-index:2; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.5cqw; min-height:0; pointer-events:none; }

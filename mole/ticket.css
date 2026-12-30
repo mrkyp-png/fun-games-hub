@@ -72,7 +72,7 @@ html body #settings-screen#settings-screen .shop-coin-choice-actions button.shop
 /* ── 사용자 "로딩, 게임별 팝업창도 변경": 같은 표, 머리띠 색만 게임마다 다르게 ── */
 .pang-cannon,.pang-cannon-screen {--tk-red:#3576cf;}
 .neon-snake,.ns-entry-loading,.ns-result-overlay {--tk-red:#128a7c;}
-#rhythm-entry-loading {--tk-red:#7d4bd1;}
+#screen-entry-loading[data-screen="rhythm-screen"] {--tk-red:#7d4bd1;}
 .star-info {--tk-red:#6552c4;}
 html body .ppc-overlay .ppc-dialog.ppc-dialog,html body .ns-overlay .ns-dialog.ns-dialog {
   border:0!important; border-radius:16px!important; box-shadow:none!important; color:var(--tk-ink)!important; padding:42px 18px 20px!important; gap:12px;
