@@ -4,7 +4,7 @@
 ※ Pixabay Content License, 効果音ラボ 이용약관 원문 요약 스냅샷(2026-09-11 저장, 추후 원문
   변경/삭제 대비 증빙용)은 licenses/pixabay-content-license-20260911.txt,
   licenses/soundeffect-lab-agreement-20260911.txt 참고. 나빅(NAVIG) 확인서 원본은
-  바탕화면 "[나빅] 콘텐츠사용확인서_박규용 님_달빛축제(Moonlight Festival)_20260911.txt".
+  바탕화면 "[나빅] 콘텐츠사용확인서_달빛축제(Moonlight Festival)_20260911.txt".
 
 ■ hit1.mp3 ~ hit4.mp3  (두더지 처치 타격음)
   출처: 効果音ラボ (Sound Effect Lab)  https://soundeffect-lab.info/
@@ -18,12 +18,12 @@
 ■ bgm-game-1.mp3  달빛축제 (네온 스네이크 일부 경기장, 리듬팡 예비 트랙)
   곡명: 달빛축제 (Moonlight Festival)
   제작: 나빅(NAVIG) / NAVIG Entertainment 산하 NAVIG Sound Team (채널: 낭만뮤직)
-  라이선스: [나빅] 콘텐츠 사용 확인서 (2026-09-11, mrkyp@hanmail.net 앞) 로 상업 사용 허가.
+  라이선스: [나빅] 콘텐츠 사용 확인서 (2026-09-11) 로 상업 사용 허가.
     · 크레딧 표기 필수 — "Music by NAVIG Sound Team" (게임 내 설정 > 개인정보·라이센스 화면에 표기함)
     · 게임 출시 후 스토어 페이지 또는 소개 URL 을 나빅 측에 공유
     · 월 매출 50만원 미만: 현재처럼 자율 후원 방식으로 계속 사용 가능 (추가 절차 없음)
     · 월 매출 50만원 이상: 연 10~20만원 정액 또는 순매출 3% 중 택1로 별도 협의 필요
-    · 후원금 20,000원 입금 완료 (2026-09-11). 확인서 원본: 바탕화면 "[나빅] 콘텐츠사용확인서_박규용 님_달빛축제(Moonlight Festival)_20260911.txt"
+    · 후원금 20,000원 입금 완료 (2026-09-11). 확인서 원본: 바탕화면 "[나빅] 콘텐츠사용확인서_달빛축제(Moonlight Festival)_20260911.txt"
   - 원본 wav 를 loudnorm(I=-16) + 128kbps 44.1kHz 스테레오 mp3 로 재인코딩해 사용 (다른 BGM과 동일 처리).
 
 ■ 화면별 배경음악 (BGM, 그 외) — 전부 Pixabay, Pixabay Content License
