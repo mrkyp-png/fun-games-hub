@@ -86,7 +86,7 @@
         const come = out((T - 2.3) / .75);
         if (come > 0 && sea && sheet) {
           // 이름과 개수 칸 사이 빈 곳 안에만 그림(사용자: 동물이 가려지지 않게). 박힐 때는 그 높이 안에서만 커짐
-          const nameBox = $('.fc-name'), top0 = nameBox.offsetTop + nameBox.offsetHeight + 6 * U, room = $('.fc-count').offsetTop - 8 * U - top0, tall = room / (animal.aspect + .04);
+          const nameBox = $('.fc-name'), top0 = nameBox.offsetTop + nameBox.offsetHeight + 6 * U, room = Math.max(1, $('.fc-count').offsetTop - 8 * U - top0), /* V2320 C: 납작한 화면에서 음수가 되어 그리기 오류 나던 것 */ tall = room / (animal.aspect + .04);
           const L0 = Math.min(W * .94, tall), near = Math.min(W * 1.5, tall), L = L0 + (near - L0) * ease((T - 2.75) / .5) * (1 - ease((T - 4.75) / .7)), bx = cx - (1 - come) * W * 1.2 - animal.slots[slot * 2] * (L - L0) * 1.3, by = top0 + room / 2, spot = beast(sea, sheet, bx, by, L, t, landing);
           if (landing > 0 && landing < 1) { const fx = cx + (spot[0] - cx) * fly, fy = H * .20 + (spot[1] - H * .20) * fly - Math.sin(fly * Math.PI) * 46 * U, w = 246 * U + (animal.flag * L - 246 * U) * fly; glow(fx, fy, w * .9, 'rgba(255,240,170,1)', .5); c.save(); c.translate(fx, fy); c.rotate(Math.sin(fly * Math.PI) * -.35); cloth(flag, 0, 0, w, t, 1 - fly); c.restore(); }
           if (landing >= 1) { const p = T - 3.72, fw = animal.flag * L, z = 1 + .9 * Math.exp(-p * 5) * Math.abs(Math.cos(p * 9)); if (!landed) { landed = true; count(have); wrap.classList.add('is-landed'); if (full) wrap.classList.add('is-full'); o.play && o.play(full ? 'combo30' : 'mission'); }

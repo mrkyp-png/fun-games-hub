@@ -1035,7 +1035,7 @@ body.has-splash #game-screen { visibility:hidden!important; } body.has-splash #g
         <!-- 배포 버전 표식(스크린샷으로 어느 버전인지 확인용) — 화면 좌하단에 두면 다른 UI에
              가려 잘 안 보인다는 사용자 지적으로, 하트 아이콘(다이얼패드 1번 칸) 바로 위로 이동. -->
         <div class="h2-preload" aria-hidden="true"></div><!-- v951: 게임 중 버튼 색(초록·노랑·빨강·분홍·회색) 미리 읽어 두기 — 처음 바뀔 때 깜빡임 방지 -->
-        <div id="build-tag" aria-hidden="true">V 2319 C</div>
+        <div id="build-tag" aria-hidden="true">V 2320 C</div>
       </div>
       <div id="invincible-countdown" class="invincible-countdown" aria-hidden="true" hidden></div>
     </div>
@@ -1285,8 +1285,8 @@ try {
 <script src="js/rhythm-dance-beats.js?v=1910-G"></script>
 <script src="js/rhythm-type-mole.js?v=2196-C"></script>
 <script src="js/rhythm-b-dancers.js?v=2299-C"></script>
-<script src="js/clay-fx.js?v=2296-C"></script>
-<script src="js/clay-round1-local.js?v=2319-C"></script>
+<script src="js/clay-fx.js?v=2320-C"></script>
+<script src="js/clay-round1-local.js?v=2320-C"></script>
 <script src="js/pop-elements.js?v=2319-C"></script>
 <script src="js/hole-layer.js?v=2296-C"></script>
 <script src="js/hit-fx.js?v=2308-C"></script>
@@ -1307,7 +1307,7 @@ try {
 <script src="js/home3d-rhythm-tunnel.js?v=1910-G"></script>
 <script src="js/mole-growth.js?v=2268-C"></script>
 <script src="js/plaza-flags.js?v=2316-C"></script>
-<script src="js/flag-capsule.js?v=2317-C"></script>
+<script src="js/flag-capsule.js?v=2320-C"></script>
 <script src="js/home3d-renderer.js?v=2317-C"></script>
 <script src="js/home3d-ui.js?v=2314-C"></script>
 <script src="js/home3d-signs.js?v=2209-C"></script>
@@ -1344,7 +1344,7 @@ try {
 <script src="js/pang-cannon-shapes.js?v=1910-G"></script>
 <script src="js/pang-cannon-controls.js?v=2252-C"></script>
 <script src="js/pang-cannon-rock.js"></script><script src="js/pang-cannon-environment.js"></script><script src="js/pang-cannon-scene-fx.js"></script><script src="js/pang-cannon-throw.js"></script><script src="js/pang-cannon-shield.js?v=2287-C"></script><script src="js/pang-cannon-boom.js?v=2288-C"></script><script src="js/pang-cannon-renderer.js?v=2307-C"></script>
-<script src="js/pang-cannon.js?v=2318-C"></script>
+<script src="js/pang-cannon.js?v=2320-C"></script>
 <script src="js/game.js?v=2319-C"></script>
 <script>window.FGH.I18N.applyStatic(document);</script>
 <script src="js/asset-loader-v1477.js?v=2253-C"></script>
@@ -1626,7 +1626,7 @@ try {
       // 세로 고정(사용자 지정: 가로로 돌리면 늘어나 보임) — 방향 잠금은 전체화면일 때만 허용돼서 전환 직후에 건다.
       el.requestFullscreen({ navigationUI: 'hide' }).then(function () { lastLock = null; applyLock(); }).catch(function () {});
     }, true);
-    /* 로딩·광장은 세로 전용. 일반 두더지 잡기는 기존 방향 설정을 사용한다. */
+    /* V2320 C 사용자: 가로모드 금지 — 앱 전체(두더지팡 라운드 포함) 세로 전용. */
     var lastLock = null, pendingLock = null;
     var landscape = window.matchMedia('(orientation: landscape)');
     var splash = document.getElementById('splash');
@@ -1644,7 +1644,9 @@ try {
     function syncPlazaOrientation() {
       var loading = document.body.classList.contains('has-splash');
       var inPlaza = plazaOn();
-      var blocked = landscape.matches && (loading || inPlaza);
+      /* 잠금이 안 되는 곳(브라우저 탭 등)에서 휴대폰을 눕히면 어느 화면이든 안내로 덮음. 글자판이 올라와 납작해진 것은 제외(기기 방향으로 확인) */
+      var turned = window.matchMedia('(pointer: coarse)').matches && /^landscape/.test(screen.orientation?.type || '');
+      var blocked = landscape.matches && (loading || inPlaza || turned);
       if (blocked) {
         var ko = (window.FGH?.I18N?.lang || navigator.language || 'en').toLowerCase().startsWith('ko');
         orientationMessage.textContent = ko ? '기기를 세로로 돌려 주세요.' : 'Turn your device upright.';
@@ -1654,25 +1656,13 @@ try {
       var home = document.getElementById('home3d');
       if (home) home.inert = blocked && inPlaza;
     }
-    function orderMode() { var g = document.getElementById('game-screen'); return !!(g && g.classList.contains('gs-order')); } /* '순서대로 잡아라' = 세로만(사용자) */
-    function wantLock() {
-      if (document.body.classList.contains('has-splash') || plazaOn()) return 'portrait';
-      var MG = window.MoleGame || {}, clay = MG.ClayRoundOne;
-      if (clay && clay.isActive && clay.isActive()) return orderMode() ? 'portrait' : 'any';
-      if (MG.PangCannon && MG.PangCannon.isActive && MG.PangCannon.isActive()) return 'portrait';
-      var rs = document.getElementById('rhythm-screen');
-      if (rs && !rs.hidden) return 'portrait';
-      return 'portrait';
-    }
     function applyLock() {
       var o = screen.orientation; if (!o || !o.lock) return;
-      var want = wantLock(); if (want === lastLock && !(orderMode() || window.MoleGame?.ClayRoundOne?.isActive?.())) return; /* 두더지 게임 중엔 게임 쪽 잠금(clay applyOrientation)과 엇갈리지 않게 매번 확인 */
-      if (pendingLock) return;
+      if (lastLock === 'portrait' || pendingLock) return;
       try {
-        pendingLock = o.lock(want).then(function () {
-          lastLock = want;
+        pendingLock = o.lock('portrait').then(function () {
+          lastLock = 'portrait';
           pendingLock = null;
-          if (wantLock() !== want) applyLock();
         }, function () { pendingLock = null; });
       } catch (_) { pendingLock = null; }
     }
@@ -1686,7 +1676,8 @@ try {
     window.MoleGame = window.MoleGame || {};
     window.MoleGame.syncPlazaOrientation = syncPlazaOrientation;
     /* V2213 C 사용자: 가로 막았는데 광장에서 가로 + 문구 뜸 → 전체화면이 풀리거나 가로가 되면 휴대폰이 잠금을 풀어도 lastLock 이 '세로'로 남아 다시 안 잠갔음. 기억을 지우고 즉시 다시 잠금 */
-    landscape.addEventListener('change', function () { lastLock = null; syncPlazaOrientation(); applyLock(); });
+    /* V2320 C 사용자: 안내문이 뜨지 말고 아예 안 돌아가야 함 → 바로 다시 잠그고, 잠금이 안 되는 브라우저 탭에서 1.2초 넘게 가로일 때만 안내 */
+    landscape.addEventListener('change', function () { lastLock = null; applyLock(); if (landscape.matches) setTimeout(syncPlazaOrientation, 1200); else syncPlazaOrientation(); });
     document.addEventListener('fullscreenchange', function () { lastLock = null; applyLock(); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { lastLock = null; applyLock(); } });
     window.FGH?.I18N?.onChange(syncPlazaOrientation);

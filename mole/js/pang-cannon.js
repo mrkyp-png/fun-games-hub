@@ -324,7 +324,7 @@
     }
    }catch(e){error(e,()=>{hide();pause();});}
   }
-  let orientationOwned=false;function portraitLock(){const orientation=root.screen?.orientation;if(!orientation?.lock)return;/* V1878 C 사용자: 가로 금지 — 전체화면이 아니어도(설치 앱) 세로 잠금 시도 */orientation.lock('portrait').then(()=>{if(closed)orientation.unlock?.();else orientationOwned=true;}).catch(()=>{});}document.addEventListener('fullscreenchange',portraitLock);portraitLock();
+  function portraitLock(){const orientation=root.screen?.orientation;if(!orientation?.lock)return;/* V1878 C 사용자: 가로 금지 — 전체화면이 아니어도(설치 앱) 세로 잠금 시도 */orientation.lock('portrait').catch(()=>{});/* V2320 C: 나갈 때 잠금을 풀면 가로로 돌아감 → 풀지 않음 */}document.addEventListener('fullscreenchange',portraitLock);portraitLock();
   // V1763 C: situational march music — intro (countdown, once), battle (loop), tense (1 heart or last 25% of the round, loop), victory/defeat (once). Crossfaded; missing files stay silent (V1767 C: old game BGM removed by user).
   const TRACKS={intro:['audio/pang-cannon/intro.mp3',false],battle:['audio/pang-cannon/battle.mp3',true],tense:['audio/pang-cannon/tense.mp3',true],boss:['audio/pang-cannon/boss.mp3',true],victory:['audio/pang-cannon/victory.mp3',false],allClear:['audio/pang-cannon/all-clear-victory-march.mp3',true],defeat:['audio/pang-cannon/defeat.mp3',false]},MUSIC_VOL=.42,tracks={};let musicMode=null;
   function track(k){if(tracks[k])return tracks[k];const a=new Audio(TRACKS[k][0]);a.loop=TRACKS[k][1];a.volume=0;a.preload='auto';a.addEventListener('error',()=>{a.dataset.missing='1';});return tracks[k]=a;}
@@ -1216,7 +1216,6 @@
    const cleanup=()=>{
     clearNight();
     document.removeEventListener('fullscreenchange',portraitLock);
-    if(orientationOwned)root.screen?.orientation?.unlock?.();
     controls.dispose();
     game?.dispose();
     viewer?.dispose();
