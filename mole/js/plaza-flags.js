@@ -27,7 +27,8 @@
       slots: [0.0957, 0.0, 0.0361, 0.0, 0.1552, 0.0, 0.0659, -0.0435, 0.0659, 0.0435, -0.0235, 0.0, 0.1254, -0.0435, 0.1254, 0.0435, 0.2148, 0.0, 0.0063, -0.0435, 0.0063, 0.0435, 0.0957, -0.087, 0.0957, 0.087, -0.083, 0.0, 0.185, -0.0435, 0.185, 0.0435, 0.2743, 0.0, 0.0361, -0.087, 0.0361, 0.087, -0.0533, -0.0435, -0.0533, 0.0435, 0.1552, -0.087, 0.1552, 0.087, -0.1426, 0.0, 0.2446, -0.0435, 0.2446, 0.0435, 0.0659, -0.1305, 0.0659, 0.1305, 0.3339, 0.0, -0.0235, -0.087, -0.0235, 0.087, 0.1254, -0.1305, 0.1254, 0.1305, -0.1128, -0.0435, -0.1128, 0.0435, 0.2148, -0.087, 0.2148, 0.087, 0.3041, -0.0435, 0.3041, 0.0435, 0.0063, -0.1305, 0.0063, 0.1305, -0.083, -0.087, -0.083, 0.087, 0.185, -0.1305, 0.185, 0.1305, -0.1724, -0.0435, -0.1724, 0.0435, 0.2743, -0.087, 0.2743, 0.087] }
   ];
   const TEST = parseInt(new URLSearchParams(root.location.search).get('flags'), 10); // 시험용 ?flags=50 → 50개 모은 모습(저장하지 않음)
-  let owned = null, version = 0, G = null;
+  const sheets = []; // 광장에서 받은 그림(동물·국기 모음)을 캡슐 장면도 같이 씀
+  let owned = null, version = 0, G = null, next = null;
   function load() {
     if (owned) return owned;
     let saved = [];
@@ -47,9 +48,13 @@
   }
   // 라운드를 깼을 때: 처음 깬 라운드 = 캡슐(새 국기), 다시 깬 라운드 = 조각, 3개 모이면 캡슐. 꽝·중복 없음. 다 모았으면 null
   const PIECES = 3, CLEARED = 'mole.flags.cleared', PIECE = 'mole.flags.pieces';
+  function nextFlag() { // 다음 캡슐에서 나올 국기를 미리 정해 그림을 받아 둠
+    if (!next || load().has(next)) { const left = CODES.filter((c) => !load().has(c)); next = left[Math.floor(Math.random() * left.length)] || null; }
+    return next;
+  }
   function roundCleared(round) {
-    const left = CODES.filter((c) => !load().has(c)), store = root.localStorage;
-    if (!left.length) return null;
+    const code = nextFlag(), store = root.localStorage;
+    if (!code) return null;
     let cleared = [];
     try { cleared = JSON.parse(store.getItem(CLEARED)) || []; } catch (e) { /* 망가진 기록 = 처음부터 */ }
     if (cleared.includes(round)) {
@@ -57,7 +62,6 @@
       store.setItem(PIECE, String(pieces % PIECES));
       if (pieces < PIECES) return { pieces, need: PIECES };
     } else store.setItem(CLEARED, JSON.stringify([...cleared, round]));
-    const code = left[Math.floor(Math.random() * left.length)];
     collect(code);
     return { code, animal: ANIMALS.find((o) => o.codes.includes(code)), owned: new Set(load()) };
   }
@@ -122,7 +126,8 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
         const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
-        g.textures[i] = t;
+        g.textures[i] = t; sheets[i] = image;
+        if (sheets[0] && sheets[1]) root.MoleGame.FlagCapsule?.prepare();
       };
       image.src = 'assets/home3d/' + file;
     });
@@ -154,5 +159,5 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
     gl.bindVertexArray(null); gl.useProgram(back);
   }
   root.MoleGame = root.MoleGame || {};
-  root.MoleGame.PlazaFlags = { CODES, ANIMALS, collect, collected: () => [...load()], roundCleared, draw };
+  root.MoleGame.PlazaFlags = { CODES, ANIMALS, collect, collected: () => [...load()], roundCleared, nextFlag, sheets, draw };
 })(window);

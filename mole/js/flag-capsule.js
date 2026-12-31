@@ -6,7 +6,9 @@
   const clamp = (v) => Math.max(0, Math.min(1, v)), ease = (v) => { v = clamp(v); return v * v * (3 - 2 * v); };
   const out = (v) => 1 - Math.pow(1 - clamp(v), 3), back = (v) => { v = clamp(v) - 1; return 1 + 2.6 * v * v * v + 1.6 * v * v; };
   const cache = {};
-  function image(src) { return cache[src] || (cache[src] = new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; })); }
+  function image(src) { return cache[src] || (cache[src] = new Promise((ok) => { const i = new Image(); i.fetchPriority = 'high'; i.onload = () => ok(i); i.onerror = () => { delete cache[src]; ok(null); }; i.src = src; })); }
+  // 광장에 있을 때 미리 받음 — 게임 중에는 다른 그림 수백 장에 밀려 15초 넘게 늦게 온다(V2314 C 공개 게임에서 확인)
+  function prepare() { image(DIR + 'capsule-top.webp'); image(DIR + 'capsule-bottom.webp'); const code = root.MoleGame.PlazaFlags.nextFlag(); if (code) image(DIR + code + '.webp'); }
   function countryName(code, ko) { if (SPECIAL[code]) return SPECIAL[code][ko ? 0 : 1]; return new Intl.DisplayNames([ko ? 'ko' : 'en'], { type: 'region' }).of(code.toUpperCase()); }
 
   /* code·animal·owned = PlazaFlags.roundCleared 결과, ko, play(효과음 이름), done = 받기 뒤 */
@@ -24,7 +26,7 @@
     let W, H, U, raf = 0, dead = false; // U = 폭 390 기준 배율
     const fit = () => { const d = Math.min(2.5, root.devicePixelRatio || 1); W = wrap.clientWidth; H = wrap.clientHeight; U = Math.min(W / 390, H / 760); canvas.width = W * d; canvas.height = H * d; c.setTransform(d, 0, 0, d, 0, 0); c.imageSmoothingQuality = 'high'; };
     fit(); root.addEventListener('resize', fit);
-    const start = performance.now() / 1000; let tapped = 0, landed = false, popped = false;
+    let start = 0, tapped = 0, flag = null, landed = false, popped = false;
     const bits = Array.from({ length: 54 }, (_, i) => { const a = -Math.PI / 2 + (Math.random() - .5) * 2.5, v = 330 + Math.random() * 420; return { vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: Math.random() * 6, s: 5 + Math.random() * 6, w: (Math.random() - .5) * 11, c: ['#ffd24a', '#ff5a4f', '#4fb6ff', '#5fd48a', '#ff9ad0', '#fff3d6'][i % 6], round: i % 3 === 0 }; });
     const bubbles = Array.from({ length: 22 }, () => ({ x: Math.random(), y: Math.random(), r: 2 + Math.random() * 7, v: .025 + Math.random() * .05 }));
 
@@ -53,9 +55,12 @@
         c.restore(); });
       return at(slot);
     }
-    Promise.all([DIR + 'capsule-top.webp', DIR + 'capsule-bottom.webp', DIR + code + '.webp', 'assets/home3d/sea-animals-v2314.webp', 'assets/home3d/flags-v2314.webp'].map(image)).then(([top, bottom, flag, sea, sheet]) => {
-      if (dead) return; if (!top || !bottom || !flag) { finish(); return; } // 그림을 못 받으면 장면 없이 결과 창으로(국기는 이미 저장됨)
-      const t0 = performance.now() / 1000;
+    image(DIR + code + '.webp').then((big) => { if (big) flag = big; });
+    const [sea, sheet] = F.sheets, late = setTimeout(finish, 4000); // 4초 안에 캡슐 그림이 안 오면 장면 없이 결과 창으로(국기는 이미 저장됨)
+    Promise.all([image(DIR + 'capsule-top.webp'), image(DIR + 'capsule-bottom.webp')]).then(([top, bottom]) => {
+      clearTimeout(late); if (dead) return; if (!top || !bottom || !sea || !sheet) { finish(); return; }
+      if (!flag) { const n = F.CODES.indexOf(code), cw = sheet.width / 16, ch = sheet.height / 13; flag = document.createElement('canvas'); flag.width = cw - 2; flag.height = ch - 2; flag.getContext('2d').drawImage(sheet, n % 16 * cw + 1, Math.floor(n / 16) * ch + 1, cw - 2, ch - 2, 0, 0, cw - 2, ch - 2); } // 큰 국기가 오기 전에는 작은 그림으로
+      const t0 = start = performance.now() / 1000;
       (function frame() {
         if (dead) return; raf = requestAnimationFrame(frame);
         const now = performance.now() / 1000, t = now - start, s = now - t0, T = tapped ? now - tapped : -1, cx = W / 2;
@@ -95,11 +100,11 @@
         wrap.classList.toggle('is-ready', s > .8 && T < 0); wrap.classList.toggle('is-named', T > 1.05); wrap.classList.toggle('is-beast', T > 2.6);
       })();
     });
-    function finish() { if (dead) return; dead = true; cancelAnimationFrame(raf); root.removeEventListener('resize', fit); wrap.remove(); o.done && o.done(); }
-    canvas.addEventListener('pointerdown', () => { const now = performance.now() / 1000; if (!tapped) { if (now - start > .5) tapped = now; } else if (now - tapped > 1.2 && now - tapped < 3.0) tapped = now - 3.0; }); // 여는 중에 또 누르면 국기 날아가는 데로 건너뜀
+    function finish() { if (dead) return; dead = true; cancelAnimationFrame(raf); clearTimeout(late); root.removeEventListener('resize', fit); wrap.remove(); prepare(); o.done && o.done(); }
+    canvas.addEventListener('pointerdown', () => { const now = performance.now() / 1000; if (!start) return; if (!tapped) { if (now - start > .5) tapped = now; } else if (now - tapped > 1.2 && now - tapped < 3.0) tapped = now - 3.0; }); // 여는 중에 또 누르면 국기 날아가는 데로 건너뜀
     $('.fc-ok').addEventListener('click', finish);
     return finish;
   }
   root.MoleGame = root.MoleGame || {};
-  root.MoleGame.FlagCapsule = { open, countryName };
+  root.MoleGame.FlagCapsule = { open, prepare, countryName };
 })(window);
