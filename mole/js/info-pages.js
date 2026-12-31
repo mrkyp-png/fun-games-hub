@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   const I18N = () => root.FGH.I18N, MG = root.MoleGame;
-  const DATE = ['2026년 12월 30일', 'December 30, 2026'];
+  const DATE = ['2026년 12월 31일', 'December 31, 2026'];
 
   /* 카드: { icon, h:[한,영], p:[[한,영]…](줄마다 점), more: 규칙·효과 묶음(game-guide.js 의 글), open, foot } */
   const HELP = [
@@ -12,11 +12,19 @@
       ['두더지를 움직여 놀이공원을 돌아다녀요. 게임기나 건물 앞에서 큰 버튼을 누르면 들어가요.', 'Walk your mole around the park. At a game or building, press the big button to enter.'],
       ['두더지팡, 리듬팡, 팡팡캐논, 네온 스네이크 네 가지 게임이 있어요.', 'There are four games: Mole Pang, Rhythm Pang, Pang Pang Cannon and Neon Snake.'],
       ['발바닥 버튼을 공중에서 계속 누르면 날 수 있어요. 바다에 빠지면 하트 1개를 잃고 처음 자리로 돌아와요.', 'Keep pressing the paw button in the air to fly. Falling into the sea costs 1 heart and takes you back to the start.'],
+      ['날다가 구름 위에 내려앉으면 바닷속 동물이 내려다보여요. 버튼을 누르면 다시 날아올라요.', 'Land on a cloud to look down at the sea animals. Press the button to take off again.'],
       ['남쪽 섬에는 네온 스네이크, 북쪽 섬에는 팡팡캐논, 동쪽 섬에는 첨성대가 있어요.', 'Neon Snake is on the south island, Pang Pang Cannon on the north and the observatory on the east.'],
       ['디스코팡팡에서 오래 버티면 가끔 하트를 얻어요.', 'Hold on long enough on the disco ride and you may win a heart.']] },
     { icon: '🌱', h: ['두더지 키우기', 'Growing your mole'], p: [
       ['매일 처음 접속하면 100, 게임 한 판마다 30, 그날 처음 하는 게임은 50 경험치를 더 받아요. 레벨 100까지 자라요.', 'Get 100 experience for your first visit each day, 30 per game and 50 more for each game you play first that day. Moles grow up to level 100.'],
       ['레벨 50에 팡팡 캐논, 75에 골드 묠니르, 100에 돌주먹을 메일함으로 드려요.', 'Reach level 50 for the Pang Pang Cannon, 75 for Gold Mjolnir and 100 for Stone Fist, sent to your mailbox.']] },
+    { icon: '🐋', h: ['국기 모으기', 'Collecting flags'], p: [
+      ['게임을 깨면 캡슐에서 세계 여러 나라의 국기가 나와요. 두더지팡과 보스전, 팡팡캐논, 네온 스네이크, 리듬팡에서 모두 받을 수 있어요.', 'Clear a game and a capsule gives you a flag from around the world. You can get them in Mole Pang and its boss stages, Pang Pang Cannon, Neon Snake and Rhythm Pang.'],
+      ['라운드나 곡을 처음 깨면 캡슐이 꼭 나오고, 다시 깨면 30% 확률로 나와요. 난이도가 다르면 따로 쳐요.', 'The first clear of a round or song always gives a capsule. After that the chance is 30%. Each difficulty counts separately.'],
+      ['같은 국기는 다시 나오지 않아요. 모두 195개예요.', 'You never get the same flag twice. There are 195 in all.'],
+      ['리듬팡은 F 등급이면 캡슐이 나오지 않아요.', 'In Rhythm Pang, rank F gives no capsule.'],
+      ['모은 국기는 바닷속 고래, 가오리, 거북, 돌고래의 등에 붙어요. 광장에서 하늘로 높이 날수록 잘 보여요.', 'Your flags appear on the backs of the whale, manta ray, turtle and dolphin in the sea. Fly higher over the plaza to see them better.'],
+      ['한 마리를 다 채우면 메일함으로 무기를 드려요. 고래는 돌주먹, 가오리는 골드 묠니르, 거북은 팡팡 캐논, 돌고래는 세 가지 모두예요.', 'Fill one animal to receive a weapon by mail: Stone Fist for the whale, Gold Mjolnir for the manta ray, the Pang Pang Cannon for the turtle, and all three for the dolphin.']] },
     { icon: '🔨', h: ['두더지팡', 'Mole Pang'], p: [
       ['두더지가 나온 자리와 같은 자리의 버튼을 눌러요. 8라운드이고 한 라운드는 60초예요.', 'Press the button in the same spot as the mole. There are 8 rounds of 60 seconds.'],
       ['콜라, 도둑, 방귀, 게임 두더지를 치면 돼요. 빨갛게 변한 두더지는 한 번 더 쳐야 잡혀요.', 'Hit the cola, thief, farting and gaming moles. If a mole turns red, hit it again to catch it.'],
@@ -70,7 +78,7 @@
       ['점수, 라운드, 코인, 하트, 티켓, 아이템, 레벨', 'Scores, rounds, coins, hearts, tickets, items and level'],
       ['소리, 진동, 언어 같은 설정', 'Settings such as sound, vibration and language'],
       ['직접 정한 별명과 프로필 사진(정했을 때만)', 'A nickname and profile picture, only if you set them'],
-      ['출석, 퀘스트, 메일함, 별자리 카드 기록', 'Daily visits, quests, mailbox and constellation cards'],
+      ['출석, 퀘스트, 메일함, 별자리 카드, 모은 국기 기록', 'Daily visits, quests, mailbox, constellation cards and collected flags'],
       ['오류가 났을 때 원인을 찾기 위한 짧은 기록', 'Short notes that help find the cause of an error'],
       ['빨리 열리도록 미리 받아 둔 그림과 소리', 'Pictures and sounds kept so the game opens faster']] },
     { icon: '🖼️', h: ['프로필 사진', 'Profile picture'], p: [

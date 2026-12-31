@@ -5,7 +5,7 @@
 .fc-hint {top:21%;font-size:25px;text-shadow:0 2px 8px #06204899;}
 .flag-capsule.is-ready .fc-hint {opacity:1;animation:fc-breathe 1.3s ease-in-out infinite;}
 @keyframes fc-breathe {50% {transform:scale(1.06);}}
-.fc-name {top:calc(25% + min(33vw,16.5vh));transform:scale(.6);text-shadow:0 2px 0 #0a3566,0 4px 12px #06204899;}
+.fc-name {top:calc(19.5% + min(31.5vw,15.5vh));transform:scale(.6);text-shadow:0 2px 0 #0a3566,0 4px 12px #06204899;}
 .fc-name small {display:block;font-size:16px;color:#ffe48a;}
 .fc-name b {display:block;font-weight:400;font-size:38px;line-height:1.15;word-break:keep-all;padding:0 16px;}
 .flag-capsule.is-named .fc-name {opacity:1;transform:none;}
@@ -16,6 +16,3 @@
 .flag-capsule .fc-ok {left:50%;right:auto;top:calc(100% - 88px);width:min(62%,240px);height:54px;margin-left:calc(min(62%,240px) / -2);border:0;border-radius:27px;background:#f4604f;color:#fff;font:400 22px 'Jua','Malgun Gothic',sans-serif;transform:scale(.5);}
 .flag-capsule.is-landed .fc-ok {opacity:1;transform:none;pointer-events:auto;cursor:pointer;}
 .flag-capsule .fc-ok:active {filter:brightness(.92);}
-.mole-capsule-pieces {display:flex;align-items:center;justify-content:center;gap:6px;margin:4px 0 0;font-size:16px;color:#33302c;}
-.mole-capsule-pieces i {width:17px;height:17px;border-radius:50%;background:#e4dccf;}
-.mole-capsule-pieces i.is-on {background:linear-gradient(#fff3e2 42%,#e0a520 42% 54%,#ef3b33 54%);}

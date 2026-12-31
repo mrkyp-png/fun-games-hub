@@ -901,8 +901,13 @@
       clearComboSweeps(); clearAGauge();
       showResult(st, clear, false);
     }
-    function showResult(result, clear, isB) {
+    function showResult(result, clear, isB, rewarded) {
       if (closing) return;
+      // V2316 C 사용자: 곡을 깨면 국기 캡슐(곡·난이도마다 처음 = 1개). 곡은 끝까지만 가도 클리어라서 F 등급은 뺌
+      if (!rewarded && clear && !result.practice && sharedRules.resultRating(result.cnt, isB ? result.totalNotes : result.notes.length, clear).rank !== 'F') {
+        MG.FlagCapsule.reward((isB ? 'beach-' + selectedBSong.id : 'neon-' + result.songId) + '-' + (isB ? result.diff : diff), function () { showResult(result, clear, isB, true); });
+        return;
+      }
       var token = ++resultSerial, resultDiff = isB ? result.diff : diff;
       var r = $('[data-rp-result]');
       var rating=sharedRules.resultRating(result.cnt,isB?result.totalNotes:result.notes.length,clear);

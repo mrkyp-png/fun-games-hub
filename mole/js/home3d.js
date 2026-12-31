@@ -431,6 +431,13 @@
         walking = false;
         return;
       }
+      if (air && air.cloud) { /* V2316 C 사용자: 구름 위에 안착 — 구름과 함께 흘러가고, 조금 걸을 수 있고, 가장자리를 벗어나면 떨어짐 */
+        const c = MG.Home3DRenderer.cloudPos(air.cloud.i, nowS()); view.x += c[0] - air.cloud.x; view.z += c[2] - air.cloud.z; air.cloud.x = c[0]; air.cloud.z = c[2];
+        view.x += v.x * s * .7; view.z += v.z * s * .7; walking = !!(v.x || v.z); if (walking) view.heading = Math.atan2(v.x, v.z);
+        const top = MG.Home3DRenderer.cloudTop(view.x, view.z, nowS());
+        if (!top || Math.abs(c[0] - air.cloud.x) > 20) { air = { y: air.y, vy: 0, flapAt: -9 }; walking = false; return; }
+        air.y += (top.y - air.y) * Math.min(1, dt * 10); return;
+      }
       if (air) { /* 공중: 막힘 없이 이동(섬 둘레 30 안), 떨어지다 땅·갑판·바다에 닿음 */
         const nx = view.x + v.x * s + (air.vx || 0) * dt, nz = view.z + v.z * s + (air.vz || 0) * dt; /* vx·vz = 팡팡에서 튕겨 나갈 때(V1661 C) */ /* V1635 C 사용자: 지구 끝까지 — 거리 제한 없음 */
         if (v.x || v.z) view.heading = Math.atan2(v.x, v.z); walking = false;
@@ -439,7 +446,13 @@
         { const np = rd && rd.npcPos && rd.npcPos(); /* V2152 C 사용자: 날아 내려올 때도 목도리 두더지 통과 금지 — 머리(키 2.7)보다 낮으면 몸 둘레 밖으로 밀어냄 */
           if (np && air.y < L.groundHeight(np.x, np.z) + 2.7) { const dx = view.x - np.x, dz = view.z - np.z, d = Math.hypot(dx, dz);
             if (d < np.r) { const k = np.r / (d || 1); view.x = np.x + (d ? dx : 1) * k; view.z = np.z + (d ? dz : 0) * k; if (air.vx) air.vx = 0; if (air.vz) air.vz = 0; } } }
-        air.vy -= G * dt; air.y += air.vy * dt;
+        const wasY = air.y;
+        /* V2316 C 사용자 "하늘로 올라갈 때 뚝뚝 끊김": 누를 때마다 속도가 한순간에 튀던 것 → 0.28초 동안 부드럽게 힘이 실리고, 파닥인 직후에는 천천히 내려옴 */
+        if (air.push > 0) { air.push -= dt; if (air.vy < FLAP_V) air.vy += (FLAP_V - air.vy) * Math.min(1, dt * 9); }
+        else air.vy -= G * (time - air.flapAt < .8 ? .4 : 1) * dt;
+        air.y += air.vy * dt;
+        if (air.vy < 0) { const top = MG.Home3DRenderer.cloudTop(view.x, view.z, nowS()); /* 위에서 내려올 때만 앉음(아래에서는 뚫고 지나감) */
+          if (top && wasY >= top.y - .15 && air.y <= top.y) { air = { y: top.y, vy: 0, flapAt: -9, cloud: { i: top.i, x: top.x, z: top.z } }; cloudAt = time; cloudIndex = top.i; cloudLook = MG.PlazaFlags.nearest(view.x, view.z); return; } }
         { const so = L.solidAt(view.x, view.z); /* 꼭대기에 내려앉으면 지붕에 걸쳐 바깥쪽으로 미끄러져 내려감 */
           if (so && air.vy < 0 && air.y < so.top) { air.y = so.top; air.vy = 0; let gx = view.x - so.x, gz = view.z - so.z, gl = Math.hypot(gx, gz); if (gl < .01) { gx = -so.x; gz = -so.z; gl = Math.hypot(gx, gz) || 1; } view.x += gx / gl * 4 * dt; view.z += gz / gl * 4 * dt; } }
         if (air.vy < 0) {
@@ -473,11 +486,13 @@
     }
     // 시작 카메라: 구멍 안에서는 아래에서 올려다봄(큰 두더지팡 게임기 간판까지 보이게), 점프해 나오면 보통 각도로(사용자 지시 2026-11-06)
     const INTRO_PITCH = -0.1, CAM_T = 0.9; let camK = 0, camLift = 0, boardCam = 0, boardAim = 0; /* boardCam = 게시판 앞 카메라(V1653 C) */ /* camLift = 날기 높이 따라 카메라 올림(V1635 C) */
+    let cloudAt = -9, cloudLook = null, cloudIndex = 0, cloudCam = 0; /* 구름에 앉은 시각, 내려다볼 바다 동물, 카메라 섞는 정도 */
     function jumping() { return !!air || (jumpAt >= 0 && time - jumpAt < IN.jump.T); }
     function jump() {
       if (drowning) return;
       if (st.state === 'EXPLORE' && !riding && !inside) { /* 날기: 첫 누름 = 뛰어오름, 공중에서 누를 때마다 짧은 팔 파닥 → 위로 */
-        if (air) { air.vy = Math.max(air.vy, FLAP_V); air.flapAt = time; return; }
+        if (air && air.cloud) { air = { y: air.y, vy: JUMP_V, flapAt: -9, jumpAt: time }; return; } /* 구름에서 다시 뛰어오름 */
+        if (air) { air.push = .28; air.flapAt = time; return; }
         const y0 = onBoat ? deckWorld(onBoat.u, onBoat.w)[1] : slip ? slip.y : L.groundHeight(view.x,view.z); onBoat = null; boardAt = -1; slip = null;
         air = { y: y0, vy: JUMP_V, flapAt: -9, jumpAt: time } /* 첫 점프 = 기존 Jump 동작(V1672 C) */; return;
       }
@@ -515,6 +530,7 @@
         return { clip: 'Idle', t: time, loop: true, y: observatoryRoof ? roofFloor.y : lookout.y,
           s: observatoryRoof ? lookout.scale : lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? .94 * (1 - smooth((view.pitch + .35) / .65)) : 1 - lookout.opacity };
       }
+      if (air && air.cloud) return { clip: walking ? 'WalkFwd' : 'Idle', t: time, loop: true, y: air.y - .16 * Math.exp(-(time - cloudAt) * 4) * Math.cos((time - cloudAt) * 9) }; /* 폭신하게 출렁 */
       if (air) return time - air.flapAt < 1.2 ? { clip: 'Flap', t: time - air.flapAt, loop: true, y: air.y } : air.jumpAt != null ? { clip: 'Jump', t: Math.min(time - air.jumpAt, 0.6), loop: false, y: air.y } : { clip: 'Jump', t: 0.3, loop: false, y: air.y }; /* V1672 C 사용자: 첫 점프 = 기존, 공중 연타 = Flap */ /* V1671 C 사용자: 날기 = 팔을 옆으로 벌려 파닥(Flap) */
       if (onBoat) return { clip: 'Idle', t: time, loop: true, y: deckWorld(onBoat.u, onBoat.w)[1] }; /* 갑판(가만히) */
       if (riding) return { clip: 'Idle', t: time, loop: true, y: seatY }; /* V1661 C 사용자: 팡팡에서도 가만히(원심력·튀기로 떨어지는 놀이) */
@@ -699,6 +715,12 @@
         camGround += (gy - camGround) * Math.min(1, dt * 5); if (camGround > 0.02) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camGround });
       }
       if (camLift > 0.05) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camLift, dist: (cv.dist || 7.5) + camLift * 0.9, pitch: Math.min(1.3, cv.pitch + camLift * 0.015), far: 80 + camLift * 4 });
+      cloudCam += ((air?.cloud ? 1 : 0) - cloudCam) * Math.min(1, dt * 2.6);
+      if (cloudCam > .002 && cloudLook) { /* V2316 C 사용자: 구름에 앉으면 아래 바다 동물을 내려다보는 구도 — 가까운 동물 쪽으로 몸을 돌려 봄 */
+        const dx = cloudLook.x - view.x, dz = cloudLook.z - view.z, far = Math.hypot(dx, dz) || 1, a = cloudCam * cloudCam * (3 - 2 * cloudCam), ahead = Math.min(28, far * .62), mix = (from, to) => from + (to - from) * a;
+        if (air?.cloud && time - cloudAt < 1.6) { const turn = Math.atan2(-dx, -dz) - view.yaw; view.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 3.2); }
+        cv = Object.assign({}, cv, { yaw: view.yaw, cx: mix(cv.cx ?? cv.x, view.x + dx / far * ahead), cz: mix(cv.cz ?? cv.z, view.z + dz / far * ahead), fy: mix(cv.fy || 1.35, camLift * .5), dist: mix(cv.dist || 7.5, 20 + far * .5), pitch: mix(cv.pitch, .98), far: 220, softCloud: { i: cloudIndex, alpha: 1 - .78 * a } });
+      }
       if (lookout?.factor >= .5 && !observatoryRoof) {
         cv = { ...cv, cx: windowView.x, cz: windowView.z, fy: windowView.y,
           yaw: observatory.faceYaw, pitch: .1, dist: 4.4, fieldOfView: CLOSE_FOV, observatoryWindow: true };

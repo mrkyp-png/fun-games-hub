@@ -521,7 +521,8 @@ gl.useProgram(program);
      looks[i]??=[...hairColors[Math.floor(Math.random()*hairColors.length)],...clothingColors[Math.floor(Math.random()*clothingColors.length)]];
      instance.push(...looks[i]);
     }
-    if(i===0)frontHead={pose,instance};
+    if(i===0)frontHead={pose,instance};else if(i===1&&frontHead)frontHead.behind=z-centerZ-frontHead.instance[1]>.3&&Math.abs(x-centerX-frontHead.instance[0])<.6;/* V2316 C 사용자: 위로 올라갈 때(2번째가 바로 아래) 선두는 2번째 뒤로 */
+    if(i===0);
     else{
      // V2018 C: 보이는 칸 안의 두더지는 잘라내지 않음(머리가 상황판 위로 보이게, 미니맵만 앞)
      // V2056 C 사용자: 좌우위아래 가장자리에서 방향 바꿀 때 화면 밖에서 반쯤 걸쳐 들어오는 두더지가 테두리 앞으로 나옴 → 칸 안에 완전히 들어온 두더지만 잘라내지 않음(걸친 두더지는 판 안에서 잘려 테두리 뒤)
@@ -578,7 +579,7 @@ gl.useProgram(program);
     gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);gl.uniform3f(hullColorU,.45,.92,1.);if(vanePose?.spin)gl.uniformMatrix4fv(hatMoveUniform,false,IDENTITY);
    }
    gl.uniform1i(headingClipU,0);gl.uniform1i(clipWorldU,0);fieldClip();
-   if(frontHead){gl.depthRange(0,.5);/* V2266 C 사용자: 돌·별·뒤 두더지 옆을 지날 때 가려짐 → 내 선두(주먹 포함)는 늘 맨 앞 */
+   if(frontHead){gl.depthRange(0,frontHead.behind?1:.5);/* V2266 C 사용자: 돌·별·뒤 두더지 옆을 지날 때 가려짐 → 내 선두(주먹 포함)는 늘 맨 앞 */
     // V2057 C 사용자: 위쪽 모서리에서 방향을 틀면 첫 번째 두더지 머리가 모서리 뒤로 감 → 선두는 안 자름(항상 테두리 앞)
     if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);
     const {pose,instance}=frontHead;

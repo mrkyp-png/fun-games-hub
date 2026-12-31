@@ -116,7 +116,7 @@
     overlay.querySelector('.ppc-celebration, .mole-result-rain')?.remove();
     overlay.querySelector('.ppc-dialog').replaceChildren();
   }
-  function paintMoleResult(overlay, { title, score, coins, win, buttons, t, failureMessage, failureStamp, perfectBonus = 0, targetCounts, bossResult, capsule }, dispatch) {
+  function paintMoleResult(overlay, { title, score, coins, win, buttons, t, failureMessage, failureStamp, perfectBonus = 0, targetCounts, bossResult }, dispatch) {
     clearMoleResult(overlay);
     const dialog = overlay.querySelector('.ppc-dialog');
     const art = win ? SUCCESS_ART[Math.floor(Math.random() * SUCCESS_ART.length)] : 'three-hearts';
@@ -164,13 +164,6 @@
       stamp.className = 'mole-result-stamp';
       stamp.textContent = failureStamp;
       picture.append(stamp);
-    }
-    if (win && capsule) { // 다시 깬 라운드: 캡슐 조각
-      const pieces = document.createElement('p');
-      pieces.className = 'mole-capsule-pieces';
-      pieces.append(t('캡슐 조각 ', 'Capsule pieces ') + capsule.pieces + ' / ' + capsule.need);
-      for (let i = 0; i < capsule.need; i++) { const dot = document.createElement('i'); if (i < capsule.pieces) dot.className = 'is-on'; pieces.append(dot); }
-      caption.append(pieces);
     }
     hero.append(picture, caption);
     dialog.prepend(hero);
@@ -1098,9 +1091,13 @@
     buttons.length===0?'ppc-action ppc-back-only':null]);
    const title=allClear?'ALL CLEAR!':s.timeOver?t('시간 초과','TIME UP'):'GAME OVER';
    const source=allClear?'assets/pang-cannon/alerts/all-clear-ice.webp':selectFailureArt(s);
-   paintResult(dialog,{title,score:s.score,coins,win:allClear,source,buttons,t},beginModal());
-   if(allClear)celebrateClear();
-   audio();
+   const current=game,present=()=>{
+    if(closed||game!==current)return;
+    paintResult(dialog,{title,score:s.score,coins,win:allClear,source,buttons,t},beginModal());
+    if(allClear)celebrateClear();
+    audio();
+   };
+   if(allClear)MG.FlagCapsule.reward('cannon-'+s.round,present);else present();
   }
   async function continueAd(){
    const current=game;
@@ -1142,11 +1139,16 @@
     lastPhase='';
     updatePhase();
    };
-   modal('ROUND '+s.round+' CLEAR','',[
-    [t('다음 라운드 도전','Next round'),nextRound],
-    [t('광장 복귀','Back to plaza'),close]
-   ],score);
    audio();
+   const current=game;
+   MG.FlagCapsule.reward('cannon-'+s.round,()=>{/* V2316 C 사용자: 다른 게임도 깨면 국기 캡슐 */
+    if(closed||game!==current)return;
+    modal('ROUND '+s.round+' CLEAR','',[
+     [t('다음 라운드 도전','Next round'),nextRound],
+     [t('광장 복귀','Back to plaza'),close]
+    ],score);
+    audio();
+   });
   }else if(s.phase==='PAUSED')pauseMenu();else if(s.phase==='GAME_OVER'||s.phase==='ALL_CLEAR')results();}
   function processEvents(){if(!game)return;for(const e of game.state.events){if(e.serial<=seen)continue;seen=e.serial;if(e.type==='fire'){fx('fire');muzzleFx(e.target);}else if(e.type==='intercept'){fx('intercept');if(e.combo>=5)say(e.combo>=8&&e.combo%4===0?'combo3':'combo2',.1,rnd(.96,1.04));/* 북 두 번 → 세 번과 나팔. 3~4콤보의 북 한 번은 휴대폰에서 목탁처럼 들려 뺌 */aiHit();if(e.kind==='ship'){shipImpactFx(e.impact||e.pos,true);shipBlastFx(e.impact||e.pos,e.r||1,e.variant!==0,true);}else popFx(e.impact||e.pos,e.points,e.points<50,e.kind);notify((e.combo>=3?e.combo+' COMBO · ':'')+'+'+e.points,.6);}else if(e.type==='dodge'){fx('light');blastFx(e.pos,false,e.kind);}else if(e.type==='miss'&&e.pos)blastFx(e.pos,true,e.kind);else if(e.type==='bonusHit'){fx('hit');notify('+'+e.points,.6);}else if(e.type==='split')fx('light');else if(e.type==='enemyFire'&&e.origin)enemyShotFx(e);else if(e.type==='boatHit'){fx('hit');aiHit();popFx(e.pos,e.points,true,null);}else if(e.type==='cannonBurst'){fx('hit');notify(t('\uC5F0\uD0C0!','RAPID HIT!'),.65);}else if(e.type==='shipHit'){fx('hit');aiHit();shipImpactFx(e.pos);}else if(e.type==='slamWarn')say('slamWarn');else if(e.type==='slam')slamIceFx(e.pos);else if(e.type==='shipCrossedWall')warBanner(game.state.round,t('성곽 돌파!','WALL BREACH!'),'boss');else if(e.type==='shipCrash'){fx('hit');say('breach');shipBlastFx(e.pos,e.r||3,e.big);iceImpactChips(e.pos);shake(e.big?26:12,e.big?700:400);Settings.vibrate(e.big?[60,40,90]:[40]);}else if(e.type==='shieldBlock'){say('shieldBlock');Settings.vibrate([20,30,20]);notify(t('실드 방어!','SHIELD!'),.8);}else if(e.type==='skill')notify(e.id==='ai'?t('AI 자동 사격!','AI AUTO-FIRE!'):e.id==='shield'?t('실드 준비!','SHIELD READY!'):t('타겟팅!','TARGETING!'),.8);else if(e.type==='bossStart'){
     if(e.round===C.rounds.length)preloadDefeatArt(defeatArt.finalBoss);

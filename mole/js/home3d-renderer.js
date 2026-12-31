@@ -229,14 +229,20 @@
     return new Float32Array([2 / (rt - l), 0, 0, 0, 0, 2 / (t - b), 0, 0, 0, 0, -2 / (fa - n), 0, -(rt + l) / (rt - l), -(t + b) / (t - b), -(fa + n) / (fa - n), 1]);
   }
   // 구름: 공 여러 개를 뭉친 입체 덩어리(정점 위치·법선). 서로 다른 모양 5개
-  function cloudMesh(seed) {
-    const pos = [], nor = [], idx = [];
-    let rnd = seed * 9301 + 49297;
+  function cloudPuffs(seed) { // 구름 한 덩이를 이루는 공들(그림과 착지 높이가 같은 모양을 씀)
+    const out = []; let rnd = seed * 9301 + 49297;
     const rand = () => { rnd = (rnd * 9301 + 49297) % 233280; return rnd / 233280; };
     const puffs = 5 + Math.floor(rand() * 3);
     for (let p = 0; p < puffs; p++) {
       const cx = (p - (puffs - 1) / 2) * 1.5 + (rand() - 0.5) * 0.6, cy = (rand() - 0.2) * 0.7, cz = (rand() - 0.5) * 1.4;
-      const rad = 1.2 + rand() * 0.9 - Math.abs(p - (puffs - 1) / 2) * 0.18, base = pos.length / 3, SEG = 12, RING = 8;
+      const rad = 1.2 + rand() * 0.9 - Math.abs(p - (puffs - 1) / 2) * 0.18; out.push({ cx, cy, cz, rad });
+    }
+    return out;
+  }
+  function cloudMesh(seed) {
+    const pos = [], nor = [], idx = [];
+    for (const { cx, cy, cz, rad } of cloudPuffs(seed)) {
+      const base = pos.length / 3, SEG = 12, RING = 8;
       for (let i = 0; i <= RING; i++) for (let j = 0; j <= SEG; j++) {
         const th = Math.PI * i / RING, ph = 2 * Math.PI * j / SEG, nx = Math.sin(th) * Math.cos(ph), ny = Math.cos(th), nz = Math.sin(th) * Math.sin(ph);
         pos.push(cx + nx * rad, cy + ny * rad * (ny < 0 ? 0.55 : 0.85), cz + nz * rad); nor.push(nx, ny, nz);
@@ -252,6 +258,15 @@
     return [x, c[1] + Math.sin(t * 0.2 + i) * 0.25, c[2], c[3]];
   }
 
+  // V2316 C 사용자: 구름 위에 내려앉기 — (x, z) 아래 구름 윗면 높이. 구름 밖이면 null
+  let puffCache = null;
+  function cloudTop(x, z, t) {
+    puffCache = puffCache || CLOUDS.map((_, i) => cloudPuffs(i + 1));
+    let best = null;
+    CLOUDS.forEach((_, i) => { const c = cloudPos(i, t), lx = (x - c[0]) / c[3], lz = (z - c[2]) / c[3];
+      for (const p of puffCache[i]) { const h = p.rad * p.rad - (lx - p.cx) ** 2 - (lz - p.cz) ** 2; if (h <= .12) continue; const y = c[1] + (p.cy + .85 * Math.sqrt(h)) * c[3] - .22; if (!best || y > best.y) best = { i, y, x: c[0], z: c[2] }; } });
+    return best;
+  }
   // 색 있는 도형 묶음(위치·법선·색·인덱스). 놀이기구 임시 형태용
   function Geo() { this.p = []; this.n = []; this.c = []; this.i = []; }
   Geo.prototype.add = function (pts, nors, col, idx) { const b = this.p.length / 3; this.p.push(...pts); this.n.push(...nors); for (let k = 0; k < pts.length / 3; k++) this.c.push(...col); this.i.push(...idx.map((v) => v + b)); return this; };
@@ -1459,7 +1474,18 @@ void main(){
         } else {
           drawParts();
         } if (pose.fade) { for (const m of actor) m.color = m.color0; gl.disable(gl.BLEND); } };
-        const drawClouds = () => { clouds.forEach((m, i) => { const c = cloudPos(i, now); gl.uniform1i(U.Cloud, 1); draw(m, R.transform({ translation: [c[0], c[1], c[2]], scale: [c[3], c[3], c[3]] }), null); gl.uniform1i(U.Cloud, 0); }); };
+        const drawCloud = (i) => { const c = cloudPos(i, now); draw(clouds[i], R.transform({ translation: [c[0], c[1], c[2]], scale: [c[3], c[3], c[3]] }), null); };
+        const drawClouds = () => {
+          const soft = view.softCloud; gl.uniform1i(U.Cloud, 1);
+          clouds.forEach((m, i) => { if (!soft || soft.i !== i) drawCloud(i); });
+          if (soft && clouds[soft.i]) { // V2316 C 사용자: 두더지가 앉은 구름은 투명 — 겉면 한 겹만 옅게(겹친 덩어리 자국 없이)
+            gl.colorMask(false, false, false, false); drawCloud(soft.i); gl.colorMask(true, true, true, true);
+            gl.depthFunc(gl.EQUAL); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, soft.alpha); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+            drawCloud(soft.i);
+            gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
+          }
+          gl.uniform1i(U.Cloud, 0);
+        };
         // 그림자: 해 쪽에서 섬 전체(반지름 16)를 내려다보는 직교 카메라. 섬·건물은 1초마다, 두더지·구름은 매 프레임
         // 사용자: 섬으로 날아갈 때 섬 색이 툭 바뀜(그림자 한 장을 24칸 안에서 광장 → 섬으로 옮기던 것) → 광장·네 섬이 제 그림자를 늘 가짐.
         // 1초에 한 자리씩 돌아가며 새로 그림(처음과 새 모형이 들어왔을 때만 매 프레임 한 자리씩 이어서)
@@ -1851,7 +1877,7 @@ void main(){
     };
   }
 
-  const api = { create, boatMatrix, camera, project, rayFloor, rayPlane, pickSite, seaHeight, seaGrid, sunDir, plazaNightAt, SUN_PERIOD, cloudMesh, cloudPos, rideParts, rideMotion, shopDoorTarget, shopDoorStep, shopDoorMatrix, gateBarHeight, arcadeButtonBrightness, arcadeSelectionRingGeometry, roundNumberGeometry, observatoryLights, plazaLens, observatoryProjection };
+  const api = { create, boatMatrix, camera, project, rayFloor, rayPlane, pickSite, seaHeight, seaGrid, sunDir, plazaNightAt, SUN_PERIOD, cloudMesh, cloudPos, cloudTop, rideParts, rideMotion, shopDoorTarget, shopDoorStep, shopDoorMatrix, gateBarHeight, arcadeButtonBrightness, arcadeSelectionRingGeometry, roundNumberGeometry, observatoryLights, plazaLens, observatoryProjection };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MoleGame = root.MoleGame || {};
   root.MoleGame.Home3DRenderer = api;

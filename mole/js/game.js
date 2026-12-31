@@ -593,10 +593,11 @@
   // screen: 'home' | 'more' | 'game'. 매 진입마다 해당 트랙을 처음부터.
   // 홈(4곡)은 loop 안 함 — 곡이 끝나갈 때(아래 timeupdate) 다음 곡으로 미리 크로스페이드해
   // 홈은 재생 목록을 순환하고, 더보기와 게임은 선택된 곡을 반복한다.
+  function homeBgmFile() { return 'audio/bgm-home-' + (homeBgmIdx % HOME_BGM_COUNT + 7) + '.mp3'; }
   function playScreenBgm(screen) {
     if (!bgmEls) return;
     let file;
-    if (screen === 'home') { file = 'audio/bgm-home-' + (homeBgmIdx % HOME_BGM_COUNT + 7) + '.mp3'; homeBgmIdx++; }
+    if (screen === 'home') { file = homeBgmFile(); homeBgmIdx++; }
     else if (screen === 'game') {
       const round = state?.order?.round ?? currentChapter();
       file = MOLE_ROUND_BGM[(round - 1) % MOLE_ROUND_BGM.length];
@@ -620,7 +621,13 @@
   // 끝나기 전에 겹쳐서 시작한다. 홈(4곡 순환)만 해당 — 더보기·게임은 loop 라 여기 안 옴.
   function bgmNearEndTick(el) {
     if (el !== bgmActiveEl() || el.loop || !el.duration || bgmFadeTimer) return;
-    if (el.duration - el.currentTime <= BGM_FADE_MS / 1000 + 0.15) {
+    const left = el.duration - el.currentTime;
+    // V2316 C 사용자 "광장에서 브금이 중간에 끊어진다": 다음 곡을 끝나기 30초 전부터 미리 받아 둠(그 전에는 끝나는 순간 받기 시작해 1초 넘게 비었음)
+    if (left < 30 && /\/bgm-home-\d/.test(currentBgm)) {
+      const next = homeBgmFile(), wait = bgmInactiveEl();
+      if (wait.src.indexOf(next) === -1) { wait.src = next; wait.load(); }
+    }
+    if (left <= BGM_FADE_MS / 1000 + 1.2) { // 곡 끝의 빈 소리(약 1초)까지 겹쳐서 넘어감
       if (/\/bgm-home-\d/.test(currentBgm)) playScreenBgm('home');
     }
   }
@@ -3444,7 +3451,6 @@
     }
     const destination = win ? next : { chapter, light };
     const keepCombo = win ? run.combo.combo : 0; // 사용자: 클리어하고 다음 라운드로 가면 콤보 이어감
-    const flagGift = win ? MG.PlazaFlags.roundCleared('mole-' + light + '-' + chapter) : null; // V2314 C 사용자: 깨면 국기 캡슐, 다시 깨면 조각 3개 = 캡슐
     const showResult = () => showMoleResult(win, total, coins, { round: chapter, light }, boss ? () => { bossLight = light; bossRun = { score: 0, coins: 0 }; setHammerLayerVisible(true); setNavLock(true); startOrderRound(bossStages(light)[0]); } : destination && (() => {
       if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
       localStorage.setItem('mole.difficulty', destination.light);
@@ -3454,13 +3460,13 @@
       setHammerLayerVisible(true);
       setNavLock(true);
       startRound({ fresh: true, direct: true, keepCombo });
-    }), { perfectBonus, targetCounts: reason === 'done' ? targetCounts : null, bossChallenge: !!boss, capsule: flagGift?.pieces ? flagGift : null });
-    if (flagGift?.code) MG.FlagCapsule.open({ ...flagGift, ko: I18N.lang === 'ko', play: (name) => moleSfx().play(name, .85), done: showResult });
+    }), { perfectBonus, targetCounts: reason === 'done' ? targetCounts : null, bossChallenge: !!boss });
+    if (win) MG.FlagCapsule.reward('mole-' + light + '-' + chapter, showResult); // V2314 C 사용자: 처음 깨면 국기 캡슐, 다시 깨면 30% 확률
     else showResult();
   }
 
   function hideMoleResult() { MG.PangCannon.clearMoleResult(document.getElementById('gameover-overlay')); }
-  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null, bossResult = null, bossChallenge = false, capsule = null } = {}) {
+  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null, bossResult = null, bossChallenge = false } = {}) {
     document.body.querySelectorAll('.hit-fx-smoke--fart').forEach((effect) => effect.remove());
     if (!win) playScreenBgm('defeat');
     const overlay = document.getElementById('gameover-overlay');
@@ -3495,7 +3501,7 @@
     if (!win && bossResult) failureMessage = t(bossResult.stage + '에서 미션 목표를 달성하지 못했어요.', 'Mission goal missed in ' + bossResult.stage + '.');
     else if (!win && targetCounts) failureMessage = t('타격 대상 성공률이 ' + goal + '에 미달했어요.', 'Catch rate below the ' + goal + ' goal.');
     MG.PangCannon.paintMoleResult(overlay, { title, score, coins, win, buttons, t, perfectBonus, targetCounts,
-      bossResult, capsule, failureMessage, failureStamp: I18N.t('mole.fail.stamp') },
+      bossResult, failureMessage, failureStamp: I18N.t('mole.fail.stamp') },
       (action) => { if (!overlay.hidden) action(); });
   }
   // ---------- 순서대로 잡아라 (V1722 C) ----------
@@ -3815,7 +3821,9 @@
       setNavLock(true);
       startRound({ fresh: true, direct: true });
     };
-    showMoleResult(passed, total, totalCoins, { round: lastRound, light, boss: true }, action, { bossResult });
+    const showResult = () => showMoleResult(passed, total, totalCoins, { round: lastRound, light, boss: true }, action, { bossResult });
+    if (passed) MG.FlagCapsule.reward('mole-boss-' + light, showResult); // V2316 C 사용자: 보스도
+    else showResult();
   }
 
   // 동시에 여러 버튼(멀티터치)을 누르면 화면이 핀치줌처럼 커지는 문제(사용자 리포트) — CSS

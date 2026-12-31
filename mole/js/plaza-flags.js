@@ -1,6 +1,6 @@
 // V2314 C 사용자: 섬 사이 바닷속에 큰 바다 동물 네 마리 — 등에 국기 빈칸이 있고, 모은 나라의 국기로 채워진다. 하늘로 올라갈수록 또렷하게 보인다(약 70m 에서 전부).
 // 국기 = flag-icons 7.10.0(MIT, vendor/flag-icons/LICENSE.txt) 195개를 한 장에 16칸씩(flags-v2314.webp, 도구 review/flags/atlas.cjs).
-// 동물 = 이미지젠 그림 네 장을 한 장으로(sea-animals-v2314.webp), 빈칸 자리는 도구 review/flags/slots.py 가 계산.
+// 동물 = 이미지젠 그림 네 장을 한 장으로(sea-animals-v2314.webp), 빈칸 자리는 도구 review/flags/slots-grid.py 가 계산.
 (function (root) {
   'use strict';
   const KEY = 'mole.flags';
@@ -11,20 +11,43 @@
     + 'lr ly li lt lu mg mw my mv ml mt mh mr mu fm md mc mn me mz mm na nr np nz ni ne mk no om pk pw pa pg py pe ph '
     + 'pl qa ro ru rw kn lc vc ws sm st sn rs sc sl sg sk si sb so ss lk sd sr sy tj tz th tl tg to tt tn tm tv ug ua '
     + 'uy uz vu ve vn ye zm zw va ps').split(' ');
-  // 한 마리 48~49개(사용자 "40~50개"). slots = 등 위 빈칸 [앞뒤, 좌우, …](몸길이 1 기준), 가운데부터. x·z·round = 헤엄치는 원(섬과 안 겹치게 review/flags/route.py 로 계산), lap = 한 바퀴 초, prize = 다 채우면 주는 무기
+  // 한 마리 48~49개(사용자 "40~50개"). slots = 등 위 빈칸 [앞뒤, 좌우, …](몸길이 1 기준), 바둑판으로 반듯하게·머리 쪽부터. 국기는 받은 차례대로 머리 쪽 칸부터 채움(V2316 C 사용자 "규칙적으로"). x·z·round = 헤엄치는 원(섬과 안 겹치게 review/flags/route.py 로 계산), lap = 한 바퀴 초, prize = 다 채우면 주는 무기
   const ANIMALS = [
-    { id: 'whale', name: ['아시아', 'Asia'], prize: ['alipunch'], x: -43, z: -43, round: 10, lap: 70, start: 0.2, length: 42, uv: [0.00586, 0.00732, 0.48828, 0.44949], aspect: 0.614, flag: 0.058,
+    { id: 'whale', name: ['아시아', 'Asia'], prize: ['alipunch'], x: -43, z: -43, round: 10, lap: 70, start: 0.2, length: 42, uv: [0.00586, 0.00732, 0.48828, 0.44949], aspect: 0.614, flag: 0.057,
       codes: 'jp kr cn in id th vn ph my sg mn np lk bd bt mv mm kh la bn tl kp kz kg tj tm uz af pk ir iq sy lb jo il ps sa ye om ae qa bh kw tr cy ge am az'.split(' '),
-      slots: [0.1061, -0.0231, 0.1364, 0.0211, 0.0758, 0.0211, 0.1667, -0.0231, 0.0455, -0.0231, 0.197, 0.0211, 0.1061, 0.0654, 0.1364, -0.0674, 0.2273, -0.0231, 0.0152, 0.0211, 0.0758, -0.0674, 0.1667, 0.0654, -0.0151, -0.0231, 0.2576, 0.0211, 0.0455, 0.0654, 0.197, -0.0674, 0.1061, -0.1117, 0.1364, 0.1097, -0.0454, 0.0211, 0.2879, -0.0231, 0.0152, -0.0674, 0.2273, 0.0654, 0.0758, 0.1097, 0.1667, -0.1117, -0.0757, -0.0231, 0.3182, 0.0211, -0.0151, 0.0654, 0.2576, -0.0674, 0.0455, -0.1117, 0.197, 0.1097, -0.106, 0.0211, 0.3485, -0.0231, -0.0454, -0.0674, 0.2879, 0.0654, 0.2273, -0.1117, 0.0152, 0.1097, -0.1363, -0.0231, 0.3788, 0.0211, -0.0757, 0.0654, 0.3182, -0.0674, -0.0151, -0.1117, 0.2576, 0.1097, -0.1666, 0.0211, 0.4092, -0.0231, -0.106, -0.0674, 0.3485, 0.0654, -0.1363, 0.0654, 0.3788, -0.0674] },
-    { id: 'manta', name: ['유럽·지중해', 'Europe & Mediterranean'], prize: ['goldhammer'], x: 42, z: -42, round: 8, lap: 48, start: 1.9, length: 31, uv: [0.50586, 0.00732, 0.29492, 0.48536], aspect: 1.0977, flag: 0.0778,
+      slots: [0.4149, -0.0225, 0.4149, 0.0222, 0.3539, -0.0673, 0.3539, -0.0225, 0.3539, 0.0222, 0.3539, 0.0669, 0.2929, -0.0673, 0.2929, -0.0225,
+        0.2929, 0.0222, 0.2929, 0.0669, 0.2319, -0.112, 0.2319, -0.0673, 0.2319, -0.0225, 0.2319, 0.0222, 0.2319, 0.0669, 0.2319, 0.1117,
+        0.1709, -0.112, 0.1709, -0.0673, 0.1709, -0.0225, 0.1709, 0.0222, 0.1709, 0.0669, 0.1709, 0.1117, 0.1099, -0.112, 0.1099, -0.0673,
+        0.1099, -0.0225, 0.1099, 0.0222, 0.1099, 0.0669, 0.1099, 0.1117, 0.0489, -0.112, 0.0489, -0.0673, 0.0489, -0.0225, 0.0489, 0.0222,
+        0.0489, 0.0669, 0.0489, 0.1117, -0.0121, -0.112, -0.0121, -0.0673, -0.0121, -0.0225, -0.0121, 0.0222, -0.0121, 0.0669, -0.0121, 0.1117,
+        -0.0731, -0.0673, -0.0731, -0.0225, -0.0731, 0.0222, -0.0731, 0.0669, -0.1341, -0.0673, -0.1341, -0.0225, -0.1341, 0.0222, -0.1341, 0.0669] },
+    { id: 'manta', name: ['유럽·지중해', 'Europe & Mediterranean'], prize: ['goldhammer'], x: 42, z: -42, round: 8, lap: 48, start: 1.9, length: 31, uv: [0.50586, 0.00732, 0.29492, 0.48536], aspect: 1.0977, flag: 0.0745,
       codes: 'gb fr de it es pt nl be lu ie is no se fi dk ee lv lt pl cz sk hu ro bg gr al mk rs me ba hr si at ch li mc sm va ad mt by ua md ru eg ma dz tn ly'.split(' '),
-      slots: [0.0692, -0.0008, -0.0121, -0.0008, 0.1505, -0.0008, 0.0286, -0.0602, 0.0286, 0.0586, 0.1099, -0.0602, 0.1099, 0.0586, -0.0934, -0.0008, 0.2318, -0.0008, 0.0692, -0.1196, 0.0692, 0.1179, -0.0528, -0.0602, -0.0528, 0.0586, 0.1912, -0.0602, 0.1912, 0.0586, -0.1747, -0.0008, 0.3132, -0.0008, -0.0121, -0.1196, -0.0121, 0.1179, 0.1505, -0.1196, 0.1505, 0.1179, -0.1341, -0.0602, -0.1341, 0.0586, 0.2725, -0.0602, 0.2725, 0.0586, 0.0286, -0.179, 0.0286, 0.1773, 0.1099, -0.179, 0.1099, 0.1773, -0.0934, -0.1196, -0.0934, 0.1179, 0.2318, -0.1196, 0.2318, 0.1179, 0.0692, 0.2367, 0.0692, -0.2384, -0.0528, -0.179, -0.0528, 0.1773, 0.1912, -0.179, 0.1912, 0.1773, -0.0121, 0.2367, -0.0121, -0.2384, 0.1505, -0.2384, 0.1505, 0.2367, 0.0286, -0.2978, 0.0286, 0.2961, 0.1099, -0.2978, 0.1099, 0.2961, 0.0692, -0.3572, 0.0692, 0.3555] },
+      slots: [0.3131, -0.0579, 0.3131, 0.0006, 0.3131, 0.059, 0.2334, -0.1164, 0.2334, -0.0579, 0.2334, 0.0006, 0.2334, 0.059, 0.2334, 0.1175,
+        0.1537, -0.2333, 0.1537, -0.1748, 0.1537, -0.1164, 0.1537, -0.0579, 0.1537, 0.0006, 0.1537, 0.059, 0.1537, 0.1175, 0.1537, 0.176,
+        0.1537, 0.2345, 0.074, -0.3502, 0.074, -0.2918, 0.074, -0.2333, 0.074, -0.1748, 0.074, -0.1164, 0.074, -0.0579, 0.074, 0.0006,
+        0.074, 0.059, 0.074, 0.1175, 0.074, 0.176, 0.074, 0.2345, 0.074, 0.2929, 0.074, 0.3514, -0.0057, -0.3502, -0.0057, -0.2918,
+        -0.0057, -0.2333, -0.0057, -0.1748, -0.0057, -0.1164, -0.0057, -0.0579, -0.0057, 0.0006, -0.0057, 0.059, -0.0057, 0.1175, -0.0057, 0.176,
+        -0.0057, 0.2345, -0.0057, 0.2929, -0.0057, 0.3514, -0.0855, -0.1164, -0.0855, -0.0579, -0.0855, 0.0006, -0.0855, 0.059, -0.0855, 0.1175,
+        -0.1652, 0.0006] },
     { id: 'turtle', name: ['아프리카', 'Africa'], prize: ['cannon'], x: -40, z: 40, round: 8, lap: 72, start: 3.4, length: 34, uv: [0.00586, 0.50732, 0.41016, 0.48536], aspect: 0.7893, flag: 0.0726,
       codes: 'za ke ng sd ss et er dj so ug rw bi tz mz mg mu sc km mw zm zw bw na sz ls ao cd cg ga gq cm cf td ne ml bf mr sn gm gn gw sl lr ci gh tg bj cv st'.split(' '),
-      slots: [-0.0447, -0.0042, -0.1206, -0.0042, 0.0312, -0.0042, -0.0826, -0.0596, -0.0826, 0.0513, -0.0067, -0.0596, -0.0067, 0.0513, -0.1965, -0.0042, 0.1071, -0.0042, -0.0447, -0.115, -0.0447, 0.1067, -0.1585, -0.0596, -0.1585, 0.0513, 0.0692, -0.0596, 0.0692, 0.0513, 0.183, -0.0042, -0.1206, -0.115, -0.1206, 0.1067, 0.0312, -0.115, 0.0312, 0.1067, -0.2344, -0.0596, -0.2344, 0.0513, 0.145, -0.0596, 0.145, 0.0513, -0.0826, -0.1704, -0.0826, 0.1621, -0.0067, -0.1704, -0.0067, 0.1621, -0.1965, -0.115, -0.1965, 0.1067, 0.1071, -0.115, 0.1071, 0.1067, -0.3103, -0.0596, -0.3103, 0.0513, -0.0447, -0.2259, -0.0447, 0.2175, -0.1585, -0.1704, -0.1585, 0.1621, 0.0692, -0.1704, 0.0692, 0.1621, -0.2723, -0.115, -0.2723, 0.1067, 0.183, -0.115, 0.183, 0.1067, -0.1206, 0.2175, 0.0312, -0.2259, 0.0312, 0.2175, 0.145, -0.1704, 0.145, 0.1621] },
+      slots: [0.1916, -0.1176, 0.1916, -0.0606, 0.1916, -0.0036, 0.1916, 0.0534, 0.1916, 0.1104, 0.1138, -0.1746, 0.1138, -0.1176, 0.1138, -0.0606,
+        0.1138, -0.0036, 0.1138, 0.0534, 0.1138, 0.1104, 0.1138, 0.1674, 0.0361, -0.2316, 0.0361, -0.1746, 0.0361, -0.1176, 0.0361, -0.0606,
+        0.0361, -0.0036, 0.0361, 0.0534, 0.0361, 0.1104, 0.0361, 0.1674, 0.0361, 0.2243, -0.0416, -0.2316, -0.0416, -0.1746, -0.0416, -0.1176,
+        -0.0416, -0.0606, -0.0416, -0.0036, -0.0416, 0.0534, -0.0416, 0.1104, -0.0416, 0.1674, -0.0416, 0.2243, -0.1193, -0.1746, -0.1193, -0.1176,
+        -0.1193, -0.0606, -0.1193, -0.0036, -0.1193, 0.0534, -0.1193, 0.1104, -0.1193, 0.1674, -0.197, -0.1746, -0.197, -0.1176, -0.197, -0.0606,
+        -0.197, -0.0036, -0.197, 0.0534, -0.197, 0.1104, -0.197, 0.1674, -0.2747, -0.1176, -0.2747, -0.0606, -0.2747, -0.0036, -0.2747, 0.0534,
+        -0.2747, 0.1104] },
     { id: 'dolphin', name: ['아메리카·오세아니아', 'Americas & Oceania'], prize: ['cannon', 'goldhammer', 'alipunch'], x: 39, z: 39, round: 9, lap: 42, start: 5.0, length: 38, uv: [0.50586, 0.50732, 0.48828, 0.46999], aspect: 0.642, flag: 0.057,
       codes: 'us ca au mx br nz ar cl pe fj co ve pg ec bo py sb uy gy vu sr gt bz ws hn sv to ni cr pa tv cu jm ki ht do bs nr bb tt pw gd lc vc fm dm ag mh kn'.split(' '),
-      slots: [0.0957, 0.0, 0.0361, 0.0, 0.1552, 0.0, 0.0659, -0.0435, 0.0659, 0.0435, -0.0235, 0.0, 0.1254, -0.0435, 0.1254, 0.0435, 0.2148, 0.0, 0.0063, -0.0435, 0.0063, 0.0435, 0.0957, -0.087, 0.0957, 0.087, -0.083, 0.0, 0.185, -0.0435, 0.185, 0.0435, 0.2743, 0.0, 0.0361, -0.087, 0.0361, 0.087, -0.0533, -0.0435, -0.0533, 0.0435, 0.1552, -0.087, 0.1552, 0.087, -0.1426, 0.0, 0.2446, -0.0435, 0.2446, 0.0435, 0.0659, -0.1305, 0.0659, 0.1305, 0.3339, 0.0, -0.0235, -0.087, -0.0235, 0.087, 0.1254, -0.1305, 0.1254, 0.1305, -0.1128, -0.0435, -0.1128, 0.0435, 0.2148, -0.087, 0.2148, 0.087, 0.3041, -0.0435, 0.3041, 0.0435, 0.0063, -0.1305, 0.0063, 0.1305, -0.083, -0.087, -0.083, 0.087, 0.185, -0.1305, 0.185, 0.1305, -0.1724, -0.0435, -0.1724, 0.0435, 0.2743, -0.087, 0.2743, 0.087] }
+      slots: [0.3112, -0.0444, 0.3112, 0.0003, 0.3112, 0.0451, 0.2502, -0.0891, 0.2502, -0.0444, 0.2502, 0.0003, 0.2502, 0.0451, 0.2502, 0.0898,
+        0.1892, -0.1339, 0.1892, -0.0891, 0.1892, -0.0444, 0.1892, 0.0003, 0.1892, 0.0451, 0.1892, 0.0898, 0.1892, 0.1345, 0.1282, -0.1339,
+        0.1282, -0.0891, 0.1282, -0.0444, 0.1282, 0.0003, 0.1282, 0.0451, 0.1282, 0.0898, 0.1282, 0.1345, 0.0672, -0.1339, 0.0672, -0.0891,
+        0.0672, -0.0444, 0.0672, 0.0003, 0.0672, 0.0451, 0.0672, 0.0898, 0.0672, 0.1345, 0.0062, -0.1339, 0.0062, -0.0891, 0.0062, -0.0444,
+        0.0062, 0.0003, 0.0062, 0.0451, 0.0062, 0.0898, 0.0062, 0.1345, -0.0548, -0.0891, -0.0548, -0.0444, -0.0548, 0.0003, -0.0548, 0.0451,
+        -0.0548, 0.0898, -0.1158, -0.0891, -0.1158, -0.0444, -0.1158, 0.0003, -0.1158, 0.0451, -0.1158, 0.0898, -0.1768, -0.0444, -0.1768, 0.0003,
+        -0.1768, 0.0451] }
   ];
   const TEST = parseInt(new URLSearchParams(root.location.search).get('flags'), 10); // 시험용 ?flags=50 → 50개 모은 모습(저장하지 않음)
   const sheets = []; // 광장에서 받은 그림(동물·국기 모음)을 캡슐 장면도 같이 씀
@@ -37,6 +60,8 @@
     if (TEST > 0) ANIMALS.flatMap((o) => o.codes.map((c, k) => [k, c])).sort((a, b) => a[0] - b[0]).slice(0, TEST).forEach((x) => owned.add(x[1]));
     return owned;
   }
+  function nearest(x, z) { return ANIMALS.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b)); } // 구름에서 내려다볼 동물
+  function placed(animal) { return [...load()].filter((c) => animal.codes.includes(c)); } // 받은 차례 = 칸 차례
   function collect(code) { // 새 국기면 true
     const set = load();
     if (!CODES.includes(code) || set.has(code)) return false;
@@ -46,8 +71,8 @@
     if (done && !(TEST > 0)) done.prize.forEach((weapon) => sendPrize(done, weapon));
     return true;
   }
-  // 라운드를 깼을 때: 처음 깬 라운드 = 캡슐(새 국기), 다시 깬 라운드 = 조각, 3개 모이면 캡슐. 꽝·중복 없음. 다 모았으면 null
-  const PIECES = 3, CLEARED = 'mole.flags.cleared', PIECE = 'mole.flags.pieces';
+  // 라운드를 깼을 때: 처음 깬 라운드 = 캡슐(새 국기), 다시 깬 라운드 = 30% 확률로 캡슐(V2316 C 사용자). 나온 국기는 늘 새것. 안 나왔거나 다 모았으면 null
+  const AGAIN = .3, CLEARED = 'mole.flags.cleared';
   function nextFlag() { // 다음 캡슐에서 나올 국기를 미리 정해 그림을 받아 둠
     if (!next || load().has(next)) { const left = CODES.filter((c) => !load().has(c)); next = left[Math.floor(Math.random() * left.length)] || null; }
     return next;
@@ -58,9 +83,7 @@
     let cleared = [];
     try { cleared = JSON.parse(store.getItem(CLEARED)) || []; } catch (e) { /* 망가진 기록 = 처음부터 */ }
     if (cleared.includes(round)) {
-      const pieces = (parseInt(store.getItem(PIECE), 10) || 0) + 1;
-      store.setItem(PIECE, String(pieces % PIECES));
-      if (pieces < PIECES) return { pieces, need: PIECES };
+      if (Math.random() >= AGAIN) return null;
     } else store.setItem(CLEARED, JSON.stringify([...cleared, round]));
     collect(code);
     return { code, animal: ANIMALS.find((o) => o.codes.includes(code)), owned: new Set(load()) };
@@ -110,7 +133,7 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
     const grid = (nx, ny, point) => { const s = P.length / 4; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) point(i / nx, j / ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = s + j * (nx + 1) + i; I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); } };
     ANIMALS.forEach((o, k) => {
       grid(56, 28, (u, v) => { P.push(u - .5, (v - .5) * o.aspect, 0, 0); UV.push(o.uv[0] + u * o.uv[2], o.uv[1] + v * o.uv[3], 0, 0); who.push([k, null]); });
-      o.codes.forEach((code, i) => grid(3, 2, (u, v) => { P.push(o.slots[i * 2] + (u - .5) * o.flag, o.slots[i * 2 + 1] + (v - .5) * o.flag * .72, 0, 0); UV.push(0, 0, u, v); who.push([k, code]); }));
+      o.codes.forEach((code, i) => grid(3, 2, (u, v) => { P.push(o.slots[i * 2] + (u - .5) * o.flag, o.slots[i * 2 + 1] + (v - .5) * o.flag * .72, 0, 0); UV.push(0, 0, u, v); who.push([k, i]); }));
     });
     g.who = who; g.vao = gl.createVertexArray(); gl.bindVertexArray(g.vao);
     const attribute = (loc, data, size) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); return b; };
@@ -137,12 +160,13 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
   function draw(gl, back, vp, eye, now, night) {
     if (!G || G.gl !== gl) G = setup(gl);
     if (G.textures[0] && G.textures[1]) {
-      const set = load(), cull = gl.isEnabled(gl.CULL_FACE), blend = gl.isEnabled(gl.BLEND);
+      const cull = gl.isEnabled(gl.CULL_FACE), blend = gl.isEnabled(gl.BLEND);
       gl.useProgram(G.program); gl.bindVertexArray(G.vao);
       if (G.version !== version) {
         G.version = version;
+        const filled = ANIMALS.map(placed);
         gl.bindBuffer(gl.ARRAY_BUFFER, G.kinds);
-        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(G.who.flatMap(([k, code]) => [k, code === null ? -2 : set.has(code) ? CODES.indexOf(code) : -1])), gl.STATIC_DRAW);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(G.who.flatMap(([k, slot]) => [k, slot === null ? -2 : filled[k][slot] ? CODES.indexOf(filled[k][slot]) : -1])), gl.STATIC_DRAW);
       }
       gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       ANIMALS.forEach((o, k) => { // 화면에서 시계 방향으로 원을 그리며 헤엄 — 머리는 늘 가는 쪽
@@ -159,5 +183,5 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
     gl.bindVertexArray(null); gl.useProgram(back);
   }
   root.MoleGame = root.MoleGame || {};
-  root.MoleGame.PlazaFlags = { CODES, ANIMALS, collect, collected: () => [...load()], roundCleared, nextFlag, sheets, draw };
+  root.MoleGame.PlazaFlags = { CODES, ANIMALS, collect, collected: () => [...load()], placed, nearest, roundCleared, nextFlag, sheets, draw };
 })(window);

@@ -28,7 +28,7 @@
   // V2049 C 사용자: 스킬 칸 = 원래 스킬 그림만(금색 메달 테두리·색 바탕 지움, 이미지젠) + 보라 회로판, 그 외 스킬은 원래 아이콘
   const NEON_SKILL_ART={shield:'assets/neon-snake-pad-v1/skill-shield.webp',targeting:'assets/neon-snake-pad-v1/skill-targeting.webp',ai:'assets/neon-snake-pad-v1/skill-ai.webp'};
   const invincibleCount=document.createElement('div');invincibleCount.className='invincible-countdown ns-invincible-count';invincibleCount.hidden=true;invincibleCount.setAttribute('aria-hidden','true');
-  let activeSkills=[],aiRemaining=0,fistFlights=[],heroCircle=null;const HERO_CIRCLE={shield:{color:[.35,.85,1],emblem:1},targeting:{color:[1,.5,.16],emblem:2},ai:{color:[.15,1,.82],emblem:3}};
+  let activeSkills=[],aiRemaining=0,fistFlights=[],heroCircle=null;const HERO_CIRCLE={/* V2316 C 사용자: 실드는 마법진 없이 몸 둘레 빛만 */targeting:{color:[1,.5,.16],emblem:2},ai:{color:[.15,1,.82],emblem:3}};
   const rockNodes=new Map(),strikeDuration=.22,swingDuration=.11/* V2208 C 사용자: 주먹 휘두르는 동작만 2배 빠르게(펀치 간격·바위 뒤 멈춤은 그대로 .22) */,skillButtons=[],FIST_FLIGHT=.42,FIST_ROLLS=2,FIST_WIND=.17;let shotSide=1,fistPose=null,fistSmashes=[];
   let shieldOnAt=null;
   const reduceMotion=root.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -564,7 +564,6 @@
    for(const f of fistFlights){const at=fistAim(f.event,progress);list.push({key:f.key,kind:'charge',x:at.x,y:at.y,color:[1,.12,-.6],round:2,prog:1,dir:[.72,0],low:true});}/* V2262 C: 맞힐 곳에 조준 고리 */
    fistSmashes=fistSmashes.filter(o=>clock-o.start<1.15);list.push(...fistSmashes);
    if(aiRemaining>0)put('hero-ai','ai',aiRemaining<3?.35+.3*(Math.sin(clock*14)>0):.6,.92);/* 끝나기 3초 전부터 깜빡임 */
-   if(state.shield&&heroCircle?.id!=='shield')put('hero-shield','shield',.5,.74);/* V2264 C: 실드가 남아 있는 동안 발밑에 작은 육각 마법진 */
    if(state.state==='playing'&&(hitPointer!==null||clock<aiSpinUntil)){if(clock-whirlAt>.5||clock<whirlAt){whirlAt=clock;playSfx('whirl',.6);}list.push({key:'whirl',kind:'whirl',...at,color:state.invincible?[1,.78,.2]:[.45,.88,1],dir:[C.DIR[state.direction].x,C.DIR[state.direction].y]});}/* 주먹 회전 바람 */
    if(heroCircle){const age=clock-heroCircle.start;if(age<0||age>1.1)heroCircle=null;else if(heroCircle.id!=='ai')put('hero-'+heroCircle.id+heroCircle.start,heroCircle.id,Math.min(1,.4+age*1.2)*(heroCircle.id==='targeting'?.6:1),1.08);if(heroCircle&&age<.75)list.push({key:'hero-burst'+heroCircle.start,kind:'cast',...at,color:HERO_CIRCLE[heroCircle.id].color.map(v=>heroCircle.id==='targeting'?v*.35:v)});}/* 타겟팅은 주먹이 보이게 빛을 약하게 */
    return list;
@@ -640,9 +639,13 @@
    const next=win&&settled.records.arenas[id+1]?.unlocked;
    const retryLabel=state.boss&&!win?t('라운드 다시 시작','Restart round'):t('다시하기','Retry');
    const buttons=[[next?t('다음 라운드','Next round'):retryLabel,()=>start(next?id+1:id,next?state.combo:0,!!next)],[t('광장 복귀','Back to plaza'),close]];
-   if(state.boss){const bonus=win?bossBonus(id):0;showSharedResult({title:win?t('보스 승리','BOSS WIN'):t('보스 패배','BOSS LOST'),score:C.finalScore(state),coins:settled.coins+bonus,win,buttons});}
-   else if(state.perfectChallenge)showRecordResult(buttons);
-   else showSharedResult({title,score:C.finalScore(state),coins:settled.coins,win,buttons});
+   const ended=state,bonus=state.boss&&win?bossBonus(id):0,present=()=>{
+    if(closed||state!==ended)return;
+    if(state.boss)showSharedResult({title:win?t('보스 승리','BOSS WIN'):t('보스 패배','BOSS LOST'),score:C.finalScore(state),coins:settled.coins+bonus,win,buttons});
+    else if(state.perfectChallenge)showRecordResult(buttons);
+    else showSharedResult({title,score:C.finalScore(state),coins:settled.coins,win,buttons});
+   };
+   if(win)MG.FlagCapsule.reward('snake-'+(id+1),present);else present();/* V2316 C 사용자: 다른 게임도 깨면 국기 캡슐 */
    if(settled.unlocked>=0)playSfx('gold',.75);
    updatePlayUi();
   }
