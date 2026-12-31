@@ -1867,18 +1867,13 @@
         onEmerge: (x, y, type, regionId) => {
           const field = state?.feverField, count = field?.count ?? (state?.order && !state.order.bonus ? GRID_SIZE : roundGridSize()) ** 2;
           const bd = document.getElementById(field && regionId >= count ? 'fever-hole-board' : 'mole-board');
-          const cell = bd.querySelector('.checkerboard-cell[data-region="' + (regionId % count) + '"]');
-          const boardColor = cell ? (cell.dataset.checkerTone === 'dark'
-            ? document.getElementById('game-screen').style.getPropertyValue('--board-accent').trim() || '#303237'
-            : '#f3f3f3') : undefined;
+          /* V2324 C 사용자: 두더지보다 먼저 살짝 보이던 옛 등장 효과(하얀 먼지·테두리) 삭제 — 구멍이 열리며 흙 튀는 효과가 따로 있음 */
           // 등장 소리(사용자 지정, 2026-09-17): 라운드6(reverseTarget, 동물이 타겟)은 동물 등장에만,
           // 그 외 라운드는 두더지 등장에만 — "타겟 생물"이 올라올 때 울리게.
           const reverseTarget = !!(state && state.config && state.config.reverseTarget);
           if (type === 'mole') {
-            MG.HitFx.emerge(bd, x, y, { boardColor });
             if (!reverseTarget) MG.HitFx.emergeSound();
           } else if (type === 'animal' || type === 'bomb') {
-            MG.HitFx.emerge(bd, x, y, { weak: true, boardColor });
             if (type === 'animal' && reverseTarget) MG.HitFx.emergeSound();
           } else if (type === 'item') {
             MG.HitFx.starBurst(bd, x, y); // 실드 아이템 = 반짝이

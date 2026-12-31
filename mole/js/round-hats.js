@@ -27,5 +27,13 @@ else if(k==8){float u=fract(t/4.4),d=smoothstep(.58,.64,u)-smoothstep(.82,.87,u)
 else if(k==9){float a=t*1.5,z=max(0.,sin(6.2832*(t*.55+f)));vec3 d=q-c;d.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*d.xy;q=c+d*z;}
 else if(k==10)q=c+(q-c)*(1.+.16*max(0.,sin(t*4.)));
 return q;}`;
-(root.MoleGame=root.MoleGame||{}).RoundHats={load,read,fit,blade,move:time=>MOVE.replace('TIME',time)};
+// V2324 C 사용자: 광장 모자도 움직이게 — 광장 셰이더는 자리가 없어 여기서 계산(꼭짓점 1,700개). 위 hatMove 의 7번(문어 눈동자)·8번(토끼)과 같은 식.
+// hat = read() 결과, base = 광장 두더지에 맞춰 놓은 위치, scale = 모자 좌표 → 광장 좌표 배율
+const step=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x);},rand=(i,s)=>{const v=Math.sin(i*s)*43758.5;return v-Math.floor(v);};
+function sway(hat,base,scale,time,out){
+ const t=time%1000,b=t/1.2,i=Math.floor(b),m=step(0,.16,b-i),ex=(rand(i-1,12.9898)*(1-m)+rand(i,12.9898)*m)*2-1,ey=(rand(i-1,78.233)*(1-m)+rand(i,78.233)*m)*2-1,u=t/4.4%1,d=step(.58,.64,u)-step(.82,.87,u),s=Math.sin(t*5);
+ for(let v=0;v<base.length;v+=3){const k=hat.weights[v/3*4],y=hat.positions[v+1];let dx=0,dy=0;if(k===7){dx=ex*.036;dy=ey*.032;}else if(k===8){dx=Math.max(0,y-1.42)*.3*s;dy=-.5*d+.03*Math.abs(s)*(1-d);}out[v]=base[v]+dx*scale[0];out[v+1]=base[v+1]+dy*scale[1];out[v+2]=base[v+2];}
+ return out;
+}
+(root.MoleGame=root.MoleGame||{}).RoundHats={load,read,fit,blade,sway,move:time=>MOVE.replace('TIME',time)};
 })(window);

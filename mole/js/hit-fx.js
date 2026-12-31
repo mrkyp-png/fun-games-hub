@@ -938,31 +938,6 @@
     tone(90, 'sine');
   }
 
-  // 구멍에서 올라오는 순간 = 흙 폭발: 흙덩어리 파편이 포물선으로 튀어오르고 작은 흙먼지가 뒤따른다.
-  // opts.weak = 동물/폭탄용 (파편 적고 작게, 링 생략) — 타겟인 두더지와 구분.
-  function emerge(boardEl, xFrac, yFrac, opts) {
-    const weak = !!(opts && opts.weak);
-    const boardColor = opts && opts.boardColor;
-    const N = weak ? 5 : 8;
-    for (let i = 0; i < N; i++) {
-      const c = spawnAt(boardEl, 'hit-fx-clod' + (weak ? ' hit-fx-clod--weak' : '') + (boardColor ? ' hit-fx-clod--board' : ''), xFrac, yFrac + 0.02);
-      if (boardColor) c.style.setProperty('--emerge-color', boardColor);
-      const ang = -155 + (i / (N - 1)) * 130 + (Math.random() * 20 - 10); // 위쪽 부채꼴
-      const dist = (weak ? 26 : 40) + Math.random() * (weak ? 26 : 40);
-      c.style.setProperty('--cx', (Math.cos(ang * Math.PI / 180) * dist).toFixed(1) + 'px');
-      c.style.setProperty('--cy', (Math.sin(ang * Math.PI / 180) * dist).toFixed(1) + 'px');
-      c.style.setProperty('--cr', Math.round(Math.random() * 540 - 270) + 'deg');
-      c.style.setProperty('--cs', ((weak ? 0.5 : 0.6) + Math.random() * (weak ? 0.5 : 0.85)).toFixed(2));
-      c.style.animationDelay = Math.round(Math.random() * 45) + 'ms';
-    }
-    for (let i = 0; i < (weak ? 3 : 4); i++) {
-      const p = spawnAt(boardEl, 'hit-fx-dust' + (boardColor ? ' hit-fx-dust--board' : ''), xFrac, yFrac + 0.02);
-      if (boardColor) p.style.setProperty('--emerge-color', boardColor);
-      p.style.setProperty('--dx', (Math.round((Math.random() - 0.5) * 46)) + 'px');
-    }
-    if (!weak) spawnAt(boardEl, 'hit-fx-ring', xFrac, yFrac).style.setProperty('--ring', boardColor || '#d9b382');
-  }
-
   // 스킬 사용 플레이스홀더 연출 — 실제 게임 효과가 아직 정의되지 않은 스킬(빙결/골드2배/
   // 융단폭격/AI)용, 보드 중앙에 스킬 이름만 잠깐 띄운다("시스템만 먼저" 구현 — 사용자 확인).
   function skillWord(boardEl, text) {
@@ -1139,7 +1114,7 @@
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
 
-  const api = { audioContext: getCtx, effectBus: effectDestination, spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, crowFly, feverFlash, feverEmbers, whiff, emerge, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
+  const api = { audioContext: getCtx, effectBus: effectDestination, spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, crowFly, feverFlash, feverEmbers, whiff, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio, playCountdownVoice, clearRoundEffects }; }
 })(typeof window !== 'undefined' ? window : null);
 
