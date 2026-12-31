@@ -1546,7 +1546,7 @@
     if (outgoing && !outgoing.hidden) {
       /* V2249 C 사용자: 광장 위 팝업(보관함·설정·상점)을 닫을 땐 리듬팡처럼 가벼운 길 — 처음 화면 전체를 새로 세우지 않고 광장만 다시 보이게(네온 복귀와 같은 방식) */
       if (['inventory-screen', 'settings-screen', 'shop-screen'].includes(id) && !state && !gameStarting && !moleEntry && home3d && document.getElementById('game-screen').classList.contains('is-start')) {
-        window.FGH.revealWithWipe(outgoing, () => {
+        const backToPlaza = () => {
           if (screenNav) screenNav.reset(outgoing);
           const mm = document.getElementById('more-menu');
           if (mm && mm !== outgoing) mm.hidden = true;
@@ -1556,7 +1556,10 @@
           refreshBoardStats();
           /* V2250 C 사용자: 옷 바꾸고 닫으면 파란 화면 — 휴대폰은 광장 새로 띄우기가 2초 넘게 걸림 → 첫 장면까지 기다림(최대 8초) */
           return new Promise((resolve) => { const t = setTimeout(resolve, 8000); home3d.homeShown({ onFrame: () => { clearTimeout(t); resolve(); } }); });
-        }, () => { outgoing.hidden = true; });
+        };
+        /* V2321 C 사용자: 옷 바꾸고 X → 느리고 그림이 먼저 사라짐. 광장을 새로 띄워야 할 때는 게임 들어갈 때처럼 누르자마자 색 띠로 덮고, 길면 로딩 창 */
+        if (home3d.rebuildPending()) { if (!window.__coverBusy) coverOpen(null, () => { outgoing.hidden = true; return backToPlaza(); }, 'plaza'); return; }
+        window.FGH.revealWithWipe(outgoing, backToPlaza, () => { outgoing.hidden = true; });
         return;
       }
       /* V2248 C 사용자: 보관함에서 옷 바꾸고 닫을 때 하늘색 화면 — 광장을 새로 띄우는 중에 대각선 전환이 먼저 펼쳐짐 → 광장 첫 장면 뒤에 펼침(네온 복귀와 같게, 최대 2초) */
@@ -1719,9 +1722,10 @@
     orderHudUnmount();
     const clayRoundOne = true;
     if (MG.ClayRoundOne) MG.ClayRoundOne.setActive(clayRoundOne);
-    if (MG.ClayRoundOne) MG.ClayRoundOne.setGridSize(roundGridSize());
+    const boardSize = isAmateurBoard() ? 3 : GRID_SIZE; // V2321 C: 이때 state 는 아직 직전 판 — 보너스 게임(3×3) 뒤 노말·프로가 3×3으로 남던 것
+    if (MG.ClayRoundOne) MG.ClayRoundOne.setGridSize(boardSize);
     MG.ClayRoundOne?.setHat((currentChapter() - 1) % 8); // V2297 C 사용자: 모든 두더지 모자, 라운드마다 네온 스네이크 보스 모자 하나씩(0~7)
-    applyButtonRowColors(roundGridSize());
+    applyButtonRowColors(boardSize);
     sessionGen++;
     gameStarting = false; // 라운드 진입 성공 — 이후 재진입은 state 존재로 차단됨
     setNavLock(true); // 카운트다운 동안 ⊞ 잠금 (playRoundIntro onDone 에서 해제)
@@ -1791,7 +1795,7 @@
     moleSfx(); // 전용 효과음도 미리 받음
 
     const rng = { next: MG.RNG.mulberry32(MG.RNG.hashSeed('mole-r' + currentChapter() + '-' + Date.now())) };
-    const { regions, spawnPoints } = partitionWeaponBoard(roundGridSize(), clayRoundOne, weapon);
+    const { regions, spawnPoints } = partitionWeaponBoard(boardSize, clayRoundOne, weapon);
 
     // 전체 챕터 기획서(2026-09-14) §7 난이도 순서: 빼꼼(다타) 챕터2 → 동물 챕터3 → 폭탄 챕터5 →
     // 모자(4타) 챕터7 → 목표물 전환 챕터8(타겟=동물/방해물=두더지) → 목표물 혼합 챕터10(+방해비율10%↑).
@@ -3501,7 +3505,7 @@
     document.getElementById('round-intro-overlay').hidden = true;
     hideFeverResult();
     setHammerLayerVisible(false);
-    const goal = MG.Progress.CLEAR_PERCENT + '%';
+    const goal = MG.Progress.clearPercent(position.light) + '%';
     let failureMessage = I18N.t('mole.fail.plaque');
     if (!win && bossResult) failureMessage = t(bossResult.stage + '에서 미션 목표를 달성하지 못했어요.', 'Mission goal missed in ' + bossResult.stage + '.');
     else if (!win && targetCounts) failureMessage = t('타격 대상 성공률이 ' + goal + '에 미달했어요.', 'Catch rate below the ' + goal + ' goal.');
@@ -4230,7 +4234,7 @@
     window.__debugUnlockAll = () => { localStorage.setItem('mole.unlockAll', '1'); };
     window.__debugProgress = () => ({
       chapter: currentChapter(), light: currentLight(),
-      targetPercent: MG.Progress.CLEAR_PERCENT,
+      targetPercent: MG.Progress.clearPercent(currentLight()),
       targetCounts: (state?.feverSaved?.scheduler || state?.scheduler)?.targetCounts?.() ?? null,
       rec: MG.Progress.get(currentChapter(), currentLight())
     });

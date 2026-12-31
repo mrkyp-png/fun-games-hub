@@ -28,7 +28,7 @@
     { icon: '🔨', h: ['두더지팡', 'Mole Pang'], p: [
       ['두더지가 나온 자리와 같은 자리의 버튼을 눌러요. 8라운드이고 한 라운드는 60초예요.', 'Press the button in the same spot as the mole. There are 8 rounds of 60 seconds.'],
       ['콜라, 도둑, 방귀, 게임 두더지를 치면 돼요. 빨갛게 변한 두더지는 한 번 더 쳐야 잡혀요.', 'Hit the cola, thief, farting and gaming moles. If a mole turns red, hit it again to catch it.'],
-      ['60초 동안 칠 두더지를 90% 이상 잡으면 다음 라운드가 열려요. 라운드 숫자만큼 두더지가 줄줄이 나와요.', 'Catch at least 90% of the targets in 60 seconds to unlock the next round. As many moles pop up in a row as the round number.'],
+      ['60초 동안 칠 두더지를 아마추어 97%, 노말 95%, 프로 90% 이상 잡으면 다음 라운드가 열려요. 라운드 숫자만큼 두더지가 줄줄이 나와요.', 'Catch enough targets in 60 seconds to unlock the next round: 97% in Amateur, 95% in Normal, 90% in Pro. As many moles pop up in a row as the round number.'],
       ['색깔 두더지와 폭탄 두더지는 치면 안 돼요. 하트가 1개, 강력 폭탄은 2개 줄고 콤보가 끊겨요. 노말·프로의 6라운드만 반대로 색깔 두더지를 쳐요.', 'Never hit colored moles or bomb moles: you lose 1 heart (2 for a strong bomb) and your combo. Only round 6 in Normal and Pro is reversed: hit the colored ones.'],
       ['아마추어·노말·프로 세 단계예요. 노말·프로의 뿅망치와 프로의 팡팡 캐논은 테두리 알림이 없어요.', 'There are three levels: Amateur, Normal and Pro. The Mallet (Normal, Pro) and the Cannon (Pro) show no outlines.'],
       ['연속으로 잡으면 콤보가 쌓여 점수가 커져요. 100콤보마다 하트를 얻고(프로는 2개) 20초 피버타임이 열려요.', 'Catch moles in a row to build a combo and score more. Every 100 combo gives a heart (2 in Pro) and starts a 20-second Fever Time.'],

@@ -26,6 +26,7 @@
   function teamById(id) { return TEAMS.filter(function (t) { return t.id === id; })[0] || null; }
   function previewArt(team, view) {
     var preview = team.preview === 'double-hit' ? 'double-hit-vest-v2241' : team.preview === 'hold-time' ? 'hold-time-v2242' : team.preview; // V2242 C 사용자: 타임 키퍼 붉은 망토 // V2240 C 사용자: 조끼형 도복(옛 도복 그림 삭제)
+    if (view === 'worn') preview = { 'double-hit': 'double-hit-vest-v2321', 'hold-time': 'hold-time-v2321', 'safe-chance': 'safe-chance-v2321' }[team.preview]; // V2321 C 사용자: 입은 모습 = 광장과 같게(파마·토끼 모자·문어 모자)
     return 'assets/costume-preview/' + preview + '-' + view + '.png';
   }
 

@@ -94,7 +94,7 @@
   const avoidSamples=[{bomb:true,label:t('폭탄 두더지','Bomb mole')}];
   if(light!=='easy'&&mode==='prankster')avoidSamples.push({kind:'animal',tint:3,label:t('색깔 두더지','Colored mole')});
   if(light!=='easy'&&mode==='colored')avoidSamples.push({kind:'mole',behavior:'thief',label:t('장난꾸러기 두더지','Prankster mole')});
-  const percent = MG.Progress.CLEAR_PERCENT + '%';
+  const percent = MG.Progress.clearPercent(light) + '%';
   const clearCondition = t('60초 완주 + 타격 대상 ' + percent + ' 이상 잡기','Finish the 60-second round and catch at least ' + percent + ' of targets.');
   return panel({required:!!options.required,title:difficulty+t(' 게임 규칙',' game rules'),clearCondition,sections:[
    {tone:'catch',title:mode==='colored'?t('장난꾸러기 색깔 두더지를 잡으세요','Catch colored prankster moles'):t('장난꾸러기 두더지를 잡으세요','Catch prankster moles'),samples:catchSamples},

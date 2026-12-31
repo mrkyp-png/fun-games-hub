@@ -146,7 +146,7 @@ function outfitOn(model,src,hideHead,rigid){
   for(const m of s.meshes)for(const p of m.primitives){const P=R.accessor(src,p.attributes.POSITION),J=R.accessor(src,p.attributes.JOINTS_0),W=R.accessor(src,p.attributes.WEIGHTS_0),nv=P.length/3,NJ=new Array(nv*4),NW=new Array(nv*4);
    for(let v=0;v<nv;v++){let best=0;for(let k=1;k<4;k++)if(W[v*4+k]>W[v*4+best])best=k;const g=group(V47_JOINTS[Math.round(J[v*4+best])]),id=near(g,P[v*3],P[v*3+1],P[v*3+2]);for(let k=0;k<4;k++){NJ[v*4+k]=id>=0?BJ[id*4+k]:Math.max(0,names.indexOf('Body'));NW[v*4+k]=id>=0?BW[id*4+k]:(k?0:1);}}
    /* V2242 C 사용자: Lv100 망토 시계 위아래로 늘어남·가장자리 찢어짐 → rigid 면 몸통 뼈 하나에 통째로(주황 조끼처럼) */
-   if(rigid){const b=Math.max(0,names.indexOf('Body'));for(let v=0;v<nv;v++)for(let k=0;k<4;k++){NJ[v*4+k]=k?0:b;NW[v*4+k]=k?0:1;}}
+   if(rigid){const b=Math.max(0,names.indexOf('Body'));for(let v=0;v<nv;v++)for(let k=0;k<4;k++){NJ[v*4+k]=k?0:hideHead&&P[v*3+1]>1.95?head:b;/* V2321 C 사용자: 세이프 고글 없앰(높이 1.95 위 = 고글) */NW[v*4+k]=k?0:1;}}
    p.attributes.JOINTS_0=put(NJ);p.attributes.WEIGHTS_0=put(NW);}
   s.buffers=[{byteLength:bin.length}];src={json:s,bin}; }
  return attachHead(model,src,'Costume_Worn','Costume worn',{costume:true},null,(J,primary)=>hideHead&&primary&&J===head?-1:J);

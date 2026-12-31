@@ -1033,5 +1033,6 @@ FGH.I18N.translate("es",{
 "Red Light Game!": "¡Pollito inglés!",
 "Freeze when it looks back": "Si se gira, ¡quieto!",
 "Clear round 6 to open the Red Light Game. Hit moles only while the mole at the top looks away, and freeze when it turns around. Catch 30 in 60 seconds to win, and more moles mean more coins. If you are caught, it ends.": "Supera la ronda 6 para abrir Pollito inglés. Golpea solo mientras el topo de arriba está de espaldas y detente cuando se gire. Atrapa 30 en 60 segundos para ganar; cuantos más, más monedas. Si te pilla, se acaba.",
-"30 caught!": "¡30 atrapados!"
+"30 caught!": "¡30 atrapados!",
+"Catch enough targets in 60 seconds to unlock the next round: 97% in Amateur, 95% in Normal, 90% in Pro. As many moles pop up in a row as the round number.": "Atrapa suficientes objetivos en 60 segundos para abrir la siguiente ronda: 97% en Amateur, 95% en Normal y 90% en Pro. Salen tantos topos seguidos como el número de ronda."
 });

@@ -1033,5 +1033,6 @@ FGH.I18N.translate("zh",{
 "Red Light Game!": "木頭人遊戲！",
 "Freeze when it looks back": "回頭時要停手",
 "Clear round 6 to open the Red Light Game. Hit moles only while the mole at the top looks away, and freeze when it turns around. Catch 30 in 60 seconds to win, and more moles mean more coins. If you are caught, it ends.": "通關第 6 回合會開啟木頭人遊戲。只有上方的地鼠背對你時才能打，牠回頭就要停手。60 秒內抓到 30 隻就成功，抓越多金幣越多。被發現就結束。",
-"30 caught!": "30 隻成功！"
+"30 caught!": "30 隻成功！",
+"Catch enough targets in 60 seconds to unlock the next round: 97% in Amateur, 95% in Normal, 90% in Pro. As many moles pop up in a row as the round number.": "60 秒內抓到足夠的目標即可開啟下一回合：業餘 97%、普通 95%、專業 90%。第幾回合就會連續冒出幾隻地鼠。"
 });

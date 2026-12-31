@@ -1033,5 +1033,6 @@ FGH.I18N.translate("pt",{
 "Red Light Game!": "Batatinha frita!",
 "Freeze when it looks back": "Se ela olhar, pare!",
 "Clear round 6 to open the Red Light Game. Hit moles only while the mole at the top looks away, and freeze when it turns around. Catch 30 in 60 seconds to win, and more moles mean more coins. If you are caught, it ends.": "Vença a rodada 6 para abrir Batatinha frita. Acerte só enquanto a toupeira de cima está de costas e pare quando ela virar. Pegue 30 em 60 segundos para vencer; quanto mais, mais moedas. Se for vista, acaba.",
-"30 caught!": "30 pegas!"
+"30 caught!": "30 pegas!",
+"Catch enough targets in 60 seconds to unlock the next round: 97% in Amateur, 95% in Normal, 90% in Pro. As many moles pop up in a row as the round number.": "Pegue alvos suficientes em 60 segundos para abrir a próxima rodada: 97% no Amador, 95% no Normal e 90% no Pro. Saem tantas toupeiras seguidas quanto o número da rodada."
 });

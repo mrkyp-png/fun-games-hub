@@ -149,7 +149,7 @@
       bar.hidden = true; skip.hidden = true;
       card = document.createElement('div'); card.className = 'mole-tut-ready';
       const h = document.createElement('strong'); h.textContent = t('연습 끝! 준비됐나요?', 'All set! Ready?');
-      const p = document.createElement('p'); const colored = api.ctx.light !== 'easy' && api.ctx.round === 6; p.textContent = t('60초 동안 ' + (colored ? '색깔' : '장난꾸러기') + ' 두더지를\n' + MG.Progress.CLEAR_PERCENT + '% 이상 잡으면 성공이에요', 'Catch at least ' + MG.Progress.CLEAR_PERCENT + '% of the\n' + (colored ? 'colored' : 'prankster') + ' moles in 60 seconds');
+      const p = document.createElement('p'); const colored = api.ctx.light !== 'easy' && api.ctx.round === 6; p.textContent = t('60초 동안 ' + (colored ? '색깔' : '장난꾸러기') + ' 두더지를\n' + MG.Progress.clearPercent(api.ctx.light) + '% 이상 잡으면 성공이에요', 'Catch at least ' + MG.Progress.clearPercent(api.ctx.light) + '% of the\n' + (colored ? 'colored' : 'prankster') + ' moles in 60 seconds');
       if (api.ctx.light !== 'easy' && api.ctx.round < 6) p.textContent += t('\n6라운드만 반대로 색깔 두더지를 쳐요!', '\nOnly round 6 is reversed: hit colored!');
       const b = document.createElement('button'); b.type = 'button'; b.className = 'mole-guide-confirm ws-action-frame'; b.textContent = t('준비됐어요!', 'Ready!');
       b.addEventListener('click', finish); card.append(h, p, b); api.board.appendChild(card); b.focus({ preventScroll: true });

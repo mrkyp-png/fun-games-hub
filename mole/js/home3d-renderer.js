@@ -1205,16 +1205,17 @@ void main(){
         ]);
         const appearance = root.MoleGame.MoleAppearances;
         const CT = root.MoleGame.CostumeTeams, outfitTeam = CT && CT.equippedId() ? CT.teamById(CT.equippedId()) : null; /* 사용자(V2236 C): 코스튬 착용 시 밀짚모자는 벗김 */
-        const spiky = outfitTeam && outfitTeam.preview === 'safe-chance'; /* 사용자: 세이프 찬스 = 가시머리 */
-        mole = await appearance.prepare(mole, spiky ? ['mohawk', 'spiky'] : ['mohawk']);
+        const bald = outfitTeam && outfitTeam.preview === 'safe-chance'; /* V2321 C 사용자: 세이프 찬스 = 대머리에 문어 모자(옛 가시머리) */
+        mole = await appearance.prepare(mole, ['mohawk']);
         if (!active()) throw Error('Plaza renderer unavailable');
         mole = appearance.paint(mole, 'mohawk');
+        if (outfitTeam && outfitTeam.preview !== 'double-hit') mole = appearance.strawHat(mole, await appearance.wornCostume('hat-' + outfitTeam.preview + '-v2321').catch(() => null)); /* V2321 C 사용자: 타임 키퍼 = 토끼 모자, 세이프 찬스 = 문어 모자(보관함과 같음, review/costume-hair/release.py) */
         if (!outfitTeam) mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
         for (const [k, id] of [['round', 'glasses-round-v2223'], ['star', 'glasses-star-v2223'], ['square', 'suit-glasses-v1898']]) mole = appearance.glassesOn(mole, await appearance.wornCostume(id).catch(() => null), k); /* 사용자: 레벨 안경 Lv50 동그라미·Lv75 별·Lv100 각진(남녀 모두, 항상 씀) */
         const dojo = outfitTeam && outfitTeam.preview === 'double-hit'; /* 사용자: 연타 도장 = 파마머리 + 파란 도복(상점 그림과 같은 색) */
         if (dojo) playerCostume = await load('assets/home3d/mole-plaza-dobok-vest-v2240.glb').catch(() => playerCostume); /* V2240 C 사용자: 도복 = 소매 없는 조끼형(주황 조끼처럼 몸통 고정 + 이마띠), review/plaza-dobok-vest */
         const cape = outfitTeam && outfitTeam.preview === 'hold-time'; /* V2242 C 사용자: 타임 키퍼 망토 = 몸통 뼈에 통째로(Lv100 시계 늘어남·찢어짐) */
-        if (outfitTeam && !dojo) mole = appearance.outfitOn(mole, await appearance.wornCostume(outfitTeam.preview).catch(() => null), false, cape || outfitTeam.preview === 'safe-chance'); /* V2246 C 사용자: 세이프 찬스가 팔에 붙음 → 주황 조끼처럼 몸통 뼈에 통째로 */
+        if (outfitTeam && !dojo) mole = appearance.outfitOn(mole, await appearance.wornCostume(outfitTeam.preview).catch(() => null), bald, cape || outfitTeam.preview === 'safe-chance'); /* V2246 C 사용자: 세이프 찬스가 팔에 붙음 → 주황 조끼처럼 몸통 뼈에 통째로 */
         if (cape) mole = appearance.outfitOn(mole, await appearance.wornCostume('hold-time-emblem-v2242').catch(() => null), false, true); /* V2242 C 사용자: 타임 키퍼 망토 등판 호랑이·시계판 그림(광장만, review/timekeeper-cape) */
         if (dojo) mole = appearance.permHair(mole, await appearance.wornCostume('perm-hair-v1855').catch(() => null));
         const hasPerm = mole.json.nodes.some((n) => n.name === 'Perm_Hair'); /* 사용자(V2236 C): 장착 코스튬을 광장 두더지가 입음(기본 작업 조끼 대신) */
@@ -1347,9 +1348,9 @@ void main(){
         });
         let wornHem = null; /* V2242 C: 망토 등판 그림도 망토와 같은 휘날림 값(따로 재면 그림이 천에서 떨어짐) */
         mole.json.nodes.forEach((n, node) => { // 일반 홈 = Mole_Clay_Skin 만(Carrier/CarryBomb 렌더 금지)
-          if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && n.name !== 'Costume_Worn' && n.name !== 'Perm_Hair' && !/^Glasses_/.test(n.name) && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk' && !(spiky && root.MoleGame.MoleAppearances.hairStyle(n)==='spiky')) || n.mesh === undefined) return;
+          if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && n.name !== 'Costume_Worn' && n.name !== 'Perm_Hair' && !/^Glasses_/.test(n.name) && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk') || n.mesh === undefined) return;
           if (hasPerm && n.name !== 'Perm_Hair' && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return; /* 파마 쓰면 모히칸 숨김 */
-          if (spiky && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return; /* 가시머리 쓰면 모히칸 숨김 */
+          if (bald && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return; /* 대머리 */
           const shrink = hasHat && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk';
           for (const p of mole.json.meshes[n.mesh].primitives) {
             const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink, hairWind: n.name === 'Perm_Hair' || (!shrink && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') });

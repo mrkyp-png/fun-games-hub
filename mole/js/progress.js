@@ -4,7 +4,7 @@
   //  - 축: 챕터(콘텐츠 1~3) × 라이트(힌트 on/dim/off).
   //  - 라이트 3종은 처음부터 다 선택 가능. 챕터는 라이트별로 각각 순차 해금:
   //    (챕터N, 라이트L) 클리어 → (챕터N+1, 라이트L) 열림.
-  //  - 완주하고 타겟을 90% 이상 잡으면 클리어, 모두 잡으면 퍼펙트.
+  //  - 완주하고 타겟을 아마추어 97%·노말 95%·프로 90% 이상 잡으면 클리어(V2321 C 사용자), 모두 잡으면 퍼펙트.
   //  - 저장: localStorage 'mole.progress' = { "c<ch>-<light>": { cleared, best } }
   //  - 현재 검토 빌드는 전 난이도/라운드 개방. 기록을 클리어로 조작하지 않는다.
   //    개발용 mole.unlockAll='0'으로 순차 해금을 재현, '1'로 강제 개방.
@@ -12,7 +12,8 @@
   var K = 'mole.progress';
   var LIGHTS = ['easy', 'mid', 'legend']; // = ON / DIM / OFF
   var MAX_CHAPTER = 8;
-  var CLEAR_PERCENT = 90;
+  var CLEAR_PERCENT = { easy: 97, mid: 95, legend: 90 };
+  function clearPercent(light) { return CLEAR_PERCENT[light] || CLEAR_PERCENT.easy; }
   var REVIEW_UNLOCK_ALL = false; // 검토용 전체 개방 — 해제(사용자 지정 V1312 C).
   // 챕터 진행(전체 챕터 기획서 2026-09-14): 1~3 = 9홀/5라운드(뿅망치 전용) 튜토리얼,
   // 4~10 = 16홀/10라운드 본편(빼꼼→동물→폭탄→모자(4타)→타겟전환→반격 순 난이도 추가).
@@ -87,7 +88,7 @@
     var wasCleared = rec.cleared;
     if (score > rec.best) rec.best = score;
     var countedRound = completed === true && !!targetCounts && targetCounts.spawned > 0;
-    var passed = countedRound && targetCounts.caught >= Math.ceil(targetCounts.spawned * CLEAR_PERCENT / 100);
+    var passed = countedRound && targetCounts.caught >= Math.ceil(targetCounts.spawned * clearPercent(light) / 100);
     var perfect = countedRound && targetCounts.caught === targetCounts.spawned;
     if (passed) rec.cleared = true;
     obj[k] = rec;
@@ -102,7 +103,7 @@
   }
 
   var api = {
-    LIGHTS: LIGHTS, MAX_CHAPTER: MAX_CHAPTER, CLEAR_PERCENT: CLEAR_PERCENT,
+    LIGHTS: LIGHTS, MAX_CHAPTER: MAX_CHAPTER, clearPercent: clearPercent,
     key: key, get: get, isUnlocked: isUnlocked, isLightUnlocked: isLightUnlocked, maxChapterFor: maxChapterFor,
     record: record, nextRound:nextRound
   };

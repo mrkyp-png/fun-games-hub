@@ -1033,5 +1033,6 @@ FGH.I18N.translate("ja",{
 "Red Light Game!": "だるまさんがころんだ！",
 "Freeze when it looks back": "ふり向いたら止まって",
 "Clear round 6 to open the Red Light Game. Hit moles only while the mole at the top looks away, and freeze when it turns around. Catch 30 in 60 seconds to win, and more moles mean more coins. If you are caught, it ends.": "6ラウンドをクリアすると「だるまさんがころんだ」が開きます。上のモグラが後ろを向いている間だけたたき、ふり向いたら手を止めます。60秒で30匹つかまえれば成功、多いほどコインが増えます。見つかるとそこで終わりです。",
-"30 caught!": "30匹 成功！"
+"30 caught!": "30匹 成功！",
+"Catch enough targets in 60 seconds to unlock the next round: 97% in Amateur, 95% in Normal, 90% in Pro. As many moles pop up in a row as the round number.": "60秒でターゲットをアマチュア97%、ノーマル95%、プロ90%以上つかまえると次のラウンドが開きます。ラウンドの数だけモグラが続けて出ます。"
 });
