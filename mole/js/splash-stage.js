@@ -25,7 +25,7 @@
   function lang() {
     var v = null;
     try { v = localStorage.getItem('appLang'); } catch (e) { /* 무시 */ }
-    if (v !== 'ko' && v !== 'en') v = ((navigator.language || 'en').slice(0, 2).toLowerCase() === 'ko') ? 'ko' : 'en';
+    if (v && v !== 'ko') return 'en'; /* 일본어 등도 MOLE PANG! */ if (v !== 'ko') v = ((navigator.language || 'en').slice(0, 2).toLowerCase() === 'ko') ? 'ko' : 'en';
     return v;
   }
   var TEXT = lang() === 'ko' ? ['두더지 팡!'] : ['MOLE', 'PANG!']; /* 사용자: 한글은 한 줄 */

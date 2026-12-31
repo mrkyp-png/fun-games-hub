@@ -223,19 +223,11 @@
     /* V1650 C 사용자: 게시판(스코어·일일·퀘스트) — 모델 자리·칸 6개(앞뒤)·내용 새로 그림(바뀔 때만), 스코어 칸은 4초마다 다음 장 */
     function boardWorld() { const s = L.SITES.find((x) => x.id === 'board'), S = L.BOARD.S, y = s.faceYaw;
       return root.StudioRig.transform({ translation: [s.x, 0, s.z], rotation: [0, Math.sin(y / 2), 0, Math.cos(y / 2)], scale: [S, S, S] }); }
-    /* V1776 C 사용자: 북쪽 섬 팡팡캐논 옆 = 같은 스코어 칸 하나짜리 게시판(일일·퀘스트 없음) */
-    const SCORE_BOARD2 = { x: -5.0, z: -46.7, y: 0.72 }; /* V1778 C: 떠 있던 것 → 그 자리 땅 높이(두 기둥 0.73~0.81) 에 맞춤 */ /* 원형판 밖, 왼쪽 얼음 덩어리 둘 사이(islands-walk 북쪽 섬 blocks), 이글루 반대쪽 */
-    function board2World() { const b = SCORE_BOARD2, S = L.BOARD.S, y = Math.atan2(0 - b.x, -48 - b.z); /* 사용자: 원형판(캐논, 0,-48)을 바라봄 */
-      return root.StudioRig.transform({ translation: [b.x, b.y, b.z], rotation: [0, Math.sin(y / 2), 0, Math.cos(y / 2)], scale: [S, S, S] }); }
-    /* V1778 C 사용자: 팡팡캐논 게시판에서 열면 스코어 화면의 팡팡캐논 탭부터 */
-    function openBoard(kind) { if (kind === 'pangScore') { MG.ScoreScreenStartTab = 'cannon'; kind = 'score'; } api.open(kind); }
     function openSite(s) {
       if (s === observatory) return climbToWindow();
-      if (s.id === 'board2') MG.ScoreScreenStartTab = 'cannon';
       return api.open(s.action);
     }
     function boardPanels() { const B = L.BOARD, bw = boardWorld(), out = [];
-      for (const back of [false, true]) out.push({ kind: 'pangScore', back, world: root.StudioRig.multiply(board2World(), root.StudioRig.transform({ translation: [0, B.Y, back ? -B.FACE : B.FACE], rotation: back ? [0, 1, 0, 0] : [0, 0, 0, 1] })), w: B.PANEL_W, h: B.PANEL_H });
       for (const kind of ['score', 'daily', 'quest']) for (const back of [false, true]) {
         const local = root.StudioRig.transform({ translation: [back ? -B.X[kind] : B.X[kind], B.Y, back ? -B.FACE : B.FACE], rotation: back ? [0, 1, 0, 0] : [0, 0, 0, 1] });
         out.push({ kind, back, world: root.StudioRig.multiply(bw, local), w: B.PANEL_W, h: B.PANEL_H }); }
@@ -452,7 +444,7 @@
         else air.vy -= G * (time - air.flapAt < .8 ? .4 : 1) * dt;
         air.y += air.vy * dt;
         if (air.vy < 0) { const top = MG.Home3DRenderer.cloudTop(view.x, view.z, nowS()); /* 위에서 내려올 때만 앉음(아래에서는 뚫고 지나감) */
-          if (top && wasY >= top.y - .15 && air.y <= top.y) { air = { y: top.y, vy: 0, flapAt: -9, cloud: { i: top.i, x: top.x, z: top.z } }; cloudAt = time; cloudIndex = top.i; cloudLook = MG.PlazaFlags.nearest(view.x, view.z); return; } }
+          if (top && wasY >= top.y - .15 && air.y <= top.y) { air = { y: top.y, vy: 0, flapAt: -9, cloud: { i: top.i, x: top.x, z: top.z } }; cloudAt = time; cloudLook = MG.PlazaFlags.nearest(view.x, view.z); return; } }
         { const so = L.solidAt(view.x, view.z); /* 꼭대기에 내려앉으면 지붕에 걸쳐 바깥쪽으로 미끄러져 내려감 */
           if (so && air.vy < 0 && air.y < so.top) { air.y = so.top; air.vy = 0; let gx = view.x - so.x, gz = view.z - so.z, gl = Math.hypot(gx, gz); if (gl < .01) { gx = -so.x; gz = -so.z; gl = Math.hypot(gx, gz) || 1; } view.x += gx / gl * 4 * dt; view.z += gz / gl * 4 * dt; } }
         if (air.vy < 0) {
@@ -486,7 +478,7 @@
     }
     // 시작 카메라: 구멍 안에서는 아래에서 올려다봄(큰 두더지팡 게임기 간판까지 보이게), 점프해 나오면 보통 각도로(사용자 지시 2026-11-06)
     const INTRO_PITCH = -0.1, CAM_T = 0.9; let camK = 0, camLift = 0, boardCam = 0, boardAim = 0; /* boardCam = 게시판 앞 카메라(V1653 C) */ /* camLift = 날기 높이 따라 카메라 올림(V1635 C) */
-    let cloudAt = -9, cloudLook = null, cloudIndex = 0, cloudCam = 0; /* 구름에 앉은 시각, 내려다볼 바다 동물, 카메라 섞는 정도 */
+    let cloudAt = -9, cloudLook = null, cloudCam = 0; /* 구름에 앉은 시각, 내려다볼 바다 동물, 카메라 섞는 정도 */
     function jumping() { return !!air || (jumpAt >= 0 && time - jumpAt < IN.jump.T); }
     function jump() {
       if (drowning) return;
@@ -719,7 +711,7 @@
       if (cloudCam > .002 && cloudLook) { /* V2316 C 사용자: 구름에 앉으면 아래 바다 동물을 내려다보는 구도 — 가까운 동물 쪽으로 몸을 돌려 봄 */
         const dx = cloudLook.x - view.x, dz = cloudLook.z - view.z, far = Math.hypot(dx, dz) || 1, a = cloudCam * cloudCam * (3 - 2 * cloudCam), ahead = Math.min(28, far * .62), mix = (from, to) => from + (to - from) * a;
         if (air?.cloud && time - cloudAt < 1.6) { const turn = Math.atan2(-dx, -dz) - view.yaw; view.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 3.2); }
-        cv = Object.assign({}, cv, { yaw: view.yaw, cx: mix(cv.cx ?? cv.x, view.x + dx / far * ahead), cz: mix(cv.cz ?? cv.z, view.z + dz / far * ahead), fy: mix(cv.fy || 1.35, camLift * .5), dist: mix(cv.dist || 7.5, 20 + far * .5), pitch: mix(cv.pitch, .98), far: 220, softCloud: { i: cloudIndex, alpha: 1 - .78 * a } });
+        cv = Object.assign({}, cv, { yaw: view.yaw, cx: mix(cv.cx ?? cv.x, view.x + dx / far * ahead), cz: mix(cv.cz ?? cv.z, view.z + dz / far * ahead), fy: mix(cv.fy || 1.35, camLift * .5), dist: mix(cv.dist || 7.5, 20 + far * .5), pitch: mix(cv.pitch, .98), far: 220, softCloud: { alpha: 1 - .78 * a } });
       }
       if (lookout?.factor >= .5 && !observatoryRoof) {
         cv = { ...cv, cx: windowView.x, cz: windowView.z, fy: windowView.y,
@@ -822,7 +814,7 @@
               if (c.some((q) => !q)) continue; const xs = c.map((q) => (q[0] + 1) / 2 * w), ys = c.map((q) => (1 - q[1]) / 2 * h);
               const facing = (xs[1] - xs[0]) > 0; /* 앞면이 카메라 쪽일 때만 */
               if (facing && px >= Math.min(...xs) && px <= Math.max(...xs) && py >= Math.min(...ys) && py <= Math.max(...ys)) { /* 손이 그 칸으로 가서 누른 뒤 열림 */
-                const cx = xs.reduce((a, b) => a + b) / 4, cy = ys.reduce((a, b) => a + b) / 4; if (ui.pressBoardHand) ui.pressBoardHand({ x: cx, y: cy + (Math.max(...ys) - Math.min(...ys)) * 0.15 }, () => openBoard(p.kind)); else openBoard(p.kind); return; } } }
+                const cx = xs.reduce((a, b) => a + b) / 4, cy = ys.reduce((a, b) => a + b) / 4; if (ui.pressBoardHand) ui.pressBoardHand({ x: cx, y: cy + (Math.max(...ys) - Math.min(...ys)) * 0.15 }, () => api.open(p.kind)); else api.open(p.kind); return; } } }
           const site = MG.Home3DRenderer.pickSite(rd.vp(), L.SITES, px, py, w, h, lens);
           if (site && site === near) { if (site.action !== 'lightMode' || !opts.startGame) openSite(site); return; } // 게임기 몸통 터치 = 아무 일 없음(라운드 지도 안 씀) // 닿아 있는 건물을 터치 = 진입
           if (site) { const e = L.entryPoint(site); route = { x: e.x, z: e.z, site, via: L.pathVia(view, e) }; return; }
@@ -900,14 +892,12 @@
         { url: 'assets/home3d/disco-base-v2309.glb', dyn: 'discoBase', /* 내용 바뀐 모델 = 버전 붙여 폰이 새로 받게 */ world: root.StudioRig.transform({ translation: [L.DISCO.x, 0, L.DISCO.z], scale: [L.DISCO.baseS, L.DISCO.baseS, L.DISCO.baseS] }) },
         { url: 'assets/home3d/disco-top-v2309.glb', dyn: 'discoTop', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
         { url: 'assets/home3d/board-v2309.glb', world: boardWorld() },
-        { url: 'assets/home3d/board-score-v2309.glb', world: board2World() },
         /* V2309 C 사용자: 건물 색 또렷하게(빨간 지붕 상점·보라 리듬팡·빨강 게임기) — 색은 파일에 입힘(review/plaza-up/bake-colors.cjs) */
         /* V2302 C 사용자 '건물 디자인 업그레이드': 기존 건물 위에 얹는 새 부품(review/plaza-up/build-decor.py) */
         ...['mole', 'rhythm', 'shop'].map((id) => { const s = L.SITES.find((x) => x.id === id); return { url: 'assets/home3d/decor-' + id + ({ rhythm: '-v2302.glb', shop: '-v2314.glb' }[id] || '-v2309.glb'), decor: id, world: root.StudioRig.transform({ translation: [s.x, 0, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) }; }),
         { url: 'assets/home3d/decor-disco-base-v2302.glb', dyn: 'discoBase', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, 0, L.DISCO.z], scale: [L.DISCO.baseS, L.DISCO.baseS, L.DISCO.baseS] }) },
         { url: 'assets/home3d/decor-disco-top-v2302.glb', dyn: 'discoTop', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
-        { url: 'assets/home3d/decor-board-v2302.glb', decor: 'board', world: boardWorld() },
-        { url: 'assets/home3d/decor-board-score-v2302.glb', decor: 'board2', world: board2World() }];
+        { url: 'assets/home3d/decor-board-v2302.glb', decor: 'board', world: boardWorld() }];
       let slowTimer = 0, restoreTimer = 0, freshCanvas = false, booted = false, restoreTries = 0;
       function replaceRenderer(waitForNeonIsland = false) {
         clearTimeout(restoreTimer);

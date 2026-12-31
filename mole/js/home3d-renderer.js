@@ -1477,11 +1477,11 @@ void main(){
         const drawCloud = (i) => { const c = cloudPos(i, now); draw(clouds[i], R.transform({ translation: [c[0], c[1], c[2]], scale: [c[3], c[3], c[3]] }), null); };
         const drawClouds = () => {
           const soft = view.softCloud; gl.uniform1i(U.Cloud, 1);
-          clouds.forEach((m, i) => { if (!soft || soft.i !== i) drawCloud(i); });
-          if (soft && clouds[soft.i]) { // V2316 C 사용자: 두더지가 앉은 구름은 투명 — 겉면 한 겹만 옅게(겹친 덩어리 자국 없이)
-            gl.colorMask(false, false, false, false); drawCloud(soft.i); gl.colorMask(true, true, true, true);
+          if (!soft) clouds.forEach((m, i) => drawCloud(i));
+          else { // V2317 C 사용자: 구름에 앉으면 모든 구름이 투명 — 겉면 한 겹만 옅게(겹친 덩어리 자국 없이)
+            gl.colorMask(false, false, false, false); clouds.forEach((m, i) => drawCloud(i)); gl.colorMask(true, true, true, true);
             gl.depthFunc(gl.EQUAL); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, soft.alpha); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
-            drawCloud(soft.i);
+            clouds.forEach((m, i) => drawCloud(i));
             gl.disable(gl.BLEND); gl.depthMask(true); gl.depthFunc(gl.LESS);
           }
           gl.uniform1i(U.Cloud, 0);
@@ -1817,7 +1817,7 @@ void main(){
           buf([-hw, hh, 0, hw, hh, 0, hw, -hh, 0, -hw, -hh, 0], A.Position, 3); buf([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], A.Normal, 3); buf([0, 0, 1, 0, 1, 1, 0, 1], A.UV, 2);
           for (const [k, v] of [['Color', [1, 1, 1, 1]], ['Joints', [0, 0, 0, 0]], ['Weights', [0, 0, 0, 0]]]) if (A[k] >= 0) { gl.disableVertexAttribArray(A[k]); gl.vertexAttrib4f(A[k], ...v); }
           const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array([0, 3, 1, 1, 3, 2]), gl.STATIC_DRAW);
-          return { kind: p.kind, world: p.world, mesh: { vao, count: 6, indexed: true, color: [1, 1, 1, 1], floor: false, sign: null, sea: false, tex: null, candyBand: (p.kind === 'score' || p.kind === 'pangScore') ? [.08, .32] : [.24, .48] /* 제목 줄만 반짝(아래 글줄·빨간 점은 그대로) */ } }; });
+          return { kind: p.kind, world: p.world, mesh: { vao, count: 6, indexed: true, color: [1, 1, 1, 1], floor: false, sign: null, sea: false, tex: null, candyBand: p.kind === 'score' ? [.08, .32] : [.24, .48] /* 제목 줄만 반짝(아래 글줄·빨간 점은 그대로) */ } }; });
       },
       drawBoard(data, page, ko) {
         if (!gl || !root.MoleGame.Home3DBoard) return;

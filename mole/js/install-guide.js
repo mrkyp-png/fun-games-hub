@@ -30,6 +30,7 @@
     else if (ios) msg = t('아래 <b>공유</b> 버튼 → <b>홈 화면에 추가</b> 하면 앱처럼 전체화면으로 즐겨요', 'Tap <b>Share</b> → <b>Add to Home Screen</b> to play full screen');
     else if (deferred) { msg = t('<b>앱으로 설치</b>하면 주소창 없이 전체화면으로 즐겨요', '<b>Install the app</b> to play full screen'); go = t('설치', 'Install'); }
     else msg = t('브라우저 메뉴 <b>⋮</b> → <b>홈 화면에 추가</b> 하면 앱처럼 즐겨요', 'Menu <b>⋮</b> → <b>Add to Home screen</b> to play like an app');
+    if (root.FGH && root.FGH.I18N.tr) msg = root.FGH.I18N.tr(msg);
     bar.innerHTML = '<p>' + msg + '</p>' + (go ? '<button class="mig-go" type="button">' + go + '</button>' : '') + '<button class="mig-x" type="button" aria-label="' + t('닫기', 'Close') + '">×</button>';
     var b = bar.querySelector('.mig-go');
     if (b) b.addEventListener('click', function () { var d = deferred; deferred = null; d.prompt(); d.userChoice.then(function (c) { if (c && c.outcome === 'accepted') hide(false); else render(); }); });

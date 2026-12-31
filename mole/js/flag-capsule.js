@@ -9,7 +9,7 @@
   function image(src) { return cache[src] || (cache[src] = new Promise((ok) => { const i = new Image(); i.fetchPriority = 'high'; i.onload = () => ok(i); i.onerror = () => { delete cache[src]; ok(null); }; i.src = src; })); }
   // 광장에 있을 때 미리 받음 — 게임 중에는 다른 그림 수백 장에 밀려 15초 넘게 늦게 온다(V2314 C 공개 게임에서 확인)
   function prepare() { image(DIR + 'capsule-top.webp'); image(DIR + 'capsule-bottom.webp'); const code = root.MoleGame.PlazaFlags.nextFlag(); if (code) image(DIR + code + '.webp'); }
-  function countryName(code, ko) { if (SPECIAL[code]) return SPECIAL[code][ko ? 0 : 1]; return new Intl.DisplayNames([ko ? 'ko' : 'en'], { type: 'region' }).of(code.toUpperCase()); }
+  function countryName(code, ko) { if (SPECIAL[code]) return SPECIAL[code][ko ? 0 : 1]; return new Intl.DisplayNames([root.FGH.I18N.intl], { type: 'region' }).of(code.toUpperCase()); }
 
   /* code·animal·owned = PlazaFlags.roundCleared 결과, ko, play(효과음 이름), done = 받기 뒤 */
   function open(o) {

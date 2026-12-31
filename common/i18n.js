@@ -33,6 +33,7 @@
     if (s == null) s = (DICT.en && DICT.en[key]);   // 폴백 1: 영어
     if (s == null) s = (DICT.ko && DICT.ko[key]);   // 폴백 2: 한국어
     if (s == null) s = key;
+    if (api.tr && s !== key) s = api.tr(s);
     if (vars) {
       for (var name in vars) s = s.split('{' + name + '}').join(String(vars[name]));
     }
@@ -86,7 +87,8 @@
 
   var api = {
     t: t, register: register, setLang: setLang, applyStatic: applyStatic, onChange: onChange,
-    get lang() { return currentLang(); }
+    translate: function () {}, // i18n-more.js 가 채움
+    get lang() { return currentLang(); }, get locale() { return Settings ? Settings.get('locale') : 'en'; }
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = { I18N: api };
   if (root) { root.FGH = root.FGH || {}; root.FGH.I18N = api; }

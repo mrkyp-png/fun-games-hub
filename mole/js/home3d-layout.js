@@ -19,8 +19,6 @@
     // User-assigned south island, on its existing central pad.
     { id: 'neonSnake', action: 'neonSnake', labelKey: 'mole.pad.gameNeonSnake', x: 0, z: 48, groundY: 1.48, island: 'south', ...B, body: .95 },
     { id: 'pangCannon', action: 'pangCannon', labelKey: '', x: 0, z: -48, groundY: 1, island: 'north', ...B, body: 2.2 },
-    /* V1776 C 사용자: 팡팡캐논 옆 스코어 게시판(칸 하나, home3d.js SCORE_BOARD2 와 같은 자리) — 닿으면 스코어 */
-    { id: 'board2', action: 'score', labelKey: 'mole.pad.lblScore', x: -5.0, z: -46.7, groundY: 1, island: 'north', ...B, body: .8, noSign: true }
   ].map((s) => Object.assign(s, { faceYaw: s.faceYaw ?? Math.atan2(-s.x, -s.z) })); // 섬 중심을 바라봄
 
   // 놀이기구(장식, 들어갈 수 없음 — 나중에 미니게임 입구로 바꿀 수 있게 자리만): 디스코 팡팡·바이킹
@@ -111,7 +109,7 @@
     return !SITES.some(s => siteBlocks(s,x,z)) && !RIDES.some((s) => Math.hypot(x - s.x, z - s.z) < s.body + MOLE_R) && Math.hypot(x - DISCO.x, z - DISCO.z) >= DISCO.body + MOLE_R;
   }
   /* V1875 C 사용자: 날아서 내려올 때 건물·기구를 통과함 → 하늘에서도 건물은 꼭대기 높이까지 꽉 찬 덩어리. 높이 = plaza.glb 등 모델에서 잰 값(+여유) */
-  const SOLID_TOP = { mole: 5.5, rhythm: 5.4, shop: 4.95, board: 4.05, neonSnake: 4.05, pangCannon: 3.6, board2: 5.0, cheomseongdae: 1.06 + OBSERVATORY_SCALE };
+  const SOLID_TOP = { mole: 5.5, rhythm: 5.4, shop: 4.95, board: 4.05, neonSnake: 4.05, pangCannon: 3.6, cheomseongdae: 1.06 + OBSERVATORY_SCALE };
   function solidAt(x, z) {
     let best = null;
     for (const s of SITES) {

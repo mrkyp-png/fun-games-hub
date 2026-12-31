@@ -70,6 +70,13 @@
     if (hasProfile) img.src = source;
     else img.removeAttribute('src');
   }
+  // V2317 C: 네온 스네이크 = 깬 판이 높을수록 앞서고, 같으면 그 판 최고 점수
+  function snakeBest() {
+    var a; try { a = MG.NeonSnakeStore.load().arenas; } catch (e) { return null; }
+    for (var i = a.length - 1; i >= 0; i--) if (a[i].cleared) return { round: i + 1, score: a[i].best };
+    return null;
+  }
+  function snakeSort(list) { return list.slice().sort(function (x, y) { return y.round - x.round || y.score - x.score; }); }
   function fmt(n) { return (n || 0).toLocaleString('en-US'); }
 
   function create(opts) {
@@ -115,7 +122,7 @@
     // V1367 C(사용자 지정): 리듬팡 탭 = 앨범 목록(앨범마다 비치·네온 버튼) → 누르면 그 곡·타입 랭킹(두더지팡과 같은 화면), ◀ 로 앨범 목록
     var view = { game: 'mole', type: 'B', song: -1 };
     function rhythmOpen() { return localStorage.getItem('mole.rp.entered') === '1'; } // 리듬팡에 들어가 본 적 있으면 해금
-    var moleTab = el.querySelector('[data-sr-game="mole"]'), rhythmTab = el.querySelector('[data-sr-game="rhythm"]'), cannonTab = el.querySelector('[data-sr-game="cannon"]'), rp = el.querySelector('[data-sr-rp]'), albums = el.querySelector('[data-sr-albums]');
+    var moleTab = el.querySelector('[data-sr-game="mole"]'), rhythmTab = el.querySelector('[data-sr-game="rhythm"]'), cannonTab = el.querySelector('[data-sr-game="cannon"]'), snakeTab = el.querySelector('[data-sr-game="snake"]'), rp = el.querySelector('[data-sr-rp]'), albums = el.querySelector('[data-sr-albums]');
     function albumSrc(id) { return 'assets/rhythm/albums-v1791/' + id + '.webp?v=1791'; } // V1568 G: 리듬팡과 같은 768×768 앨범
     rpSongs().forEach(function (song, i) {
       var box = document.createElement('div'); box.className = 'sr-album';
@@ -154,7 +161,8 @@
       albums.querySelectorAll('.sr-album-btn').forEach(function (b) { b.textContent = T(b.dataset.type === 'B' ? 'mole.score.neon' : 'mole.score.beach'); });
       var r = view.game === 'rhythm', list = r && view.song < 0;
       if (cannonTab) cannonTab.querySelector('span').textContent = root.FGH.I18N.lang === 'ko' ? '팡! 팡! 팡!' : 'PANG! PANG! PANG!';
-      [[moleTab, 'mole'], [rhythmTab, 'rhythm'], [cannonTab, 'cannon']].forEach(function (p) { if (!p[0]) return; var on = view.game === p[1]; p[0].classList.toggle('sr-tab--on', on); p[0].classList.toggle('sr-tab--off', !on); });
+      snakeTab.querySelector('span').textContent = root.FGH.I18N.lang === 'ko' ? '네온 스네이크' : 'Neon Snake';
+      [[moleTab, 'mole'], [rhythmTab, 'rhythm'], [cannonTab, 'cannon'], [snakeTab, 'snake']].forEach(function (p) { if (!p[0]) return; var on = view.game === p[1]; p[0].classList.toggle('sr-tab--on', on); p[0].classList.toggle('sr-tab--off', !on); });
       el.classList.toggle('is-albums', list);
       albums.hidden = !list; rp.hidden = !r || list;
       if (list) requestAnimationFrame(fitAlbums);
@@ -165,7 +173,7 @@
         if (note) note.textContent = lock ? T('mole.rp.lock.need', { title: lock.needTitle }) : '';
         if (note) note.hidden = !lock;
       });
-      el.querySelector('[data-sr-rule]').textContent = view.game === 'cannon' ? (root.FGH.I18N.lang === 'ko' ? '클리어한 라운드가 높을수록 앞서고, 같으면 클리어 점수로 비교합니다.' : 'Highest cleared round first, then score at clear.') : T(r ? 'mole.score.ruleRp' : 'mole.score.rule');
+      el.querySelector('[data-sr-rule]').textContent = view.game === 'cannon' || view.game === 'snake' ? (root.FGH.I18N.lang === 'ko' ? '클리어한 라운드가 높을수록 앞서고, 같으면 클리어 점수로 비교합니다.' : 'Highest cleared round first, then score at clear.') : T(r ? 'mole.score.ruleRp' : 'mole.score.rule');
       fitInfoLine();
       if (r && !list) {
         var song = rpSongs()[view.song];
@@ -177,11 +185,12 @@
 
     }
     // 사용자 지정: 두더지팡·리듬팡 탭 누름 효과 — 폰에서 :active 가 잘 안 먹어 직접 클래스 토글(리듬팡 창 버튼과 같은 방식)
-    [moleTab, rhythmTab, cannonTab].filter(Boolean).forEach(function (t) {
+    [moleTab, rhythmTab, cannonTab, snakeTab].filter(Boolean).forEach(function (t) {
       t.addEventListener('pointerdown', function () { t.classList.add('is-press'); });
       ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { t.addEventListener(ev, function () { t.classList.remove('is-press'); }); });
     });
     moleTab.addEventListener('click', function () { if (view.game === 'mole') return; view.game = 'mole'; paintTabs(); render(); });
+    snakeTab.addEventListener('click', function () { if (view.game === 'snake') return; view.game = 'snake'; paintTabs(); render(); });
     if (cannonTab) cannonTab.addEventListener('click', function () { if (view.game === 'cannon') return; view.game = 'cannon'; paintTabs(); render(); });
     rhythmTab.addEventListener('click', function () {
       if (!rhythmOpen()) { toast(T('mole.score.rhythmLocked')); return; }
@@ -224,8 +233,14 @@
       var norm = function (e) { return { playerName:e.playerName, avatar:e.avatar, pill:'R'+e.clearedRound, cls:'mid', score:e.clearedScore, isMe:e.isMe }; };
       return {sorted:store ? store.rankClears(all).map(norm) : [], mine:best ? norm(best) : null, mineName:'팡! 팡! 팡!'};
     }
+    function snakeBoard() {
+      var best = snakeBest(), all = RankingSource.top('neon_snake').slice();
+      var norm = function (e) { return { playerName: e.playerName, avatar: e.avatar, pill: 'R' + e.round, cls: 'mid', score: e.score, isMe: e.isMe }; };
+      if (best) all.push(Object.assign({}, best, { playerName: myName(), avatar: myAvatar(), isMe: true }));
+      return { sorted: snakeSort(all).map(norm), mine: best ? norm(best) : null, mineName: snakeTab.textContent };
+    }
     function render() {
-      var board = view.game === 'rhythm' ? rhythmBoard() : view.game === 'cannon' ? cannonBoard() : moleBoard(), me = board.mine;
+      var board = view.game === 'rhythm' ? rhythmBoard() : view.game === 'cannon' ? cannonBoard() : view.game === 'snake' ? snakeBoard() : moleBoard(), me = board.mine;
       var sorted = board.sorted;
       var myRank = 0; sorted.forEach(function (e, i) { if (e.isMe) myRank = i + 1; });
       var list = sorted.slice(0, 10);
@@ -322,7 +337,7 @@
     var titleWrap = el.querySelector('.sr-title-wrap');
     if (titleWrap) fitObs.observe(titleWrap);
     function show() {
-      view.game = MG.ScoreScreenStartTab === 'cannon' ? 'cannon' : 'mole'; MG.ScoreScreenStartTab = null; /* 북쪽 섬 팡팡캐논 게시판에서 열면 팡팡캐논 탭부터 */
+      view.game = 'mole';
       paintTabs(); render();
       // 진입 — 양탄자가 위에서 아래로 펼쳐진 뒤 UI 등장
       timers.forEach(clearTimeout); timers = [];
@@ -332,6 +347,6 @@
     }
     return { show: show, refresh: render };
   }
-  var api = { create: create, RankingSource: RankingSource, myBest: myBest, sortRanking: sortRanking, rpMyBest: rpMyBest, rpCmp: rpCmp };
+  var api = { snakeBest: snakeBest, snakeSort: snakeSort, create: create, RankingSource: RankingSource, myBest: myBest, sortRanking: sortRanking, rpMyBest: rpMyBest, rpCmp: rpCmp };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.ScoreScreen = api; }
 })(typeof window !== 'undefined' ? window : null);

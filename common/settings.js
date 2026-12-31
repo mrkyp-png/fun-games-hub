@@ -10,7 +10,8 @@
   function nav() { return root && root.navigator ? root.navigator : null; }
 
   // 지원 언어 — 여기에 코드만 추가하면 확장됨 (문구는 각 i18n register 에서).
-  var LANGS = ['ko', 'en'];
+  // V2317 C: 'locale' = 고른 언어 그대로, 'lang' = 게임 글을 만드는 바탕말(한국어 아니면 영어 — 나머지는 mole/js/i18n-more.js 가 옮김)
+  var LANGS = ['ko', 'en', 'ja', 'zh', 'es', 'pt'];
 
   function detectLang() {
     var n = nav();
@@ -19,7 +20,8 @@
   }
 
   function get(name) {
-    if (name === 'lang') {
+    if (name === 'lang') return get('locale') === 'ko' ? 'ko' : 'en';
+    if (name === 'locale') {
       var v = ls() && ls().getItem(KEYS.lang);
       return (LANGS.indexOf(v) > -1) ? v : detectLang();
     }

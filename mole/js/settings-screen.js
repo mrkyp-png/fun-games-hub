@@ -58,11 +58,17 @@
     var GO = 'ws-action-frame st2-nav-frame';
 
     function langCard() {
-      var flag = function () { return S.get('lang') === 'en' ? '🇺🇸' : '🇰🇷'; };
+      var all = root.FGH.I18N.LANGS, now = S.get('locale'), flag = function () { return all.filter(function (l) { return l[0] === S.get('locale'); })[0][1]; };
       var c = card('globe', 'mole.set.lang', DROP + '<span class="st2-flag"></span>', function () {
-        choiceDialog(T('mole.set.lang'), A + 'ic-globe-2x.png', [
-          { label: '🇰🇷 한국어', action: 'confirm', pick: function () { S.set('lang', 'ko'); rebuild(); } },
-          { label: '🇺🇸 English', action: 'confirm', pick: function () { S.set('lang', 'en'); rebuild(); } }]);
+        choiceDialog(T('mole.set.lang'), A + 'ic-globe-2x.png', all.map(function (l) { return { label: l[1], action: 'confirm', pick: function () {
+          if (l[0] === now) return;
+          S.set('lang', l[0]);
+          if (/ko|en/.test(l[0]) && /ko|en/.test(now)) rebuild(); else root.location.reload(); // 새 언어는 화면을 새로 열어야 모든 글이 바뀜
+        } }; }));
+        var box = el.querySelector('.shop-coin-choice-dialog'); box.classList.add('st2-lang-dialog'); box.setAttribute('data-no-i18n', '');
+        var put = function (e, css) { Object.keys(css).forEach(function (k) { e.style.setProperty(k, css[k], 'important'); }); };
+        put(box.querySelector('.shop-coin-choice-actions'), { display: 'flex', 'flex-flow': 'row wrap', height: 'auto', width: '100%', gap: '10px 4%', padding: '4px 0 22px' }); // 두 줄씩(다른 창 규칙이 세서 여기서 정함)
+        box.querySelectorAll('button').forEach(function (b, i) { b.classList.toggle('is-now', all[i][0] === now); put(b, { flex: '0 0 48%', width: '48%', 'max-width': 'none', 'min-width': '0', height: '46px', 'grid-area': 'auto' }); });
       }, GO);
       c.querySelector('.st2-flag').textContent = flag();
     }

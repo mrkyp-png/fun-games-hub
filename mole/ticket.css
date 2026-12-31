@@ -231,3 +231,6 @@ html body #rhythm-screen#rhythm-screen .rx-card--res.rx-card--res {padding-top:2
 /* 인벤토리 능력치 값 */
 #inventory-screen#inventory-screen .iw-stat-value::before,#inventory-screen#inventory-screen .ks-count {border:0;border-image:none;border-radius:99px;background:#f1eadf;}
 #inventory-screen#inventory-screen .inv-guide-close:focus-visible {outline:2px solid #c23d2d;outline-offset:2px;border-radius:99px;}
+/* V2317 C: 언어 6개 고르기 = 두 줄씩, 지금 언어는 진하게(배열은 settings-screen.js) */
+html body #settings-screen#settings-screen#settings-screen .st2-lang-dialog .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame {font-size:18px!important;white-space:nowrap!important;background:#ece5da!important;color:var(--tk-ink)!important;}
+html body #settings-screen#settings-screen#settings-screen .st2-lang-dialog .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame.is-now {background:var(--tk-red)!important;color:#fff!important;}
