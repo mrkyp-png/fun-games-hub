@@ -20,7 +20,8 @@
       ['레벨 50에 팡팡 캐논, 75에 골드 묠니르, 100에 돌주먹을 메일함으로 드려요.', 'Reach level 50 for the Pang Pang Cannon, 75 for Gold Mjolnir and 100 for Stone Fist, sent to your mailbox.']] },
     { icon: '🐋', h: ['국기 모으기', 'Collecting flags'], p: [
       ['게임을 깨면 캡슐에서 세계 여러 나라의 국기가 나와요. 두더지팡과 보스전, 팡팡캐논, 네온 스네이크, 리듬팡에서 모두 받을 수 있어요.', 'Clear a game and a capsule gives you a flag from around the world. You can get them in Mole Pang and its boss stages, Pang Pang Cannon, Neon Snake and Rhythm Pang.'],
-      ['라운드나 곡을 처음 깨면 캡슐이 꼭 나오고, 다시 깨면 30% 확률로 나와요. 난이도가 다르면 따로 쳐요.', 'The first clear of a round or song always gives a capsule. After that the chance is 30%. Each difficulty counts separately.'],
+      ['라운드나 곡을 처음 깨면 캡슐이 꼭 나오고, 다시 깨면 30% 확률로 나와요. 세 번 연속 안 나오면 그다음에는 꼭 나와요. 난이도가 다르면 따로 쳐요.', 'The first clear of a round or song always gives a capsule. After that the chance is 30%, and after three misses in a row the next one is certain. Each difficulty counts separately.'],
+      ['캡슐 열 개 중 하나는 금색이에요. 국기가 하나 더 들어 있거나 300코인을 드려요.', 'One capsule in ten is gold: it holds one more flag or 300 coins.'],
       ['같은 국기는 다시 나오지 않아요. 모두 195개예요.', 'You never get the same flag twice. There are 195 in all.'],
       ['리듬팡은 F 등급이면 캡슐이 나오지 않아요.', 'In Rhythm Pang, rank F gives no capsule.'],
       ['모은 국기는 바닷속 고래, 가오리, 거북, 돌고래의 등에 붙어요. 광장에서 하늘로 높이 날수록 잘 보여요.', 'Your flags appear on the backs of the whale, manta ray, turtle and dolphin in the sea. Fly higher over the plaza to see them better.'],

@@ -1034,5 +1034,10 @@ FGH.I18N.translate("es",{
 "Freeze when it looks back": "Si se gira, ¡quieto!",
 "Clear round 6 to open the Red Light Game. Hit moles only while the mole at the top looks away, and freeze when it turns around. Catch 30 in 60 seconds to win, and more moles mean more coins. If you are caught, it ends.": "Supera la ronda 6 para abrir Pollito inglés. Golpea solo mientras el topo de arriba está de espaldas y detente cuando se gire. Atrapa 30 en 60 segundos para ganar; cuantos más, más monedas. Si te pilla, se acaba.",
 "30 caught!": "¡30 atrapados!",
-"Catch enough targets in 60 seconds to unlock the next round: 97% in Amateur, 95% in Normal, 90% in Pro. As many moles pop up in a row as the round number.": "Atrapa suficientes objetivos en 60 segundos para abrir la siguiente ronda: 97% en Amateur, 95% en Normal y 90% en Pro. Salen tantos topos seguidos como el número de ronda."
+"Catch enough targets in 60 seconds to unlock the next round: 97% in Amateur, 95% in Normal, 90% in Pro. As many moles pop up in a row as the round number.": "Atrapa suficientes objetivos en 60 segundos para abrir la siguiente ronda: 97% en Amateur, 95% en Normal y 90% en Pro. Salen tantos topos seguidos como el número de ronda.",
+"The first clear of a round or song always gives a capsule. After that the chance is 30%, and after three misses in a row the next one is certain. Each difficulty counts separately.": "La primera vez que superas una ronda o canción siempre sale una cápsula. Después la probabilidad es del 30%, y tras tres fallos seguidos la siguiente es segura. Cada dificultad cuenta por separado.",
+"One capsule in ten is gold: it holds one more flag or 300 coins.": "Una de cada diez cápsulas es dorada: trae otra bandera o 300 monedas.",
+"One more flag!": "¡Una bandera más!",
+"A gold capsule! Tap to open!": "¡Una cápsula dorada! ¡Toca para abrirla!",
+"+300 coins": "+300 monedas"
 });

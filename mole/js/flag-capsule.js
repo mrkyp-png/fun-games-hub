@@ -8,18 +8,18 @@
   const cache = {};
   function image(src) { return cache[src] || (cache[src] = new Promise((ok) => { const i = new Image(); i.fetchPriority = 'high'; i.onload = () => ok(i); i.onerror = () => { delete cache[src]; ok(null); }; i.src = src; })); }
   // 광장에 있을 때 미리 받음 — 게임 중에는 다른 그림 수백 장에 밀려 15초 넘게 늦게 온다(V2314 C 공개 게임에서 확인)
-  function prepare() { image(DIR + 'capsule-top.webp'); image(DIR + 'capsule-bottom.webp'); const code = root.MoleGame.PlazaFlags.nextFlag(); if (code) image(DIR + code + '.webp'); }
+  function prepare() { for (const part of ['top', 'bottom', 'gold-top', 'gold-bottom']) image(DIR + 'capsule-' + part + '.webp'); const code = root.MoleGame.PlazaFlags.nextFlag(); if (code) image(DIR + code + '.webp'); }
   function countryName(code, ko) { if (SPECIAL[code]) return SPECIAL[code][ko ? 0 : 1]; return new Intl.DisplayNames([root.FGH.I18N.intl], { type: 'region' }).of(code.toUpperCase()); }
 
-  /* code·animal·owned = PlazaFlags.roundCleared 결과, ko, play(효과음 이름), done = 받기 뒤 */
+  /* code·animal·owned·gold(금색 캡슐)·coins(덤 코인)·second(금색 캡슐의 두 번째 국기) = PlazaFlags.roundCleared 결과, ko, play(효과음 이름), done = 받기 뒤 */
   function open(o) {
-    const { code, animal, owned, ko } = o, F = root.MoleGame.PlazaFlags, k = ko ? 0 : 1;
+    const { code, animal, owned, ko, gold, coins, second } = o, F = root.MoleGame.PlazaFlags, k = ko ? 0 : 1;
     const wrap = document.createElement('div'); wrap.className = 'flag-capsule'; wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true');
     wrap.innerHTML = '<canvas></canvas><p class="fc-hint"></p><div class="fc-name"><small></small><b></b></div><div class="fc-count"><span></span><i><em></em></i></div><button type="button" class="fc-ok"></button>';
     const $ = (q) => wrap.querySelector(q), canvas = $('canvas'), c = canvas.getContext('2d');
-    const total = animal.codes.length, have = animal.codes.filter((x) => owned.has(x)).length, filled = [...owned].filter((x) => animal.codes.includes(x)), slot = filled.indexOf(code), full = have === total;
-    $('.fc-hint').textContent = ko ? '톡 눌러서 열어 보세요!' : 'Tap to open!';
-    $('.fc-name small').textContent = ko ? '새 국기를 되찾았어요!' : 'You found a new flag!'; $('.fc-name b').textContent = countryName(code, ko);
+    const total = animal.codes.length, have = animal.codes.filter((x) => owned.has(x)).length, filled = F.placed(animal).map((x) => (owned.has(x) ? x : undefined)), slot = filled.indexOf(code), full = have === total;
+    $('.fc-hint').textContent = second ? (ko ? '국기가 하나 더 있어요!' : 'One more flag!') : gold ? (ko ? '금색 캡슐이에요! 톡 눌러 보세요!' : 'A gold capsule! Tap to open!') : ko ? '톡 눌러서 열어 보세요!' : 'Tap to open!';
+    $('.fc-name small').textContent = (ko ? '새 국기를 되찾았어요!' : 'You found a new flag!'); if (coins) { const plus = document.createElement('span'); plus.textContent = ko ? '+' + coins + ' 코인' : '+' + coins + ' coins'; $('.fc-name small').append(' ', plus); } $('.fc-name b').textContent = countryName(code, ko);
     $('.fc-ok').textContent = ko ? '받기' : 'Collect';
     const count = (n) => { $('.fc-count span').textContent = ANIMAL_NAMES[animal.id][k] + '  ' + n + ' / ' + total; $('.fc-count em').style.width = n / total * 100 + '%'; };
     count(have - 1); document.body.appendChild(wrap);
@@ -56,7 +56,7 @@
     }
     image(DIR + code + '.webp').then((big) => { if (big) flag = big; });
     const [sea, sheet] = F.sheets, late = setTimeout(finish, 4000); // 4초 안에 캡슐 그림이 안 오면 장면 없이 결과 창으로(국기는 이미 저장됨)
-    Promise.all([image(DIR + 'capsule-top.webp'), image(DIR + 'capsule-bottom.webp')]).then(([top, bottom]) => {
+    Promise.all([image(DIR + (gold ? 'capsule-gold-top.webp' : 'capsule-top.webp')), image(DIR + (gold ? 'capsule-gold-bottom.webp' : 'capsule-bottom.webp'))]).then(([top, bottom]) => {
       clearTimeout(late); if (dead) return; if (!top || !bottom || !sea || !sheet) { finish(); return; }
       if (!flag) { const n = F.CODES.indexOf(code), cw = sheet.width / 16, ch = sheet.height / 13; flag = document.createElement('canvas'); flag.width = cw - 2; flag.height = ch - 2; flag.getContext('2d').drawImage(sheet, n % 16 * cw + 1, Math.floor(n / 16) * ch + 1, cw - 2, ch - 2, 0, 0, cw - 2, ch - 2); } // 큰 국기가 오기 전에는 작은 그림으로
       const t0 = start = performance.now() / 1000;
@@ -74,8 +74,8 @@
         if (leave < 1) {
           c.fillStyle = 'rgba(2,20,50,.35)'; c.beginPath(); c.ellipse(cx, baseY + botH * .93, S * .42 * (1 + fall / H), 13 * U, 0, 0, 7); c.fill();
           c.save(); c.translate(cx + shake * 60 * U, baseY + fall + botH); c.rotate(wait + shake); c.scale(2 - sq, sq);
-          if (T >= POP) { c.fillStyle = '#7d1414'; c.beginPath(); c.ellipse(0, -botH + 5 * U, S * .485, 15 * U, 0, 0, 7); c.fill(); glow(0, -botH, S * .7, 'rgba(255,240,170,1)', .85); c.restore(); }
-          else { const open = T > 0 ? T / POP : 0; if (open) glow(0, -botH, S * (.5 + open * .6), 'rgba(255,240,170,1)', open); c.drawImage(bottom, -S / 2, -botH, S, botH); c.save(); c.translate(0, -botH + 2 * U - open * 7 * U); c.rotate(shake * .7); c.drawImage(top, -S / 2, -topH, S, topH); c.restore(); c.restore(); }
+          if (T >= POP) { c.fillStyle = gold ? '#7a4a08' : '#7d1414'; c.beginPath(); c.ellipse(0, -botH + 5 * U, S * .485, 15 * U, 0, 0, 7); c.fill(); glow(0, -botH, S * .7, 'rgba(255,240,170,1)', .85); c.restore(); }
+          else { const open = T > 0 ? T / POP : 0; if (gold) glow(0, -botH, S * 1.05, 'rgba(255,214,90,1)', (.34 + .16 * Math.sin(s * 5)) * clamp((s - .4) / .3)); if (open) glow(0, -botH, S * (.5 + open * .6), 'rgba(255,240,170,1)', open); c.drawImage(bottom, -S / 2, -botH, S, botH); c.save(); c.translate(0, -botH + 2 * U - open * 7 * U); c.rotate(shake * .7); c.drawImage(top, -S / 2, -topH, S, topH); c.restore(); c.restore(); }
         }
         // 2) 국기가 캡슐 안에서 솟아오름(아래 반쪽이 앞을 가림)
         const fly = ease((T - 3.0) / .72), landing = clamp((T - 3.0) / .72);
@@ -112,7 +112,10 @@
     try { gift = MG.PlazaFlags.roundCleared(round); } catch (e) { console.error('FLAG REWARD', e); } // 저장 실패로 결과 창까지 막지 않게
     if (!gift) { done(); return; }
     sfx = sfx || MG.GameSfx('audio/mole-sfx-v2276.mp3', { golden: [3.81, .79], mission: [4.679, .996], combo30: [2.962, .767] });
-    open({ ...gift, ko: root.FGH.I18N.lang === 'ko', play: (name) => sfx.play(name, .85), done });
+    const show = (g, next) => open({ ...g, ko: root.FGH.I18N.lang === 'ko', play: (name) => sfx.play(name, .85), done: next });
+    if (gift.gold) sfx.play('combo30', .7);
+    if (gift.extra) image(DIR + gift.extra.code + '.webp');
+    show(gift, gift.extra ? () => show(gift.extra, done) : done);
   }
   root.MoleGame = root.MoleGame || {};
   root.MoleGame.FlagCapsule = { open, reward, prepare, countryName };

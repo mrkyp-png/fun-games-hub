@@ -1034,5 +1034,10 @@ FGH.I18N.translate("zh",{
 "Freeze when it looks back": "回頭時要停手",
 "Clear round 6 to open the Red Light Game. Hit moles only while the mole at the top looks away, and freeze when it turns around. Catch 30 in 60 seconds to win, and more moles mean more coins. If you are caught, it ends.": "通關第 6 回合會開啟木頭人遊戲。只有上方的地鼠背對你時才能打，牠回頭就要停手。60 秒內抓到 30 隻就成功，抓越多金幣越多。被發現就結束。",
 "30 caught!": "30 隻成功！",
-"Catch enough targets in 60 seconds to unlock the next round: 97% in Amateur, 95% in Normal, 90% in Pro. As many moles pop up in a row as the round number.": "60 秒內抓到足夠的目標即可開啟下一回合：業餘 97%、普通 95%、專業 90%。第幾回合就會連續冒出幾隻地鼠。"
+"Catch enough targets in 60 seconds to unlock the next round: 97% in Amateur, 95% in Normal, 90% in Pro. As many moles pop up in a row as the round number.": "60 秒內抓到足夠的目標即可開啟下一回合：業餘 97%、普通 95%、專業 90%。第幾回合就會連續冒出幾隻地鼠。",
+"The first clear of a round or song always gives a capsule. After that the chance is 30%, and after three misses in a row the next one is certain. Each difficulty counts separately.": "首次通過回合或歌曲必定獲得膠囊。之後機率為 30%，連續三次沒出現時下一次必定出現。每個難度分開計算。",
+"One capsule in ten is gold: it holds one more flag or 300 coins.": "每十個膠囊有一個是金色的：裡面有多一面國旗或 300 金幣。",
+"One more flag!": "還有一面國旗！",
+"A gold capsule! Tap to open!": "金色膠囊！點一下打開！",
+"+300 coins": "+300 金幣"
 });

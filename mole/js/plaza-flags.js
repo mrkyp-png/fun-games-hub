@@ -11,7 +11,7 @@
     + 'lr ly li lt lu mg mw my mv ml mt mh mr mu fm md mc mn me mz mm na nr np nz ni ne mk no om pk pw pa pg py pe ph '
     + 'pl qa ro ru rw kn lc vc ws sm st sn rs sc sl sg sk si sb so ss lk sd sr sy tj tz th tl tg to tt tn tm tv ug ua '
     + 'uy uz vu ve vn ye zm zw va ps').split(' ');
-  // 한 마리 48~49개(사용자 "40~50개"). slots = 등 위 빈칸 [앞뒤, 좌우, …](몸길이 1 기준), 바둑판으로 반듯하게·머리 쪽부터. 국기는 받은 차례대로 머리 쪽 칸부터 채움(V2316 C 사용자 "규칙적으로"). x·z·round = 헤엄치는 원(섬과 안 겹치게 review/flags/route.py 로 계산), lap = 한 바퀴 초, prize = 다 채우면 주는 무기
+  // 한 마리 48~49개(사용자 "40~50개"). slots = 등 위 빈칸 [앞뒤, 좌우, …](몸길이 1 기준), 바둑판으로 반듯하게(V2316 C 사용자 "규칙적으로"). 국기는 아무 칸에나 붙음(V2323 C 사용자 "순서대로가 아니고"). x·z·round = 헤엄치는 원(섬과 안 겹치게 review/flags/route.py 로 계산), lap = 한 바퀴 초, prize = 다 채우면 주는 무기
   const ANIMALS = [
     { id: 'whale', name: ['아시아', 'Asia'], prize: ['alipunch'], x: -43, z: -43, round: 10, lap: 70, start: 0.2, length: 42, uv: [0.00586, 0.00732, 0.48828, 0.44949], aspect: 0.614, flag: 0.057,
       codes: 'jp kr cn in id th vn ph my sg mn np lk bd bt mv mm kh la bn tl kp kz kg tj tm uz af pk ir iq sy lb jo il ps sa ye om ae qa bh kw tr cy ge am az'.split(' '),
@@ -61,7 +61,18 @@
     return owned;
   }
   function nearest(x, z) { return ANIMALS.reduce((a, b) => (Math.hypot(a.x - x, a.z - z) <= Math.hypot(b.x - x, b.z - z) ? a : b)); } // 구름에서 내려다볼 동물
-  function placed(animal) { return [...load()].filter((c) => animal.codes.includes(c)); } // 받은 차례 = 칸 차례
+  // 칸 번호 → 국기(빈칸은 없음). 받은 차례마다 갈 칸을 섞어 둠 — 섞는 씨앗을 저장해 한 번 붙은 자리는 안 바뀜(사람마다 다름)
+  const SEED = 'mole.flags.seed', orders = new Map();
+  function order(animal) {
+    if (orders.has(animal)) return orders.get(animal);
+    let seed = parseInt(root.localStorage.getItem(SEED), 10);
+    if (!(seed > 0)) { seed = 1 + Math.floor(Math.random() * 2147483645); root.localStorage.setItem(SEED, String(seed)); }
+    seed = (seed + ANIMALS.indexOf(animal) * 7919) % 2147483646 + 1;
+    const list = animal.codes.map((_, i) => i);
+    for (let i = list.length - 1; i > 0; i--) { seed = seed * 48271 % 2147483647; const j = seed % (i + 1); [list[i], list[j]] = [list[j], list[i]]; }
+    orders.set(animal, list); return list;
+  }
+  function placed(animal) { const at = order(animal), out = []; [...load()].filter((c) => animal.codes.includes(c)).forEach((c, k) => { out[at[k]] = c; }); return out; }
   function collect(code) { // 새 국기면 true
     const set = load();
     if (!CODES.includes(code) || set.has(code)) return false;
@@ -72,7 +83,8 @@
     return true;
   }
   // 라운드를 깼을 때: 처음 깬 라운드 = 캡슐(새 국기), 다시 깬 라운드 = 30% 확률로 캡슐(V2316 C 사용자). 나온 국기는 늘 새것. 안 나왔거나 다 모았으면 null
-  const AGAIN = .3, CLEARED = 'mole.flags.cleared';
+  // V2323 C 사용자(두근거림): 다시 깨서 세 번 연속 안 나오면 네 번째는 꼭 나옴. 캡슐 열 개 중 하나는 금색 = 국기 하나 더 또는 코인
+  const AGAIN = .3, SURE = 3, GOLD = .1, GOLD_COINS = 300, CLEARED = 'mole.flags.cleared', MISSED = 'mole.flags.missed';
   function nextFlag() { // 다음 캡슐에서 나올 국기를 미리 정해 그림을 받아 둠
     if (!next || load().has(next)) { const left = CODES.filter((c) => !load().has(c)); next = left[Math.floor(Math.random() * left.length)] || null; }
     return next;
@@ -83,10 +95,18 @@
     let cleared = [];
     try { cleared = JSON.parse(store.getItem(CLEARED)) || []; } catch (e) { /* 망가진 기록 = 처음부터 */ }
     if (cleared.includes(round)) {
-      if (Math.random() >= AGAIN) return null;
+      const missed = parseInt(store.getItem(MISSED), 10) || 0;
+      if (missed < SURE && Math.random() >= AGAIN) { store.setItem(MISSED, String(missed + 1)); return null; }
+      store.removeItem(MISSED);
     } else store.setItem(CLEARED, JSON.stringify([...cleared, round]));
-    collect(code);
-    return { code, animal: ANIMALS.find((o) => o.codes.includes(code)), owned: new Set(load()) };
+    const take = (c) => { collect(c); return { code: c, animal: ANIMALS.find((o) => o.codes.includes(c)), owned: new Set(load()) }; };
+    const gift = take(code);
+    if (Math.random() >= GOLD) return gift;
+    gift.gold = true;
+    const more = Math.random() < .5 ? nextFlag() : null;
+    if (more) gift.extra = { ...take(more), gold: true, second: true };
+    else { gift.coins = GOLD_COINS; root.MoleGame.Economy.addCoins(GOLD_COINS); }
+    return gift;
   }
   function sendPrize(animal, id) { // 한 마리를 다 채우면 무기 1개 → 메일함
     const MG = root.MoleGame, ko = root.FGH.I18N.lang === 'ko', weapon = MG.GoldenRewards.name({ id }, ko ? 'ko' : 'en');
