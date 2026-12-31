@@ -13,12 +13,17 @@
   var DAILY = [
     { id: 'play', icon: 'ic-pad', ko: ['두더지팡 플레이', '두더지팡을 3회 플레이하세요.'], en: ['Play MolePang', 'Play MolePang 3 times.'], goal: 3, stat: 'plays', reward: ['coin', 500] },
     { id: 'score', icon: 'ic-trophy', ko: ['30,000점 달성', '한 번의 플레이에서 30,000점을 달성하세요.'], en: ['Score 30,000', 'Score 30,000 in a single play.'], goal: 30000, stat: 'bestScore', reward: ['coin', 700] },
-    { id: 'combo', icon: 'ic-fire', ko: ['100 COMBO 달성', '한 번의 플레이에서 100 COMBO를 달성하세요.'], en: ['Reach 100 COMBO', 'Reach 100 COMBO in a single play.'], goal: 100, stat: 'bestCombo', reward: ['heart', 2] }
+    { id: 'combo', icon: 'ic-fire', ko: ['100 COMBO 달성', '한 번의 플레이에서 100 COMBO를 달성하세요.'], en: ['Reach 100 COMBO', 'Reach 100 COMBO in a single play.'], goal: 100, stat: 'bestCombo', reward: ['heart', 2] },
+    // V2318 C 사용자: 팡팡캐논·네온 스네이크도(img = 게임 그림, go = 바로가기로 열 게임)
+    { id: 'cannon', img: 'assets/weapon-stills-v1509/cannon-front.png', go: 'pangCannon', ko: ['팡! 팡! 팡! 플레이', '팡! 팡! 팡!을 1회 플레이하세요.'], en: ['Play PANG! PANG! PANG!', 'Play PANG! PANG! PANG! once.'], goal: 1, stat: 'cannon', reward: ['coin', 500] },
+    { id: 'snake', img: 'assets/neon-snake-plaza-mole.png', go: 'neonSnake', ko: ['네온 스네이크 플레이', '네온 스네이크를 1회 플레이하세요.'], en: ['Play Neon Snake', 'Play Neon Snake once.'], goal: 1, stat: 'snake', reward: ['coin', 500] }
   ];
   var WEEKLY = [
     { id: 'play', icon: 'ic-pad', ko: ['두더지팡 플레이', '두더지팡을 15회 플레이하세요.'], en: ['Play MolePang', 'Play MolePang 15 times.'], goal: 15, stat: 'plays', reward: ['coin', 1500] },
     { id: 'score', icon: 'ic-trophy', ko: ['30,000점 달성', '30,000점 이상을 달성한 플레이를 5회 하세요.'], en: ['Score 30,000', 'Score 30,000+ in 5 plays.'], goal: 5, stat: 'score30k', reward: ['ticket', 5] },
-    { id: 'combo', icon: 'ic-fire', ko: ['100 COMBO 달성', '100 COMBO 이상을 달성한 플레이를 5회 하세요.'], en: ['Reach 100 COMBO', 'Reach 100+ COMBO in 5 plays.'], goal: 5, stat: 'combo100', reward: ['coin', 2000] }
+    { id: 'combo', icon: 'ic-fire', ko: ['100 COMBO 달성', '100 COMBO 이상을 달성한 플레이를 5회 하세요.'], en: ['Reach 100 COMBO', 'Reach 100+ COMBO in 5 plays.'], goal: 5, stat: 'combo100', reward: ['coin', 2000] },
+    { id: 'cannon', img: 'assets/weapon-stills-v1509/cannon-front.png', go: 'pangCannon', ko: ['팡! 팡! 팡! 클리어', '팡! 팡! 팡! 라운드를 5회 클리어하세요.'], en: ['Clear PANG! PANG! PANG!', 'Clear 5 PANG! PANG! PANG! rounds.'], goal: 5, stat: 'cannonClear', reward: ['coin', 1500] },
+    { id: 'snake', img: 'assets/neon-snake-plaza-mole.png', go: 'neonSnake', ko: ['네온 스네이크 클리어', '네온 스네이크 라운드를 3회 클리어하세요.'], en: ['Clear Neon Snake', 'Clear 3 Neon Snake rounds.'], goal: 3, stat: 'snakeClear', reward: ['coin', 1500] }
   ];
   var ALL_REWARD = { daily: ['coin', 1000], weekly: ['ticket', 10] };
   var ACH_COINS = [300, 500, 700, 1000, 1500, 2000, 3000];
@@ -28,6 +33,7 @@
     score: [30000, 50000, 100000, 150000, 200000, 300000, 500000, 1000000],   // 사용자 지정: 3만부터
     combo: [100, 200, 300, 400, 500, 600, 700, 800],                          // 사용자 지정: 100부터 100단위
     mole: [100, 500, 1000, 3000, 5000, 10000, 30000, 100000],
+    cannon: [1, 2, 3, 4, 5, 6, 7, 8], snake: [1, 2, 3, 4, 5, 6, 7, 8], // V2318 C: 깬 라운드
     rhythm: [0, 1, 2, 3, 4, 5, 6, 7] // v895(사용자 지정: 리듬팡은 업적만) — 아래 RHYTHM_ACH 순서
   };
   // 리듬팡 업적 8개: 판수·클리어·풀콤보·PERFECT 누적
@@ -73,6 +79,15 @@
     if (r.clear) { s.r.clear[r.diff] = true; if ((r.miss | 0) === 0) s.r.fc[r.diff] = true; }
     save(s);
   }
+  // V2318 C: 팡팡캐논('cannon')·네온 스네이크('snake') 한 판 끝 / 라운드 클리어
+  function recordPlay(game) { var s = read(); s.d[game] = (s.d[game] | 0) + 1; save(s); }
+  function recordClear(game) { var s = read(); s.w[game + 'Clear'] = (s.w[game + 'Clear'] | 0) + 1; save(s); }
+  function clearedRound(game) {
+    try {
+      if (game === 'cannon') { var b = MG.PangCannonStore.bestClear(); return b ? b.clearedRound : 0; }
+      return MG.NeonSnakeStore.load().arenas.filter(function (a) { return a.cleared; }).length;
+    } catch (e) { return 0; }
+  }
   function give(rw) {
     if (rw[0] === 'coin') MG.Economy.addCoins(rw[1]);
     else if (rw[0] === 'heart') MG.Economy.addHearts(rw[1]);
@@ -87,6 +102,7 @@
   function round8Cleared(lv) { var P = MG.Progress; return P.get(P.MAX_CHAPTER, lv).cleared; }
   function achValue(tab, s) {
     if (tab === 'score') return s.a.bestScore; if (tab === 'combo') return s.a.bestCombo; if (tab === 'mole') return s.a.kills;
+    if (tab === 'cannon' || tab === 'snake') return clearedRound(tab);
     return maxRoundReached(achLv);
   }
   function achDone(tab, i, s) {
@@ -187,21 +203,21 @@
         var doneN = Q.filter(function (q) { return (st[q.stat] | 0) >= q.goal; }).length;
         html += '<div class="qs-card qs-card--sum qs-card--' + tone + '"><div class="qs-ico"><img src="' + A + 'ic-cal.png" alt=""></div>' +
           '<div class="qs-mid"><b class="qs-name">' + (mode === 'daily' ? (en ? "Today's Quests" : '오늘의 퀘스트') : (en ? "This Week's Quests" : '이번 주 퀘스트')) + '</b>' +
-          '<span class="qs-desc">' + (en ? 'Complete 3 quests to get rewards!' : '3개의 퀘스트를 완료하고 보상을 받아요!') + '</span>' +
-          '<div class="qs-barrow"><i class="qs-bar"><i style="width:' + (doneN / 3 * 100) + '%"></i></i></div></div><b class="qs-sumcnt">' + doneN + ' / 3</b></div>';
+          '<span class="qs-desc">' + (en ? 'Complete ' + Q.length + ' quests to get rewards!' : Q.length + '개의 퀘스트를 완료하고 보상을 받아요!') + '</span>' +
+          '<div class="qs-barrow"><i class="qs-bar"><i style="width:' + (doneN / Q.length * 100) + '%"></i></i></div></div><b class="qs-sumcnt">' + doneN + ' / ' + Q.length + '</b></div>';
         Q.forEach(function (q) {
           var v = st[q.stat] | 0, ok = v >= q.goal, state = st.claimed[q.id] ? 'done' : ok ? 'claim' : 'go';
-          html += card({ tone: q.stat === 'bestScore' || q.stat === 'bestCombo' ? (ok ? 'green' : tone) : tone, icon: '<img src="' + A + q.icon + '.png" alt="">', name: (en ? q.en : q.ko)[0], desc: (en ? q.en : q.ko)[1],
+          html += card({ tone: q.stat === 'bestScore' || q.stat === 'bestCombo' ? (ok ? 'green' : tone) : tone, icon: '<img src="' + (q.img || A + q.icon + '.png') + '" alt="">', name: (en ? q.en : q.ko)[0], desc: (en ? q.en : q.ko)[1],
             cnt: fmt(Math.min(v, q.goal)) + ' / ' + fmt(q.goal), pct: v / q.goal * 100, rw: q.reward, state: state }).replace('<div class="qs-card ', '<div data-qs-q="' + q.id + '" class="qs-card ');
         });
-        var all = doneN === 3, allSt = st.claimed.all ? 'done' : all ? 'claim' : 'lock', rw = ALL_REWARD[mode];
+        var all = doneN === Q.length, allSt = st.claimed.all ? 'done' : all ? 'claim' : 'lock', rw = ALL_REWARD[mode];
         html += '<div class="qs-all qs-all--' + mode + (allSt === 'claim' ? ' is-ready' : '') + '"><span class="qs-all-giftw"><img class="qs-all-gift" src="' + A + (mode === 'daily' ? 'gift-red' : 'gift-purple') + '.png" alt="">' +
           (allSt === 'claim' ? '<i class="qs-spk"></i><i class="qs-spk"></i><i class="qs-spk"></i><i class="qs-spk"></i><i class="qs-spk"></i><i class="qs-spk"></i>' : '') + '</span>' +
           '<div class="qs-all-txt"><b>' + (en ? (mode === 'daily' ? 'DAILY' : 'WEEKLY') + ' ALL CLEAR' : (mode === 'daily' ? '일일' : '주간') + ' 올클리어') + '</b><span>' + (mode === 'daily' ? (en ? 'Finish all daily quests for a bonus!' : '모든 일일 퀘스트를 완료하고 추가 보상을 받아요!') : (en ? 'Finish all weekly quests for a bonus!' : '모든 주간 퀘스트를 완료하고 추가 보상을 받아요!')) + '</span></div>' +
           '<div class="qs-all-rw"><div class="qs-rwline"><img src="' + rwIcon(rw) + '" alt=""><b>× ' + fmt(rw[1]) + '</b></div>' +
           statusHtml(allSt === 'done' ? '<img class="qs-check" src="' + A + 'ic-check.png" alt="">' : allSt === 'claim' ? '<button type="button" class="qs-btn qs-btn--claim" data-qs-all>' + (en ? 'Claim' : '받기') + '</button>' : '<span class="qs-btn qs-btn--lock">' + (en ? 'Locked' : '미완료') + '</span>') + '</div></div>';
       } else {
-        tabs.innerHTML = ['round', 'score', 'combo', 'mole', 'rhythm'].map(function (t) { return '<button type="button" data-qs-ach-tab="' + t + '" class="' + (achTab === t ? 'is-on' : '') + '">' + (en ? t.toUpperCase() : { round: '라운드', score: '점수', combo: '콤보', mole: '두더지', rhythm: '리듬팡' }[t]) + '</button>'; }).join(''); // v900: 한글 모드 한글
+        tabs.innerHTML = ['round', 'score', 'combo', 'mole', 'rhythm', 'cannon', 'snake'].map(function (t) { return '<button type="button" data-qs-ach-tab="' + t + '" class="' + (achTab === t ? 'is-on' : '') + '">' + (en ? t.toUpperCase() : { round: '라운드', score: '점수', combo: '콤보', mole: '두더지', rhythm: '리듬팡', cannon: '캐논', snake: '스네이크' }[t]) + '</button>'; }).join(''); // v900: 한글 모드 한글
         if (achTab === 'round') html += '<div class="qs-lv">' + LV.map(function (lv) {
           var nm = { easy: en ? 'Amateur' : '아마추어', mid: en ? 'Normal' : '노말', legend: en ? 'Pro' : '프로' }[lv];
           var locked = !MG.Progress.isLightUnlocked(lv);
@@ -213,6 +229,10 @@
           if (achTab === 'rhythm') {
             var RA = RHYTHM_ACH[i], rv = RA.v(s.r);
             name = (en ? RA.en : RA.ko)[0]; desc = (en ? RA.en : RA.ko)[1]; cnt = fmt(Math.min(rv, RA.goal)) + ' / ' + fmt(RA.goal); pct = rv / RA.goal * 100;
+          } else if (achTab === 'cannon' || achTab === 'snake') {
+            var gm = achTab === 'cannon' ? (en ? 'PANG! PANG! PANG!' : '팡! 팡! 팡!') : (en ? 'Neon Snake' : '네온 스네이크');
+            name = en ? 'Clear ROUND ' + goal : 'ROUND ' + goal + ' 클리어'; desc = gm + (en ? ' ROUND ' + goal : ' ' + goal + '라운드를 클리어하세요.');
+            cnt = (ok ? 1 : 0) + ' / 1'; pct = ok ? 100 : 0;
           } else if (achTab === 'round') {
             name = i === 7 ? (en ? 'Clear ROUND 8' : 'ROUND 8 클리어') : (en ? 'Reach ROUND ' + goal : 'ROUND ' + goal + ' 도달');
             desc = i === 7 ? (en ? 'Clear ROUND 8.' : 'ROUND 8을 클리어하세요.') : (en ? 'Reach ROUND ' + goal + '.' : 'ROUND ' + goal + '에 도달하세요.');
@@ -253,7 +273,7 @@
         void list.offsetWidth;
         bars.forEach(function (b, k) { b.style.width = ws[k]; });
       }
-      list.querySelectorAll('[data-qs-go]').forEach(function (b) { b.addEventListener('click', function () { opts.onPlay(); }); });
+      list.querySelectorAll('[data-qs-go]').forEach(function (b) { b.addEventListener('click', function () { var c = b.closest('[data-qs-q]'), q = c && (mode === 'daily' ? DAILY : WEEKLY).filter(function (x) { return x.id === c.getAttribute('data-qs-q'); })[0]; opts.onPlay(q && q.go); }); });
       list.querySelectorAll('[data-qs-claim]').forEach(function (b) {
         b.addEventListener('click', function () {
           var c = b.closest('.qs-card'), s2 = read();
@@ -306,6 +326,6 @@
     function show() { mode = 'daily'; achTab = 'round'; achLv = 'easy'; render(true); }
     return { show: show, render: render };
   }
-  var api = { create: create, recordGame: recordGame, recordRhythm: recordRhythm, claimable: claimable, DAILY: DAILY, WEEKLY: WEEKLY, ACH: ACH };
+  var api = { create: create, recordGame: recordGame, recordRhythm: recordRhythm, recordPlay: recordPlay, recordClear: recordClear, claimable: claimable, DAILY: DAILY, WEEKLY: WEEKLY, ACH: ACH };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.Quest = api; }
 })(typeof window !== 'undefined' ? window : null);

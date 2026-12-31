@@ -47,7 +47,7 @@
   I.tr = tr;
 
   // 버튼·이름표 안에 다 안 들어가면 글자를 줄임(언어마다 길이가 달라서). 화면에 보일 때 한 번씩 잼
-  var tight = new Set(), BOX = 'button,.shop-card-name-box,.sr-tab,.rx-btn,.dr-btn,.lane-button';
+  var tight = new Set(), BOX = 'button,.shop-card-name-box,.shop-card,.sr-tab,.rx-btn,.dr-btn,.lane-button';
   root.setInterval(function () {
     if (!tight.size || doc.hidden) return;
     tight.forEach(function (n) {
@@ -81,5 +81,5 @@
   // 그림판에 쓰는 글(간판·게시판): 너비 재기와 그리기를 같은 글로
   var P = root.CanvasRenderingContext2D && root.CanvasRenderingContext2D.prototype;
   if (P) ['fillText', 'strokeText', 'measureText'].forEach(function (name) { var old = P[name]; P[name] = function (text) { if (typeof text === 'string') arguments[0] = tr(text); return old.apply(this, arguments); }; });
-  doc.write('<script src="lang/' + locale + '.js?v=2317-C"><\/script>');
+  doc.write('<script src="lang/' + locale + '.js?v=2318-C"><\/script>');
 })(window);

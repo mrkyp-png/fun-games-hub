@@ -234,3 +234,9 @@ html body #rhythm-screen#rhythm-screen .rx-card--res.rx-card--res {padding-top:2
 /* V2317 C: 언어 6개 고르기 = 두 줄씩, 지금 언어는 진하게(배열은 settings-screen.js) */
 html body #settings-screen#settings-screen#settings-screen .st2-lang-dialog .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame {font-size:18px!important;white-space:nowrap!important;background:#ece5da!important;color:var(--tk-ink)!important;}
 html body #settings-screen#settings-screen#settings-screen .st2-lang-dialog .shop-coin-choice-actions button.shop-card-btn.shop-buy-frame.is-now {background:var(--tk-red)!important;color:#fff!important;}
+/* V2318 C 사용자 "로딩 화면 배경 3색이 유지되게": 모든 로딩 창 뒤 = 전환 띠(shape-transition.js)와 같은 색 줄, 흐린 배경 없음 */
+html body #mole-entry-loading.ppc-overlay,html body .ppc-overlay:has(>.ppc-dialog--loading):not(#screen-entry-loading),html body #rhythm-screen#rhythm-screen .rp-preloader {background:linear-gradient(#ffd84a 25%,#70f58b 0 50%,#ff4a3a 0 75%,#a66bff 0)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;}
+html body #mole-entry-loading.ppc-overlay {z-index:2147483001;}
+#mole-entry-loading.ppc-overlay .ppc-dialog--loading {animation:tk-late .15s .4s both;}
+@keyframes tk-late {from {opacity:0;} to {opacity:1;}}
+#screen-entry-loading[data-screen="neon-snake"] {--tk-red:#128a7c;}

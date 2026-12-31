@@ -10492,3 +10492,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 #shop-screen>.shop-cards-box[data-pane="coin"] .shop-cards { grid-template-rows:none!important; grid-auto-rows:calc((100% - 1.8cqw) / 2)!important; overflow-y:auto!important; overflow-x:hidden!important; touch-action:pan-y!important; overscroll-behavior:contain!important; scroll-snap-type:y mandatory!important; }
 #shop-screen>.shop-cards-box[data-pane="coin"] .shop-card { scroll-snap-align:start!important; scroll-snap-stop:always!important; } /* 사용자: 스크롤해도 카드 위가 잘리지 않게 한 줄씩 딱 맞춰 멈춤 */
 #shop-screen>.shop-cards-box[data-pane="coin"] .shop-card--coin-small .shop-card-name { font-size:4.2cqw!important; }
+/* V2318 C: 업적 탭 7개(캐논·스네이크 추가) */
+#quest-screen[data-mode="ach"] .qs-tabs button { font-size:calc(var(--w) * .031); white-space:nowrap; min-width:0; }
+/* V2318 C: 번역 글이 길어도 상점 카드가 넓어지지 않게 */
+#shop-screen .shop-card { min-width:0; }

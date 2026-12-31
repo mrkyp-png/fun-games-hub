@@ -33,7 +33,7 @@
   // 챕터→라운드 재구조화(2026-09-17): 라운드1(구 챕터1~3 병합) = 9홀(3x3), 라운드2~8(구 챕터4~10) = 16홀(4x4).
   function isSmallBoardChapter() { return currentChapter() === 1 && currentLight() === 'easy'; }
   function isAmateurBoard() { return currentLight() === 'easy'; } // V1716 C 사용자: 아마추어 = 전 라운드 9칸(3×3)·뿅망치 전용
-  function roundGridSize() { return isAmateurBoard() ? 3 : GRID_SIZE; }
+  function roundGridSize() { return state?.order?.bonus || isAmateurBoard() ? 3 : GRID_SIZE; } // 보너스 게임은 늘 3×3
   function equippedRoundWeapon() {
     const weapon = MG.ItemInventory.equippedWeapon();
     return weapon === 'cannon' || weapon === 'goldhammer' || weapon === 'alipunch' ? weapon : 'hammer';
@@ -948,13 +948,13 @@
     if (action === 'pangCannon') {
       if(!MG.PangCannon || window.__coverBusy) return false;
       stopBgm();
-      coverOpen(null, () => MG.PangCannon.open({transitionOut: returnFeatureToPlaza, onClose: finishFeatureReturn}).catch(err=>{console.error('PANG PANG CANNON entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();}));
+      coverOpen(null, () => MG.PangCannon.open({transitionOut: returnFeatureToPlaza, onClose: finishFeatureReturn}).catch(err=>{console.error('PANG PANG CANNON entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();}), 'pang-cannon');
       return true;
     }
     if (action === 'neonSnake') {
       if(!MG.NeonSnake || window.__coverBusy) return false;
       stopBgm();
-      coverOpen(null, () => MG.NeonSnake.open({transitionOut: returnNeonToPlaza, onClose: finishFeatureReturn}).then(()=>{if(home3d)home3d.releaseGpu?.();}).catch(err=>{console.error('NEON SNAKE entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();}));
+      coverOpen(null, () => MG.NeonSnake.open({transitionOut: returnNeonToPlaza, onClose: finishFeatureReturn}).then(()=>{if(home3d)home3d.releaseGpu?.();}).catch(err=>{console.error('NEON SNAKE entry',err);playScreenBgm('home');if(home3d)home3d.homeShown();}), 'neon-snake');
       return true;
     }
     // V1531 C 사용자: 두더지팡 그림은 GO 와 같이 홈일 때만 진입(메일함·설정·아이템이 위에 열려 있으면 무시).
@@ -1165,7 +1165,7 @@
   // 슬롯 탭 = 액티브 스킬 사용. 빈 슬롯 탭은 무동작(§ "빈 슬롯 탭=무동작"). 인트로/카운트다운·
   // 게임 종료 후에는 무시. 사용 성공 시 Inventory -1(§28), 0이 되면 슬롯 자동 비움(§33).
   function useSkillSlot(slotsArr, i, rerender) {
-    if (!state || state.ended || state.introActive || (state.order && state.paused)) return;
+    if (!state || state.ended || state.introActive || (state.order && (state.paused || state.order.bonus))) return; // 보너스 게임에서는 스킬을 쓰지 않음
     const it = slotsArr[i];
     if (!it) return;
     if (it.id === 'shield' && (!run || run.shield)) return;
@@ -1375,7 +1375,8 @@
   let coverBusy = 0;
   // V2313 C 사용자 "통일": 화면이 통째로 바뀌는 곳(상점·게시판·랭킹·모든 게임)은 모두 두더지팡 시작과 같은 네 가지 색 띠.
   // 덮인 동안 화면을 열고, 그림 준비가 0.4초를 넘으면 띠 위에 바코드 로딩 창. scr 없음 = 제 로딩 창을 가진 게임.
-  function coverOpen(scr, open) {
+  // V2318 C 사용자 "3색이 유지되게": open 이 약속(Promise)을 돌려주면 그 게임 준비가 끝날 때까지 띠를 걷지 않음.
+  function coverOpen(scr, open, loadingId) {
     if (!Element.prototype.animate) { open(); return; }
     const busyId = ++coverBusy; window.__coverBusy = true;
     const host = document.createElement('div'); host.className = 'screen-cover'; document.body.appendChild(host); // 투명 판: 전환 중 뒤 화면 눌림 막기
@@ -1388,9 +1389,9 @@
       return false;
     };
     MG.ShapeTransition.run(1, () => {
-      if (scr) timer = setTimeout(() => { loading = entryLoading(scr.id); shownAt = performance.now(); }, 400);
+      if (scr || loadingId) timer = setTimeout(() => { loading = entryLoading(loadingId || scr.id); shownAt = performance.now(); }, 400);
       // 띠가 다 덮인 장면을 실제로 그린 뒤에 화면을 연다(리듬팡 타입 선택 선노출 방지).
-      requestAnimationFrame(() => requestAnimationFrame(() => { try { open(); } finally { opened = true; } }));
+      requestAnimationFrame(() => requestAnimationFrame(() => { let ready; try { ready = open(); } finally { if (ready?.then) ready.then(() => { opened = true; }, () => { opened = true; }); else opened = true; } }));
     }, null, () => { host.remove(); if (coverBusy === busyId) window.__coverBusy = false; }, waiting);
   }
   function entryLoading(screenId) {
@@ -1860,7 +1861,7 @@
       sharedPopElements = MG.PopElements.create({
         container: document.getElementById('mole-pop-layer'),
         onEmerge: (x, y, type, regionId) => {
-          const field = state?.feverField, count = field?.count ?? (state?.order ? GRID_SIZE : roundGridSize()) ** 2;
+          const field = state?.feverField, count = field?.count ?? (state?.order && !state.order.bonus ? GRID_SIZE : roundGridSize()) ** 2;
           const bd = document.getElementById(field && regionId >= count ? 'fever-hole-board' : 'mole-board');
           const cell = bd.querySelector('.checkerboard-cell[data-region="' + (regionId % count) + '"]');
           const boardColor = cell ? (cell.dataset.checkerTone === 'dark'
@@ -3350,7 +3351,7 @@
     });
   }
   function updateInvincibleHud() {
-    applyButtonRowColors(state.order ? GRID_SIZE : roundGridSize()); // 버튼이 새로 만들어져도 줄 색 유지(이미 칠한 버튼은 건너뜀)
+    applyButtonRowColors(state.order && !state.order.bonus ? GRID_SIZE : roundGridSize()); // 버튼이 새로 만들어져도 줄 색 유지(이미 칠한 버튼은 건너뜀)
     const on = alipunchInvincible();
     const b = document.getElementById('mole-board');
     if (b) b.classList.toggle('mole-board--invincible', on);
@@ -3451,6 +3452,7 @@
     }
     const destination = win ? next : { chapter, light };
     const keepCombo = win ? run.combo.combo : 0; // 사용자: 클리어하고 다음 라운드로 가면 콤보 이어감
+    const bonus = next ? MG.BonusClap.TYPES[chapter] : null; // V2318 C 사용자: 2·4·6라운드를 깨면 다음 라운드 전에 보너스 게임
     const showResult = () => showMoleResult(win, total, coins, { round: chapter, light }, boss ? () => { bossLight = light; bossRun = { score: 0, coins: 0 }; setHammerLayerVisible(true); setNavLock(true); startOrderRound(bossStages(light)[0]); } : destination && (() => {
       if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
       localStorage.setItem('mole.difficulty', destination.light);
@@ -3459,14 +3461,15 @@
       applyDiffClass(currentDiff);
       setHammerLayerVisible(true);
       setNavLock(true);
-      startRound({ fresh: true, direct: true, keepCombo });
-    }), { perfectBonus, targetCounts: reason === 'done' ? targetCounts : null, bossChallenge: !!boss });
+      const go = () => startRound({ fresh: true, direct: true, keepCombo });
+      if (bonus) startOrderRound(1, { bonus, afterBonus: go }); else go();
+    }), { bonus: bonus ? bonusName(bonus) : '', perfectBonus, targetCounts: reason === 'done' ? targetCounts : null, bossChallenge: !!boss });
     if (win) MG.FlagCapsule.reward('mole-' + light + '-' + chapter, showResult); // V2314 C 사용자: 처음 깨면 국기 캡슐, 다시 깨면 30% 확률
     else showResult();
   }
 
   function hideMoleResult() { MG.PangCannon.clearMoleResult(document.getElementById('gameover-overlay')); }
-  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null, bossResult = null, bossChallenge = false } = {}) {
+  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null, bossResult = null, bossChallenge = false, bonus = '' } = {}) {
     document.body.querySelectorAll('.hit-fx-smoke--fart').forEach((effect) => effect.remove());
     if (!win) playScreenBgm('defeat');
     const overlay = document.getElementById('gameover-overlay');
@@ -3489,7 +3492,7 @@
     };
     const buttons = [];
     if (action) {
-      const label = bossChallenge ? t('보스 도전', 'Challenge boss') : win ? t('다음 라운드', 'Next round') : t('다시하기', 'Retry');
+      const label = bossChallenge ? t('보스 도전', 'Challenge boss') : bonus ? bonus : win ? t('다음 라운드', 'Next round') : t('다시하기', 'Retry');
       buttons.push([label, action]);
     }
     buttons.push([t('광장 복귀', 'Back to plaza'), back]);
@@ -3521,18 +3524,20 @@
     if ((mm && !mm.hidden) || (screenNav && screenNav.current())) return;
     enterMoleGame(() => startOrderRound(round));
   }
-  function startOrderRound(round, { continuing = false, retrying = false } = {}) {
+  // V2318 C: bonus = 보너스 게임 숫자([3,6,9] 등), afterBonus = 끝나고 갈 다음 라운드
+  function startOrderRound(round, { continuing = false, retrying = false, bonus = null, afterBonus = null } = {}) {
     pauseMoleEntryBgm();
     unmountFeverField();
     MG.ClayRoundOne.setActive(true);
     MG.ClayRoundOne.setHat('mixed'); // V2298 C 사용자: 보스전 = 두더지마다 무작위 모자(pop.hat)
-    MG.ClayRoundOne.setGridSize(GRID_SIZE);
+    const grid = bonus ? 3 : GRID_SIZE; // 보너스 게임 = 3×3, 위 두 줄이 두더지(사용자 "최초판, 위에 두 줄")
+    MG.ClayRoundOne.setGridSize(grid);
     sessionGen++;
     gameStarting = false;
     setNavLock(true);
     if (sharedLaneControls) sharedLaneControls.setActiveNav(null);
-    ensureLaneControlsForChapter(false);
-    applyButtonRowColors(GRID_SIZE); // V1747 G: 순서 게임도 같은 4줄 색상 사용.
+    ensureLaneControlsForChapter(!!bonus);
+    applyButtonRowColors(grid); // V1747 G: 순서 게임도 같은 4줄 색상 사용.
     const bar = document.getElementById('lane-button-bar');
     if (bar) bar.querySelectorAll('.lane-button').forEach((button) => { button.style.removeProperty('animation'); button.classList.remove('beat-textgrow'); });
     if (sharedLaneControls) sharedLaneControls.setGameTextless(true);
@@ -3566,14 +3571,15 @@
     MG.HitFx.warmup();
 
     const rng = { next: MG.RNG.mulberry32(MG.RNG.hashSeed('mole-order-' + round + '-' + Date.now())) };
-    const { regions, spawnPoints } = partitionWeaponBoard(GRID_SIZE, true, weapon);
-    const order = MG.OrderGame.create({ spawnPoints, round, random: rng.next, hearts: MG.Economy.getHearts() }); // 사용자: 보스도 남은 하트로 시작(3개 고정 아님)
+    const { regions, spawnPoints: allPoints } = partitionWeaponBoard(grid, true, weapon);
+    const spawnPoints = bonus === 'red' ? allPoints.filter((p) => p.regionId === MG.BonusRed.TAGGER || p.regionId > 2) : bonus ? allPoints.filter((p) => p.regionId < 6) : allPoints;
+    const order = bonus === 'red' ? MG.BonusRed.create({ spawnPoints, random: rng.next, hearts: MG.Economy.getHearts() }) : bonus ? MG.BonusClap.create({ spawnPoints, digits: bonus, random: rng.next, hearts: MG.Economy.getHearts() }) : MG.OrderGame.create({ spawnPoints, round, random: rng.next, hearts: MG.Economy.getHearts() }); // 사용자: 보스도 남은 하트로 시작(3개 고정 아님)
     ensurePopElements();
     sharedPopElements.clear();
     const holeLayer = MG.HoleLayer.create({
       container: document.getElementById('mole-hole-layer'),
       frontContainer: document.getElementById('mole-hole-front-layer'),
-      spawnPoints, gridSize: GRID_SIZE, season: roundSeason()
+      spawnPoints, gridSize: grid, season: roundSeason()
     });
     const { laneHammer, goldCloneOpts } = createRoundWeapons(weapon, spawnPoints);
     state = {
@@ -3581,7 +3587,7 @@
       regions, spawnPoints, holeLayer, laneHammer, weapon, goldCloneOpts, rng,
       timeRemaining: orderSeconds(), mission: null, rushOn: false, aliClones: [], hitstopUntil: 0, quakeFxUntil: 0, alipunchInvincibleUntil: 0,
       ended: false, paused: false, introActive: true,
-      feverEventActive: false, pausedByFever: false, feverEventUntil: 0, feverTransitioning: false, feverResultShown: false
+      feverEventActive: false, pausedByFever: false, feverEventUntil: 0, feverTransitioning: false, feverResultShown: false, afterBonus
     };
     orderHudMount();
     orderHud();
@@ -3594,7 +3600,11 @@
       lastTime = performance.now();
       rafId = requestAnimationFrame(orderLoop);
     };
-    if (continuing) {
+    if (bonus) {
+      showBonusBanner(bonus);
+      playScreenBgm('game');
+      setTimeout(beginPlay, 2600);
+    } else if (continuing) {
       showBossBanner(round);
       playScreenBgm('game');
       beginPlay();
@@ -3638,8 +3648,11 @@
     document.getElementById('game-screen').classList.remove('gs-order');
     document.getElementById('order-score')?.remove();
     document.getElementById('order-clues')?.remove();
+    document.getElementById('game-screen').classList.remove('gs-bonus', 'gs-red');
+    bonusUnmount();
   }
   function orderHudMount() {
+    if (state.order.bonus) bonusMount();
     document.getElementById('game-screen').classList.add('gs-order');
     const leading = document.getElementById('hud-leading'), trailing = document.getElementById('hud-trailing');
     if (!leading || !trailing) return;
@@ -3648,13 +3661,14 @@
       box.innerHTML = '<span class="hud-copy"><span id="order-mission-label" class="ms-label"></span><b id="order-score-val" class="ms-val"></b></span>';
       leading.insertBefore(box, leading.querySelector('.ms-heart'));
     }
-    document.getElementById('order-mission-label').textContent = orderLang() === 'ko' ? '미션' : 'MISSION';
+    document.getElementById('order-mission-label').textContent = state.order.bonus ? (orderLang() === 'ko' ? '보너스' : 'BONUS') : orderLang() === 'ko' ? '미션' : 'MISSION';
     if (!document.getElementById('order-clues')) { const c = document.createElement('div'); c.id = 'order-clues'; trailing.appendChild(c); }
   }
   const ORDER_DOT = { red: '#E5483F', blue: '#4285E8', yellow: '#FFCA52', green: '#4DBB6E', purple: '#9B5FD8' };
   function orderHud() {
     if (!state || !state.order) return;
     const o = state.order, m = o.mission();
+    if (o.bonus) { bonusHud(o); return; }
     const light = bossLight || 'easy';
     const finalBoss = o.round === MG.OrderGame.MAX_ROUND;
     MG.HUD.update({ round: bossStageNumber(o.round, light), light, finalBoss, lives: o.lives(), timeRemaining: state.timeRemaining, timeTotal: orderSeconds(), combo: 0, score: o.stats.score, modeLabel: finalBoss ? (orderLang() === 'ko' ? '최종 보스' : 'Final Boss') : (orderLang() === 'ko' ? '보스전' : 'Boss') });
@@ -3677,13 +3691,130 @@
       if (now) box.scrollLeft = Math.max(0, now.offsetLeft - (box.clientWidth - now.offsetWidth) / 2);
     }
   }
+  // ---- 보너스 게임 화면(369팡·248팡·무궁화) ----
+  function bonusName(bonus) { const ko = orderLang() === 'ko'; return bonus === 'red' ? (ko ? '무궁화 게임' : 'Red Light Game') : bonus.join('') + (ko ? '팡' : ' Pang'); }
+  function bonusUnmount() {
+    for (const id of ['bonus-clap', 'bonus-num', 'bonus-zone', 'bonus-words', 'bonus-edge']) document.getElementById(id)?.remove();
+    MG.bonusYaw = null;
+  }
+  // 나라마다 이 놀이에서 외치는 말
+  const RED_WORDS = { ko: '무궁화 꽃이 피었습니다', en: 'Red light, green light!', ja: 'だるまさんがころんだ', zh: '一二三，木頭人！', es: '¡Un, dos, tres, pollito inglés!', pt: 'Batatinha frita, 1, 2, 3!' };
+  function redMount(gs) {
+    const words = document.createElement('div'), edge = document.createElement('div'), chant = RED_WORDS[I18N.locale] || RED_WORDS.en;
+    words.id = 'bonus-words'; words.setAttribute('data-no-i18n', ''); words.innerHTML = '<b>' + chant.split(' ').map((w) => '<span>' + [...w].map((c) => '<i>' + c + '</i>').join('') + '</span>').join(' ') + '</b>';
+    edge.id = 'bonus-edge'; gs.append(words, edge); MG.bonusYaw = Math.PI;
+    const a = document.querySelector('.lane-button[data-region="0"]').getBoundingClientRect(), z = document.querySelector('.lane-button[data-region="2"]').getBoundingClientRect(), b = document.getElementById('mole-board').getBoundingClientRect();
+    const at = (el, x, y, w, h) => Object.assign(el.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    at(words, a.left, a.top, z.right - a.left, a.height); at(edge, b.left, b.top, b.width, b.height);
+  }
+  function redHud(o, v) {
+    const words = document.getElementById('bonus-words'), edge = document.getElementById('bonus-edge'), chars = words.querySelectorAll('i');
+    MG.bonusYaw = v.yaw;
+    const said = Math.ceil(chars.length * v.said); chars.forEach((c, i) => c.classList.toggle('on', i < said));
+    words.classList.toggle('is-stop', v.watching); edge.classList.toggle('on', v.watching);
+    for (const e of o.events.splice(0)) if (e.goal) { moleSfx().play('mission', .85); MG.HitFx.skillWord(document.getElementById('mole-board'), orderLang() === 'ko' ? '30마리 성공!' : '30 caught!'); } else bonusTone(e.turn ? 1050 : e.note, e.turn ? .16 : .1, e.turn ? 'square' : 'triangle');
+  }
+  function bonusTone(freq, length, type) { // 외치는 음: 짧은 소리를 직접 만듦
+    if (!FGH.Settings.get('sound')) return;
+    const ctx = MG.HitFx.audioContext(); if (!ctx) return;
+    const osc = ctx.createOscillator(), gain = ctx.createGain(), t = ctx.currentTime;
+    osc.type = type; osc.frequency.value = freq; gain.gain.setValueAtTime(.17, t); gain.gain.exponentialRampToValueAtTime(.001, t + length);
+    osc.connect(gain).connect(MG.HitFx.effectBus(ctx)); osc.start(t); osc.stop(t + length);
+  }
+  function bonusMount() {
+    const gs = document.getElementById('game-screen'), ko = orderLang() === 'ko';
+    bonusUnmount();
+    gs.classList.toggle('gs-red', state.order.bonus === 'red'); gs.classList.add('gs-bonus');
+    if (state.order.bonus === 'red') { redMount(gs); return; }
+    const clap = document.createElement('button'); clap.type = 'button'; clap.id = 'bonus-clap'; clap.textContent = 'PANG!'; // 사용자: 짝! → PANG!
+    clap.addEventListener('pointerdown', (e) => { e.preventDefault(); bonusClap(clap); });
+    const num = document.createElement('div'); num.id = 'bonus-num'; num.innerHTML = '<b></b><small></small><span class="bn-bomb"><img src="assets/bonus/bomb-v2318.webp" alt=""><svg viewBox="0 0 60 40"><path d="M3 26C10 6 24 4 30 16S48 32 56 12"/></svg><img class="bn-spark" src="assets/bonus/spark-v2318.webp" alt=""></span>'; num.hidden = true;
+    const zone = document.createElement('div'); zone.id = 'bonus-zone'; document.getElementById('mole-board').prepend(zone); // 수·뿅망치 칸(두더지 칸과 나눔)
+    gs.append(num, clap);
+    const first = document.querySelector('.lane-button[data-region="6"]').getBoundingClientRect(), last = document.querySelector('.lane-button[data-region="8"]').getBoundingClientRect();
+    Object.assign(clap.style, { left: first.left + 'px', top: first.top + 'px', width: last.right - first.left + 'px', height: first.height + 'px' }); // 버튼판 셋째 줄 자리
+  }
+  function bonusClap(clap) {
+    if (!state || state.ended || state.introActive || state.paused || !state.order?.bonus) return;
+    const r = state.order.clap(); if (r === 'ignored') return;
+    clap.classList.remove('is-hit'); void clap.offsetWidth; clap.classList.add('is-hit');
+    bonusClapSound();
+    if (r === 'bad') MG.HitFx.crowFly(document.getElementById('mole-board'));
+    orderHud();
+  }
+  function bonusClapSound() { // 짧은 박수 소리: 직접 만든 잡음 세 겹
+    if (!FGH.Settings.get('sound')) return;
+    const ctx = MG.HitFx.audioContext(); if (!ctx) return;
+    for (const at of [0, .012, .026]) {
+      const len = Math.floor(ctx.sampleRate * .12), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / ctx.sampleRate * 55);
+      const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), gain = ctx.createGain();
+      src.buffer = buf; band.type = 'bandpass'; band.frequency.value = 1500; band.Q.value = .8; gain.gain.value = .5;
+      src.connect(band).connect(gain).connect(MG.HitFx.effectBus(ctx)); src.start(ctx.currentTime + at);
+    }
+  }
+  function bonusHud(o) {
+    const v = o.view(), ko = orderLang() === 'ko', num = document.getElementById('bonus-num'), box = document.getElementById('order-clues');
+    MG.HUD.update({ round: currentChapter(), light: currentLight(), lives: o.lives(), timeRemaining: Math.max(0, v.left), timeTotal: v.limit, combo: 0, score: o.stats.score, modeLabel: ko ? '보너스' : 'Bonus' });
+    applyButtonRowColors(3);
+    const sv = document.getElementById('order-score-val'), txt = o.stats.missions > o.last ? o.stats.missions + '!' : o.stats.missions + '/' + o.last;
+    if (sv && sv.textContent !== txt) sv.textContent = txt;
+    if (o.bonus === 'red') {
+      if (box && !box.children.length) box.innerHTML = '<span class="oc-chip">' + (ko ? '술래가 돌아보면 멈춰요' : 'Freeze when it looks back') + '</span>';
+      redHud(o, v); return;
+    }
+    if (box && !box.children.length) box.innerHTML = o.bonus.map((d) => '<span class="oc-chip is-now">' + d + '</span>').join('') + '<span class="oc-chip">= PANG!</span>';
+    num.hidden = !v.n; if (!v.n) return;
+    const at = (el, r) => Object.assign(el.style, { left: r[0] + 'px', top: r[1] + 'px', width: r[2] + 'px', height: r[3] + 'px' });
+    const board = document.getElementById('mole-board').getBoundingClientRect();
+    at(num, [board.left, board.top + board.height * .69, board.width, board.height * .29]); // 수 = 게임판 셋째 줄
+    num.className = !v.answer ? '' : v.result && v.result !== 'clear' ? 'is-bad' : 'is-ok';
+    const why = { clap: ko ? 'PANG!이었어요' : 'It was PANG!', mole: ko ? 'PANG!이 아니에요' : 'Not PANG!', late: ko ? '시간 끝!' : 'Too late' }[v.result] || (v.did && !v.answer ? (ko ? '한 번 더!' : 'Again!') : v.ask ? (v.n - 1) + (ko ? ' 다음은?' : ' → ?') : '');
+    // 폭탄 심지 = 남은 시간. 다 타면 터짐
+    const fuse = num.querySelector('path'), spark = num.querySelector('.bn-spark'), k = v.answer ? 0 : Math.max(0, Math.min(1, v.left / v.limit)), full = fuse.getTotalLength(), tip = fuse.getPointAtLength(full * k);
+    fuse.style.strokeDasharray = full * k + ' ' + full; spark.hidden = !k; spark.style.left = tip.x / 60 * 100 + '%'; spark.style.top = tip.y / 40 * 100 + '%';
+    if (v.result === 'late' && !num.dataset.boom) { num.dataset.boom = '1'; num.querySelector('.bn-bomb').hidden = true; MG.HitFx.bombBlast(document.getElementById('mole-board'), .13, .84); }
+    if (v.answer && num.className === 'is-ok' && num.dataset.ok !== String(v.n)) { num.dataset.ok = v.n; if (v.n % 10 === 0) bonusConfetti(num); }
+    const [big, small] = num.children, text = v.ask ? '?' : String(v.n);
+    if (big.textContent !== text) big.textContent = text;
+    if (small.textContent !== why) small.textContent = why;
+  }
+  function bonusConfetti(num) {
+    const box = document.createElement('span'); box.className = 'bn-confetti';
+    for (let i = 0; i < 18; i++) { const p = document.createElement('i'), a = i / 18 * Math.PI * 2; p.style.cssText = '--x:' + (Math.cos(a) * (60 + i % 3 * 26)).toFixed(0) + 'px;--y:' + (Math.sin(a) * (34 + i % 3 * 14)).toFixed(0) + 'px;background:' + ['#ffd84a', '#ff6b5e', '#7be0ff', '#7dffa8'][i % 4]; box.append(p); }
+    num.append(box); setTimeout(() => box.remove(), 800);
+  }
+  function showBonusBanner(digits) {
+    const el = document.createElement('div'), rule = document.createElement('small'), ko = orderLang() === 'ko', red = digits === 'red', list = red ? '' : digits.join('·');
+    el.className = 'boss-banner is-bonus'; el.style.setProperty('--boss-color', '#d98a10');
+    el.textContent = red ? bonusName(digits) + '!' : digits.join('') + (ko ? '팡!' : ' PANG!'); // 사용자: 이름 = 369팡·248팡
+    rule.textContent = red ? (ko ? '돌아보면 손을 멈춰요' : 'Freeze when it looks back') : ko ? list + ' 들어간 수는 PANG!' : 'PANG! on ' + list;
+    el.appendChild(rule); document.getElementById('game-screen').appendChild(el);
+    setTimeout(() => el.remove(), 2600);
+  }
+  function bonusEnd() {
+    const st = state, o = st.order, win = o.bonus === 'red' ? o.stats.missions >= o.last : o.view().result === 'clear', coins = o.stats.missions * MG.BonusClap.COIN, ko = orderLang() === 'ko', gen = ++sessionGen;
+    st.ended = true;
+    if (rafId) cancelAnimationFrame(rafId);
+    st.laneHammer.home(); resetHot(); setNavLock(true);
+    if (coins) MG.Economy.addCoins(coins);
+    refreshBoardStats();
+    if (win) moleSfx().play('mission', .85);
+    MG.HitFx.skillWord(document.getElementById('mole-board'), (win ? (ko ? '성공! ' : 'Clear! ') : o.view().result === 'caught' ? (ko ? '들켰다! ' : 'Caught! ') : '') + '+' + coins + '🪙');
+    const go = () => { if (gen === sessionGen) st.afterBonus(); };
+    setTimeout(() => {
+      if (gen !== sessionGen) return;
+      if (win) MG.FlagCapsule.reward('bonus-' + (o.bonus === 'red' ? 'red' : o.bonus.join('')), go); // 사용자: 보너스 게임을 깨도 국기 보상
+      else go();
+    }, 1500);
+  }
   function orderLoop(now) {
     if (!state || state.ended || !state.order) return;
     if (state.paused || document.hidden) { lastTime = now; rafId = requestAnimationFrame(orderLoop); return; }
     const elapsed = Math.max(0, (now - lastTime) / 1000);
     lastTime = Math.max(lastTime, now);
     const dt = Math.min(0.1, elapsed);
-    state.timeRemaining -= elapsed; // 재배치 중에도 계속 흐름
+    if (!state.order.bonus) state.timeRemaining -= elapsed; // 재배치 중에도 계속 흐름
     if (state.timeRemaining <= 1e-6) { state.timeRemaining = 0; orderHud(); orderEnd(); return; }
     state.order.tick(dt);
     state.laneHammer.update(dt);
@@ -3696,6 +3827,7 @@
     syncPops();
     orderHud();
     const { order } = state;
+    if (order.bonus) { if (order.phase() === 'over') bonusEnd(); else rafId = requestAnimationFrame(orderLoop); return; }
     if (order.stats.missions > state.orderMissionsShown && order.phase() !== 'clearing') {
       state.orderMissionsShown = order.stats.missions;
       if (order.stats.missions >= order.missionGoal) {
@@ -3725,7 +3857,7 @@
       o.impact(r.popId);
       MG.HitFx.shake(board, r.x, r.y); // V1723 C 사용자: 타격한 칸 흔들림(두더지팡과 같은 칸 흔들림)
       MG.HitFx.punch();
-      if (r.kind === 'wrong' || r.kind === 'good') MG.HitFx.crowFly(board); // 사용자: 보스에서도 실패 타격(순서 틀림·폭탄·착한 두더지) = 까마귀
+      if (r.kind === 'wrong' || r.kind === 'good' || r.kind === 'bad') MG.HitFx.crowFly(board); // 사용자: 보스에서도 실패 타격(순서 틀림·폭탄·착한 두더지) = 까마귀
       if (r.kind === 'wrong') funTextAt(board, r.x, r.y - 0.08, '✖');
       else if (r.kind === 'safe') funTextAt(board, r.x, r.y - 0.1, 'SAFE!');
       else if (r.kind === 'correct' && r.doubled) funTextAt(board, r.x, r.y - 0.1, 'DOUBLE!');
@@ -4087,6 +4219,7 @@
       window.__debugStartRound();
     };
     window.__debugSetChapter = (n) => { setChapter(n); };
+    window.__debugBonus = (n) => enterMoleGame(() => startOrderRound(1, { bonus: MG.BonusClap.TYPES[n], afterBonus: () => showStartScreenNow({}) })); // 출시 전 확인용: 2=369, 4=248, 6=무궁화
     window.__debugStartOrder = (n) => { beginOrderGame(n || 1); }; // V1722 C: '순서대로 잡아라' 바로 시작
     window.__debugOrder = () => (state && state.order ? { round: state.order.round, phase: state.order.phase(), lives: state.order.lives(), stats: state.order.stats, time: state.timeRemaining, mission: state.order.mission(), pops: state.order.getActivePops().map((p) => ({ regionId: p.regionId, traits: p.traits, dying: p.dying, hitAt: p.hitAt })) } : null);
     window.__debugUnlockAll = () => { localStorage.setItem('mole.unlockAll', '1'); };
@@ -4220,7 +4353,7 @@
         { const bl = currentLight(); if (bossSelected(bl)) { startBossRun(bl); return true; } } // V2162 C 사용자: 8라운드를 깼는데 보스를 못 이겼으면 게임기 시작 = 보스부터
         if (MG.Economy.getHearts() <= 0) { beginGame(true); return true; }
         if (MG.MoleTutorial?.shouldShow(tutorialContext())) beginGame(true);
-        else MG.ShapeTransition.run(1, () => beginGame(true));
+        else MG.ShapeTransition.run(1, () => beginGame(true), null, null, () => !!moleEntry?.overlay.classList.contains('ppc-overlay')); // 준비가 끝날 때까지 띠 유지
         return true;
       },
       rounds: arcadeRounds,
@@ -4277,7 +4410,7 @@
     const questScreen = MG.Quest.create({
       root: document.getElementById('quest-screen'),
       onClose: () => closeMore(),
-      onPlay: () => closeMore(), // 바로가기 = 홈(시작 버튼으로 바로 플레이)
+      onPlay: (go) => { closeMore(); if (go) setTimeout(() => homeAction(go), 1200); }, // 바로가기 = 홈(시작 버튼으로 바로 플레이), 팡팡캐논·네온 스네이크 = 광장이 나온 뒤 그 게임
       onChange: () => { refreshBoardStats(); if (moreMenu) moreMenu.refresh(); }
     });
     window.__questScreen = questScreen;

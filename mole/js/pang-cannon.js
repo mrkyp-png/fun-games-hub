@@ -1052,11 +1052,12 @@
   function canOfferContinue(state){
    return state.phase==='GAME_OVER'&&!state.timeOver&&state.hearts<=0&&adAvailable();
   }
+  function clearReward(key,done){MG.Quest?.recordClear('cannon');MG.FlagCapsule.reward(key,done);}
   function settleResult(){
    if(!settled){
     game.finalize();
     settled=S.settle(game.state,runId);
-    try{if(MG.Growth)MG.Growth.gamePlayed('pang-cannon');}catch(e){/* 무시 */}/* V2218 C 사용자: 게임 한 판 = 광장 두더지 경험치 */
+    try{if(MG.Growth)MG.Growth.gamePlayed('pang-cannon');}catch(e){/* 무시 */}MG.Quest?.recordPlay('cannon');/* V2218 C 사용자: 게임 한 판 = 광장 두더지 경험치 */
    }
    return settled;
   }
@@ -1097,7 +1098,7 @@
     if(allClear)celebrateClear();
     audio();
    };
-   if(allClear)MG.FlagCapsule.reward('cannon-'+s.round,present);else present();
+   if(allClear)clearReward('cannon-'+s.round,present);else present();
   }
   async function continueAd(){
    const current=game;
@@ -1141,7 +1142,7 @@
    };
    audio();
    const current=game;
-   MG.FlagCapsule.reward('cannon-'+s.round,()=>{/* V2316 C 사용자: 다른 게임도 깨면 국기 캡슐 */
+   clearReward('cannon-'+s.round,()=>{/* V2316 C 사용자: 다른 게임도 깨면 국기 캡슐 */
     if(closed||game!==current)return;
     modal('ROUND '+s.round+' CLEAR','',[
      [t('다음 라운드 도전','Next round'),nextRound],

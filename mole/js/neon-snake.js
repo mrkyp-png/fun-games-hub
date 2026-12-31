@@ -490,7 +490,7 @@
     action=>{if(closed||inAction||resultOverlay.hidden||token!==screenToken)return;inAction=true;try{unlockAudio();action();}catch(errorValue){error(errorValue,action);}finally{inAction=false;}});markPlaza(resultOverlay);
   }
   function settleResult(){
-   if(!settled){settled=S.settle(state);if(state.arenaId===0)heartBase=MG.Economy.getHearts();try{if(MG.Growth)MG.Growth.gamePlayed('neon-snake');}catch(e){/* 무시 */}}/* V2218 C 사용자: 게임 한 판 = 광장 두더지 경험치 */
+   if(!settled){settled=S.settle(state);if(state.arenaId===0)heartBase=MG.Economy.getHearts();try{if(MG.Growth)MG.Growth.gamePlayed('neon-snake');}catch(e){/* 무시 */}MG.Quest?.recordPlay('snake');}/* V2218 C 사용자: 게임 한 판 = 광장 두더지 경험치 */
    storageBlocked=false;
   }
   function finishGoal(){
@@ -645,7 +645,7 @@
     else if(state.perfectChallenge)showRecordResult(buttons);
     else showSharedResult({title,score:C.finalScore(state),coins:settled.coins,win,buttons});
    };
-   if(win)MG.FlagCapsule.reward('snake-'+(id+1),present);else present();/* V2316 C 사용자: 다른 게임도 깨면 국기 캡슐 */
+   if(win){MG.Quest?.recordClear('snake');MG.FlagCapsule.reward('snake-'+(id+1),present);}else present();/* V2316 C 사용자: 다른 게임도 깨면 국기 캡슐 */
    if(settled.unlocked>=0)playSfx('gold',.75);
    updatePlayUi();
   }

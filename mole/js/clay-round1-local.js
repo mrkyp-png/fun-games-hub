@@ -39,7 +39,7 @@ function behaviorActor(m,now){
  return b;
 }
 /* V1729 C 사용자: 방귀 두더지는 구멍에서 올라오며 뒤로 돎(꼭대기 무렵 180°) — 착지 뒤 방귀 동작이 뒤를 본 채 이어받음 */
-function spinUp(m,motion){if(!motion.appearing||m._behavior!=='smoke'||m.dying)return R.transform({});const a=Math.PI*smooth(motion.progress/.6);return R.transform({rotation:[0,Math.sin(a/2),0,Math.cos(a/2)]})}
+function spinUp(m,motion){if(root.MoleGame.bonusYaw!=null&&m.regionId===1){const a=root.MoleGame.bonusYaw;return R.transform({rotation:[0,Math.sin(a/2),0,Math.cos(a/2)]})}/* 무궁화 술래 */if(!motion.appearing||m._behavior!=='smoke'||m.dying)return R.transform({});const a=Math.PI*smooth(motion.progress/.6);return R.transform({rotation:[0,Math.sin(a/2),0,Math.cos(a/2)]})}
 function behaviorTime(m,now){let t=(now-m._clayRestTime)*(m._behRate||1);if(m._behavior==='drink')t=t<.55?t*1.5/.55:t+.95; /* 술병은 0.55초에 입까지(원래 1.5초) — 짧게 머물러도 마시는 모습이 보임 */ return m._behavior==='smoke'&&t>3?1.5+(t-1.5)%1.5:t} /* V1727 C: 방귀 두더지는 뒤돌아 뿡을 한 번만 */
 // 맞으면 소품이 무작위 방향으로 빙글 돌며 날아감(0.8초). 도둑 복면은 맞아도 머리에 그대로.
 // V1710 C 사용자: 술병·시가·돈자루만 1.3배(손은 그대로) — 쥔 곳(묶음 노드 원점) 기준으로 키움. 휴대폰은 그대로
