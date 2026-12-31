@@ -94,7 +94,7 @@
       if (onEmerge) onEmerge(pop.x, pop.y, pop.type, pop.regionId); // 구멍에서 올라오는 순간 연출 (흙먼지·링·글로우)
       const m = {
         el, img, bombEl, kind: pop.type, poseIndex: pop.poseIndex || 0, regionId: pop.regionId,
-        shownDepth: GONE_DEPTH, targetDepth: 0, shownFile: null, dying: false, remaining: pop.remaining, pace: pop.pace,
+        shownDepth: GONE_DEPTH, targetDepth: 0, shownFile: null, dying: false, remaining: pop.remaining, pace: pop.pace, quick: pop.quick || 1, /* 나오고 들어가는 빠르기(보너스 게임 노말·프로), 몸짓은 pace */
         tint: pop.tint == null ? null : pop.tint, appearance: pop.appearance || null, bald: !!pop.bald, hat: pop.hat ?? null, // V1722 C '순서대로 잡아라': 몸 색·머리 모양 지정(다른 게임은 값 없음 = 기존 그대로)
         blast: false, punch: false, dyingFrom: 0, good: !!pop.good, behavior: pop.behavior || null, golden: !!pop.golden, multi: pop.type === 'mole' && pop.hitsRequired > 1, // V1714 C 사용자: 2·3·4타 두더지 = 빨강
         // 다타 동물(챕터8)만 빠끔 프레임 사용 — 아니면 등장(emerge) 애니메이션이 깊이값
@@ -209,7 +209,7 @@
       if (m.shownDepth === m.targetDepth) return;
       if (m.dying && m.holdUntil && now < m.holdUntil) return;
       const dir = Math.sign(m.targetDepth - m.shownDepth);
-      const next = m.shownDepth + dir * (dt / (m.dying ? (m.holdUntil ? FACE_HOLD_STEP_SEC : DYING_STEP_SEC) : STEP_SEC));
+      const next = m.shownDepth + dir * (dt * m.quick / (m.dying ? (m.holdUntil ? FACE_HOLD_STEP_SEC : DYING_STEP_SEC) : STEP_SEC));
       m.shownDepth = dir > 0 ? Math.min(next, m.targetDepth) : Math.max(next, m.targetDepth);
       // 두더지/동물이 구멍에서 다 올라와 전신(depth 0)이 되는 순간 — 스쿼시&스트레치 1회
       // (사용자 지정 — 동물도 두더지와 동일하게 적용).

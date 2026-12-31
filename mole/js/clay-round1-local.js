@@ -859,7 +859,7 @@ function renderPop(m){
   // V1703 C: 두더지는 게임 규칙이 정한 종류 그대로(일반=good 은 소품 없음, 나쁜=behavior). 색깔 두더지는 모양만 무작위.
   m._behavior=isBombCarrier(m)?null:m.kind==='mole'?(m.good||m.golden?null:(m.behavior||pickBehavior())):m.kind==='animal'?(m.behavior||pickBehavior()):null;m._behRate=null;m._hat=!wearsHat(m)?null:roundHat==='mixed'?m.hat??Math.floor(Math.random()*8):roundHat;
   m._clayBorn=clockTime;m._clayHits=0;m._clayHit=-10;
-  m._clayAppearDuration=Math.max(.18,Math.min(.45,(m.remaining??2)*.28));entries.set(m.el,m);
+  m._clayAppearDuration=Math.max(.18,Math.min(.45,(m.remaining??2)*.28))/(m.quick||1);entries.set(m.el,m);
  }
  if(m.dying&&m._clayExitAt==null)m._clayExitAt=clockTime;
  if(m.hits!==m._clayHits){if(m.hits>0)startPropFly(m);m._clayHits=m.hits;m._clayHit=clockTime}

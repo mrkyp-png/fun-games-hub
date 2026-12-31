@@ -7,15 +7,15 @@
   const NOTES = [392, 392, 440, 523, 440, 392, 440, 523, 587, 659], BEHAVIORS = ['phone', 'thief', 'drink'];
   const lerp = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k));
   function create(opts) {
-    const rnd = opts.random || Math.random, points = opts.spawnPoints, last = opts.last || LAST, at = (r) => points.find((p) => p.regionId === r);
+    const rnd = opts.random || Math.random, points = opts.spawnPoints, last = opts.last || LAST, quick = opts.quick || 1, at = (r) => points.find((p) => p.regionId === r);
     const pick = (a) => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
     const stats = { score: 0, missions: 0 }, events = [];
     let time = 0, id = 1, left = SECONDS, phase = 'idle', wait = 0, turn = 0, beat = 0, plan = [], fake = -1, refill = 0, yaw = Math.PI, result = '', pops = [], tagger = null;
-    const live = (p) => !p.dying && p.hitAt < 0, sink = (p) => { p.dying = true; p.goneAt = time + SINK; };
+    const live = (p) => !p.dying && p.hitAt < 0, sink = (p) => { p.dying = true; p.goneAt = time + SINK / quick; };
     function pop(regionId, good) {
       const p = at(regionId);
-      return { id: id++, type: 'mole', x: p.x, y: p.y, regionId, poseIndex: 0, remaining: 99, hitsRequired: 1, hitsTaken: 0, dying: false, killed: false,
-        good, behavior: good ? null : pick(BEHAVIORS), bombKind: null, tint: null, hat: good ? 2 : pick([0, 1, 3, 4, 5, 6, 7]), hitAt: -1, goneAt: -1 };
+      return { id: id++, type: 'mole', x: p.x, y: p.y, regionId, poseIndex: 0, remaining: 99, quick, hitsRequired: 1, hitsTaken: 0, dying: false, killed: false,
+        good, behavior: good ? null : pick(BEHAVIORS), bombKind: null, tint: null, hat: good ? 2 : pick([0, 1, 3, 4, 5, 6, 7]), leaveAt: good || !opts.stay ? Infinity : time + opts.stay * (.8 + rnd() * .5), hitAt: -1, goneAt: -1 };
     }
     function fill() {
       const free = HOLES.filter((r) => !pops.some((p) => p.regionId === r)); if (free.length) pops.push(pop(pick(free), false));
@@ -33,6 +33,7 @@
       tick(dt) {
         time += dt;
         pops.forEach((p) => { if (p.hitAt >= 0 && !p.dying && time - p.hitAt > .5) sink(p); });
+        pops.forEach((p) => { if (live(p) && time >= p.leaveAt) sink(p); }); // 노말·프로 = 잠깐 있다가 들어가고 다른 두더지가 나옴
         pops = pops.filter((p) => !p.dying || time < p.goneAt);
         if (phase === 'end') { if (result === 'caught') rotate(0, dt, 17); if ((wait -= dt) <= 0) phase = 'over'; return; }
         if ((left -= dt) <= 0) { left = 0; pops.filter(live).forEach(sink); end(stats.missions >= last ? 'clear' : 'late', 1); return; }

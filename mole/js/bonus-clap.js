@@ -6,21 +6,21 @@
   const TYPES = { 2: [3, 6, 9], 4: [2, 4, 8], 6: 'red' /* 무궁화 = bonus-red.js */ }, LAST = 30, SHOW = 10, COIN = 10, SINK = 0.35;
   const BEHAVIORS = ['phone', 'thief', 'drink'];
   function create(opts) {
-    const digits = opts.digits, rnd = opts.random || Math.random, points = opts.spawnPoints, last = opts.last || LAST;
+    const digits = opts.digits, rnd = opts.random || Math.random, points = opts.spawnPoints, last = opts.last || LAST, quick = opts.quick || 1;
     const pick = (a) => a[Math.min(a.length - 1, Math.floor(rnd() * a.length))];
     const claps = (n) => String(n).split('').filter((d) => digits.includes(+d)).length;
     const stats = { score: 0, missions: 0 };
     let time = 0, id = 1, n = 0, need = 0, did = 0, left = 0, limit = 1, phase = 'idle', wait = 0, result = '', pops = [], spot = -1;
     const live = () => pops.find((p) => !p.dying && p.hitAt < 0);
-    const sink = (p) => { p.dying = true; p.goneAt = time + SINK; };
+    const sink = (p) => { p.dying = true; p.goneAt = time + SINK / quick; };
     function next() {
       n += 1; need = claps(n); did = 0; phase = 'play';
-      limit = left = (1.9 - .7 * (n - 1) / (last - 1)) * (need > 1 ? 1.35 : 1) + (n === 1 ? 1.5 : 0); // 첫 수는 여유 있게
+      limit = left = (1.9 - .7 * (n - 1) / (last - 1)) * (need > 1 ? 1.35 : 1) / quick + (n === 1 ? 1.5 : 0); // 첫 수는 여유 있게
       const free = points.filter((p) => p.regionId !== spot && !pops.some((q) => q.regionId === p.regionId)), p = pick(free); spot = p.regionId;
-      pops.push({ id: id++, type: 'mole', x: p.x, y: p.y, regionId: p.regionId, poseIndex: 0, remaining: 99, hitsRequired: 1, hitsTaken: 0, dying: false, killed: false,
+      pops.push({ id: id++, type: 'mole', x: p.x, y: p.y, regionId: p.regionId, poseIndex: 0, remaining: 99, quick, hitsRequired: 1, hitsTaken: 0, dying: false, killed: false,
         good: false, behavior: pick(BEHAVIORS), bombKind: null, tint: null, hat: Math.floor(rnd() * 8), hitAt: -1, goneAt: -1 });
     }
-    function good() { stats.missions = n; stats.score += need > 1 ? 300 : 150; phase = 'gap'; wait = n >= last ? .6 : .2; if (n >= last) result = 'clear'; }
+    function good() { stats.missions = n; stats.score += need > 1 ? 300 : 150; phase = 'gap'; wait = n >= last ? .6 : .2 / quick; if (n >= last) result = 'clear'; }
     function bad(why) { phase = 'gap'; wait = 1.3; result = why; const p = live(); if (p) sink(p); }
     return {
       bonus: digits, last, stats, missionGoal: last, round: 1, tick(dt) {

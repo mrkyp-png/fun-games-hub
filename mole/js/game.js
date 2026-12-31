@@ -3468,6 +3468,7 @@
     else showResult();
   }
 
+  function preloadBonusArt() { for (const f of ['bomb', 'spark']) new Image().src = 'assets/bonus/' + f + '-v2318.webp'; }
   function hideMoleResult() { MG.PangCannon.clearMoleResult(document.getElementById('gameover-overlay')); }
   function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null, bossResult = null, bossChallenge = false, bonus = '' } = {}) {
     document.body.querySelectorAll('.hit-fx-smoke--fart').forEach((effect) => effect.remove());
@@ -3491,6 +3492,7 @@
       window.FGH.revealWithWipe(overlay, enter, hideMoleResult);
     };
     const buttons = [];
+    if (bonus) preloadBonusArt();
     if (action) {
       const label = bossChallenge ? t('보스 도전', 'Challenge boss') : bonus ? bonus : win ? t('다음 라운드', 'Next round') : t('다시하기', 'Retry');
       buttons.push([label, action]);
@@ -3573,7 +3575,8 @@
     const rng = { next: MG.RNG.mulberry32(MG.RNG.hashSeed('mole-order-' + round + '-' + Date.now())) };
     const { regions, spawnPoints: allPoints } = partitionWeaponBoard(grid, true, weapon);
     const spawnPoints = bonus === 'red' ? allPoints.filter((p) => p.regionId === MG.BonusRed.TAGGER || p.regionId > 2) : bonus ? allPoints.filter((p) => p.regionId < 6) : allPoints;
-    const order = bonus === 'red' ? MG.BonusRed.create({ spawnPoints, random: rng.next, hearts: MG.Economy.getHearts() }) : bonus ? MG.BonusClap.create({ spawnPoints, digits: bonus, random: rng.next, hearts: MG.Economy.getHearts() }) : MG.OrderGame.create({ spawnPoints, round, random: rng.next, hearts: MG.Economy.getHearts() }); // 사용자: 보스도 남은 하트로 시작(3개 고정 아님)
+    const { quick, stay } = BONUS_SPEED[currentLight()];
+    const order = bonus === 'red' ? MG.BonusRed.create({ quick, stay, spawnPoints, random: rng.next, hearts: MG.Economy.getHearts() }) : bonus ? MG.BonusClap.create({ quick, spawnPoints, digits: bonus, random: rng.next, hearts: MG.Economy.getHearts() }) : MG.OrderGame.create({ spawnPoints, round, random: rng.next, hearts: MG.Economy.getHearts() }); // 사용자: 보스도 남은 하트로 시작(3개 고정 아님)
     ensurePopElements();
     sharedPopElements.clear();
     const holeLayer = MG.HoleLayer.create({
@@ -3692,6 +3695,8 @@
     }
   }
   // ---- 보너스 게임 화면(369팡·248팡·무궁화) ----
+  // 사용자: 노말·프로는 두더지가 나오고 사라지는 속도만 빠르게, 몸짓은 그대로. stay = 무궁화에서 서 있는 초(0 = 칠 때까지)
+  const BONUS_SPEED = { easy: { quick: 1, stay: 0 }, mid: { quick: 1.25, stay: 1.7 }, legend: { quick: 1.5, stay: 1.2 } };
   function bonusName(bonus) { const ko = orderLang() === 'ko'; return bonus === 'red' ? (ko ? '무궁화 게임' : 'Red Light Game') : bonus.join('') + (ko ? '팡' : ' Pang'); }
   function bonusUnmount() {
     for (const id of ['bonus-clap', 'bonus-num', 'bonus-zone', 'bonus-words', 'bonus-edge']) document.getElementById(id)?.remove();
