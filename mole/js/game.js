@@ -3444,7 +3444,8 @@
     }
     const destination = win ? next : { chapter, light };
     const keepCombo = win ? run.combo.combo : 0; // 사용자: 클리어하고 다음 라운드로 가면 콤보 이어감
-    showMoleResult(win, total, coins, { round: chapter, light }, boss ? () => { bossLight = light; bossRun = { score: 0, coins: 0 }; setHammerLayerVisible(true); setNavLock(true); startOrderRound(bossStages(light)[0]); } : destination && (() => {
+    const flagGift = win ? MG.PlazaFlags.roundCleared('mole-' + light + '-' + chapter) : null; // V2314 C 사용자: 깨면 국기 캡슐, 다시 깨면 조각 3개 = 캡슐
+    const showResult = () => showMoleResult(win, total, coins, { round: chapter, light }, boss ? () => { bossLight = light; bossRun = { score: 0, coins: 0 }; setHammerLayerVisible(true); setNavLock(true); startOrderRound(bossStages(light)[0]); } : destination && (() => {
       if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
       localStorage.setItem('mole.difficulty', destination.light);
       setChapter(destination.chapter);
@@ -3453,11 +3454,13 @@
       setHammerLayerVisible(true);
       setNavLock(true);
       startRound({ fresh: true, direct: true, keepCombo });
-    }), { perfectBonus, targetCounts: reason === 'done' ? targetCounts : null, bossChallenge: !!boss });
+    }), { perfectBonus, targetCounts: reason === 'done' ? targetCounts : null, bossChallenge: !!boss, capsule: flagGift?.pieces ? flagGift : null });
+    if (flagGift?.code) MG.FlagCapsule.open({ ...flagGift, ko: I18N.lang === 'ko', play: (name) => moleSfx().play(name, .85), done: showResult });
+    else showResult();
   }
 
   function hideMoleResult() { MG.PangCannon.clearMoleResult(document.getElementById('gameover-overlay')); }
-  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null, bossResult = null, bossChallenge = false } = {}) {
+  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null, bossResult = null, bossChallenge = false, capsule = null } = {}) {
     document.body.querySelectorAll('.hit-fx-smoke--fart').forEach((effect) => effect.remove());
     if (!win) playScreenBgm('defeat');
     const overlay = document.getElementById('gameover-overlay');
@@ -3492,7 +3495,7 @@
     if (!win && bossResult) failureMessage = t(bossResult.stage + '에서 미션 목표를 달성하지 못했어요.', 'Mission goal missed in ' + bossResult.stage + '.');
     else if (!win && targetCounts) failureMessage = t('타격 대상 성공률이 ' + goal + '에 미달했어요.', 'Catch rate below the ' + goal + ' goal.');
     MG.PangCannon.paintMoleResult(overlay, { title, score, coins, win, buttons, t, perfectBonus, targetCounts,
-      bossResult, failureMessage, failureStamp: I18N.t('mole.fail.stamp') },
+      bossResult, capsule, failureMessage, failureStamp: I18N.t('mole.fail.stamp') },
       (action) => { if (!overlay.hidden) action(); });
   }
   // ---------- 순서대로 잡아라 (V1722 C) ----------

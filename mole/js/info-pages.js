@@ -129,7 +129,8 @@
     { icon: '🧩', h: ['그림과 프로그램', 'Art and software'], p: [
       ['그림과 3D 모델은 직접 만들거나 생성 도구(OpenAI, Google, Tripo)의 도움을 받아 만들었어요.', 'Art and 3D models were made by us, some with the help of generation tools (OpenAI, Google, Tripo).'],
       ['얼굴 찾기: MediaPipe Face Mesh — Google (Apache License 2.0)', 'Face detection: MediaPipe Face Mesh — Google (Apache License 2.0)'],
-      ['첨성대 별자리 자료: d3-celestial — Copyright (c) 2015, Olaf Frohn (BSD 3-Clause)', 'Observatory sky data: d3-celestial — Copyright (c) 2015, Olaf Frohn (BSD 3-Clause)']], files: [['assets/home3d/observatory-sky.LICENSE.txt', '별자리 자료 허락 글 전문 보기', 'Read the sky data license'], ['vendor/face_mesh/LICENSE.txt', '얼굴 찾기 프로그램 허락 글 전문 보기', 'Read the face detection license']] }
+      ['첨성대 별자리 자료: d3-celestial — Copyright (c) 2015, Olaf Frohn (BSD 3-Clause)', 'Observatory sky data: d3-celestial — Copyright (c) 2015, Olaf Frohn (BSD 3-Clause)'],
+      ['국기 그림: flag-icons — Copyright (c) 2013 Panayiotis Lipiridis (MIT)', 'Flag images: flag-icons — Copyright (c) 2013 Panayiotis Lipiridis (MIT)']], files: [['assets/home3d/observatory-sky.LICENSE.txt', '별자리 자료 허락 글 전문 보기', 'Read the sky data license'], ['vendor/face_mesh/LICENSE.txt', '얼굴 찾기 프로그램 허락 글 전문 보기', 'Read the face detection license'], ['vendor/flag-icons/LICENSE.txt', '국기 그림 허락 글 전문 보기', 'Read the flag images license']] }
   ];
 
   function cards(list) {

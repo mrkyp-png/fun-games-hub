@@ -1530,6 +1530,7 @@ void main(){
         if (seaMesh) { /* V1635 C: 바다가 카메라를 따라감(끝없는 바다), 높이 오를수록 넓게 — 격자 칸(2.5) 단위로 옮겨 물결 안 흔들림 */
           const sk = Math.max(1, Math.pow(2, Math.ceil(Math.log2(1 + (cam.eye[1] - 1.35) / 25)))), cell = 2.5 * sk;
           draw(seaMesh, R.transform({ translation: [Math.round(cam.focus[0] / cell) * cell, 0, Math.round(cam.focus[2] / cell) * cell], scale: [sk, 1, sk] }), null); }
+        root.MoleGame.PlazaFlags?.draw(gl, program, vp, cam.eye, now, plazaNightAt(Date.now())); /* V2314 C: 바닷속 동물과 국기 */
         const skyward = view.observatoryRoof ? Math.max(0, Math.min(1, (.3 - cam.pitch) / .65)) : 0;
         const towerOpacity = 1 - .8 * skyward * skyward * (3 - 2 * skyward);
         const translucentTower = [];

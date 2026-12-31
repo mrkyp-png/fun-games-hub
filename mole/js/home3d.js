@@ -21,7 +21,7 @@
     return { ...view, pitch: Math.max(.09, view.pitch - .34 * night) };
   }
 
-  const PLAZA_GLB = 'assets/home3d/plaza-v2309.glb'; // review/build-home-plaza.py (V1807 C: 뿅망치 빨간 머리 면 수 0.15→0.6, 만든 뒤 아래 후처리 다시 적용) (V1790 C: review/flatten-shop-lintel-v1790.cjs 로 상점 문 위 턱 평평하게)
+  const PLAZA_GLB = 'assets/home3d/plaza-v2314.glb'; // review/build-home-plaza.py (V1807 C: 뿅망치 빨간 머리 면 수 0.15→0.6, 만든 뒤 아래 후처리 다시 적용) (V1790 C: review/flatten-shop-lintel-v1790.cjs 로 상점 문 위 턱 평평하게)
   const MOLE_GLB = 'assets/characters-v2218/mole-clay-v48-grow.glb'; /* V2218 C 사용자: 다마고치 성장 — v47 에 팔(ArmLow)·다리(Thigh·Calf)·허리(Waist) 뼈를 심은 것(55뼈, review/add-leg-bones.py) */ /* V1671 C: + Flap 동작·겨털 위치 */ /* V1670 C 사용자 확정: v44 손 다듬기(손가락 가늘게·손등 90%·손 133%·손가락 바깥으로·가운데 120%·앞 손가락 107%, review/slim-mole-thumb.py) */ // /* V1656 C 사용자: 기존 두더지로 되돌림(신규 Tripo 두더지는 노이즈·배 없음) — 기존 두더지를 다듬기로 */
   const PLAZA_COSTUME_GLB = 'assets/home3d/mole-arcade-repair.glb';
   const SPEED = 2.8;
@@ -295,7 +295,6 @@
       mole.pose = progress < 1 ? { clip: 'Jump', t: progress * 0.8, loop: false } : { clip: 'Idle', t: landedFor, loop: true };
     }
     /* 날기·배: air = 공중 {y, vy, flapAt} / onBoat = 갑판 위 {u, w}(배 기준 좌표) / boardAt = 배에 오른 시각 / offer = 보상 창 */
-    const deepLast = {}, deepRun = {}; /* 고래·메갈로돈: 마지막으로 다 돈 시각, 도는 중 시작 시각 */
     let discoSpin = 0, discoLiftV = 0, discoT0 = -1, grip = 100, spinLeft = 12, bounceLeft = 3;
     let discoThrust = false, discoPostRide = false;
     let boatV = 0, rowSide = 1, wakeFx = [], wakeAt = 0; /* 배 속도(섬 둘레, 초당 거리)·물결 */
@@ -660,21 +659,7 @@
             ui.setDiscoRide(ridingDisco, finished && (D.lift > 0 || discoLiftV > 0 || discoThrust), finished);
           }
         }
-        if (ui && ui.setDeep && rd && rd.vp()) { /* V1660 C 사용자: 1000m 고래·2000m 메갈로돈 — 아주 천천히 나타나 섬 둘레를 10분에 한 바퀴(시계 방향) 돌고 사라짐, 둘은 다른 둘레(겹침 없음) */
-          const alt = air ? air.y : 0, c = document.querySelector('#home3d .h3-canvas'), cr = c && c.getBoundingClientRect();
-          const qi = projectPlaza([0, -0.8, 0]); /* 섬 가운데 화면 자리 — 높이 날면 섬이 점이라 화면 기준 원(사용자: 섬과 겹치지 않게) */
-          /* V1680 C 사용자: 높이 따라 크기 — 카메라 높이(약 8.6 + 1.87×높이)에 반비례, 1000m 기준. 고래 168px·둘레 120, 메갈로돈 = 실제 고래의 2배(2000m 에서 168px)·둘레 350 */
-          const eye = (h) => 8.6 + 1.87 * h, k1000 = eye(1000) / eye(Math.max(1, camLift));
-          for (const [k, need, R1, len] of [['whale', 1000, 120, 168], ['megalodon', 2000, 350, 336]]) { const R0 = R1 * k1000;
-            if (deepRun[k] == null && alt >= need && time - (deepLast[k] ?? -1e9) >= 600) deepRun[k] = time;
-            const run = deepRun[k], u = run == null ? 2 : (time - run) / 600;
-            if (u > 1) { if (run != null) { deepRun[k] = null; deepLast[k] = time; } ui.setDeep(k, null); continue; }
-            if (!cr || len * k1000 > 4000) { ui.setDeep(k, null); continue; } /* V1680 C 사용자: 나타난 뒤엔 내려와도 10분 동안 그대로(가까워질수록 커짐), 너무 커지면(낮은 곳) 화면 밖이라 안 그림 */
-            if (!qi) { ui.setDeep(k, null); continue; }
-            const cx=(qi[0]+1)/2*cr.width,cy=(1-qi[1])/2*cr.height;
-            const swim=L.deepSwimPose(k,time-run,{cx,cy,radius:R0,width:cr.width,height:cr.height,length:len*k1000});
-            const fade=Math.min(1,(time-run)/12,(600-(time-run))/30);
-            ui.setDeep(k, { x:swim.x,y:swim.y,rot:swim.rot,op:.32*fade,w:len*k1000 }); } } }
+      }
       if (onBoat && !air) { const a = deckWorld(onBoat.u, onBoat.w), f = deckWorld(onBoat.u - 1, onBoat.w); /* V1663 C 사용자: 배 타면 늘 정면(가는 쪽 = 배 기준 -x) */ view.x = a[0]; view.z = a[2]; view.heading = Math.atan2(f[0] - a[0], f[2] - a[2]); } /* 배와 같이 돌며 뱃머리를 봄 */
       if (onBoat && !air && boardAt >= 0 && !offer && time - boardAt >= BOAT_STAY) { /* 배 5분 → 1시간 1번, 1분 안에 광고 보면 하트 2 → 처음 시작 구멍 */
         let last = 0; try { last = +localStorage.getItem(REWARD_KEY) || 0; } catch (e) { last = 0; }
@@ -896,7 +881,7 @@
         { url: 'assets/home3d/board-score-v2309.glb', world: board2World() },
         /* V2309 C 사용자: 건물 색 또렷하게(빨간 지붕 상점·보라 리듬팡·빨강 게임기) — 색은 파일에 입힘(review/plaza-up/bake-colors.cjs) */
         /* V2302 C 사용자 '건물 디자인 업그레이드': 기존 건물 위에 얹는 새 부품(review/plaza-up/build-decor.py) */
-        ...['mole', 'rhythm', 'shop'].map((id) => { const s = L.SITES.find((x) => x.id === id); return { url: 'assets/home3d/decor-' + id + (id === 'rhythm' ? '-v2302.glb' : '-v2309.glb'), decor: id, world: root.StudioRig.transform({ translation: [s.x, 0, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) }; }),
+        ...['mole', 'rhythm', 'shop'].map((id) => { const s = L.SITES.find((x) => x.id === id); return { url: 'assets/home3d/decor-' + id + ({ rhythm: '-v2302.glb', shop: '-v2314.glb' }[id] || '-v2309.glb'), decor: id, world: root.StudioRig.transform({ translation: [s.x, 0, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) }; }),
         { url: 'assets/home3d/decor-disco-base-v2302.glb', dyn: 'discoBase', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, 0, L.DISCO.z], scale: [L.DISCO.baseS, L.DISCO.baseS, L.DISCO.baseS] }) },
         { url: 'assets/home3d/decor-disco-top-v2302.glb', dyn: 'discoTop', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
         { url: 'assets/home3d/decor-board-v2302.glb', decor: 'board', world: boardWorld() },

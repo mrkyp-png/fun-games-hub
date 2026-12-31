@@ -1,0 +1,158 @@
+// V2314 C 사용자: 섬 사이 바닷속에 큰 바다 동물 네 마리 — 등에 국기 빈칸이 있고, 모은 나라의 국기로 채워진다. 하늘로 올라갈수록 또렷하게 보인다(약 70m 에서 전부).
+// 국기 = flag-icons 7.10.0(MIT, vendor/flag-icons/LICENSE.txt) 195개를 한 장에 16칸씩(flags-v2314.webp, 도구 review/flags/atlas.cjs).
+// 동물 = 이미지젠 그림 네 장을 한 장으로(sea-animals-v2314.webp), 빈칸 자리는 도구 review/flags/slots.py 가 계산.
+(function (root) {
+  'use strict';
+  const KEY = 'mole.flags';
+  // 유엔 회원국 193 + 참관국 2(바티칸·팔레스타인). 순서 = 그림 칸 번호 — 바꾸지 말 것
+  const CODES = ('kr jp fr it de gb us ca br au es se ch nl gr pt tr in cn mx ar za eg ke ng ma sa ae il jo af al dz ad ao ag am '
+    + 'at az bs bh bd bb by be bz bj bt bo ba bw bn bg bf bi cv kh cm cf td cl co km cg cd cr ci hr cu cy cz dk dj dm '
+    + 'do ec sv gq er ee sz et fj fi ga gm ge gh gd gt gn gw gy ht hn hu is id ir iq ie jm kz ki kp kw kg la lv lb ls '
+    + 'lr ly li lt lu mg mw my mv ml mt mh mr mu fm md mc mn me mz mm na nr np nz ni ne mk no om pk pw pa pg py pe ph '
+    + 'pl qa ro ru rw kn lc vc ws sm st sn rs sc sl sg sk si sb so ss lk sd sr sy tj tz th tl tg to tt tn tm tv ug ua '
+    + 'uy uz vu ve vn ye zm zw va ps').split(' ');
+  // 한 마리 48~49개(사용자 "40~50개"). slots = 등 위 빈칸 [앞뒤, 좌우, …](몸길이 1 기준), 가운데부터. x·z·round = 헤엄치는 원(섬과 안 겹치게 review/flags/route.py 로 계산), lap = 한 바퀴 초, prize = 다 채우면 주는 무기
+  const ANIMALS = [
+    { id: 'whale', name: ['아시아', 'Asia'], prize: ['alipunch'], x: -43, z: -43, round: 10, lap: 70, start: 0.2, length: 42, uv: [0.00586, 0.00732, 0.48828, 0.44949], aspect: 0.614, flag: 0.058,
+      codes: 'jp kr cn in id th vn ph my sg mn np lk bd bt mv mm kh la bn tl kp kz kg tj tm uz af pk ir iq sy lb jo il ps sa ye om ae qa bh kw tr cy ge am az'.split(' '),
+      slots: [0.1061, -0.0231, 0.1364, 0.0211, 0.0758, 0.0211, 0.1667, -0.0231, 0.0455, -0.0231, 0.197, 0.0211, 0.1061, 0.0654, 0.1364, -0.0674, 0.2273, -0.0231, 0.0152, 0.0211, 0.0758, -0.0674, 0.1667, 0.0654, -0.0151, -0.0231, 0.2576, 0.0211, 0.0455, 0.0654, 0.197, -0.0674, 0.1061, -0.1117, 0.1364, 0.1097, -0.0454, 0.0211, 0.2879, -0.0231, 0.0152, -0.0674, 0.2273, 0.0654, 0.0758, 0.1097, 0.1667, -0.1117, -0.0757, -0.0231, 0.3182, 0.0211, -0.0151, 0.0654, 0.2576, -0.0674, 0.0455, -0.1117, 0.197, 0.1097, -0.106, 0.0211, 0.3485, -0.0231, -0.0454, -0.0674, 0.2879, 0.0654, 0.2273, -0.1117, 0.0152, 0.1097, -0.1363, -0.0231, 0.3788, 0.0211, -0.0757, 0.0654, 0.3182, -0.0674, -0.0151, -0.1117, 0.2576, 0.1097, -0.1666, 0.0211, 0.4092, -0.0231, -0.106, -0.0674, 0.3485, 0.0654, -0.1363, 0.0654, 0.3788, -0.0674] },
+    { id: 'manta', name: ['유럽·지중해', 'Europe & Mediterranean'], prize: ['goldhammer'], x: 42, z: -42, round: 8, lap: 48, start: 1.9, length: 31, uv: [0.50586, 0.00732, 0.29492, 0.48536], aspect: 1.0977, flag: 0.0778,
+      codes: 'gb fr de it es pt nl be lu ie is no se fi dk ee lv lt pl cz sk hu ro bg gr al mk rs me ba hr si at ch li mc sm va ad mt by ua md ru eg ma dz tn ly'.split(' '),
+      slots: [0.0692, -0.0008, -0.0121, -0.0008, 0.1505, -0.0008, 0.0286, -0.0602, 0.0286, 0.0586, 0.1099, -0.0602, 0.1099, 0.0586, -0.0934, -0.0008, 0.2318, -0.0008, 0.0692, -0.1196, 0.0692, 0.1179, -0.0528, -0.0602, -0.0528, 0.0586, 0.1912, -0.0602, 0.1912, 0.0586, -0.1747, -0.0008, 0.3132, -0.0008, -0.0121, -0.1196, -0.0121, 0.1179, 0.1505, -0.1196, 0.1505, 0.1179, -0.1341, -0.0602, -0.1341, 0.0586, 0.2725, -0.0602, 0.2725, 0.0586, 0.0286, -0.179, 0.0286, 0.1773, 0.1099, -0.179, 0.1099, 0.1773, -0.0934, -0.1196, -0.0934, 0.1179, 0.2318, -0.1196, 0.2318, 0.1179, 0.0692, 0.2367, 0.0692, -0.2384, -0.0528, -0.179, -0.0528, 0.1773, 0.1912, -0.179, 0.1912, 0.1773, -0.0121, 0.2367, -0.0121, -0.2384, 0.1505, -0.2384, 0.1505, 0.2367, 0.0286, -0.2978, 0.0286, 0.2961, 0.1099, -0.2978, 0.1099, 0.2961, 0.0692, -0.3572, 0.0692, 0.3555] },
+    { id: 'turtle', name: ['아프리카', 'Africa'], prize: ['cannon'], x: -40, z: 40, round: 8, lap: 72, start: 3.4, length: 34, uv: [0.00586, 0.50732, 0.41016, 0.48536], aspect: 0.7893, flag: 0.0726,
+      codes: 'za ke ng sd ss et er dj so ug rw bi tz mz mg mu sc km mw zm zw bw na sz ls ao cd cg ga gq cm cf td ne ml bf mr sn gm gn gw sl lr ci gh tg bj cv st'.split(' '),
+      slots: [-0.0447, -0.0042, -0.1206, -0.0042, 0.0312, -0.0042, -0.0826, -0.0596, -0.0826, 0.0513, -0.0067, -0.0596, -0.0067, 0.0513, -0.1965, -0.0042, 0.1071, -0.0042, -0.0447, -0.115, -0.0447, 0.1067, -0.1585, -0.0596, -0.1585, 0.0513, 0.0692, -0.0596, 0.0692, 0.0513, 0.183, -0.0042, -0.1206, -0.115, -0.1206, 0.1067, 0.0312, -0.115, 0.0312, 0.1067, -0.2344, -0.0596, -0.2344, 0.0513, 0.145, -0.0596, 0.145, 0.0513, -0.0826, -0.1704, -0.0826, 0.1621, -0.0067, -0.1704, -0.0067, 0.1621, -0.1965, -0.115, -0.1965, 0.1067, 0.1071, -0.115, 0.1071, 0.1067, -0.3103, -0.0596, -0.3103, 0.0513, -0.0447, -0.2259, -0.0447, 0.2175, -0.1585, -0.1704, -0.1585, 0.1621, 0.0692, -0.1704, 0.0692, 0.1621, -0.2723, -0.115, -0.2723, 0.1067, 0.183, -0.115, 0.183, 0.1067, -0.1206, 0.2175, 0.0312, -0.2259, 0.0312, 0.2175, 0.145, -0.1704, 0.145, 0.1621] },
+    { id: 'dolphin', name: ['아메리카·오세아니아', 'Americas & Oceania'], prize: ['cannon', 'goldhammer', 'alipunch'], x: 39, z: 39, round: 9, lap: 42, start: 5.0, length: 38, uv: [0.50586, 0.50732, 0.48828, 0.46999], aspect: 0.642, flag: 0.057,
+      codes: 'us ca au mx br nz ar cl pe fj co ve pg ec bo py sb uy gy vu sr gt bz ws hn sv to ni cr pa tv cu jm ki ht do bs nr bb tt pw gd lc vc fm dm ag mh kn'.split(' '),
+      slots: [0.0957, 0.0, 0.0361, 0.0, 0.1552, 0.0, 0.0659, -0.0435, 0.0659, 0.0435, -0.0235, 0.0, 0.1254, -0.0435, 0.1254, 0.0435, 0.2148, 0.0, 0.0063, -0.0435, 0.0063, 0.0435, 0.0957, -0.087, 0.0957, 0.087, -0.083, 0.0, 0.185, -0.0435, 0.185, 0.0435, 0.2743, 0.0, 0.0361, -0.087, 0.0361, 0.087, -0.0533, -0.0435, -0.0533, 0.0435, 0.1552, -0.087, 0.1552, 0.087, -0.1426, 0.0, 0.2446, -0.0435, 0.2446, 0.0435, 0.0659, -0.1305, 0.0659, 0.1305, 0.3339, 0.0, -0.0235, -0.087, -0.0235, 0.087, 0.1254, -0.1305, 0.1254, 0.1305, -0.1128, -0.0435, -0.1128, 0.0435, 0.2148, -0.087, 0.2148, 0.087, 0.3041, -0.0435, 0.3041, 0.0435, 0.0063, -0.1305, 0.0063, 0.1305, -0.083, -0.087, -0.083, 0.087, 0.185, -0.1305, 0.185, 0.1305, -0.1724, -0.0435, -0.1724, 0.0435, 0.2743, -0.087, 0.2743, 0.087] }
+  ];
+  const TEST = parseInt(new URLSearchParams(root.location.search).get('flags'), 10); // 시험용 ?flags=50 → 50개 모은 모습(저장하지 않음)
+  let owned = null, version = 0, G = null;
+  function load() {
+    if (owned) return owned;
+    let saved = [];
+    try { saved = JSON.parse(root.localStorage.getItem(KEY)) || []; } catch (e) { /* 망가진 기록 = 빈 도감 */ }
+    owned = new Set(saved.filter((c) => CODES.includes(c)));
+    if (TEST > 0) ANIMALS.flatMap((o) => o.codes.map((c, k) => [k, c])).sort((a, b) => a[0] - b[0]).slice(0, TEST).forEach((x) => owned.add(x[1]));
+    return owned;
+  }
+  function collect(code) { // 새 국기면 true
+    const set = load();
+    if (!CODES.includes(code) || set.has(code)) return false;
+    set.add(code); version++;
+    const done = ANIMALS.find((o) => o.codes.includes(code) && o.codes.every((c) => set.has(c)));
+    if (!(TEST > 0)) root.localStorage.setItem(KEY, JSON.stringify([...set]));
+    if (done && !(TEST > 0)) done.prize.forEach((weapon) => sendPrize(done, weapon));
+    return true;
+  }
+  // 라운드를 깼을 때: 처음 깬 라운드 = 캡슐(새 국기), 다시 깬 라운드 = 조각, 3개 모이면 캡슐. 꽝·중복 없음. 다 모았으면 null
+  const PIECES = 3, CLEARED = 'mole.flags.cleared', PIECE = 'mole.flags.pieces';
+  function roundCleared(round) {
+    const left = CODES.filter((c) => !load().has(c)), store = root.localStorage;
+    if (!left.length) return null;
+    let cleared = [];
+    try { cleared = JSON.parse(store.getItem(CLEARED)) || []; } catch (e) { /* 망가진 기록 = 처음부터 */ }
+    if (cleared.includes(round)) {
+      const pieces = (parseInt(store.getItem(PIECE), 10) || 0) + 1;
+      store.setItem(PIECE, String(pieces % PIECES));
+      if (pieces < PIECES) return { pieces, need: PIECES };
+    } else store.setItem(CLEARED, JSON.stringify([...cleared, round]));
+    const code = left[Math.floor(Math.random() * left.length)];
+    collect(code);
+    return { code, animal: ANIMALS.find((o) => o.codes.includes(code)), owned: new Set(load()) };
+  }
+  function sendPrize(animal, id) { // 한 마리를 다 채우면 무기 1개 → 메일함
+    const MG = root.MoleGame, ko = root.FGH.I18N.lang === 'ko', weapon = MG.GoldenRewards.name({ id }, ko ? 'ko' : 'en');
+    MG.Mailbox.send({ id: 'flags-' + animal.id + '-' + id, title: ko ? animal.name[0] + ' 국기 완성 선물' : animal.name[1] + ' flags complete',
+      description: ko ? '국기를 모두 되찾았어요! 수령하면 ' + weapon + ' 1개가 보관함에 지급됩니다.' : 'You found every flag! Claim to get ' + weapon + ' ×1.',
+      mailType: 'golden', rewardType: 'item', rewardAmount: 1, rewardItem: { kind: 'weapon', id }, expireAt: 0 });
+  }
+  // 동물마다 다른 헤엄: 고래·돌고래 = 꼬리지느러미, 가오리 = 날개, 거북 = 네 지느러미(등딱지는 단단함). 국기도 같은 식으로 함께 움직인다
+  const VS = `#version 300 es
+layout(location=0) in vec4 aP;layout(location=1) in vec4 aUV;layout(location=2) in vec2 aK;uniform mat4 uVP;uniform float uT;uniform vec3 uEye;uniform vec4 uA[4];uniform float uL[4];out vec2 vUV,vQ;out vec3 vW;out float vShade;flat out vec2 vK;
+float seaH(vec2 p,float t){return .06*sin(.55*p.x+1.1*t)+.04*sin(.8*p.y-.9*t+1.3)+.02*sin(.37*(p.x+p.y)+1.7*t);}
+vec2 turn(vec2 p,vec2 c,float a){p-=c;return c+vec2(cos(a)*p.x-sin(a)*p.y,sin(a)*p.x+cos(a)*p.y);}
+vec2 whale(vec2 p,float w,float body){float b=.5-p.x,beat=smoothstep(.5,1.,b),fin=smoothstep(body,body+.05,abs(p.y))*smoothstep(-.22,-.1,p.x),f=.5+.5*sin(w*.5);
+ vShade=.20*beat*cos(w)-.10*fin*cos(w*.5);p.x+=.040*beat*sin(w)-.045*fin*f;p.y*=1.-.10*fin*f+.10*beat*cos(w);p.y+=.026*b*b*sin(w*.5-b*2.4);return p;}
+vec2 manta(vec2 p,float w){float a=min(1.,abs(p.y)/.55),ph=w-a*1.7;vShade=.26*a*cos(ph);p.y*=1.-.20*a*(.5+.5*sin(ph));p.x-=.05*a*a*sin(ph-.9);
+ p.y+=.09*(1.-smoothstep(-.5,-.2,p.x))*sin(w*.7);return p;}
+vec2 turtle(vec2 p,float w){float s=p.y<0.?-1.:1.,out1=smoothstep(.98,1.3,length(vec2((p.x+.06)/.33,p.y/.275))),front=smoothstep(.0,.09,p.x)*smoothstep(.13,.19,abs(p.y))*out1,rear=(1.-smoothstep(-.18,-.1,p.x))*smoothstep(.1,.16,abs(p.y))*out1,head=smoothstep(.24,.32,p.x)*(1.-smoothstep(.12,.17,abs(p.y)));
+ float stroke=sin(w)+.25*sin(2.*w);vShade=.16*front*cos(w)-.08*rear*cos(w);p=turn(p,vec2(.20,.19*s),-.46*s*front*stroke);p=turn(p,vec2(-.24,.18*s),.26*s*rear*stroke);return turn(p,vec2(.26,0.),.09*head*sin(w*.5));}
+void main(){int k=int(aK.x);vUV=aUV.xy;vQ=aUV.zw;vK=aK;vec2 p=aP.xy;
+if(k==0)p=whale(p,uT*1.25,.163);else if(k==1)p=manta(p,uT*1.5);else if(k==2)p=turtle(p,uT*1.35);else p=whale(p,uT*2.4,.185);
+p.y+=(k==2?.05:.20)*p.x*p.x; // 도는 쪽으로 몸이 살짝 휨
+vec2 q=p*uL[k];vec4 a=uA[k];vec2 w=a.xy+vec2(a.z*q.x-a.w*q.y,a.w*q.x+a.z*q.y);
+float d=distance(vec3(w.x,0.,w.y),uEye);vW=vec3(w.x,-.62+seaH(w,uT)+.07+.0035*d,w.y);gl_Position=uVP*vec4(vW,1.);}`;
+  const FS = `#version 300 es
+precision highp float;in vec2 vUV,vQ;in vec3 vW;in float vShade;flat in vec2 vK;uniform sampler2D uBody,uFlags;uniform float uT,uNight,uShow;uniform vec3 uEye;layout(location=0) out vec4 frag;layout(location=1) out vec4 m;
+void main(){vec2 p=vW.xz;vec2 w=vec2(sin(p.y*1.7+uT*1.3)+.6*sin(p.x*2.9-uT*1.7),sin(p.x*1.6-uT*1.1)+.6*sin(p.y*3.1+uT*1.5));
+float light=pow(max(0.,.5+.25*sin(p.x*1.5+sin(p.y*1.1+uT*.7)*1.7+uT*.6)+.25*sin(p.y*1.7+sin(p.x*1.3-uT*.6)*1.6)),6.);
+vec3 deep=vec3(.05,.33,.62),c;float a;
+if(vK.y<-1.5){vec4 b=texture(uBody,vUV+w*.0011);c=mix(b.rgb,deep,.30);a=b.a*.90;}
+else{vec2 uv=vQ+w*.010,e=abs(uv-.5)*vec2(1.,.72);vec2 r=e-vec2(.5,.36)+.075;float d=length(max(r,0.))+min(max(r.x,r.y),0.)-.075;a=1.-smoothstep(-.02,.012,d);
+if(vK.y<0.){float edge=smoothstep(-.075,-.03,d);c=mix(vec3(.02,.17,.36),vec3(.80,.95,1.),edge);a*=mix(.30,.62,edge);} // 빈칸 = 살짝 패인 자리 + 밝은 테두리
+else{vec2 cell=vec2(mod(vK.y,16.),floor(vK.y/16.));c=texture(uFlags,(cell+clamp(uv,vec2(.012),vec2(.988)))/vec2(16.,13.)).rgb;c=mix(c,deep,.16);a*=.95;}}
+c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,a*uShow);m=vec4(0.);}`;
+  const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
+  function setup(gl) {
+    const compile = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+    const g = { gl, program, u: {}, version: -1, textures: [] };
+    for (const k of ['VP', 'T', 'Eye', 'A', 'L', 'Body', 'Flags', 'Night', 'Show']) g.u[k] = gl.getUniformLocation(program, 'u' + k);
+    // 점 = 몸 위 자리 2, 그림 자리 2(몸) + 2(국기 칸 안), 동물 번호 + 국기(-2 몸, -1 빈칸, 0~ 그림 칸)
+    const P = [], UV = [], I = [], who = [];
+    const grid = (nx, ny, point) => { const s = P.length / 4; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) point(i / nx, j / ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = s + j * (nx + 1) + i; I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); } };
+    ANIMALS.forEach((o, k) => {
+      grid(56, 28, (u, v) => { P.push(u - .5, (v - .5) * o.aspect, 0, 0); UV.push(o.uv[0] + u * o.uv[2], o.uv[1] + v * o.uv[3], 0, 0); who.push([k, null]); });
+      o.codes.forEach((code, i) => grid(3, 2, (u, v) => { P.push(o.slots[i * 2] + (u - .5) * o.flag, o.slots[i * 2 + 1] + (v - .5) * o.flag * .72, 0, 0); UV.push(0, 0, u, v); who.push([k, code]); }));
+    });
+    g.who = who; g.vao = gl.createVertexArray(); gl.bindVertexArray(g.vao);
+    const attribute = (loc, data, size) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0); return b; };
+    attribute(0, new Float32Array(P), 4); attribute(1, new Float32Array(UV), 4); g.kinds = attribute(2, new Float32Array(who.length * 2), 2);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW);
+    g.count = I.length; gl.bindVertexArray(null);
+    g.places = new Float32Array(ANIMALS.length * 4);
+    g.lengths = new Float32Array(ANIMALS.map((o) => o.length));
+    ['sea-animals-v2314.webp', 'flags-v2314.webp'].forEach((file, i) => {
+      const image = new Image();
+      image.onload = () => {
+        if (gl.isContextLost()) return;
+        const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 4);
+        g.textures[i] = t;
+      };
+      image.src = 'assets/home3d/' + file;
+    });
+    return g;
+  }
+  // 광장 렌더러가 바다를 그린 바로 뒤에 부름. 끝나면 원래 프로그램(back)으로 돌려 놓는다.
+  function draw(gl, back, vp, eye, now, night) {
+    if (!G || G.gl !== gl) G = setup(gl);
+    if (G.textures[0] && G.textures[1]) {
+      const set = load(), cull = gl.isEnabled(gl.CULL_FACE), blend = gl.isEnabled(gl.BLEND);
+      gl.useProgram(G.program); gl.bindVertexArray(G.vao);
+      if (G.version !== version) {
+        G.version = version;
+        gl.bindBuffer(gl.ARRAY_BUFFER, G.kinds);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(G.who.flatMap(([k, code]) => [k, code === null ? -2 : set.has(code) ? CODES.indexOf(code) : -1])), gl.STATIC_DRAW);
+      }
+      gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+      ANIMALS.forEach((o, k) => { // 화면에서 시계 방향으로 원을 그리며 헤엄 — 머리는 늘 가는 쪽
+        const a = o.start + now / o.lap * Math.PI * 2;
+        G.places.set([o.x + Math.cos(a) * o.round, o.z + Math.sin(a) * o.round, -Math.sin(a), Math.cos(a)], k * 4);
+      });
+      gl.uniformMatrix4fv(G.u.VP, false, vp); gl.uniform1f(G.u.T, now % 3600); gl.uniform3fv(G.u.Eye, eye); gl.uniform4fv(G.u.A, G.places); gl.uniform1fv(G.u.L, G.lengths);
+      gl.uniform1f(G.u.Night, night); gl.uniform1f(G.u.Show, .30 + .62 * smooth(8, 50, eye[1])); // 땅에서는 어렴풋이, 올라갈수록 또렷하게
+      gl.uniform1i(G.u.Body, 0); gl.uniform1i(G.u.Flags, 4);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, G.textures[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.textures[0]);
+      gl.drawElements(gl.TRIANGLES, G.count, gl.UNSIGNED_SHORT, 0);
+      gl.depthMask(true); if (!blend) gl.disable(gl.BLEND); if (cull) gl.enable(gl.CULL_FACE);
+    }
+    gl.bindVertexArray(null); gl.useProgram(back);
+  }
+  root.MoleGame = root.MoleGame || {};
+  root.MoleGame.PlazaFlags = { CODES, ANIMALS, collect, collected: () => [...load()], roundCleared, draw };
+})(window);

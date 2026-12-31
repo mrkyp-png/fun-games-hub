@@ -62,10 +62,6 @@
     let canvas = el('canvas', 'h3-canvas', wrap);
     const windowFade = el('div', 'h3-window-fade', wrap);
     windowFade.setAttribute('aria-hidden', 'true');
-    /* V1658 C 사용자: 1000m 고래·2000m 메갈로돈 — 바다 아래 실루엣이 화면 모서리에서 헤엄쳐 지나감 */
-    /* V1660 C 사용자: 섬 둘레를 10분에 한 바퀴 — 화면 자리는 home3d.js 가 매 프레임 계산 */
-    const deep = el('div', 'h3-deep', wrap); const deepImg = {};
-    for (const k of ['whale', 'megalodon']) { const im = el('img', 'h3-deep-' + k, deep); im.alt = ''; im.src = 'assets/home3d/deep-' + k + '.png'; im.hidden = true; deepImg[k] = im; }
     const boardHand = el('div', 'h3-boardhand', wrap); boardHand.textContent = '👆'; boardHand.hidden = true; boardHand.setAttribute('aria-hidden', 'true');
     const hud = el('div', 'h3-hud', wrap), vals = {};
     for (const k of ['coins', 'hearts', 'tickets']) {
@@ -249,7 +245,6 @@
       showMail() { mailRender(); mailPop.hidden = false; },
       mailOpen: () => !mailPop.hidden,
       /* 한 번 지나가고 사라짐(V1659 C 사용자: 각각 10분에 한 번) */
-      setDeep(kind, p) { const im = deepImg[kind]; if (!p) { im.hidden = true; return; } im.hidden = false; im.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) translate(-50%,-50%) rotate(' + p.rot + 'rad)'; im.style.opacity = p.op; if (p.w) im.style.width = p.w.toFixed(1) + 'px'; },
       setRowing(on) { oarBtn.hidden = !on; stick.hidden = !spinBtn.hidden; }, /* V1706 C: 배에서도 방향키(배 조종) */
       setDiscoRide(on, flying = false, finished = false) {
         if (!on) releaseBounce();

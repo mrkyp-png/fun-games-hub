@@ -116,7 +116,7 @@
     overlay.querySelector('.ppc-celebration, .mole-result-rain')?.remove();
     overlay.querySelector('.ppc-dialog').replaceChildren();
   }
-  function paintMoleResult(overlay, { title, score, coins, win, buttons, t, failureMessage, failureStamp, perfectBonus = 0, targetCounts, bossResult }, dispatch) {
+  function paintMoleResult(overlay, { title, score, coins, win, buttons, t, failureMessage, failureStamp, perfectBonus = 0, targetCounts, bossResult, capsule }, dispatch) {
     clearMoleResult(overlay);
     const dialog = overlay.querySelector('.ppc-dialog');
     const art = win ? SUCCESS_ART[Math.floor(Math.random() * SUCCESS_ART.length)] : 'three-hearts';
@@ -164,6 +164,13 @@
       stamp.className = 'mole-result-stamp';
       stamp.textContent = failureStamp;
       picture.append(stamp);
+    }
+    if (win && capsule) { // 다시 깬 라운드: 캡슐 조각
+      const pieces = document.createElement('p');
+      pieces.className = 'mole-capsule-pieces';
+      pieces.append(t('캡슐 조각 ', 'Capsule pieces ') + capsule.pieces + ' / ' + capsule.need);
+      for (let i = 0; i < capsule.need; i++) { const dot = document.createElement('i'); if (i < capsule.pieces) dot.className = 'is-on'; pieces.append(dot); }
+      caption.append(pieces);
     }
     hero.append(picture, caption);
     dialog.prepend(hero);
