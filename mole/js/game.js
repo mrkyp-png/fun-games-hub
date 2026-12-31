@@ -1558,7 +1558,7 @@
           return new Promise((resolve) => { const t = setTimeout(resolve, 8000); home3d.homeShown({ onFrame: () => { clearTimeout(t); resolve(); } }); });
         };
         /* V2321 C 사용자: 옷 바꾸고 X → 느리고 그림이 먼저 사라짐. 광장을 새로 띄워야 할 때는 게임 들어갈 때처럼 누르자마자 색 띠로 덮고, 길면 로딩 창 */
-        if (home3d.rebuildPending()) { if (!window.__coverBusy) coverOpen(null, () => { outgoing.hidden = true; return backToPlaza(); }, 'plaza'); return; }
+        if (home3d.rebuildPending()) { if (!window.__coverBusy) coverOpen(null, () => { outgoing.hidden = true; return home3d.redressed().then(backToPlaza); }, 'plaza'); return; }
         window.FGH.revealWithWipe(outgoing, backToPlaza, () => { outgoing.hidden = true; });
         return;
       }

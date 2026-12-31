@@ -175,7 +175,8 @@
       gameStarted(options) { const ok = st.gameStarted(); if (ok) { stop(); if (ui) ui.setFeature(false); const keep = !!(options && options.keepVisible); opts.host.classList.toggle('game-entry-pending',keep); if (!keep) show(false); } return ok; },
       revealGame() { if (st.state === 'GAMEPLAY') { show(false); opts.host.classList.remove('game-entry-pending'); } },
       renderAllowed: () => st.state === 'INTRO' || st.state === 'EXPLORE',
-      rebuildPending: () => !!pendingRestore, /* V2321 C: 돌아가면 광장을 새로 띄워야 하는지(옷 바꿈 등) */
+      rebuildPending: () => !!(pendingRestore || dressTimer || dressing), /* V2321 C: 돌아가기 전에 기다릴 것이 있는지(옷 갈아입는 중·광장 새로 띄우기) */
+      redressed: () => (dressTimer ? dressNow() : dressing) || Promise.resolve(),
       /* V2147 C 사용자: 네온 스네이크 긴 판에서 '화면 연결이 끊겼어요' — 게임 중에도 광장 3D(그래픽 메모리 약 135MB)가 남아 휴대폰 한도 넘김.
          게임에 들어가면 광장 3D 를 내려놓음 → 기존 끊김 처리(watchCanvas)가 돌아올 때 조용히 다시 켬(V2079 C pendingRestore) */
       releaseGpu() {
@@ -335,6 +336,7 @@
     }
     function show(on) { if (ui) ui.show(on); MG.syncPlazaOrientation?.(); }
     function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; route = null; if (ui) ui.setEnabled(false); MG.syncPlazaOrientation?.(); }
+    let dressTimer = 0, dressing = null, dressNow = null; /* V2322 C: 옷만 갈아입히기 */
     let pendingRestore = null; /* V2079 C 사용자: 게임 들어가면 '광장 다시 열기' 뜸 → 게임 중 끊긴 광장은 돌아올 때 조용히 다시 켬 */
     function wake() {
       if (!ui) return;
@@ -908,8 +910,14 @@
         watchCanvas(canvas);
         bootRenderer(canvas, waitForNeonIsland);
       }
-      /* 사용자(V2238 C): 코스튬 착용·해제하면 광장 두더지 바로 갈아입힘 — 광장을 새로 띄움(다른 화면 중이면 돌아올 때) */
-      root.addEventListener('mole-costume-change', () => { if (!booted) return; const swap = () => { ready = false; ui.recovering(); revealFrame = true; replaceRenderer(); }; /* V2241 C 사용자: 보관함→광장 복귀 때 검은 화면 — 새 광장 첫 장면 전엔 화면판 숨김(끊김 복구와 같게) */ /* 새 광장 준비 전엔 그리지 않음(끊김 복구와 같게) */ if (api.renderAllowed() && !document.hidden) swap(); else pendingRestore = swap; wake(); });
+      /* 사용자(V2238 C): 코스튬 착용·해제하면 광장 두더지 바로 갈아입힘. V2322 C 사용자: 광장은 그대로 두고 두더지만 — 보관함의 옷 떨어지는 연출이 끝난 뒤(1.2초) 뒤에서 미리, 그 전에 닫으면 그때(redressed). 안 되면 예전처럼 광장을 새로 띄움 */
+      const rebuild = () => { const swap = () => { ready = false; ui.recovering(); revealFrame = true; replaceRenderer(); }; if (api.renderAllowed() && !document.hidden) swap(); else pendingRestore = swap; wake(); };
+      dressNow = () => {
+        clearTimeout(dressTimer); dressTimer = 0;
+        const target = rd, job = dressing = (ready && rd?.active() ? rd.redress() : Promise.reject(Error('plaza not ready'))).catch((err) => { if (rd === target && target?.active()) { console.warn('Plaza outfit', err); rebuild(); } }).finally(() => { if (dressing === job) dressing = null; wake(); });
+        return job;
+      };
+      root.addEventListener('mole-costume-change', () => { if (!booted) return; clearTimeout(dressTimer); dressTimer = setTimeout(dressNow, 1200); });
       function offerRetry(why) { /* V2296 C: 광장이 안 열린 까닭을 진단 기록에 남김(휴대폰 원인 찾기) */
         root.__saveDiag?.('ERR PLAZA ' + why);
         ui.setRetry(ko() ? '광장 다시 열기' : 'Reopen plaza', () => replaceRenderer());

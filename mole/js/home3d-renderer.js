@@ -733,6 +733,7 @@ void main(){
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0, wornInflate = 0, vestPuff = 0, portraitAdj = 0, gogglesOff = false,hatShadeK = 1, clothState = null, environment = [], actor = [], growMole = null, arcadeRig = null, portraitFB = null, portraitAt = -1, rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, staticZone = -1, staticRush = 5, staticLoaded = 0, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
     /* V2062 C 사용자: 목도리 두더지(어른) NPC — 광장 두더지(청소년)보다 1.2배, 3분 걷기·1분 쉬기 반복. 광장 둘레 원을 따라 걸음 */
+    let undressed = null, dressId = 0;
     const NPC_GLB = 'assets/home3d/npc-muffler-mole-v2062.glb', NPC_S = 2.7 /* 모델 키 1.0 × 2.7 = 광장 두더지(2.88 × 0.65) × 1.44 (V2063 C 사용자: 1.2배 더 크게) */, NPC_WALK = 180, NPC_REST = 60, NPC_SPEED = 0.8, NPC_BLOCK = 1.3 /* 두 두더지 몸 반지름 합(커진 몸에 맞춤) */, NPC_CAM = 6.5 /* 카메라와 이 거리보다 가까워지지 않음(화면에 일정 크기 이하) */;
     let npcEye = null; /* 지난 프레임 카메라 위치 */
     function npcRadius() { const L = root.MoleGame.Home3DLayout; for (let r = 12; r >= 3; r -= 0.5) { let ok = true; for (let k = 0; k < 90 && ok; k++) { const a = k / 90 * Math.PI * 2; ok = L.allowed(Math.sin(a) * r, Math.cos(a) * r) && L.allowed(Math.sin(a) * (r + 0.6), Math.cos(a) * (r + 0.6)) && L.allowed(Math.sin(a) * (r - 0.6), Math.cos(a) * (r - 0.6)); } if (ok) return r; } return 3; }
@@ -1095,21 +1096,21 @@ void main(){
       return Object.assign({ vao, count: indices.length, indexed: true, color: [1, 1, 1, 1], floor: false, sign: null, sea: false }, extra);
     }
     function mesh(model, p) {
-      const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+      const vao = gl.createVertexArray(), buffers = []; gl.bindVertexArray(vao);
       for (const [key, attribute, width] of [['Position', 'POSITION', 3], ['Normal', 'NORMAL', 3], ['Color', 'COLOR_0', 4], ['Joints', 'JOINTS_0', 4], ['Weights', 'WEIGHTS_0', 4], ['UV', 'TEXCOORD_0', 2]]) {
         const index = p.attributes[attribute], loc = A[key];
         if (loc < 0) continue;
         if (index === undefined) { gl.disableVertexAttribArray(loc); gl.vertexAttrib4f(loc, ...(key === 'Color' ? [1, 1, 1, 1] : key === 'Normal' ? [0, 1, 0, 0] : [0, 0, 0, 0])); continue; }
         // COLOR_0 VEC3(RGB)/VEC4(RGBA) 실제 폭 구분 — 3요소를 4개씩 읽으면 검은 줄 오류
-        const data = R.accessor(model, index), size = model.json.accessors[index].type === 'VEC3' ? 3 : width, b = gl.createBuffer();
+        const data = R.accessor(model, index), size = model.json.accessors[index].type === 'VEC3' ? 3 : width, b = gl.createBuffer(); buffers.push(b);
         gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
         gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
       }
       let count = model.json.accessors[p.attributes.POSITION].count; const indexed = p.indices !== undefined;
-      if (indexed) { const a = R.accessor(model, p.indices), b = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(a), gl.STATIC_DRAW); count = a.length; }
+      if (indexed) { const a = R.accessor(model, p.indices), b = gl.createBuffer(); buffers.push(b); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, b); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(a), gl.STATIC_DRAW); count = a.length; }
       const material = (model.json.materials && model.json.materials[p.material]) || {};
       const color = (material.pbrMetallicRoughness && material.pbrMetallicRoughness.baseColorFactor) || [1, 1, 1, 1];
-      return { vao, count, indexed, color, matName: material.name || '', floor: material.name === 'Hub checker floor', sea: material.name === 'Home sea' };
+      return { vao, buffers, count, indexed, color, matName: material.name || '', floor: material.name === 'Hub checker floor', sea: material.name === 'Home sea' };
     }
     function drawPortrait(pc, view, pose, drawMole) {
       const S = 2 /* 사용자: 조끼 가장자리 계단 → 계단 방지(4배 겹쳐 그림), 해상도는 그대로 2배 */, cw = Math.max(1, Math.round(pc.clientWidth * S)), ch = Math.max(1, Math.round(pc.clientHeight * S));
@@ -1194,6 +1195,85 @@ void main(){
         return R.parseGLB(all.buffer);
       } finally { clearTimeout(timer); }
     }
+    /* V2321 C 사용자: 옷 바꿀 때 광장은 그대로 두고 두더지만 갈아입힘 — 입힌 모델 만들기(dress) / 그림 자료로 바꾸기(wear) */
+    async function dress() {
+      let { mole, playerCostume } = undressed;
+      const appearance = root.MoleGame.MoleAppearances;
+      const CT = root.MoleGame.CostumeTeams, outfitTeam = CT && CT.equippedId() ? CT.teamById(CT.equippedId()) : null; /* 사용자(V2236 C): 코스튬 착용 시 밀짚모자는 벗김 */
+      const bald = outfitTeam && outfitTeam.preview === 'safe-chance'; /* V2321 C 사용자: 세이프 찬스 = 대머리에 문어 모자(옛 가시머리) */
+      mole = await appearance.prepare(mole, ['mohawk']);
+      if (!active()) throw Error('Plaza renderer unavailable');
+      mole = appearance.paint(mole, 'mohawk');
+      if (outfitTeam && outfitTeam.preview !== 'double-hit') mole = appearance.strawHat(mole, await appearance.wornCostume('hat-' + outfitTeam.preview + '-v2321').catch(() => null)); /* V2321 C 사용자: 타임 키퍼 = 토끼 모자, 세이프 찬스 = 문어 모자(보관함과 같음, review/costume-hair/release.py) */
+      if (!outfitTeam) mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
+      for (const [k, id] of [['round', 'glasses-round-v2223'], ['star', 'glasses-star-v2223'], ['square', 'suit-glasses-v1898']]) mole = appearance.glassesOn(mole, await appearance.wornCostume(id).catch(() => null), k); /* 사용자: 레벨 안경 Lv50 동그라미·Lv75 별·Lv100 각진(남녀 모두, 항상 씀) */
+      const dojo = outfitTeam && outfitTeam.preview === 'double-hit'; /* 사용자: 연타 도장 = 파마머리 + 파란 도복(상점 그림과 같은 색) */
+      if (dojo) playerCostume = await load('assets/home3d/mole-plaza-dobok-vest-v2240.glb').catch(() => playerCostume); /* V2240 C 사용자: 도복 = 소매 없는 조끼형(주황 조끼처럼 몸통 고정 + 이마띠), review/plaza-dobok-vest */
+      const cape = outfitTeam && outfitTeam.preview === 'hold-time'; /* V2242 C 사용자: 타임 키퍼 망토 = 몸통 뼈에 통째로(Lv100 시계 늘어남·찢어짐) */
+      if (outfitTeam && !dojo) mole = appearance.outfitOn(mole, await appearance.wornCostume(outfitTeam.preview).catch(() => null), bald, cape || outfitTeam.preview === 'safe-chance'); /* V2246 C 사용자: 세이프 찬스가 팔에 붙음 → 주황 조끼처럼 몸통 뼈에 통째로 */
+      if (cape) mole = appearance.outfitOn(mole, await appearance.wornCostume('hold-time-emblem-v2242').catch(() => null), false, true); /* V2242 C 사용자: 타임 키퍼 망토 등판 호랑이·시계판 그림(광장만, review/timekeeper-cape) */
+      if (dojo) mole = appearance.permHair(mole, await appearance.wornCostume('perm-hair-v1855').catch(() => null));
+      const hasPerm = mole.json.nodes.some((n) => n.name === 'Perm_Hair'); /* 사용자(V2236 C): 장착 코스튬을 광장 두더지가 입음(기본 작업 조끼 대신) */
+      const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat'), hasOutfit = mole.json.nodes.some((n) => n.name === 'Costume_Worn');
+      return { mole, playerCostume, outfitTeam, bald, dojo, hasPerm, hasHat, hasOutfit };
+    }
+    function wear({ mole, playerCostume, outfitTeam, bald, dojo, hasPerm, hasHat, hasOutfit }) {
+      const old = actor;
+      vestLift = null; hatState = {}; hairState = {}; clothState = null;
+      rig = R.prepare(mole); actor = [];
+      /* V2240 C 사용자: 도복을 입으면 손가락이 도복에 묻히지 않게 팔을 조금만 벌림(위팔을 몸 앞뒤 축으로 0.17 = 블렌더 review/plaza-dobok-vest ARM_SPREAD 와 같은 값) */
+      if (dojo) { const arms = ['UpperArm.L', 'UpperArm.R'].map((n) => mole.json.nodes.findIndex((x) => x.name === n)).filter((i) => i >= 0 && rig.parents[i] >= 0), qm = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]]; let turn = null;
+        rig.afterPose = (local) => { if (!turn) { const keep = rig.afterPose; rig.afterPose = null; const rest = R.pose(rig, null, 0, false); rig.afterPose = keep; turn = arms.map((i) => { const m = rest[rig.parents[i]], l = Math.hypot(m[2], m[6], m[10]) || 1, h = Math.sign(rest[i][12]) * 0.17 / 2, k = Math.sin(h) / l; return [i, [m[2] * k, m[6] * k, m[10] * k, Math.cos(h)]]; }); } for (const [i, r] of turn) local[i].rotation = qm(r, local[i].rotation); }; }
+      /* V2218 C 사용자: 광장 두더지 다마고치 — 레벨에 따라 뼈 크기·길이(mole-growth.js). 10레벨 연출 때 이전 몸 → 새 몸으로 쑥 */
+      growMole = (stage) => { const G = root.MoleGame.Growth; if (!G) return; const c = G.current(); G.shape(mole, rig, stage == null ? c.stage : stage, c.sex === 'f'); wornInflate = .08 * Math.max(0, (stage == null ? c.stage : stage) - 1) / 9; { const st = stage == null ? c.stage : stage; vestPuff = st >= 5 ? .03 + .03 * Math.min(1, (st - 5) / 5) : 0; } /* V2251 C 사용자: 어른(Lv50~) 조끼 어깨 띄움 0.03 → Lv100 0.06 */ gogglesOff = (stage == null ? c.stage : stage) >= 5; /* V2247 C 사용자: 세이프 찬스 고글은 Lv49 까지만(Lv50 부터 안경을 씀) */ /* V2242 C 사용자: 레벨이 오를 때마다 망토 크기 키움(Lv1 그대로 → Lv100 몸 바깥으로 0.08) */ if (vestLift) { const rest = R.pose(rig, null, 0, false), ids = vestLift.ids; vestLift.base = (rest[ids[1]][13] + rest[ids[2]][13]) / 2 - rest[ids[0]][13]; } };
+      arcadeRig = R.prepare({ json: JSON.parse(JSON.stringify(mole.json)), bin: mole.bin }); /* 사용자: 두더지 게임기 안 두더지 크기는 기존 그대로 — 성장 안 한 원래 뼈로 따로 */
+      growMole(); root.__moleGrow = growMole; /* V2261 C 사용자: 게임에 다녀와 광장이 새로 만들어지면 레벨 변화가 옛 두더지에만 적용되던 것(초기화해도 100레벨 몸) → 항상 지금 두더지에 */
+      if (!root.__moleGrowHooked) { root.__moleGrowHooked = true;
+        root.addEventListener('mole-growth', () => { const G = root.MoleGame.Growth; if (root.__moleGrow && G && !G.state().pending) root.__moleGrow(); });
+        root.addEventListener('mole-growth-fx', (e) => { const G = root.MoleGame.Growth; if (!root.__moleGrow || !G) return; const to = G.current().stage, from = G.stageOf(Math.max(1, e.detail.lv - 10)), t0 = performance.now();
+          const step = () => { const k = Math.min(1, (performance.now() - t0) / 900), s = from + (to - from) * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * .15; root.__moleGrow(s); if (k < 1) requestAnimationFrame(step); else root.__moleGrow(); }; requestAnimationFrame(step); }); }
+      const faceJoints = new Uint32Array(2);
+      mole.json.skins[0].joints.forEach((node, index) => {
+        if (/^(Brow|Eye|HappyEye|PainEye|Whisker\d*|Nose|Jaw|Tongue|MouthCorner)(?:\.|$)/.test(mole.json.nodes[node].name)) {
+          faceJoints[index >> 5] |= 1 << (index & 31);
+        }
+      });
+      gl.useProgram(program);
+      gl.uniform2uiv(U.FaceJoints, faceJoints);
+      const smile = rig.animations.find((clip) => clip.name === 'Smile');
+      smileFace = smile?.tracks.filter((track) => {
+        const name = rig.model.json.nodes[track.node].name;
+        return name === 'Jaw' || /^(Brow|MouthCorner|HappyEye)\.[LR]$/.test(name)
+          || (track.path === 'scale' && /^(Eye|PainEye)\.[LR]$/.test(name));
+      });
+      let wornHem = null; /* V2242 C: 망토 등판 그림도 망토와 같은 휘날림 값(따로 재면 그림이 천에서 떨어짐) */
+      mole.json.nodes.forEach((n, node) => { // 일반 홈 = Mole_Clay_Skin 만(Carrier/CarryBomb 렌더 금지)
+        if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && n.name !== 'Costume_Worn' && n.name !== 'Perm_Hair' && !/^Glasses_/.test(n.name) && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk') || n.mesh === undefined) return;
+        if (hasPerm && n.name !== 'Perm_Hair' && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return; /* 파마 쓰면 모히칸 숨김 */
+        if (bald && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return; /* 대머리 */
+        const shrink = hasHat && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk';
+        for (const p of mole.json.meshes[n.mesh].primitives) {
+          const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink, hairWind: n.name === 'Perm_Hair' || (!shrink && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') });
+          if (n.name === 'Costume_Worn') { m.worn = true; m.emblem = m.matName === 'Cape emblem'; m.inflate = !!(outfitTeam && outfitTeam.preview === 'hold-time'); m.goggles = !!(outfitTeam && outfitTeam.preview === 'safe-chance'); /* V2246 C 사용자: 세이프 찬스(=주황 조끼와 같은 옷)·도복은 키우지 않음 — 망토만 */const P = R.accessor(mole, p.attributes.POSITION); let mn = 1e9, mx = -1e9; for (let i = 1; i < P.length; i += 3) { mn = Math.min(mn, P[i]); mx = Math.max(mx, P[i]); } const top = outfitTeam && outfitTeam.preview === 'hold-time' ? Math.min(mx, 1.75) : mn + .4; let cx = 0, cz = 0, c = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < mn + .4) { cx += P[i]; cz += P[i + 2]; c++; } m.hem = wornHem = wornHem || new Float32Array([top, mn, c ? cx / c : 0, c ? cz / c : 0]); } /* 사용자(V2238 C): 코스튬 옷도 기본 조끼처럼 걷기·점프 때 늦게 따라 흔들림 — 망토(타임 키퍼)는 어깨 아래 전체가 휘날림, 조끼·도복은 밑단 */
+          m.skipOutline = /^(Eyebrow|Eye espresso|Clay squeezed eyes|Nose red|Tongue pink|Smile interior|Cheek rose|Armpit cocoa fur|Cape emblem)$/.test(m.matName);
+          actor.push(m);
+          glbTexture(mole, p).then((t) => { if (m.gone) gl.deleteTexture(t); else m.texBase = t; }).catch(() => {});
+        }
+      });
+      for (const m of actor) { m.armpit = m.matName === 'Armpit cocoa fur'; m.covered = m.armpit && hasOutfit; m.underHat = hasHat && m.matName === 'Eyebrow'; /* 첫 화면은 모자를 깊이 씌워 눈썹이 챙을 뚫음 → 그때만 숨김 */ /* V2240 C 사용자: 코스튬 입으면 겨드랑이털은 옷 속 — 팔 들 때 옷 뚫고 나오지 않게 */ m.glasses = /^Glasses (\w+)$/.exec(m.matName || '')?.[1] || null; } /* V2218 C 사용자: 겨드랑이털은 Lv50부터 */
+      if (!actor.length) throw Error('Mole skin missing');
+      let vestHem = null; /* V2240 C: 그림 마크도 조끼와 같은 밑단 흔들림(따로 계산하면 마크만 따로 놂) */
+      for (const { joint, primitive } of hasOutfit ? [] : root.MoleGame.MoleAppearances.costumeParts(mole, playerCostume)) {
+        if (hasHat && mole.json.nodes[joint].name === 'Head') continue;
+        if (primitive.attributes.TEXCOORD_0 !== undefined) { const m = Object.assign(mesh(playerCostume, primitive), { node: joint, vest: mole.json.nodes[joint].name === 'Body' }); actor.push(m); glbTexture(playerCostume, primitive).then((t) => { if (m.gone) gl.deleteTexture(t); else m.texBase = t; m.hem = vestHem; }).catch(() => {}); continue; } /* V2240 C 사용자: 도복 마크(하트 패치·쌍용) 그림 */
+        actor.push(Object.assign(mesh(playerCostume, primitive), { node: joint, vest: mole.json.nodes[joint].name === 'Body' })); if (mole.json.nodes[joint].name === 'Body') { const P = R.accessor(playerCostume, primitive.attributes.POSITION); let mn = 1e9; for (let i = 1; i < P.length; i += 3) mn = Math.min(mn, P[i]); let cx = 0, cz = 0, c = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < mn + .4) { cx += P[i]; cz += P[i + 2]; c++; } actor[actor.length - 1].hem = new Float32Array([mn + .4, mn, c ? cx / c : 0, c ? cz / c : 0]); vestHem = vestHem || actor[actor.length - 1].hem; } /* V1860 C: 밑단 = 가장 낮은 점부터 위로 0.4 */
+      }
+      /* V1841 C 사용자: 팔을 올리면 팔꿈치가 올라간 만큼 조끼(몸통 부품)를 모양 그대로 위로 — 휴식 자세 대비 몸통 기준 팔꿈치 높이 */
+      { const at = (name) => mole.json.nodes.findIndex((n) => n.name === name), rest = R.pose(rig, null, 0, false), ids = [at('Body'), at('Forearm.L'), at('Forearm.R')];
+        if (ids.every((i) => i >= 0)) vestLift = { ids, base: (rest[ids[1]][13] + rest[ids[2]][13]) / 2 - rest[ids[0]][13] }; }
+      gl.bindVertexArray(null);
+      for (const m of old) { m.gone = true; gl.deleteVertexArray(m.vao); for (const b of m.buffers) gl.deleteBuffer(b); if (m.texBase) gl.deleteTexture(m.texBase); }
+    }
     return {
       npcPos: () => (npc && npc.x !== undefined ? { x: npc.x, z: npc.z, r: NPC_BLOCK } : null), /* V2062 C: 주인공이 목도리 두더지를 통과하지 못하게(home3d.js 이동에서 사용) */
       async boot(plazaUrl, moleUrl, boatUrl, propList, playerCostumeUrl, waitForNeonIsland = false) {
@@ -1203,23 +1283,9 @@ void main(){
           load(plazaUrl), load(moleUrl), boatUrl ? load(boatUrl).catch(() => null) : null,
           playerCostumeUrl ? load(playerCostumeUrl).catch(() => null) : null,
         ]);
-        const appearance = root.MoleGame.MoleAppearances;
-        const CT = root.MoleGame.CostumeTeams, outfitTeam = CT && CT.equippedId() ? CT.teamById(CT.equippedId()) : null; /* 사용자(V2236 C): 코스튬 착용 시 밀짚모자는 벗김 */
-        const bald = outfitTeam && outfitTeam.preview === 'safe-chance'; /* V2321 C 사용자: 세이프 찬스 = 대머리에 문어 모자(옛 가시머리) */
-        mole = await appearance.prepare(mole, ['mohawk']);
-        if (!active()) throw Error('Plaza renderer unavailable');
-        mole = appearance.paint(mole, 'mohawk');
-        if (outfitTeam && outfitTeam.preview !== 'double-hit') mole = appearance.strawHat(mole, await appearance.wornCostume('hat-' + outfitTeam.preview + '-v2321').catch(() => null)); /* V2321 C 사용자: 타임 키퍼 = 토끼 모자, 세이프 찬스 = 문어 모자(보관함과 같음, review/costume-hair/release.py) */
-        if (!outfitTeam) mole = appearance.strawHat(mole, await appearance.wornCostume('straw-hat-v1854').catch(() => null)); /* V1860 C 사용자: 광장 두더지 = 밀짚모자(모히칸·이마 고글 숨김) */
-        for (const [k, id] of [['round', 'glasses-round-v2223'], ['star', 'glasses-star-v2223'], ['square', 'suit-glasses-v1898']]) mole = appearance.glassesOn(mole, await appearance.wornCostume(id).catch(() => null), k); /* 사용자: 레벨 안경 Lv50 동그라미·Lv75 별·Lv100 각진(남녀 모두, 항상 씀) */
-        const dojo = outfitTeam && outfitTeam.preview === 'double-hit'; /* 사용자: 연타 도장 = 파마머리 + 파란 도복(상점 그림과 같은 색) */
-        if (dojo) playerCostume = await load('assets/home3d/mole-plaza-dobok-vest-v2240.glb').catch(() => playerCostume); /* V2240 C 사용자: 도복 = 소매 없는 조끼형(주황 조끼처럼 몸통 고정 + 이마띠), review/plaza-dobok-vest */
-        const cape = outfitTeam && outfitTeam.preview === 'hold-time'; /* V2242 C 사용자: 타임 키퍼 망토 = 몸통 뼈에 통째로(Lv100 시계 늘어남·찢어짐) */
-        if (outfitTeam && !dojo) mole = appearance.outfitOn(mole, await appearance.wornCostume(outfitTeam.preview).catch(() => null), bald, cape || outfitTeam.preview === 'safe-chance'); /* V2246 C 사용자: 세이프 찬스가 팔에 붙음 → 주황 조끼처럼 몸통 뼈에 통째로 */
-        if (cape) mole = appearance.outfitOn(mole, await appearance.wornCostume('hold-time-emblem-v2242').catch(() => null), false, true); /* V2242 C 사용자: 타임 키퍼 망토 등판 호랑이·시계판 그림(광장만, review/timekeeper-cape) */
-        if (dojo) mole = appearance.permHair(mole, await appearance.wornCostume('perm-hair-v1855').catch(() => null));
-        const hasPerm = mole.json.nodes.some((n) => n.name === 'Perm_Hair'); /* 사용자(V2236 C): 장착 코스튬을 광장 두더지가 입음(기본 작업 조끼 대신) */
-        const hasHat = mole.json.nodes.some((n) => n.name === 'Straw_Hat'), hasOutfit = mole.json.nodes.some((n) => n.name === 'Costume_Worn');
+        undressed = { mole, playerCostume };
+        const look = await dress();
+        mole = look.mole;
         /* 고정 소품(Tripo, 그림 질감): [{url, world}] — 디스코 팡팡 상판·받침 */
         for (const pr of propList || []) {
           const loaded = load(pr.url).then((mdl) => {
@@ -1320,60 +1386,14 @@ void main(){
           [.132, .108], [.111, .108], [.111, .090]], [.31, .33, .36, 1], 20));
         lightLens = mk(new Geo().cyl(0, .096, 0, .11, .012, [.64, .57, .44, 1], 20));
         rides = root.MoleGame.Home3DLayout.RIDES.map((rd) => { const pr = rideParts(rd.id), yaw = Math.atan2(-rd.x, -rd.z); return { id: rd.id, base: mk(pr.base), mov: mk(pr.mov), pivot: pr.pivot, world: R.transform({ translation: [rd.x, 0, rd.z], rotation: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)] }) }; });
-        rig = R.prepare(mole); actor = [];
-        /* V2240 C 사용자: 도복을 입으면 손가락이 도복에 묻히지 않게 팔을 조금만 벌림(위팔을 몸 앞뒤 축으로 0.17 = 블렌더 review/plaza-dobok-vest ARM_SPREAD 와 같은 값) */
-        if (dojo) { const arms = ['UpperArm.L', 'UpperArm.R'].map((n) => mole.json.nodes.findIndex((x) => x.name === n)).filter((i) => i >= 0 && rig.parents[i] >= 0), qm = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]]; let turn = null;
-          rig.afterPose = (local) => { if (!turn) { const keep = rig.afterPose; rig.afterPose = null; const rest = R.pose(rig, null, 0, false); rig.afterPose = keep; turn = arms.map((i) => { const m = rest[rig.parents[i]], l = Math.hypot(m[2], m[6], m[10]) || 1, h = Math.sign(rest[i][12]) * 0.17 / 2, k = Math.sin(h) / l; return [i, [m[2] * k, m[6] * k, m[10] * k, Math.cos(h)]]; }); } for (const [i, r] of turn) local[i].rotation = qm(r, local[i].rotation); }; }
-        /* V2218 C 사용자: 광장 두더지 다마고치 — 레벨에 따라 뼈 크기·길이(mole-growth.js). 10레벨 연출 때 이전 몸 → 새 몸으로 쑥 */
-        growMole = (stage) => { const G = root.MoleGame.Growth; if (!G) return; const c = G.current(); G.shape(mole, rig, stage == null ? c.stage : stage, c.sex === 'f'); wornInflate = .08 * Math.max(0, (stage == null ? c.stage : stage) - 1) / 9; { const st = stage == null ? c.stage : stage; vestPuff = st >= 5 ? .03 + .03 * Math.min(1, (st - 5) / 5) : 0; } /* V2251 C 사용자: 어른(Lv50~) 조끼 어깨 띄움 0.03 → Lv100 0.06 */ gogglesOff = (stage == null ? c.stage : stage) >= 5; /* V2247 C 사용자: 세이프 찬스 고글은 Lv49 까지만(Lv50 부터 안경을 씀) */ /* V2242 C 사용자: 레벨이 오를 때마다 망토 크기 키움(Lv1 그대로 → Lv100 몸 바깥으로 0.08) */ if (vestLift) { const rest = R.pose(rig, null, 0, false), ids = vestLift.ids; vestLift.base = (rest[ids[1]][13] + rest[ids[2]][13]) / 2 - rest[ids[0]][13]; } };
-        arcadeRig = R.prepare({ json: JSON.parse(JSON.stringify(mole.json)), bin: mole.bin }); /* 사용자: 두더지 게임기 안 두더지 크기는 기존 그대로 — 성장 안 한 원래 뼈로 따로 */
-        growMole(); root.__moleGrow = growMole; /* V2261 C 사용자: 게임에 다녀와 광장이 새로 만들어지면 레벨 변화가 옛 두더지에만 적용되던 것(초기화해도 100레벨 몸) → 항상 지금 두더지에 */
-        if (!root.__moleGrowHooked) { root.__moleGrowHooked = true;
-          root.addEventListener('mole-growth', () => { const G = root.MoleGame.Growth; if (root.__moleGrow && G && !G.state().pending) root.__moleGrow(); });
-          root.addEventListener('mole-growth-fx', (e) => { const G = root.MoleGame.Growth; if (!root.__moleGrow || !G) return; const to = G.current().stage, from = G.stageOf(Math.max(1, e.detail.lv - 10)), t0 = performance.now();
-            const step = () => { const k = Math.min(1, (performance.now() - t0) / 900), s = from + (to - from) * (1 - Math.pow(1 - k, 3)) + Math.sin(k * Math.PI) * .15; root.__moleGrow(s); if (k < 1) requestAnimationFrame(step); else root.__moleGrow(); }; requestAnimationFrame(step); }); }
-        const faceJoints = new Uint32Array(2);
-        mole.json.skins[0].joints.forEach((node, index) => {
-          if (/^(Brow|Eye|HappyEye|PainEye|Whisker\d*|Nose|Jaw|Tongue|MouthCorner)(?:\.|$)/.test(mole.json.nodes[node].name)) {
-            faceJoints[index >> 5] |= 1 << (index & 31);
-          }
-        });
-        gl.useProgram(program);
-        gl.uniform2uiv(U.FaceJoints, faceJoints);
-        const smile = rig.animations.find((clip) => clip.name === 'Smile');
-        smileFace = smile?.tracks.filter((track) => {
-          const name = rig.model.json.nodes[track.node].name;
-          return name === 'Jaw' || /^(Brow|MouthCorner|HappyEye)\.[LR]$/.test(name)
-            || (track.path === 'scale' && /^(Eye|PainEye)\.[LR]$/.test(name));
-        });
-        let wornHem = null; /* V2242 C: 망토 등판 그림도 망토와 같은 휘날림 값(따로 재면 그림이 천에서 떨어짐) */
-        mole.json.nodes.forEach((n, node) => { // 일반 홈 = Mole_Clay_Skin 만(Carrier/CarryBomb 렌더 금지)
-          if ((n.name !== 'Mole_Clay_Skin' && n.name !== 'Straw_Hat' && n.name !== 'Costume_Worn' && n.name !== 'Perm_Hair' && !/^Glasses_/.test(n.name) && root.MoleGame.MoleAppearances.hairStyle(n)!=='mohawk') || n.mesh === undefined) return;
-          if (hasPerm && n.name !== 'Perm_Hair' && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return; /* 파마 쓰면 모히칸 숨김 */
-          if (bald && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') return; /* 대머리 */
-          const shrink = hasHat && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk';
-          for (const p of mole.json.meshes[n.mesh].primitives) {
-            const m = Object.assign(mesh(mole, p), { node, hatShade: hasHat && n.name === 'Mole_Clay_Skin', hat: n.name === 'Straw_Hat', shrink, hairWind: n.name === 'Perm_Hair' || (!shrink && root.MoleGame.MoleAppearances.hairStyle(n) === 'mohawk') });
-            if (n.name === 'Costume_Worn') { m.worn = true; m.emblem = m.matName === 'Cape emblem'; m.inflate = !!(outfitTeam && outfitTeam.preview === 'hold-time'); m.goggles = !!(outfitTeam && outfitTeam.preview === 'safe-chance'); /* V2246 C 사용자: 세이프 찬스(=주황 조끼와 같은 옷)·도복은 키우지 않음 — 망토만 */const P = R.accessor(mole, p.attributes.POSITION); let mn = 1e9, mx = -1e9; for (let i = 1; i < P.length; i += 3) { mn = Math.min(mn, P[i]); mx = Math.max(mx, P[i]); } const top = outfitTeam && outfitTeam.preview === 'hold-time' ? Math.min(mx, 1.75) : mn + .4; let cx = 0, cz = 0, c = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < mn + .4) { cx += P[i]; cz += P[i + 2]; c++; } m.hem = wornHem = wornHem || new Float32Array([top, mn, c ? cx / c : 0, c ? cz / c : 0]); } /* 사용자(V2238 C): 코스튬 옷도 기본 조끼처럼 걷기·점프 때 늦게 따라 흔들림 — 망토(타임 키퍼)는 어깨 아래 전체가 휘날림, 조끼·도복은 밑단 */
-            m.skipOutline = /^(Eyebrow|Eye espresso|Clay squeezed eyes|Nose red|Tongue pink|Smile interior|Cheek rose|Armpit cocoa fur|Cape emblem)$/.test(m.matName);
-            actor.push(m);
-            glbTexture(mole, p).then((t) => { m.texBase = t; }).catch(() => {});
-          }
-        });
-        for (const m of actor) { m.armpit = m.matName === 'Armpit cocoa fur'; m.covered = m.armpit && hasOutfit; m.underHat = hasHat && m.matName === 'Eyebrow'; /* 첫 화면은 모자를 깊이 씌워 눈썹이 챙을 뚫음 → 그때만 숨김 */ /* V2240 C 사용자: 코스튬 입으면 겨드랑이털은 옷 속 — 팔 들 때 옷 뚫고 나오지 않게 */ m.glasses = /^Glasses (\w+)$/.exec(m.matName || '')?.[1] || null; } /* V2218 C 사용자: 겨드랑이털은 Lv50부터 */
-        if (!actor.length) throw Error('Mole skin missing');
-        let vestHem = null; /* V2240 C: 그림 마크도 조끼와 같은 밑단 흔들림(따로 계산하면 마크만 따로 놂) */
-        for (const { joint, primitive } of hasOutfit ? [] : root.MoleGame.MoleAppearances.costumeParts(mole, playerCostume)) {
-          if (hasHat && mole.json.nodes[joint].name === 'Head') continue;
-          if (primitive.attributes.TEXCOORD_0 !== undefined) { const m = Object.assign(mesh(playerCostume, primitive), { node: joint, vest: mole.json.nodes[joint].name === 'Body' }); actor.push(m); glbTexture(playerCostume, primitive).then((t) => { m.texBase = t; m.hem = vestHem; }).catch(() => {}); continue; } /* V2240 C 사용자: 도복 마크(하트 패치·쌍용) 그림 */
-          actor.push(Object.assign(mesh(playerCostume, primitive), { node: joint, vest: mole.json.nodes[joint].name === 'Body' })); if (mole.json.nodes[joint].name === 'Body') { const P = R.accessor(playerCostume, primitive.attributes.POSITION); let mn = 1e9; for (let i = 1; i < P.length; i += 3) mn = Math.min(mn, P[i]); let cx = 0, cz = 0, c = 0; for (let i = 0; i < P.length; i += 3) if (P[i + 1] < mn + .4) { cx += P[i]; cz += P[i + 2]; c++; } actor[actor.length - 1].hem = new Float32Array([mn + .4, mn, c ? cx / c : 0, c ? cz / c : 0]); vestHem = vestHem || actor[actor.length - 1].hem; } /* V1860 C: 밑단 = 가장 낮은 점부터 위로 0.4 */
-        }
-        /* V1841 C 사용자: 팔을 올리면 팔꿈치가 올라간 만큼 조끼(몸통 부품)를 모양 그대로 위로 — 휴식 자세 대비 몸통 기준 팔꿈치 높이 */
-        { const at = (name) => mole.json.nodes.findIndex((n) => n.name === name), rest = R.pose(rig, null, 0, false), ids = [at('Body'), at('Forearm.L'), at('Forearm.R')];
-          if (ids.every((i) => i >= 0)) vestLift = { ids, base: (rest[ids[1]][13] + rest[ids[2]][13]) / 2 - rest[ids[0]][13] }; }
+        wear(look);
         /* V2062 C: 목도리 두더지 NPC — 홈 준비를 막지 않게 뒤에서 불러옴(실패해도 홈은 그대로) */
         load(NPC_GLB).then((mdl) => { if (!active()) return; const parts = []; mdl.json.nodes.forEach((n, node) => { if (n.mesh === undefined || n.skin === undefined) return; for (const p of mdl.json.meshes[n.mesh].primitives) { const m = Object.assign(mesh(mdl, p), { node }); parts.push(m); glbTexture(mdl, p).then((t) => { m.texBase = t; }).catch(() => {}); } }); npc = { rig: R.prepare(mdl), parts, r: npcRadius() }; }).catch((e) => console.warn('NPC', e));
         if (waitForNeonIsland) await Promise.all(neonAssets);
+      },
+      async redress() { // 지금 착용한 옷으로 두더지만 바꿈(여러 번 누르면 마지막 것만)
+        const id = ++dressId, look = await dress();
+        if (id === dressId && active()) wear(look);
       },
       // 한 프레임 그리기. view={x,z,heading,yaw,pitch}, pose={clip, t, loop, y}(y=두더지 높이)
       render(view, pose) {
