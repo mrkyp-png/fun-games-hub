@@ -179,7 +179,7 @@
     var SFX = { jump: ['audio/mole-emerge.mp3'], countdown: ['audio/countdown-jump-mixkit.mp3'] }; // 카운트다운은 비치 모드 전용
     var sfxBuf = {};
     function loadSfx() {
-      var all = SFX.jump.concat(SFX.countdown);
+      var all = [HITS[0][0], HITS[1][0]].concat(SFX.jump, SFX.countdown);
       return Promise.all(all.map(function (u) {
         if (sfxBuf[u]) return null;
         return fetch(u).then(function (r) { return r.arrayBuffer(); }).then(function (ab) { return new Promise(function (res) { ctx.decodeAudioData(ab, function (b) { sfxBuf[u] = b; res(); }, function () { res(); }); }); }).catch(function () {});
@@ -192,7 +192,14 @@
       s.buffer = b; s.connect(g); g.connect(ctx.destination); if (typeof when === 'number') s.start(when); else s.start();
     }
 
-    // V2339 C 사용자("타격음 띵 띵이 엄청 거슬리네"): 칠 때 나던 신스 음과 따라 연주하던 멜로디를 뺌 = 노래만 들림
+    // V2340 C 사용자 선택("2번이 제일 좋아"): 북 느낌 — 왼쪽 두 칸 "쿵", 오른쪽 두 칸 "딱"(CC0 실제 효과음). 만들기 = review/beach-drum/kungdak.py
+    // 노트 자리에 예약 → 조금 빠르게 눌러도 소리는 박자에 맞음(점수는 실제 누른 때로)
+    var HITS = [['audio/rp-beach/kung-v2340.wav', 0.279], ['audio/rp-beach/dak-v2340.wav', 0.208]];
+    function drum(lane, at) {
+      var h = HITS[lane < 2 ? 0 : 1], b = sfxBuf[h[0]]; if (!b || !ctx) return;
+      var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; g.gain.value = h[1]; s.connect(g); g.connect(ctx.destination);
+      s.start(Math.max(ctx.currentTime, st.t0 + at));
+    }
     function preload() {
       var list = [];
       // The legacy dimensions still define judgement geometry; actors use real GLB meshes.
@@ -703,6 +710,7 @@
       }
       var ms = best.d * 1000;
       best.n.press = { grade: ms <= J.perfectMs ? 'PERFECT' : ms <= J.greatMs ? 'GREAT' : 'GOOD', lane: lane };
+      if (!best.n.sounded) { best.n.sounded = true; drum(lane, best.n.targetTime); }
       // V1702 C: 이번에 맞히면 10의 배수 콤보 → 뛰어오를 때부터 회전 시작(내려올 때까지 연결)
       MG.RhythmBeachStunts.cue(m, st.combo + 1, t, 7 * CONFIG.jumpFrameMs / 1000, true);
     }
@@ -726,7 +734,7 @@
       if(g==='PERFECT')statusFx.hit();
       var hitButton=btnEls&&btnEls[lane];
       if(hitButton){clearTimeout(buttonHitTimers[lane]);hitButton.dataset.grade=g;replay(hitButton,'is-hit');buttonHitTimers[lane]=setTimeout(function(){hitButton.classList.remove('is-hit');delete hitButton.dataset.grade;buttonHitTimers[lane]=0;},420);}
-      pang(lane, n.cx, n.cy); hud();
+      pang(lane, n.cx, n.cy); hud(); if (!n.sounded) { n.sounded = true; drum(lane, Math.max(n.targetTime, now())); } // 타겟팅·AI 로 맞힌 것
       try { if (root.FGH && root.FGH.Settings && root.FGH.Settings.vibrate) root.FGH.Settings.vibrate(160); else if (navigator.vibrate) navigator.vibrate(160); } catch (e) { /* 무시 */ } // V1351 C 비치 타격 진동(네온과 같은 160ms, 설정 반영)
       var word=perfectWords[lane],geometry=hitGeometry.buttons[lane];
       if(word&&geometry){word.textContent=g;word.dataset.grade=g;word.style.left=geometry.x+'px';word.style.top=geometry.y+'px';word.style.setProperty('--rp-grade-rise',geometry.rise+'px');replay(word,'is-on');}

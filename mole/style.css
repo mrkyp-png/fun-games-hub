@@ -10510,7 +10510,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 .is-night .rp-night-stars { display:block; } .rp-beach-paused .rp-night-stars { animation-play-state:paused; }
 @keyframes rp-night-twinkle { from { opacity:1; } to { opacity:.35; } }
 .is-night .rp-gull,.is-night .rp-gull-shadow { visibility:hidden; }
-.is-night .rp-weapon:not(.rp-trail) { /* 그림 자체 밝기를 올리면 무늬가 날아가 흐려 보임 → 둘레 빛만 */ filter:drop-shadow(0 0 9px var(--glow)); --glow:#6ff4ff; }
-.is-night .rp-weapon.rp-boomerang:not(.rp-trail) { filter:hue-rotate(48deg) brightness(1.12) saturate(1.35) drop-shadow(0 0 9px var(--glow)); --glow:#b9ff2e; }
-.is-night .rp-weapon.rp-disc:not(.rp-trail) { --glow:#ff3fd0; } .is-night .rp-weapon.rp-heart:not(.rp-trail) { --glow:#ff7a2e; }
+/* V2340 C 사용자 "무기 자체를 밝게, 외곽에 번지게 하지 말고": 둘레 빛(drop-shadow) 없음. 눈덩이는 이미 흰색이라 그대로(올리면 결이 날아감) */
+.is-night .rp-weapon { filter:brightness(1.28); } .is-night .rp-weapon.rp-snow { filter:none; }
+.is-night .rp-weapon.rp-boomerang { filter:hue-rotate(48deg) brightness(1.5) saturate(1.25); }
 @media (prefers-reduced-motion:reduce) { .rp-night-stars { animation:none; } }
