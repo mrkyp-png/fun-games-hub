@@ -175,19 +175,15 @@
     $('[data-rp-preload-cancel]').addEventListener('click',function(){cancelEntry();showSongs();});
     function bBestPrefix() { return selectedBSong.id === 'fever2' ? 'mole.rp.b.best.' : 'mole.rp.b.best.' + selectedBSong.id + '.'; }
     function aBestPrefix() { return selectedASong.id === 'fever2' ? 'mole.rp.best.' : 'mole.rp.best.' + selectedASong.id + '.'; }
-    // V2336 C 사용자("각 노래마다 신스가 음악 음에 포함되어야"): 신스가 그 곡의 진짜 멜로디(가수 목소리에서 뽑은 음·박자)를 함께 연주 = 곡 자료의 melody 파일. 맞히면 흐르고 놓치면 끊김(melody()).
-    // 여기 SYNTH = 칠 때마다 작게 얹는 손맛 한 방. 음은 tones.json: songs[곡] = [시각, 으뜸 음, 화음 음…]. 만들기 = review/beach-drum/render.py(멜로디), build.py(한 방)
-    var SYNTH = 'audio/rp-beach/synth.wav', tones = null;
     // 효과음(기존 게임 사운드 재사용)
     var SFX = { jump: ['audio/mole-emerge.mp3'], countdown: ['audio/countdown-jump-mixkit.mp3'] }; // 카운트다운은 비치 모드 전용
     var sfxBuf = {};
     function loadSfx() {
-      var all = [SYNTH].concat(SFX.jump, SFX.countdown);
-      var notes = tones ? null : fetch('audio/rp-beach/tones.json').then(function (r) { return r.json(); }).then(function (j) { tones = j; }).catch(function () {});
-      return Promise.all([notes].concat(all.map(function (u) {
+      var all = SFX.jump.concat(SFX.countdown);
+      return Promise.all(all.map(function (u) {
         if (sfxBuf[u]) return null;
         return fetch(u).then(function (r) { return r.arrayBuffer(); }).then(function (ab) { return new Promise(function (res) { ctx.decodeAudioData(ab, function (b) { sfxBuf[u] = b; res(); }, function () { res(); }); }); }).catch(function () {});
-      })));
+      }));
     }
     function sfx(kind, when) {
       var list = SFX[kind], b = sfxBuf[list[Math.floor(Math.random() * list.length)]]; if (!b || !ctx) return;
@@ -196,26 +192,7 @@
       s.buffer = b; s.connect(g); g.connect(ctx.destination); if (typeof when === 'number') s.start(when); else s.start();
     }
 
-    var ringing = [];
-    function hushSynth() { ringing.forEach(function (s) { try { s.stop(); } catch (e) { /* 이미 끝남 */ } }); ringing = []; }
-    // 가장 가까운 음 칸을 골라 빠르기로 음높이를 맞춤(최대 반음 1.5개라 소리가 안 변함)
-    function strike(note, when, gain) {
-      var b = sfxBuf[SYNTH], list = tones && tones.punch; if (!b || !list || !ctx) return;
-      var k = 0; list.forEach(function (n, i) { if (Math.abs(n - note) < Math.abs(list[k] - note)) k = i; });
-      var s = ctx.createBufferSource(), g = ctx.createGain();
-      s.buffer = b; s.playbackRate.value = Math.pow(2, (note - list[k]) / 12); g.gain.value = gain; s.connect(g); g.connect(ctx.destination);
-      s.start(Math.max(ctx.currentTime, when), k * tones.length, tones.length); ringing.push(s); if (ringing.length > 24) ringing.shift();
-    }
-    // 음악과 같은 시계로 노트 자리에 예약 → 조금 빠르거나 늦게 눌러도 소리는 늘 박자에 맞음(점수는 실제 누른 때로)
-    function play(at, grade) {
-      var list = tones && song && tones.songs[song.id]; if (!list) return;
-      var tone = list[0], when = st.t0 + at; list.forEach(function (n) { if (Math.abs(n[0] - at) < Math.abs(tone[0] - at)) tone = n; });
-      var second = Math.abs(at - (st.toneAt === undefined ? -9 : st.toneAt)) < 0.03, near = at - (st.toneAt === undefined ? -9 : st.toneAt); // 두 칸을 함께 치면 둘째는 아래 화음 음으로 한 번만 더
-      var gain = (grade === 'PERFECT' ? 1 : grade === 'GREAT' ? 0.78 : 0.58) * (near < 0.3 && !second ? 0.8 : 1);
-      strike(second ? tone[2] + 12 <= tone[1] ? tone[2] + 12 : tone[2] : tone[1], when, 0.1 * gain * (second ? 0.7 : 1));
-      st.toneAt = at;
-    }
-
+    // V2339 C 사용자("타격음 띵 띵이 엄청 거슬리네"): 칠 때 나던 신스 음과 따라 연주하던 멜로디를 뺌 = 노래만 들림
     function preload() {
       var list = [];
       // The legacy dimensions still define judgement geometry; actors use real GLB meshes.
@@ -621,12 +598,7 @@
           }
           if(n.weaponType==='heart')n.el.style.transformOrigin='50% '+(373/522*100)+'%';
           n.el.style.width = (L.weaponR * 2.4) + 'px'; n.el.style.opacity = '0'; n.el.decoding = 'sync';
-          // 눈덩이·하트 화살 = 날아오는 잔상 2겹(사용자 지정 v816)
-          if (n.weaponType !== 'boomerang') { // 잔상: 부메랑은 제외(사용자 지정 v835 — 바람 3줄만)
-            n.trail = [0.32, 0.15].map(function (op) { var g = n.el.cloneNode(true); g.className = n.el.className + ' rp-trail'; g.dataset.op = op; wlayer.appendChild(g); return g; });
-          }
-          // 부메랑·원반 = 내려올 때 뒤로 바람 줄기(사용자 지정 v830)
-          if (n.weaponType === 'boomerang' || n.weaponType === 'disc') { n.wind = document.createElement('span'); n.wind.className = 'rp-wind'; sizeWind(n); wlayer.appendChild(n.wind); }
+          // V2339 C 사용자("잔상들이 있으니 눈이 아프다"): 따라오는 잔상 2겹(n.trail)과 바람 줄기(n.wind)를 만들지 않음 — 무기 하나만 또렷하게
           n.el.hidden=true;if(n.trail)n.trail.forEach(function(g){g.hidden=true;});if(n.wind)n.wind.hidden=true;
           wlayer.appendChild(n.el); });
         pangPool=[];pangIndex=0;for(var pi=0;pi<12;pi++){var pn=document.createElement('span');pn.className='rp-pang rp-pang-pooled';pn.textContent='PANG!';wlayer.appendChild(pn);pangPool.push(pn);}
@@ -654,7 +626,7 @@
         var s1 = ctx.createBufferSource(); s1.buffer = buffer; s1.connect(gameMusicGain); s1.start(musicAt);
         var s2 = null;
         if (melBuf) { s2 = ctx.createBufferSource(); s2.buffer = melBuf; melGain = ctx.createGain(); melGain.gain.value = 1; s2.connect(melGain); melGain.connect(gameMusicGain); s2.start(musicAt); }
-        src = { stop: function (w) { hushSynth(); s1.stop(w); if (s2) s2.stop(w); } };
+        src = { stop: function (w) { s1.stop(w); if (s2) s2.stop(w); } };
         resetBoss(); clearAGauge();
         beachVisual.start(song&&song.bpm); beachMoles.setBeat(song); beachMoles.nextHats(); if (beachExtras) beachExtras.start(st.notes, buffer && buffer.duration, diff, song && { index: CONFIG.bSongs.findIndex(function (s) { return s.id === song.id; }), bpm: song.bpm, firstBeat: song.firstBeat }); /* V1886 C: 비치볼 랠리는 4번째 곡부터 */ // V1813 C: 두더지 박자 끄덕임
         statusJudge.textContent = 'READY'; statusSeconds = -1; updateStatusTime(0);
@@ -731,7 +703,6 @@
       }
       var ms = best.d * 1000;
       best.n.press = { grade: ms <= J.perfectMs ? 'PERFECT' : ms <= J.greatMs ? 'GREAT' : 'GOOD', lane: lane };
-      if (!best.n.sounded) { best.n.sounded = true; play(best.n.targetTime, best.n.press.grade); }
       // V1702 C: 이번에 맞히면 10의 배수 콤보 → 뛰어오를 때부터 회전 시작(내려올 때까지 연결)
       MG.RhythmBeachStunts.cue(m, st.combo + 1, t, 7 * CONFIG.jumpFrameMs / 1000, true);
     }
@@ -755,7 +726,7 @@
       if(g==='PERFECT')statusFx.hit();
       var hitButton=btnEls&&btnEls[lane];
       if(hitButton){clearTimeout(buttonHitTimers[lane]);hitButton.dataset.grade=g;replay(hitButton,'is-hit');buttonHitTimers[lane]=setTimeout(function(){hitButton.classList.remove('is-hit');delete hitButton.dataset.grade;buttonHitTimers[lane]=0;},420);}
-      pang(lane, n.cx, n.cy); hud(); if (!n.sounded) { n.sounded = true; play(Math.max(n.targetTime, now()), g); } // 타겟팅·AI 로 맞힌 것
+      pang(lane, n.cx, n.cy); hud();
       try { if (root.FGH && root.FGH.Settings && root.FGH.Settings.vibrate) root.FGH.Settings.vibrate(160); else if (navigator.vibrate) navigator.vibrate(160); } catch (e) { /* 무시 */ } // V1351 C 비치 타격 진동(네온과 같은 160ms, 설정 반영)
       var word=perfectWords[lane],geometry=hitGeometry.buttons[lane];
       if(word&&geometry){word.textContent=g;word.dataset.grade=g;word.style.left=geometry.x+'px';word.style.top=geometry.y+'px';word.style.setProperty('--rp-grade-rise',geometry.rise+'px');replay(word,'is-on');}

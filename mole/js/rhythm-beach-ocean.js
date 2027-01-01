@@ -50,7 +50,7 @@ void main(){
    }catch(e){failed=true;ready=false;if(canvas)canvas.hidden=true;console.warn('Beach ocean: static water fallback',e);}
   }
   function resize(w,h){width=Math.max(1,w);height=Math.max(1,h);if(!ready)return;
-   const ratio=Math.min(root.devicePixelRatio||1,1.5,900/width)/* V2299 C 사용자: 바다 선명하게(1.25배 → 1.5배. 2배는 더 느려 뺌) */,pw=Math.max(1,Math.round(width*ratio)),ph=Math.max(1,Math.round(height*ratio));
+   const ratio=Math.min(root.devicePixelRatio||1,2,1200/width)/* V2339 C 사용자 "선명해 보이지 않는다": 1.5배 → 2배(번갈아 재니 속도 차이 없음) */,pw=Math.max(1,Math.round(width*ratio)),ph=Math.max(1,Math.round(height*ratio));
    if(canvas.width!==pw||canvas.height!==ph){canvas.width=pw;canvas.height=ph;lastDraw=-Infinity;}
   }
   function render(time,force=false){
