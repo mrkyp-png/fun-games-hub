@@ -1430,7 +1430,7 @@ void main(){
         const arcadePose = arcadeMole?.pose;
         const arcadeScale = arcadeMole?.stand?.s ?? .31;
         const arcadeJump = arcadePose?.clip === 'Appear' ? 1.1 * Math.sin(Math.PI * Math.min(1, arcadePose.t / .8)) : 0;
-        const arcadeAnchor = arcadeMole ? arcadeMole.stand || { x:arcadeMole.x, y:arcadeMole.y + (arcadeJump - 1.2) * arcadeScale, z:arcadeMole.z } : null;
+        const arcadeAnchor = arcadeMole ? arcadeMole.stand || { x:arcadeMole.x, y:arcadeMole.y + (arcadeJump - 1.1) * arcadeScale, z:arcadeMole.z } : null; /* V2333 C 사용자: 안쪽 손가락이 금색 테두리에 파묻힘 → 1.2 → 1.1 */
         const target = viewWipe || outlined || outlineVisible && arcadeMole || correction.some(strength => strength > .001) ? prepareLensTarget(w, h) : null;
         if (!target) finishViewWipe();
         const outlineBounds = target && outlined ? playerOutlineBounds(vp, view, pose, size) : null;
