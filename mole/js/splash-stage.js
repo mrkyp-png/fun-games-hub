@@ -9,15 +9,15 @@
   /* V2107 C 사용자: 로딩 중 끊김 — 바다·두더지는 index.html CSS(한 장 그림을 화면 장치가 넘김), 여기서는 구름 글자를 한 번만 그림. 둥실·흐름도 CSS */
   var cloud = stage.querySelector('.sp-cloud canvas'), cc = cloud.getContext('2d');
   /* V2122 C 사용자: 로딩 두더지 살짝 좌우 흔들림 — 칸 크기가 화면 점의 소수(예 689.9점)라 칸마다 반올림이 달라 1점씩 튐 → 칸 크기를 화면 점 정수로 맞춤(한 번, 화면 크기 바뀔 때만) */
-  var spMole = stage.querySelector('.sp-mole');
   function snapMole() {
-    if (!spMole) return;
     var dpr = window.devicePixelRatio || 1;
-    spMole.style.width = ''; spMole.style.height = '';
-    var r = spMole.getBoundingClientRect();
-    if (!r.width) return;
-    spMole.style.width = Math.round(r.width * dpr) / dpr + 'px';
-    spMole.style.height = Math.round(r.height * dpr) / dpr + 'px';
+    stage.querySelectorAll('.sp-mole').forEach(function (spMole) {
+      spMole.style.width = ''; spMole.style.height = '';
+      var r = spMole.getBoundingClientRect();
+      if (!r.width) return;
+      spMole.style.width = Math.round(r.width * dpr) / dpr + 'px';
+      spMole.style.height = Math.round(r.height * dpr) / dpr + 'px';
+    });
   }
   snapMole();
   window.addEventListener('resize', snapMole);
@@ -29,6 +29,8 @@
     return v;
   }
   var TEXT = lang() === 'ko' ? ['두더지 팡!'] : ['MOLE', 'PANG!']; /* 사용자: 한글은 한 줄 */
+  if (TEXT.length > 1) stage.classList.add('sp-two');
+  stage.querySelectorAll('.sp-num').forEach(function (n) { n.style.setProperty('--dx', -Math.random() * 60 + 's'); n.style.setProperty('--dy', -Math.random() * 60 + 's'); }); /* V2328 C 사용자: 숫자가 켤 때마다 다른 자리에서 시작 */
 
   /* 글자 모양 안쪽에만 구름 덩어리 자리를 뽑음(덩어리가 획 밖·획 사이 틈으로 넘치지 않게 → 느낌표 점, 팡의 ㅇ 받침도 떨어져 보임) */
   function layout(W, H) {

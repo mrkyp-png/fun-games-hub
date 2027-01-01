@@ -13,16 +13,17 @@ float seaNoise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix
 vec3 seaNoiseD(vec2 q){vec2 i=floor(q),f=fract(q),u=f*f*(3.-2.*f),du=6.*f*(1.-f);float a=seaHash(i),b=seaHash(i+vec2(1,0)),c=seaHash(i+vec2(0,1)),d=seaHash(i+vec2(1,1)),k=a-b-c+d;return vec3(a+(b-a)*u.x+(c-a)*u.y+k*u.x*u.y,du*(vec2(b-a,c-a)+k*u.yx));}
 vec3 swell(vec2 p,float t,float fine){float h=0.,a=1.,s=0.;vec2 g=vec2(0.);mat2 m=mat2(.80,.60,-.60,.80),J=mat2(.62,0.,0.,1.);vec2 q=J*p;
  for(int i=0;i<5;i++){float w=.10+min(.9,fwidth(q.y)*1.6+fwidth(q.x)*.8);/* 물마루가 계단처럼 깨지지 않게 화면 한 점 너비만큼 부드럽게 */float k=i<2?1.:smoothstep(float(i-2)*.30,float(i-2)*.30+.34,fine);if(k>0.){vec3 n=seaNoiseD(q+vec2(t*(.34+.10*float(i)),t*(.52-.06*float(i)))+float(i)*17.3);float v=2.*n.x-1.,r=1.-abs(v);g+=a*k*(3.2*r-1.8*r*r)*-clamp(v/w,-1.,1.)*2.*(n.yz*J);h+=a*r*r*(1.6-.6*r)*k;}h+=a*.36*(1.-k);s+=a;a*=.42;q=m*q*1.86;J=m*J*1.86;}return vec3(h,g)/s;}
+// V2328 C 사용자 "바다색깔 조금 밝게, 전체적으로 화면이 어두워서": 물결 식은 그대로, 깊은 곳·중간·물마루 색만 맑은 열대 바다로
 vec3 deepSea(vec2 p,vec2 size,float horizon,float shore){
  float y=clamp((p.y-horizon)/(shore-horizon),0.,1.),Z=1./(y+.050),t=uTime*.85,ax=p.x/size.x-.5;vec2 w=vec2(ax*Z*3.5,Z*5.4);float fine=smoothstep(.03,.62,y);
  vec3 sw=swell(w,t,fine);float h=sw.x;vec2 g=sw.yz*mix(.34,1.05,fine);
  vec3 n=normalize(vec3(-g.x,1.25,-g.y));float face=clamp(g.y*.62+.5,0.,1.),crest=smoothstep(.50,.86,h);
- vec3 deep=mix(vec3(.020,.105,.285),vec3(.010,.185,.330),smoothstep(.45,1.,y)),mid=mix(vec3(.075,.300,.590),vec3(.055,.470,.610),smoothstep(.40,.95,y)),top=mix(vec3(.330,.610,.850),vec3(.340,.840,.860),smoothstep(.45,1.,y));
+ vec3 deep=mix(vec3(.045,.270,.540),vec3(.025,.380,.540),smoothstep(.45,1.,y)),mid=mix(vec3(.130,.480,.790),vec3(.090,.650,.770),smoothstep(.40,.95,y)),top=mix(vec3(.480,.780,.960),vec3(.500,.940,.930),smoothstep(.45,1.,y));
  vec3 c=mix(deep,mid,smoothstep(.16,.62,h*.62+face*.42));c=mix(c,top,crest*smoothstep(.42,.80,face)*.72);
  float fr=pow(1.-clamp(n.y,0.,1.),1.6);c+=vec3(.32,.50,.66)*fr*.30;
  float spec=pow(clamp(dot(n,normalize(vec3(.30,.80,.42))),0.,1.),60.);c+=vec3(1.,.97,.88)*spec*.16*fine;
  c+=vec3(.80,.93,1.)*smoothstep(.80,.93,h)*smoothstep(.55,.85,face)*.24*fine;
- c=mix(mix(vec3(.470,.660,.820),c,.35),c,smoothstep(0.,.13,y));
+ c=mix(mix(vec3(.600,.810,.950),c,.35),c,smoothstep(0.,.13,y));
  float x=p.x/size.x,d=(shore-p.y)/size.y,v=.016+.005*sin(x*21.+uTime*1.1)+.004*sin(x*47.-uTime*1.7),lace=seaNoise(vec2(x*46.,d*260.-uTime*.8));
  float foam=smoothstep(v,v-.006,d)*(.62+.38*lace)+smoothstep(.0035,.0,abs(d-v-.010-.003*sin(x*33.-uTime)))*smoothstep(.35,.6,lace)*.8;return mix(c,vec3(.95,.985,1.),clamp(foam,0.,1.)*.88);}
 void main(){
