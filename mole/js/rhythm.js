@@ -175,8 +175,8 @@
     $('[data-rp-preload-cancel]').addEventListener('click',function(){cancelEntry();showSongs();});
     function bBestPrefix() { return selectedBSong.id === 'fever2' ? 'mole.rp.b.best.' : 'mole.rp.b.best.' + selectedBSong.id + '.'; }
     function aBestPrefix() { return selectedASong.id === 'fever2' ? 'mole.rp.best.' : 'mole.rp.best.' + selectedASong.id + '.'; }
-    // V2334 C 사용자("북소리 별루, 노래에 맞게" → "신스 A, D 는 좋아"): 비치 타격 = 그 순간 노래의 화음에 맞는 신스. 평소 = 묵직한 한방(D), 10콤보부터 화음 번쩍(A)이 겹침
-    // 소리·음 자료 = review/beach-drum/build.py 가 만듦. tones.json: songs[곡] = [시각, 으뜸 음, 화음 음…](모든 난이도의 노트 시각), synth.wav = 음마다 한 칸
+    // V2336 C 사용자("각 노래마다 신스가 음악 음에 포함되어야"): 신스가 그 곡의 진짜 멜로디(가수 목소리에서 뽑은 음·박자)를 함께 연주 = 곡 자료의 melody 파일. 맞히면 흐르고 놓치면 끊김(melody()).
+    // 여기 SYNTH = 칠 때마다 작게 얹는 손맛 한 방. 음은 tones.json: songs[곡] = [시각, 으뜸 음, 화음 음…]. 만들기 = review/beach-drum/render.py(멜로디), build.py(한 방)
     var SYNTH = 'audio/rp-beach/synth.wav', tones = null;
     // 효과음(기존 게임 사운드 재사용)
     var SFX = { jump: ['audio/mole-emerge.mp3'], countdown: ['audio/countdown-jump-mixkit.mp3'] }; // 카운트다운은 비치 모드 전용
@@ -199,24 +199,22 @@
     var ringing = [];
     function hushSynth() { ringing.forEach(function (s) { try { s.stop(); } catch (e) { /* 이미 끝남 */ } }); ringing = []; }
     // 가장 가까운 음 칸을 골라 빠르기로 음높이를 맞춤(최대 반음 1.5개라 소리가 안 변함)
-    function strike(kind, note, when, gain) {
-      var b = sfxBuf[SYNTH], list = tones && tones[kind]; if (!b || !list || !ctx) return;
+    function strike(note, when, gain) {
+      var b = sfxBuf[SYNTH], list = tones && tones.punch; if (!b || !list || !ctx) return;
       var k = 0; list.forEach(function (n, i) { if (Math.abs(n - note) < Math.abs(list[k] - note)) k = i; });
-      var slot = (kind === 'chord' ? tones.punch.length : 0) + k, s = ctx.createBufferSource(), g = ctx.createGain();
+      var s = ctx.createBufferSource(), g = ctx.createGain();
       s.buffer = b; s.playbackRate.value = Math.pow(2, (note - list[k]) / 12); g.gain.value = gain; s.connect(g); g.connect(ctx.destination);
-      s.start(Math.max(ctx.currentTime, when), slot * tones.length, tones.length); ringing.push(s); if (ringing.length > 24) ringing.shift();
+      s.start(Math.max(ctx.currentTime, when), k * tones.length, tones.length); ringing.push(s); if (ringing.length > 24) ringing.shift();
     }
     // 음악과 같은 시계로 노트 자리에 예약 → 조금 빠르거나 늦게 눌러도 소리는 늘 박자에 맞음(점수는 실제 누른 때로)
-    function play(at, grade, combo) {
+    function play(at, grade) {
       var list = tones && song && tones.songs[song.id]; if (!list) return;
       var tone = list[0], when = st.t0 + at; list.forEach(function (n) { if (Math.abs(n[0] - at) < Math.abs(tone[0] - at)) tone = n; });
       var second = Math.abs(at - (st.toneAt === undefined ? -9 : st.toneAt)) < 0.03, near = at - (st.toneAt === undefined ? -9 : st.toneAt); // 두 칸을 함께 치면 둘째는 아래 화음 음으로 한 번만 더
       var gain = (grade === 'PERFECT' ? 1 : grade === 'GREAT' ? 0.78 : 0.58) * (near < 0.3 && !second ? 0.8 : 1);
-      strike('punch', second ? tone[2] + 12 <= tone[1] ? tone[2] + 12 : tone[2] : tone[1], when, GAIN.punch * gain * (second ? 0.7 : 1));
-      if (!second && combo >= 10) tone.slice(2).forEach(function (n) { strike('chord', n, when, GAIN.chord * gain); });
+      strike(second ? tone[2] + 12 <= tone[1] ? tone[2] + 12 : tone[2] : tone[1], when, 0.1 * gain * (second ? 0.7 : 1));
       st.toneAt = at;
     }
-    var GAIN = { punch: 0.22, chord: 0.1 };
 
     function preload() {
       var list = [];
@@ -724,7 +722,7 @@
       var J0 = DIFFS[diff].judge, cosMs = (st.cos.holdTime || 0) * 100, J = { perfectMs: Math.min(J0.greatMs, J0.perfectMs + cosMs), greatMs: Math.min(J0.goodMs, J0.greatMs + cosMs), goodMs: J0.goodMs };
       // V1859 C 사용자: 비치볼 = 상대 무기 — 그 칸에 더 가까운 비치볼이 있으면 볼을 맞힘(점수 2배, 판정·콤보는 무기와 같음)
       var bd = beachExtras ? beachExtras.ballDue(lane, t) : null; // V1875 C 사용자: 볼은 아래→위, 과녁 안에서 누르면 정타 — 점프 시간 빼고 누른 순간으로 판정
-      if (bd && bd.d * 1000 <= J.goodMs && (!best || bd.d < best.d)) { var bms = bd.d * 1000, bg = bms <= J.perfectMs ? 'PERFECT' : bms <= J.greatMs ? 'GREAT' : 'GOOD'; beachExtras.ballHit(bd, t, bg); st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo); st.score += 2 * sharedRules.points(bg, st.combo, diff); showJudge(lane, bg, bg.toLowerCase()); beachExtras.sand(lane, bg, L); /* V1868 C 사용자: 볼 맞히면 PANG·판정 글자(PERFECT 등) 띄우고 날아감 — 무기 맞힐 때와 같은 연출 */ var bdDelay = 0; setTimeout(function () { if (!st || st.over) return; pang(lane, L.laneX[lane], L.targetY); burst(L.laneX[lane], L.targetY, bg === 'PERFECT' ? 10 : bg === 'GREAT' ? 7 : 5); var word = perfectWords[lane], geometry = hitGeometry.buttons[lane]; if (word && geometry) { word.textContent = bg; word.dataset.grade = bg; word.style.left = geometry.x + 'px'; word.style.top = geometry.y + 'px'; word.style.setProperty('--rp-grade-rise', geometry.rise + 'px'); replay(word, 'is-on'); } }, bdDelay); hud(); play(t, bg, st.combo); comboFx(); return; }
+      if (bd && bd.d * 1000 <= J.goodMs && (!best || bd.d < best.d)) { var bms = bd.d * 1000, bg = bms <= J.perfectMs ? 'PERFECT' : bms <= J.greatMs ? 'GREAT' : 'GOOD'; beachExtras.ballHit(bd, t, bg); st.combo++; st.maxCombo = Math.max(st.maxCombo, st.combo); st.score += 2 * sharedRules.points(bg, st.combo, diff); showJudge(lane, bg, bg.toLowerCase()); beachExtras.sand(lane, bg, L); /* V1868 C 사용자: 볼 맞히면 PANG·판정 글자(PERFECT 등) 띄우고 날아감 — 무기 맞힐 때와 같은 연출 */ var bdDelay = 0; setTimeout(function () { if (!st || st.over) return; pang(lane, L.laneX[lane], L.targetY); burst(L.laneX[lane], L.targetY, bg === 'PERFECT' ? 10 : bg === 'GREAT' ? 7 : 5); var word = perfectWords[lane], geometry = hitGeometry.buttons[lane]; if (word && geometry) { word.textContent = bg; word.dataset.grade = bg; word.style.left = geometry.x + 'px'; word.style.top = geometry.y + 'px'; word.style.setProperty('--rp-grade-rise', geometry.rise + 'px'); replay(word, 'is-on'); } }, bdDelay); hud(); play(t, bg); comboFx(); return; }
       if (!best || best.d * 1000 > J.goodMs) {
         // 잘못된 레인/근처에 노트 없음 → MISS(명세 §22)
         if (!best) { miss(lane, null); return; }
@@ -733,7 +731,7 @@
       }
       var ms = best.d * 1000;
       best.n.press = { grade: ms <= J.perfectMs ? 'PERFECT' : ms <= J.greatMs ? 'GREAT' : 'GOOD', lane: lane };
-      if (!best.n.sounded) { best.n.sounded = true; play(best.n.targetTime, best.n.press.grade, st.combo + 1); }
+      if (!best.n.sounded) { best.n.sounded = true; play(best.n.targetTime, best.n.press.grade); }
       // V1702 C: 이번에 맞히면 10의 배수 콤보 → 뛰어오를 때부터 회전 시작(내려올 때까지 연결)
       MG.RhythmBeachStunts.cue(m, st.combo + 1, t, 7 * CONFIG.jumpFrameMs / 1000, true);
     }
@@ -757,7 +755,7 @@
       if(g==='PERFECT')statusFx.hit();
       var hitButton=btnEls&&btnEls[lane];
       if(hitButton){clearTimeout(buttonHitTimers[lane]);hitButton.dataset.grade=g;replay(hitButton,'is-hit');buttonHitTimers[lane]=setTimeout(function(){hitButton.classList.remove('is-hit');delete hitButton.dataset.grade;buttonHitTimers[lane]=0;},420);}
-      pang(lane, n.cx, n.cy); hud(); if (!n.sounded) { n.sounded = true; play(Math.max(n.targetTime, now()), g, st.combo); } // 타겟팅·AI 로 맞힌 것
+      pang(lane, n.cx, n.cy); hud(); if (!n.sounded) { n.sounded = true; play(Math.max(n.targetTime, now()), g); } // 타겟팅·AI 로 맞힌 것
       try { if (root.FGH && root.FGH.Settings && root.FGH.Settings.vibrate) root.FGH.Settings.vibrate(160); else if (navigator.vibrate) navigator.vibrate(160); } catch (e) { /* 무시 */ } // V1351 C 비치 타격 진동(네온과 같은 160ms, 설정 반영)
       var word=perfectWords[lane],geometry=hitGeometry.buttons[lane];
       if(word&&geometry){word.textContent=g;word.dataset.grade=g;word.style.left=geometry.x+'px';word.style.top=geometry.y+'px';word.style.setProperty('--rp-grade-rise',geometry.rise+'px');replay(word,'is-on');}
