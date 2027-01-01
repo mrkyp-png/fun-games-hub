@@ -444,8 +444,7 @@
           m.x = u.x; m.y = u.y;
         }
         const sink = .08 + .04 * Math.sin(n * 1.5) + .2 * Math.exp(-(time - animalAt) * 3.2) * Math.cos((time - animalAt) * 8); /* 숨 쉬듯 오르내림 + 내려앉을 때 한 번 출렁 */
-        air.y = -.62 + MG.Home3DRenderer.seaHeight(view.x, view.z, n) - sink;
-        if (time - wakeAt > (walking ? .3 : .75)) { wakeAt = time; const a = Math.random() * 6.28; wakeFx.push({ x: view.x + Math.cos(a) * .45, z: view.z + Math.sin(a) * .45, at: time, s: .25 }); } /* 발밑 잔물결 */
+        air.y = -.62 + MG.Home3DRenderer.seaShown(view.x, view.z, n) - sink;
         return;
       }
       if (air) { /* 공중: 막힘 없이 이동(섬 둘레 30 안), 떨어지다 땅·갑판·바다에 닿음 */
@@ -474,7 +473,7 @@
           if (land && air.y <= L.groundHeight(view.x,view.z)) { air = null; if (!L.allowed(view.x, view.z)) { if (rr > L.WALK_R) { const k = (L.WALK_R - 0.1) / rr; view.x *= k; view.z *= k; } if (!L.allowed(view.x, view.z)) { const p = L.slide({ x: 0, z: 0 }, view.x, view.z); view.x = p.x; view.z = p.z; } } return; } /* 땅에 착지(울타리 위면 섬 안쪽으로) */
           if (!land && air.y <= -.62+MG.Home3DRenderer.seaHeight(view.x,view.z,nowS())) {
             const u = MG.PlazaFlags.under(view.x, view.z, nowS());
-            if (u) { u.heading = MG.PlazaFlags.spot(u.k, u.x, u.y, nowS()).heading; air = { y: air.y, vy: 0, flapAt: -9, animal: u }; animalAt = time; for (let i = 0; i < 6; i++) wakeFx.push({ x: view.x + Math.cos(i * 1.05) * .6, z: view.z + Math.sin(i * 1.05) * .6, at: time, s: .5 }); return; }
+            if (u) { u.heading = MG.PlazaFlags.spot(u.k, u.x, u.y, nowS()).heading; air = { y: air.y, vy: 0, flapAt: -9, animal: u }; animalAt = time; return; }
             splash(view.x, view.z); return; } /* 실제 수면에 닿은 뒤 잠김(바다 동물 등이면 위에 섬) */
         }
         return;
@@ -730,7 +729,7 @@
         camGround += (gy - camGround) * Math.min(1, dt * 5); if (camGround > 0.02) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camGround });
       }
       if (camLift > 0.05) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camLift, dist: (cv.dist || 7.5) + camLift * 0.9, pitch: Math.min(1.3, cv.pitch + camLift * 0.015), far: 80 + camLift * 4 });
-      animalCam += ((air?.animal ? 1 : 0) - animalCam) * Math.min(1, dt * 2); MG.PlazaFlags.riding(!!air?.animal);
+      animalCam += ((air?.animal ? 1 : 0) - animalCam) * Math.min(1, dt * 2); MG.PlazaFlags.riding(!!air?.animal, view.x, view.z);
       if (animalCam > .002) { const a = animalCam * animalCam * (3 - 2 * animalCam); cv = Object.assign({}, cv, { dist: (cv.dist || 7.5) - 1.6 * a, pitch: cv.pitch - .1 * a, fy: (cv.fy || 1.35) - .45 * a, far: Math.max(cv.far || 80, 80 + 70 * a) }); } /* 물 높이에 맞춰 낮추고 조금 다가감 */
       cloudCam += ((air?.cloud ? 1 : 0) - cloudCam) * Math.min(1, dt * 2.6);
       if (cloudCam > .002 && cloudLook) { /* V2316 C 사용자: 구름에 앉으면 아래 바다 동물을 내려다보는 구도 — 가까운 동물 쪽으로 몸을 돌려 봄 */

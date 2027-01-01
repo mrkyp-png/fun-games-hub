@@ -129,9 +129,9 @@ void main(){int k=int(aK.x);vUV=aUV.xy;vQ=aUV.zw;vK=aK;vec2 p=aP.xy;
 if(k==0)p=whale(p,uT*1.25,.163);else if(k==1)p=manta(p,uT*1.5);else if(k==2)p=turtle(p,uT*1.35);else p=whale(p,uT*2.4,.185);
 p.y+=(k==2?.05:.20)*p.x*p.x; // 도는 쪽으로 몸이 살짝 휨
 vec2 q=p*uL[k];vec4 a=uA[k];vec2 w=a.xy+vec2(a.z*q.x-a.w*q.y,a.w*q.x+a.z*q.y);
-float d=distance(vec3(w.x,0.,w.y),uEye);vW=vec3(w.x,-.62+seaH(w,uT)+.07+.0035*d,w.y);gl_Position=uVP*vec4(vW,1.);}`;
+float d=distance(vec3(w.x,0.,w.y),uEye);vW=vec3(w.x,-.62+seaH(w,uT)+.07+.0035*d,w.y);gl_Position=uVP*vec4(vW,1.);vec4 up=uVP*vec4(vW+vec3(0.,.22,0.),1.);gl_Position.z=up.z/up.w*gl_Position.w;}`; // 깊이만 살짝 위로: 굵게 나뉜 바닷물이 등을 뚫고 올라오지 않게
   const FS = `#version 300 es
-precision highp float;in vec2 vUV,vQ;in vec3 vW;in float vShade;flat in vec2 vK;uniform sampler2D uBody,uFlags;uniform float uT,uNight,uShow;uniform vec3 uEye;layout(location=0) out vec4 frag;layout(location=1) out vec4 m;
+precision highp float;in vec2 vUV,vQ;in vec3 vW;in float vShade;flat in vec2 vK;uniform sampler2D uBody,uFlags;uniform float uT,uNight,uShow;uniform vec3 uEye,uFoot;layout(location=0) out vec4 frag;layout(location=1) out vec4 m;
 void main(){vec2 p=vW.xz;vec2 w=vec2(sin(p.y*1.7+uT*1.3)+.6*sin(p.x*2.9-uT*1.7),sin(p.x*1.6-uT*1.1)+.6*sin(p.y*3.1+uT*1.5));
 float light=pow(max(0.,.5+.25*sin(p.x*1.5+sin(p.y*1.1+uT*.7)*1.7+uT*.6)+.25*sin(p.y*1.7+sin(p.x*1.3-uT*.6)*1.6)),6.);
 vec3 deep=vec3(.05,.33,.62),c;float a;
@@ -139,7 +139,8 @@ if(vK.y<-1.5){vec4 b=texture(uBody,vUV+w*.0011);c=mix(b.rgb,deep,.30);a=b.a*.90;
 else{vec2 uv=vQ+w*.010,e=abs(uv-.5)*vec2(1.,.72);vec2 r=e-vec2(.5,.36)+.075;float d=length(max(r,0.))+min(max(r.x,r.y),0.)-.075;a=1.-smoothstep(-.02,.012,d);
 if(vK.y<0.){float edge=smoothstep(-.075,-.03,d);c=mix(vec3(.02,.17,.36),vec3(.80,.95,1.),edge);a*=mix(.30,.62,edge);} // 빈칸 = 살짝 패인 자리 + 밝은 테두리
 else{vec2 cell=vec2(mod(vK.y,16.),floor(vK.y/16.));c=texture(uFlags,(cell+clamp(uv,vec2(.012),vec2(.988)))/vec2(16.,13.)).rgb;c=mix(c,deep,.16);a*=.95;}}
-c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,a*uShow);m=vec4(0.);}`;
+c*=1.+vShade;c+=light*.20;if(uFoot.z>.01){float r=distance(p,uFoot.xy),wave=smoothstep(.55,1.,sin(r*7.-uT*4.5));c+=vec3(.55,.75,.85)*uFoot.z*(wave*.42*exp(-r*1.15)*smoothstep(.25,.5,r)+.30*exp(-pow((r-.42)/.10,2.)));} // 발 둘레로 퍼지는 납작한 물결
+c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,a*uShow);m=vec4(0.);}`;
   const smooth = (a, b, x) => { const k = Math.max(0, Math.min(1, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
   function setup(gl) {
     const compile = (type, src) => { const o = gl.createShader(type); gl.shaderSource(o, src); gl.compileShader(o); return o; };
@@ -147,7 +148,7 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
     gl.attachShader(program, compile(gl.VERTEX_SHADER, VS)); gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     const g = { gl, program, u: {}, version: -1, textures: [] };
-    for (const k of ['VP', 'T', 'Eye', 'A', 'L', 'Body', 'Flags', 'Night', 'Show']) g.u[k] = gl.getUniformLocation(program, 'u' + k);
+    for (const k of ['VP', 'T', 'Eye', 'A', 'L', 'Body', 'Flags', 'Night', 'Show', 'Foot']) g.u[k] = gl.getUniformLocation(program, 'u' + k);
     // 점 = 몸 위 자리 2, 그림 자리 2(몸) + 2(국기 칸 안), 동물 번호 + 국기(-2 몸, -1 빈칸, 0~ 그림 칸)
     const P = [], UV = [], I = [], who = [];
     const grid = (nx, ny, point) => { const s = P.length / 4; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) point(i / nx, j / ny); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = s + j * (nx + 1) + i; I.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); } };
@@ -190,8 +191,8 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
     }
     return null;
   }
-  let ride = 0, rideAt = 0; // 등에 선 동안 동물과 국기를 또렷하게(0~1)
-  function riding(on) { const t = performance.now() / 1000, d = Math.min(.1, t - rideAt); rideAt = t; ride += ((on ? 1 : 0) - ride) * Math.min(1, d * 3); return ride; }
+  let ride = 0, rideAt = 0, foot = [0, 0]; // 등에 선 동안 동물과 국기를 또렷하게(0~1)
+  function riding(on, x, z) { if (on) foot = [x, z]; const t = performance.now() / 1000, d = Math.min(.1, t - rideAt); rideAt = t; ride += ((on ? 1 : 0) - ride) * Math.min(1, d * 3); return ride; }
   // 광장 렌더러가 바다를 그린 바로 뒤에 부름. 끝나면 원래 프로그램(back)으로 돌려 놓는다.
   function draw(gl, back, vp, eye, now, night) {
     if (!G || G.gl !== gl) G = setup(gl);
@@ -207,7 +208,7 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
       gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
       ANIMALS.forEach((o, k) => G.places.set(place(o, now), k * 4));
       gl.uniformMatrix4fv(G.u.VP, false, vp); gl.uniform1f(G.u.T, now % 3600); gl.uniform3fv(G.u.Eye, eye); gl.uniform4fv(G.u.A, G.places); gl.uniform1fv(G.u.L, G.lengths);
-      gl.uniform1f(G.u.Night, night); gl.uniform1f(G.u.Show, Math.max(.30 + .62 * smooth(8, 50, eye[1]), .92 * ride)); // 땅에서는 어렴풋이, 올라갈수록 또렷하게
+      gl.uniform1f(G.u.Night, night); gl.uniform3f(G.u.Foot, foot[0], foot[1], ride); gl.uniform1f(G.u.Show, Math.max(.30 + .62 * smooth(8, 50, eye[1]), .92 * ride)); // 땅에서는 어렴풋이, 올라갈수록 또렷하게
       gl.uniform1i(G.u.Body, 0); gl.uniform1i(G.u.Flags, 4);
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, G.textures[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.textures[0]);
       gl.drawElements(gl.TRIANGLES, G.count, gl.UNSIGNED_SHORT, 0);

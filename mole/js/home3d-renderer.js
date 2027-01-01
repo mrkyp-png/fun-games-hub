@@ -158,6 +158,13 @@
   function seaHeight(x, z, t) {
     return 0.06 * Math.sin(0.55 * x + 1.1 * t) + 0.04 * Math.sin(0.8 * z - 0.9 * t + 1.3) + 0.02 * Math.sin(0.37 * (x + z) + 1.7 * t);
   }
+  // V2331 C 사용자(거북 등에 파란 물이 올라옴): 화면의 바다는 굵은 칸(seaCell)으로 나뉘어 실제 물결보다 높게 그려지는 곳이 있음 → 눈에 보이는 물 높이(같은 칸·같은 대각선)
+  let seaCell = 5;
+  function seaShown(x, z, t) {
+    const i = Math.floor(x / seaCell), j = Math.floor(z / seaCell), u = x / seaCell - i, v = z / seaCell - j, h = (a, b) => seaHeight((i + a) * seaCell, (j + b) * seaCell, t), b = h(1, 0), c = h(0, 1);
+    if (u + v <= 1) { const a = h(0, 0); return a + u * (b - a) + v * (c - a); }
+    const d = h(1, 1); return d + (1 - u) * (c - d) + (1 - v) * (b - d);
+  }
   function shopDoorTarget(view, height) {
     const L=root.MoleGame.Home3DLayout,site=L.SITES.find(s=>s.action==='shop');
     const p=L.doorCoordinates(site,view.x,view.z);
@@ -1583,7 +1590,7 @@ void main(){
           }gl.uniform1i(U.ExtraNote,0);gl.uniform1i(U.Glow,0);
         }
         if (seaMesh) { /* V1635 C: 바다가 카메라를 따라감(끝없는 바다), 높이 오를수록 넓게 — 격자 칸(2.5) 단위로 옮겨 물결 안 흔들림 */
-          const sk = Math.max(1, Math.pow(2, Math.ceil(Math.log2(1 + (cam.eye[1] - 1.35) / 25)))), cell = 2.5 * sk;
+          const sk = Math.max(1, Math.pow(2, Math.ceil(Math.log2(1 + (cam.eye[1] - 1.35) / 25)))), cell = 2.5 * sk; seaCell = cell;
           draw(seaMesh, R.transform({ translation: [Math.round(cam.focus[0] / cell) * cell, 0, Math.round(cam.focus[2] / cell) * cell], scale: [sk, 1, sk] }), null); }
         root.MoleGame.PlazaFlags?.draw(gl, program, vp, cam.eye, now, plazaNightAt(Date.now())); /* V2314 C: 바닷속 동물과 국기 */
         const skyward = view.observatoryRoof ? Math.max(0, Math.min(1, (.3 - cam.pitch) / .65)) : 0;
@@ -1906,7 +1913,7 @@ void main(){
     };
   }
 
-  const api = { create, boatMatrix, camera, project, rayFloor, rayPlane, pickSite, seaHeight, seaGrid, sunDir, plazaNightAt, SUN_PERIOD, cloudMesh, cloudPos, cloudTop, rideParts, rideMotion, shopDoorTarget, shopDoorStep, shopDoorMatrix, gateBarHeight, arcadeButtonBrightness, arcadeSelectionRingGeometry, roundNumberGeometry, observatoryLights, plazaLens, observatoryProjection };
+  const api = { create, boatMatrix, camera, project, rayFloor, rayPlane, pickSite, seaHeight, seaShown, seaGrid, sunDir, plazaNightAt, SUN_PERIOD, cloudMesh, cloudPos, cloudTop, rideParts, rideMotion, shopDoorTarget, shopDoorStep, shopDoorMatrix, gateBarHeight, arcadeButtonBrightness, arcadeSelectionRingGeometry, roundNumberGeometry, observatoryLights, plazaLens, observatoryProjection };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.MoleGame = root.MoleGame || {};
   root.MoleGame.Home3DRenderer = api;
