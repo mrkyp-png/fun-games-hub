@@ -934,7 +934,8 @@
   }
   function roundPicker(){
    if(game){resetToMenu();audio();}
-   const choices=C.rounds.map((_,i)=>['ROUND '+(i+1),()=>newGame(i+1)]);
+   /* V2326 C 사용자: 깬 라운드의 다음까지만 열림 */
+   const open=(S.bestClear()?.clearedRound||0)+1,choices=C.rounds.map((_,i)=>[(i<open?'':'🔒 ')+'ROUND '+(i+1),()=>newGame(i+1),i>=open]);
    choices.push([t('뒤로','Back'),preGame,false,'ppc-round-back ws-action-frame']);
    modal(t('라운드 선택','Select round'),'',choices);
   }
