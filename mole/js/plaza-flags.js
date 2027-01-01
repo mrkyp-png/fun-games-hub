@@ -176,6 +176,22 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
     });
     return g;
   }
+  const place = (o, t) => { const a = o.start + t / o.lap * Math.PI * 2; return [o.x + Math.cos(a) * o.round, o.z + Math.sin(a) * o.round, -Math.sin(a), Math.cos(a)]; }; // 화면에서 시계 방향으로 원을 그리며 헤엄 — 머리는 늘 가는 쪽
+  // V2330 C 사용자: 바다 동물 등에 올라서기. 몸 위 자리(p = 그림 좌표) ↔ 바다 위 자리. 아래 식은 위 VS 의 몸통 부분(휨·고래 몸 흔들림)과 같아야 국기와 발이 안 어긋남
+  function bodySway(k, x, t) { const b = .5 - x; return (k === 2 ? .05 : .20) * x * x + (k === 0 || k === 3 ? .026 * b * b * Math.sin((t % 3600) * (k ? 2.4 : 1.25) * .5 - b * 2.4) : 0); }
+  function onBody(k, x, y) { const o = ANIMALS[k], s = o.slots; for (let i = 0; i < s.length; i += 2) if (Math.abs(s[i] - x) < o.flag * .72 && Math.abs(s[i + 1] - y) < o.flag * .55) return true; return false; } // 국기 칸이 있는 몸통만(꼬리·지느러미는 못 섬)
+  function spot(k, x, y, t) { const o = ANIMALS[k], [px, pz, c, s] = place(o, t), q = x * o.length, r = (y + bodySway(k, x, t)) * o.length; return { x: px + c * q - s * r, z: pz + s * q + c * r, heading: Math.atan2(c, s) }; }
+  function under(wx, wz, t, only) {
+    for (let k = 0; k < ANIMALS.length; k++) {
+      if (only !== undefined && only !== k) continue;
+      const o = ANIMALS[k], [px, pz, c, s] = place(o, t), dx = wx - px, dz = wz - pz; if (Math.hypot(dx, dz) > o.length * .6) continue;
+      const x = (c * dx + s * dz) / o.length, y = (-s * dx + c * dz) / o.length - bodySway(k, x, t);
+      if (onBody(k, x, y)) return { k, x, y };
+    }
+    return null;
+  }
+  let ride = 0, rideAt = 0; // 등에 선 동안 동물과 국기를 또렷하게(0~1)
+  function riding(on) { const t = performance.now() / 1000, d = Math.min(.1, t - rideAt); rideAt = t; ride += ((on ? 1 : 0) - ride) * Math.min(1, d * 3); return ride; }
   // 광장 렌더러가 바다를 그린 바로 뒤에 부름. 끝나면 원래 프로그램(back)으로 돌려 놓는다.
   function draw(gl, back, vp, eye, now, night) {
     if (!G || G.gl !== gl) G = setup(gl);
@@ -189,12 +205,9 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(G.who.flatMap(([k, slot]) => [k, slot === null ? -2 : filled[k][slot] ? CODES.indexOf(filled[k][slot]) : -1])), gl.STATIC_DRAW);
       }
       gl.disable(gl.CULL_FACE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-      ANIMALS.forEach((o, k) => { // 화면에서 시계 방향으로 원을 그리며 헤엄 — 머리는 늘 가는 쪽
-        const a = o.start + now / o.lap * Math.PI * 2;
-        G.places.set([o.x + Math.cos(a) * o.round, o.z + Math.sin(a) * o.round, -Math.sin(a), Math.cos(a)], k * 4);
-      });
+      ANIMALS.forEach((o, k) => G.places.set(place(o, now), k * 4));
       gl.uniformMatrix4fv(G.u.VP, false, vp); gl.uniform1f(G.u.T, now % 3600); gl.uniform3fv(G.u.Eye, eye); gl.uniform4fv(G.u.A, G.places); gl.uniform1fv(G.u.L, G.lengths);
-      gl.uniform1f(G.u.Night, night); gl.uniform1f(G.u.Show, .30 + .62 * smooth(8, 50, eye[1])); // 땅에서는 어렴풋이, 올라갈수록 또렷하게
+      gl.uniform1f(G.u.Night, night); gl.uniform1f(G.u.Show, Math.max(.30 + .62 * smooth(8, 50, eye[1]), .92 * ride)); // 땅에서는 어렴풋이, 올라갈수록 또렷하게
       gl.uniform1i(G.u.Body, 0); gl.uniform1i(G.u.Flags, 4);
       gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, G.textures[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.textures[0]);
       gl.drawElements(gl.TRIANGLES, G.count, gl.UNSIGNED_SHORT, 0);
@@ -203,5 +216,5 @@ c*=1.+vShade;c+=light*.20;c*=mix(vec3(1.),vec3(.34,.40,.64),uNight);frag=vec4(c,
     gl.bindVertexArray(null); gl.useProgram(back);
   }
   root.MoleGame = root.MoleGame || {};
-  root.MoleGame.PlazaFlags = { CODES, ANIMALS, collect, collected: () => [...load()], placed, nearest, roundCleared, nextFlag, sheets, draw };
+  root.MoleGame.PlazaFlags = { CODES, ANIMALS, collect, collected: () => [...load()], placed, nearest, roundCleared, nextFlag, sheets, draw, under, spot, riding };
 })(window);

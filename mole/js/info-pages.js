@@ -13,6 +13,7 @@
       ['두더지팡, 리듬팡, 팡팡팡, 네온 스네이크 네 가지 게임이 있어요.', 'There are four games: Mole Pang, Rhythm Pang, Pang Pang Pang and Neon Snake.'],
       ['발바닥 버튼을 공중에서 계속 누르면 날 수 있어요. 바다에 빠지면 하트 1개를 잃고 처음 자리로 돌아와요.', 'Keep pressing the paw button in the air to fly. Falling into the sea costs 1 heart and takes you back to the start.'],
       ['날다가 구름 위에 내려앉으면 바닷속 동물이 내려다보여요. 버튼을 누르면 다시 날아올라요.', 'Land on a cloud to look down at the sea animals. Press the button to take off again.'],
+      ['바닷속 동물 등에도 내려앉을 수 있어요. 헤엄치는 대로 함께 실려 가고 등 위를 걸을 수 있지만, 등 밖으로 나가면 바다에 빠져요.', 'You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.'],
       ['남쪽 섬에는 네온 스네이크, 북쪽 섬에는 팡팡팡, 동쪽 섬에는 첨성대가 있어요.', 'Neon Snake is on the south island, Pang Pang Pang on the north and the observatory on the east.'],
       ['디스코팡팡에서 오래 버티면 가끔 하트를 얻어요.', 'Hold on long enough on the disco ride and you may win a heart.']] },
     { icon: '🌱', h: ['두더지 키우기', 'Growing your mole'], p: [

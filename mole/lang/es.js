@@ -1049,5 +1049,6 @@ FGH.I18N.translate("es",{
 "Eaten! You lost a heart": "¡Te comió! Pierdes un corazón",
 "You smashed the pixel monster!": "¡Destrozaste al monstruo píxel!",
 "Monster smashed! Tail moles rescued!": "¡Monstruo destrozado! ¡Topos rescatados!",
-"The angry monster is back!": "¡Vuelve el monstruo furioso!"
+"The angry monster is back!": "¡Vuelve el monstruo furioso!",
+"You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "También puedes aterrizar en el lomo de un animal marino. Te lleva mientras nada y puedes caminar encima, pero si te sales caes al mar."
 });

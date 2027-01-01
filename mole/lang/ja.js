@@ -1049,5 +1049,6 @@ FGH.I18N.translate("ja",{
 "Eaten! You lost a heart": "食べられた! ハートを1個失いました",
 "You smashed the pixel monster!": "ピクセルモンスターを壊した!",
 "Monster smashed! Tail moles rescued!": "モンスター粉砕! しっぽを取り返した!",
-"The angry monster is back!": "怒ったモンスターが戻ってきた!"
+"The angry monster is back!": "怒ったモンスターが戻ってきた!",
+"You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "海の動物の背中にも降りられます。泳ぐのに合わせて運んでくれて、背中の上を歩けますが、外に出ると海に落ちます。"
 });

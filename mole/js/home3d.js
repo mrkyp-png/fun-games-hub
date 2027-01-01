@@ -433,6 +433,21 @@
         if (!top || Math.abs(c[0] - air.cloud.x) > 20) { air = { y: air.y, vy: 0, flapAt: -9 }; walking = false; return; }
         air.y += (top.y - air.y) * Math.min(1, dt * 10); return;
       }
+      if (air && air.animal) { /* V2330 C 사용자: 바다 동물 위에 서기 — 발만 잠기고, 헤엄치는 대로 실려 가며, 등 위를 걸을 수 있고, 등 밖으로 나가면 바다로 */
+        const PF = MG.PlazaFlags, n = nowS(), m = air.animal, p = PF.spot(m.k, m.x, m.y, n), turn = Math.atan2(Math.sin(p.heading - m.heading), Math.cos(p.heading - m.heading));
+        view.heading += turn; view.yaw += turn; m.heading = p.heading; /* 동물이 도는 만큼 몸과 화면도 같이 돌아 타고 가는 느낌 */
+        view.x = p.x; view.z = p.z; walking = !!(v.x || v.z);
+        if (walking) {
+          view.x += v.x * s * .8; view.z += v.z * s * .8; view.heading = Math.atan2(v.x, v.z);
+          const u = PF.under(view.x, view.z, n, m.k);
+          if (!u) { air = { y: air.y + .25, vy: 1.6, flapAt: -9 }; walking = false; return; }
+          m.x = u.x; m.y = u.y;
+        }
+        const sink = .08 + .04 * Math.sin(n * 1.5) + .2 * Math.exp(-(time - animalAt) * 3.2) * Math.cos((time - animalAt) * 8); /* 숨 쉬듯 오르내림 + 내려앉을 때 한 번 출렁 */
+        air.y = -.62 + MG.Home3DRenderer.seaHeight(view.x, view.z, n) - sink;
+        if (time - wakeAt > (walking ? .3 : .75)) { wakeAt = time; const a = Math.random() * 6.28; wakeFx.push({ x: view.x + Math.cos(a) * .45, z: view.z + Math.sin(a) * .45, at: time, s: .25 }); } /* 발밑 잔물결 */
+        return;
+      }
       if (air) { /* 공중: 막힘 없이 이동(섬 둘레 30 안), 떨어지다 땅·갑판·바다에 닿음 */
         const nx = view.x + v.x * s + (air.vx || 0) * dt, nz = view.z + v.z * s + (air.vz || 0) * dt; /* vx·vz = 팡팡에서 튕겨 나갈 때(V1661 C) */ /* V1635 C 사용자: 지구 끝까지 — 거리 제한 없음 */
         if (v.x || v.z) view.heading = Math.atan2(v.x, v.z); walking = false;
@@ -457,7 +472,10 @@
             if (top > 0.05 && air.y <= top) { air = null; if (!L.allowed(view.x, view.z)) slip = { y: top, v: 1.5 }; return; } }
           const rr = Math.hypot(view.x, view.z), land = L.allowed(view.x, view.z) || rr <= L.FENCE_OUT;
           if (land && air.y <= L.groundHeight(view.x,view.z)) { air = null; if (!L.allowed(view.x, view.z)) { if (rr > L.WALK_R) { const k = (L.WALK_R - 0.1) / rr; view.x *= k; view.z *= k; } if (!L.allowed(view.x, view.z)) { const p = L.slide({ x: 0, z: 0 }, view.x, view.z); view.x = p.x; view.z = p.z; } } return; } /* 땅에 착지(울타리 위면 섬 안쪽으로) */
-          if (!land && air.y <= -.62+MG.Home3DRenderer.seaHeight(view.x,view.z,nowS())) { splash(view.x, view.z); return; } /* 실제 수면에 닿은 뒤 잠김 */
+          if (!land && air.y <= -.62+MG.Home3DRenderer.seaHeight(view.x,view.z,nowS())) {
+            const u = MG.PlazaFlags.under(view.x, view.z, nowS());
+            if (u) { u.heading = MG.PlazaFlags.spot(u.k, u.x, u.y, nowS()).heading; air = { y: air.y, vy: 0, flapAt: -9, animal: u }; animalAt = time; for (let i = 0; i < 6; i++) wakeFx.push({ x: view.x + Math.cos(i * 1.05) * .6, z: view.z + Math.sin(i * 1.05) * .6, at: time, s: .5 }); return; }
+            splash(view.x, view.z); return; } /* 실제 수면에 닿은 뒤 잠김(바다 동물 등이면 위에 섬) */
         }
         return;
       }
@@ -481,12 +499,13 @@
     }
     // 시작 카메라: 구멍 안에서는 아래에서 올려다봄(큰 두더지팡 게임기 간판까지 보이게), 점프해 나오면 보통 각도로(사용자 지시 2026-11-06)
     const INTRO_PITCH = -0.1, CAM_T = 0.9; let camK = 0, camLift = 0, boardCam = 0, boardAim = 0; /* boardCam = 게시판 앞 카메라(V1653 C) */ /* camLift = 날기 높이 따라 카메라 올림(V1635 C) */
+    let animalAt = -9, animalCam = 0; /* 바다 동물 등에 내려앉은 시각, 카메라 섞는 정도 */
     let cloudAt = -9, cloudLook = null, cloudCam = 0; /* 구름에 앉은 시각, 내려다볼 바다 동물, 카메라 섞는 정도 */
     function jumping() { return !!air || (jumpAt >= 0 && time - jumpAt < IN.jump.T); }
     function jump() {
       if (drowning) return;
       if (st.state === 'EXPLORE' && !riding && !inside) { /* 날기: 첫 누름 = 뛰어오름, 공중에서 누를 때마다 짧은 팔 파닥 → 위로 */
-        if (air && air.cloud) { air = { y: air.y, vy: JUMP_V, flapAt: -9, jumpAt: time }; return; } /* 구름에서 다시 뛰어오름 */
+        if (air && (air.cloud || air.animal)) { air = { y: air.y, vy: JUMP_V, flapAt: -9, jumpAt: time }; return; } /* 구름·바다 동물에서 다시 뛰어오름 */
         if (air) { air.push = .28; air.flapAt = time; return; }
         const y0 = onBoat ? deckWorld(onBoat.u, onBoat.w)[1] : slip ? slip.y : L.groundHeight(view.x,view.z); onBoat = null; boardAt = -1; slip = null;
         air = { y: y0, vy: JUMP_V, flapAt: -9, jumpAt: time } /* 첫 점프 = 기존 Jump 동작(V1672 C) */; return;
@@ -526,6 +545,7 @@
           s: observatoryRoof ? lookout.scale : lookout.opacity > 0 ? lookout.scale : 0, fade: observatoryRoof ? .94 * (1 - smooth((view.pitch + .35) / .65)) : 1 - lookout.opacity };
       }
       if (air && air.cloud) return { clip: walking ? 'WalkFwd' : 'Idle', t: time, loop: true, y: air.y - .16 * Math.exp(-(time - cloudAt) * 4) * Math.cos((time - cloudAt) * 9) }; /* 폭신하게 출렁 */
+      if (air && air.animal) return { clip: walking ? 'WalkFwd' : 'Idle', t: time, loop: true, y: air.y };
       if (air) return time - air.flapAt < 1.2 ? { clip: 'Flap', t: time - air.flapAt, loop: true, y: air.y } : air.jumpAt != null ? { clip: 'Jump', t: Math.min(time - air.jumpAt, 0.6), loop: false, y: air.y } : { clip: 'Jump', t: 0.3, loop: false, y: air.y }; /* V1672 C 사용자: 첫 점프 = 기존, 공중 연타 = Flap */ /* V1671 C 사용자: 날기 = 팔을 옆으로 벌려 파닥(Flap) */
       if (onBoat) return { clip: 'Idle', t: time, loop: true, y: deckWorld(onBoat.u, onBoat.w)[1] }; /* 갑판(가만히) */
       if (riding) return { clip: 'Idle', t: time, loop: true, y: seatY }; /* V1661 C 사용자: 팡팡에서도 가만히(원심력·튀기로 떨어지는 놀이) */
@@ -710,6 +730,8 @@
         camGround += (gy - camGround) * Math.min(1, dt * 5); if (camGround > 0.02) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camGround });
       }
       if (camLift > 0.05) cv = Object.assign({}, cv, { fy: (cv.fy || 1.35) + camLift, dist: (cv.dist || 7.5) + camLift * 0.9, pitch: Math.min(1.3, cv.pitch + camLift * 0.015), far: 80 + camLift * 4 });
+      animalCam += ((air?.animal ? 1 : 0) - animalCam) * Math.min(1, dt * 2); MG.PlazaFlags.riding(!!air?.animal);
+      if (animalCam > .002) { const a = animalCam * animalCam * (3 - 2 * animalCam); cv = Object.assign({}, cv, { dist: (cv.dist || 7.5) - 1.6 * a, pitch: cv.pitch - .1 * a, fy: (cv.fy || 1.35) - .45 * a, far: Math.max(cv.far || 80, 80 + 70 * a) }); } /* 물 높이에 맞춰 낮추고 조금 다가감 */
       cloudCam += ((air?.cloud ? 1 : 0) - cloudCam) * Math.min(1, dt * 2.6);
       if (cloudCam > .002 && cloudLook) { /* V2316 C 사용자: 구름에 앉으면 아래 바다 동물을 내려다보는 구도 — 가까운 동물 쪽으로 몸을 돌려 봄 */
         const dx = cloudLook.x - view.x, dz = cloudLook.z - view.z, far = Math.hypot(dx, dz) || 1, a = cloudCam * cloudCam * (3 - 2 * cloudCam), ahead = Math.min(28, far * .62), mix = (from, to) => from + (to - from) * a;

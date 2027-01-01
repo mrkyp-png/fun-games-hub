@@ -1049,5 +1049,6 @@ FGH.I18N.translate("zh",{
 "Eaten! You lost a heart": "被吃掉了！失去 1 顆愛心",
 "You smashed the pixel monster!": "打碎像素怪物了！",
 "Monster smashed! Tail moles rescued!": "打碎怪物！救回尾巴地鼠！",
-"The angry monster is back!": "憤怒的怪物回來了！"
+"The angry monster is back!": "憤怒的怪物回來了！",
+"You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "也可以降落在海洋動物的背上。牠會載著你游動,你可以在背上走動,但走出去就會掉進海裡。"
 });
