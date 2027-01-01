@@ -768,7 +768,7 @@ FGH.I18N.translate("ja",{
 "Octopus": "タコ",
 "Magician": "マジシャン",
 "Popcorn": "ポップコーン",
-"King": "大王",
+"Gold star": "金の星",
 "Watch ad for one heart": "広告を見てハート1個",
 "Missions": "ミッション",
 "First-clear reward": "初クリア報酬",
@@ -1050,5 +1050,6 @@ FGH.I18N.translate("ja",{
 "You smashed the pixel monster!": "ピクセルモンスターを壊した!",
 "Monster smashed! Tail moles rescued!": "モンスター粉砕! しっぽを取り返した!",
 "The angry monster is back!": "怒ったモンスターが戻ってきた!",
-"You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "海の動物の背中にも降りられます。泳ぐのに合わせて運んでくれて、背中の上を歩けますが、外に出ると海に落ちます。"
+"You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "海の動物の背中にも降りられます。泳ぐのに合わせて運んでくれて、背中の上を歩けますが、外に出ると海に落ちます。",
+"Not {x}": "{x}以外"
 });

@@ -768,7 +768,7 @@ FGH.I18N.translate("pt",{
 "Octopus": "Polvo",
 "Magician": "Mágico",
 "Popcorn": "Pipoca",
-"King": "Rei",
+"Gold star": "Estrela dourada",
 "Watch ad for one heart": "Ver anúncio por um coração",
 "Missions": "Missões",
 "First-clear reward": "Prêmio da primeira vitória",
@@ -1050,5 +1050,6 @@ FGH.I18N.translate("pt",{
 "You smashed the pixel monster!": "Você destruiu o monstro pixel!",
 "Monster smashed! Tail moles rescued!": "Monstro destruído! Toupeiras resgatadas!",
 "The angry monster is back!": "O monstro furioso voltou!",
-"You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "Você também pode pousar nas costas de um animal marinho. Ele leva você enquanto nada e dá para andar em cima, mas se sair você cai no mar."
+"You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "Você também pode pousar nas costas de um animal marinho. Ele leva você enquanto nada e dá para andar em cima, mas se sair você cai no mar.",
+"Not {x}": "Não {x}"
 });

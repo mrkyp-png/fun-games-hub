@@ -768,7 +768,7 @@ FGH.I18N.translate("zh",{
 "Octopus": "章魚",
 "Magician": "魔術師",
 "Popcorn": "爆米花",
-"King": "大王",
+"Gold star": "金色星星",
 "Watch ad for one heart": "看廣告得 1 顆愛心",
 "Missions": "任務",
 "First-clear reward": "首次通關獎勵",
@@ -1050,5 +1050,6 @@ FGH.I18N.translate("zh",{
 "You smashed the pixel monster!": "打碎像素怪物了！",
 "Monster smashed! Tail moles rescued!": "打碎怪物！救回尾巴地鼠！",
 "The angry monster is back!": "憤怒的怪物回來了！",
-"You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "也可以降落在海洋動物的背上。牠會載著你游動,你可以在背上走動,但走出去就會掉進海裡。"
+"You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "也可以降落在海洋動物的背上。牠會載著你游動,你可以在背上走動,但走出去就會掉進海裡。",
+"Not {x}": "非{x}"
 });

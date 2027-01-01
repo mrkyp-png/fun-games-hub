@@ -229,16 +229,16 @@
   }
 
   const LABEL = {
-    ko: { red: '빨강', blue: '파랑', yellow: '노랑', green: '초록', purple: '보라', fire: '불꽃', propeller: '프로펠러', captain: '선장', cake: '케이크', octopus: '문어', magic: '마술사', popcorn: '팝콘', king: '대왕', bomb: '폭탄', drink: '콜라', phone: '게임', thief: '도둑', not: ' 아닌' },
-    en: { red: 'Red', blue: 'Blue', yellow: 'Yellow', green: 'Green', purple: 'Purple', fire: 'Fire', propeller: 'Propeller', captain: 'Captain', cake: 'Cake', octopus: 'Octopus', magic: 'Magician', popcorn: 'Popcorn', king: 'King', bomb: 'Bomb', drink: 'Cola', phone: 'Gamer', thief: 'Thief', not: '' }
+    ko: { red: '빨강', blue: '파랑', yellow: '노랑', green: '초록', purple: '보라', fire: '불꽃', propeller: '프로펠러', captain: '선장', cake: '케이크', octopus: '문어', magic: '마술사', popcorn: '팝콘', king: '황금별' /* V2332 C 사용자: '대왕'이 뭔지 모름 → 보이는 대로(금색 모자+별) */, bomb: '폭탄', drink: '콜라', phone: '게임', thief: '도둑', not: ' 아닌' },
+    en: { red: 'Red', blue: 'Blue', yellow: 'Yellow', green: 'Green', purple: 'Purple', fire: 'Fire', propeller: 'Propeller', captain: 'Captain', cake: 'Cake', octopus: 'Octopus', magic: 'Magician', popcorn: 'Popcorn', king: 'Gold star', bomb: 'Bomb', drink: 'Cola', phone: 'Gamer', thief: 'Thief', not: '' }
   };
   function clueLabel(c, lang) {
-    const L = LABEL[lang === 'ko' ? 'ko' : 'en'], ko = lang === 'ko', parts = [];
-    if (c.notColor) parts.push(ko ? L[c.notColor] + L.not : 'Not ' + L[c.notColor].toLowerCase());
-    if (c.notHair) parts.push(ko ? L[c.notHair] + L.not : 'Not ' + L[c.notHair].toLowerCase());
-    if (c.color) parts.push(L[c.color]);
-    if (c.hair) parts.push(L[c.hair]);
-    if (c.beh) parts.push(L[c.beh]);
+    const ko = lang === 'ko', L = LABEL[ko ? 'ko' : 'en'], parts = [], I = root && root.FGH && root.FGH.I18N, tr = (t) => (!ko && I && I.tr ? I.tr(t) : t);
+    /* V2332 C: 여러 낱말이 합쳐진 단서는 번역표에 없어 다른 언어에서 영어로 나오던 것 → 낱말마다 옮겨서 합침 */
+    const not = (k) => { const w = tr(L[k]); return ko ? w + L.not : w === L[k] ? 'Not ' + w.toLowerCase() : tr('Not {x}').replace('{x}', w); };
+    if (c.notColor) parts.push(not(c.notColor));
+    if (c.notHair) parts.push(not(c.notHair));
+    for (const k of [c.color, c.hair, c.beh]) if (k) parts.push(tr(L[k]));
     return parts.join(' ');
   }
 
