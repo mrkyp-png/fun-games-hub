@@ -351,6 +351,7 @@
    const dot=(p,color)=>{ctx.fillStyle=color;ctx.beginPath();ctx.arc((p.x+.5)*cell,(p.y+.5)*cell,cell*.42,0,Math.PI*2);ctx.fill();};
    if(state.boss){const color=C.BOSSES[state.boss.id].color;for(const part of state.boss.rival.body)dot(part,color);}
    for(const part of state.body.slice(1))dot(part,'#7fd4ff');
+   if(state.monster){const m=state.monster,r=cell*(.75+.2*Math.sin(clock*8));ctx.fillStyle='#ff2fb0';ctx.fillRect((m.x+.5)*cell-r,(m.y+.5)*cell-r,r*2,r*2);}/* V2325 C: 픽셀 괴물 = 깜빡이는 분홍 네모 */
    dot(head,'#fff');
   }
   function updateHeartBadge(hearts){
@@ -364,7 +365,7 @@
    if(!C.canJump(state))return false;
    if(!hasFists)return true;
    const h=state.body[0],v=C.DIR[state.direction],x=h.x+v.x,y=h.y+v.y,at=o=>o.x===x&&o.y===y;
-   return !state.rocks.some(r=>!r.hazard&&at(r))&&!state.weapons.some(at);/* V2256 C: 불길·물 벽은 PUNCH 로 못 부숨 → JUMP */
+   return !state.rocks.some(r=>!r.hazard&&at(r))&&!state.weapons.some(at)&&!(state.monster&&at(state.monster));/* V2256 C: 불길·물 벽은 PUNCH 로 못 부숨 → JUMP */
   }
   function updateJumpKey(){
    if(!state||!hitButton)return;
@@ -421,11 +422,12 @@
    }
    hideResult();defeatBgm.pause();defeatBgm.currentTime=0;
    next.combo=previousCombo;
+   next.takeHeart=()=>{if(!MG.Economy.spendHeart())return false;heartBase--;return true;};/* V2325 C 사용자: 괴물에게 선두가 먹히면 하트 1개 */
    state=next;heartBase=advance?hearts:hearts-1;minimap.hidden=!miniContext;motion=null;camera=null;tailJoin=null;
    activeSkills=hasFists&&MG.Skills?['shield','ai','targeting']:[];/* V2267 C 사용자: 스킬 3칸 순서 고정 — 실드·AI·타겟팅(장착과 상관없음) */aiRemaining=0;aiSpinUntil=0;if(hasFists&&MG.HitFx?.warmup)asStoneFist(()=>MG.HitFx.warmup());
    storageBlocked=false;pauseButton.disabled=false;settled=null;seenEvent=0;clock=0;eatUntil=0;resultDelay=0;
    clearPickupFx();resetAttack();attackSide=0;notice.textContent='';
-   bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;
+   bgm.pause();bgm=bgmTracks[Math.floor(id/3)].audio;bgm.currentTime=0;bgm.playbackRate=1;
    if(MG.GameCoach?.shouldShow('snake'))tutorial();else startCountdown();
    updatePlayUi();
   }
@@ -711,6 +713,12 @@
     if(e.type==='weaponHit'||e.type==='weaponBlocked'){impactAt(e.x,e.y,'#ff8a2a');if(e.type==='weaponBlocked')stoneFistSound();continue;}
     // V2039 C 사용자(C안): 벽에 부딪히면 멈추고 꼬리 1마리 잃음 → 쿵(번쩍·흔들림·진동·소리)
     if(e.type==='wallBump'){Settings.vibrate([22,45,35]);playSfx('bump',.85);if(e.lost)playSfx('hurt',.7);impactAt(e.x,e.y,'#ff3b3b');if(e.lost)notify(t('벽에 부딪혀 꼬리 1마리를 잃었어요','Hit the wall: lost one tail mole'),1.2);continue;}
+    // V2325 C 사용자: 픽셀 괴물(일반 라운드)
+    if(e.type==='monsterWarn'){playSfx('warn',.85);Settings.vibrate([40,40,40]);bossFlash();notify(state.monsterRage?t('화난 괴물이 돌아왔어요!','The angry monster is back!'):t('픽셀 괴물이다! 도망쳐요!','A pixel monster! Run!'),2);continue;}
+    if(e.type==='monsterBite'){playSfx('hurt',.9);impactAt(e.x,e.y,'#ff2fb0');bossFlash();Settings.vibrate([40,30,60]);if(!reduceMotion?.matches)fieldShake();wordFloat(e.x,e.y,t('냠!','CHOMP!'));continue;}
+    if(e.type==='monsterEat'){playSfx('hurt',1);playSfx('bump',.9);impactAt(e.x,e.y,'#ff2fb0');bossFlash();Settings.vibrate([80,40,160]);if(!reduceMotion?.matches)fieldShake();if(e.heart){motion=null;wordFloat(e.x,e.y,'-1 ❤️');notify(t('잡아먹혔어요! 하트 1개를 잃었어요','Eaten! You lost a heart'),2);}else{resultDelay=1.3;notify(t('괴물에게 잡아먹혔어요!','The monster ate you!'),2);}continue;}
+    if(e.type==='monsterBreak'){if(!e.shot){attackSide=1-attackSide;strike={at:clock,side:attackSide,direction:e.direction};}stoneFistSound();playSfx('gold',.8);impactAt(e.x,e.y,'#ff5fd0');Settings.vibrate([22,45,70]);renderer?.breakMonster?.(e.x,e.y,clock);if(!reduceMotion?.matches){fieldShake();burstCandy({...e,type:'rockBreak'});}scoreFloat(e.x,e.y,e.points,'rock');notify(e.back?t('괴물을 부쉈어요! 꼬리를 되찾았어요 +'+e.back,'Monster smashed! Tail moles rescued! +'+e.back):t('픽셀 괴물을 부쉈어요!','You smashed the pixel monster!'),1.6);continue;}
+    if(e.type==='lastRush'){bgm.playbackRate=1.18;playSfx('charge',.8);notify(state.monster||state.arenaId?t('별 3개 남았어요! 괴물이 빨라졌어요','3 stars left! The monster got faster'):t('별 3개 남았어요!','3 stars left!'),1.8);continue;}
     if(e.type!=='eat')continue;
     eatUntil=clock+.55;Settings.vibrate(e.kind==='golden'?30:15);if(e.kind==='golden')playSfx('gold',.75);else eatSound();
     if(hasFists&&state.state==='playing'&&!state.invincible&&Math.random()<INVINCIBLE_CHANCE+(MG.Workshop?MG.Workshop.weaponChanceBonus('alipunch'):0)){
@@ -782,6 +790,7 @@
     const arena=C.ARENAS[state.arenaId],head=state.body[0];
     camera=MG.NeonSnakeRenderer.followCamera(arena,head,motion?.previousBody[0]??head,progress,camera,state.state==='playing'?dt:0);
     drawMinimap(arena,head,camera);
+    fieldFx.classList.toggle('is-hunted',!!state.monster&&state.state==='playing'&&!(state.monster.wait>0)&&!state.monster.stunned&&state.monster.far<=3);
     updateBossUi(arena);
     updateBossSkillUi(arena);
     drawTargets(arena);
@@ -827,7 +836,7 @@
     // V2031 C 사용자: AI 중에는 앞 2칸에 방해물(돌·공격물)이 있을 때만 팔 회전(한 번 0.94초=9바퀴, 계속 있으면 이어서)
     if(state.state==='playing'&&(aiRemaining>0||state.invincible)){
      const v=C.DIR[state.queued||state.direction],h=state.body[0],ahead=[1,2].map(k=>({x:h.x+v.x*k,y:h.y+v.y*k}));
-     if([...state.rocks,...state.weapons].some(o=>ahead.some(p=>p.x===o.x&&p.y===o.y))){if(clock>=aiSpinUntil)aiSpinStart=clock;aiSpinUntil=clock+TAP_SPIN;}
+     if([...state.rocks,...state.weapons,...(state.monster?[state.monster]:[])].some(o=>ahead.some(p=>p.x===o.x&&p.y===o.y))){if(clock>=aiSpinUntil)aiSpinStart=clock;aiSpinUntil=clock+TAP_SPIN;}
     }
     const spin=state.state==='playing'&&hitPointer!==null?clock-spinStart:state.state==='playing'&&clock<aiSpinUntil?clock-aiSpinStart:null;
     // V2036 C 사용자: 4~5타 바위를 칠 때 회전이 안 보임 → 팔이 도는 중에는 뻗기 대신 회전을 보여 줌(번쩍·소리·흔들림은 그대로)

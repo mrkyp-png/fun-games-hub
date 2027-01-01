@@ -1039,5 +1039,15 @@ FGH.I18N.translate("zh",{
 "One capsule in ten is gold: it holds one more flag or 300 coins.": "每十個膠囊有一個是金色的：裡面有多一面國旗或 300 金幣。",
 "One more flag!": "還有一面國旗！",
 "A gold capsule! Tap to open!": "金色膠囊！點一下打開！",
-"+300 coins": "+300 金幣"
+"+300 coins": "+300 金幣",
+"Points are doubled in the last 10 seconds. Golden moles give 5 times the points, coins and, very rarely, an item.": "最後 10 秒分數加倍。黃金地鼠給 5 倍分數、金幣,偶爾還有道具。",
+"A pixel monster! Run!": "像素怪物來了！快逃！",
+"CHOMP!": "啊嗚！",
+"The monster ate you!": "你被怪物吃掉了！",
+"3 stars left! The monster got faster": "還剩 3 顆星！怪物變快了",
+"From round 2, a pixel monster hunts you. It eats your tail one mole at a time, and if it eats the leader you lose a heart (no hearts left ends the game). Block it with Shield, JUMP over it, or smash it with Stone Fist to get the moles back. A faster one soon returns. It speeds up when 3 stars are left.": "第 2 回合起像素怪物會追來，一隻隻吃掉尾巴，領頭被吃掉會失去 1 顆愛心(沒有愛心就結束)。可用護盾擋下、用 JUMP 跳過，用石拳反擊會把它打碎並救回地鼠，但稍後會有更快的怪物回來。剩 3 顆星時會變快。",
+"Eaten! You lost a heart": "被吃掉了！失去 1 顆愛心",
+"You smashed the pixel monster!": "打碎像素怪物了！",
+"Monster smashed! Tail moles rescued!": "打碎怪物！救回尾巴地鼠！",
+"The angry monster is back!": "憤怒的怪物回來了！"
 });

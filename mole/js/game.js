@@ -620,6 +620,8 @@
   // ended 를 기다렸다 전환하면 그 순간 로딩 때문에 몇 초 무음(사용자 지적)이 생길 수 있어,
   // 끝나기 전에 겹쳐서 시작한다. 홈(4곡 순환)만 해당 — 더보기·게임은 loop 라 여기 안 옴.
   function bgmNearEndTick(el) {
+    // V2325 C 사용자 "브금 나오다가 안 나옴": 두더지팡 곡은 끝에 빈 소리가 1.8~3.2초 있어 반복할 때 끊김 → 빈 소리는 건너뛰고 처음으로
+    if (el === bgmActiveEl() && el.loop && el.duration && /bgm-mole-/.test(currentBgm) && el.currentTime > el.duration - (/catch-my/.test(currentBgm) ? 3.1 : 1.7)) { el.currentTime = 0; return; }
     if (el !== bgmActiveEl() || el.loop || !el.duration || bgmFadeTimer) return;
     const left = el.duration - el.currentTime;
     // V2316 C 사용자 "광장에서 브금이 중간에 끊어진다": 다음 곡을 끝나기 30초 전부터 미리 받아 둠(그 전에는 끝나는 순간 받기 시작해 1초 넘게 비었음)
@@ -1988,7 +1990,6 @@
       costumeStats: { safeRolls: 0, safeProcs: 0, doubleRolls: 0, doubleProcs: 0, doubleHits: 0 },
       regions, spawnPoints, scheduler, holeLayer, laneHammer, weapon, rng, config, goldCloneOpts, createFeverWeapon,
       timeRemaining: roundSeconds(),
-      mission: MISSIONS[currentChapter()] ? Object.assign({ count: 0, done: false }, MISSIONS[currentChapter()]) : null, // V1710 C 사용자: 라운드 미션(V2305 C: 시작할 때 뜨던 안내 창은 삭제, 달성 보상은 그대로)
       rushOn: false,
       aliClones: [], // 알리펀치 동시타격 분신 글러브들 — 메인 루프가 매 프레임 update() 돌려줘야 실제로 스윙한다.
       hitstopUntil: 0,
@@ -2408,23 +2409,7 @@
   function comboTier(c) { return c >= 30 ? 2 : c >= 20 ? 1.5 : c >= 10 ? 1.2 : 1; }
   function isRush() { return !!(state && !state.feverEventActive && state.timeRemaining > 0 && state.timeRemaining <= RUSH_SECONDS); }
   function hitBonus(r) { return (r.golden ? 5 : (PERSONALITY_SCORE[r.behavior] || 1)) * (isRush() ? 2 : 1) * comboTier(run.combo.combo + 1); }
-  // 라운드 미션: 라운드마다 작은 목표, 성공하면 코인
-  const MISSIONS = {
-    1: { kind: 'any', n: 15 }, 2: { kind: 'thief', n: 3 }, 3: { kind: 'drink', n: 4 }, 4: { kind: 'combo', n: 15 },
-    5: { kind: 'smoke', n: 4 }, 6: { kind: 'phone', n: 5 }, 7: { kind: 'combo', n: 25 }, 8: { kind: 'any', n: 40 }
-  };
-  const MISSION_REWARD = 1000; // V1712 C 사용자: 미션 성공 코인 1000
-  function missionProgress(r) {
-    const ms = state && state.mission; if (!ms || ms.done) return;
-    if (ms.kind === 'combo') ms.count = Math.max(ms.count, run.combo.combo);
-    else if (r && (ms.kind === 'any' || r.behavior === ms.kind)) ms.count += 1;
-    if (ms.count >= ms.n) {
-      ms.done = true; MG.Economy.addCoins(MISSION_REWARD);
-      const board = document.getElementById('mole-board');
-      moleSfx().play('mission', .85); if (board) MG.HitFx.skillWord(board, (I18N.lang === 'ko' ? '미션 성공! +' : 'Mission clear! +') + MISSION_REWARD + '🪙');
-    }
-  }
-  function funTick() { // 루프에서 매 프레임: 미션 안내(시작 직후 1번)·러시 시작 알림
+  function funTick() { // 루프에서 매 프레임: 러시 시작 알림
     if (!state || state.ended) return;
     const board = document.getElementById('mole-board'); if (!board) return;
     const elapsed = roundSeconds() - state.timeRemaining;
@@ -2517,7 +2502,7 @@
       timeTotal: state.feverEventActive ? 20 : roundSeconds(),
       combo: run.combo.combo,
       score: run.combo.score, // 1라운드부터 누적 (콤보·점수 한 통)
-      modeLabel: chapterLabel(currentChapter()) + (state.mission ? ' · ' + (I18N.lang === 'ko' ? '미션 ' : 'Mission ') + Math.min(state.mission.count,state.mission.n) + '/' + state.mission.n + (state.mission.done ? ' ✓' : '') : ''), // 게임화면 티커 맨 앞 = 현재 챕터 이름 ("두더지팡" 대체)
+      modeLabel: chapterLabel(currentChapter()), // 게임화면 티커 맨 앞 = 현재 챕터 이름 ("두더지팡" 대체)
       chapterDesc: chapterDesc(currentChapter()) // 챕터2~10 안내문구 — 있으면 티커의 기존 팁 문구 대체(사용자 지정)
     });
     updateFeverHud();
@@ -2974,7 +2959,6 @@
               else if (loot && loot.error && window.__saveDiag) window.__saveDiag('ERR GOLDEN_REWARD ' + loot.error + ' ' + loot.reward.id);
             }
             comboCheer(board);
-            missionProgress(r);
           }
           // 처치(마지막) 타격에만: 대포면 폭발 흩뿌림, 알리 펀치면 별 이펙트(피격연출은 pop-elements.js
           // m.punch 가 담당), 아니면 기존 타격. 중간타(빼꼼/모자)는 손 안 댐.

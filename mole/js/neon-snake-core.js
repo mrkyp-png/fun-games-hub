@@ -65,6 +65,7 @@
   if(s.boss)return bossPunch(s);
   // V2042 C 사용자: 정면 한 칸 앞만 — 미리 눌러 둔 방향(queued)이 아니라 지금 바라보는 쪽
   const direction=s.direction,target=nextPoint(s,direction);
+  if(s.monster&&!(s.monster.wait>0)&&!s.monster.aimed&&same(s.monster,target))return breakMonster(s,{direction});
   // V2039 C: 정면에서 다가오는 불덩이는 서로 한 칸씩 움직여 거리가 2칸씩 줄어듦 → 바로 앞 칸만 치면 엇갈려 못 맞힘. 2칸 앞에서 다가오는 것도 침
   // V2040 C 사용자: 멀리서 치면 사라지는 게 이상 → 바로 앞 칸만(마주 오다 엇갈리는 경우는 advanceWeapons 의 '막기'가 코앞에서 부숨)
   const coming=s.weapons.find(w=>same(w,target));
@@ -77,7 +78,7 @@
  function targetForShot(s){
   if(s.state!=='playing'||s.finalResult)return null;
   if(s.boss){const rb=s.boss.rival.body;return rb.length>1?{...copy(rb[rb.length-1]),rivalTail:true}:null;}
-  const free=l=>l.filter(o=>!o.aimed),head=s.body[0],list=[free(s.weapons),free(s.rocks),s.rocks].find(l=>l.length)||[];/* 이미 주먹이 날아가는 표적은 나중 순서 */
+  const free=l=>l.filter(o=>!o.aimed),head=s.body[0],list=[free(s.monster&&!(s.monster.wait>0)?[s.monster]:[]),free(s.weapons),free(s.rocks),s.rocks].find(l=>l.length)||[];/* 이미 주먹이 날아가는 표적은 나중 순서 */
   return list.reduce((nearest,target)=>!nearest||Math.abs(target.x-head.x)+Math.abs(target.y-head.y)<Math.abs(nearest.x-head.x)+Math.abs(nearest.y-head.y)?target:nearest,null);
  }
  // V2262 C 사용자: 누르는 순간 돌이 먼저 깨지고 주먹은 나중에 도착 → 쏘기(aimFist)와 명중(launchFist)을 나눔. 겨눈 불덩이는 맞을 때까지 그 자리에 멈춤
@@ -89,6 +90,7 @@
  function launchFist(s,target){
   if(s.state!=='playing'||s.finalResult||!target)return false;
   if(target.rivalTail){const r=s.boss?.rival;if(!r||r.body.length<2)return false;const at=r.body.pop();r.facing.pop();event(s,'bossTailCut',{by:'me',x:at.x,y:at.y});return true;}
+  if(target.monster){if(s.monster!==target)return false;return breakMonster(s,{shot:true});}
   const list=s.weapons.includes(target)?s.weapons:s.rocks,index=list.indexOf(target);
   if(index<0)return false;
   target.aimed=false;
@@ -147,7 +149,7 @@
  }
  function autoDirection(s){
   const a=ARENAS[s.arenaId],head=s.body[0],key=p=>p.y*a.width+p.x;
-  const blocked=new Set([...s.body,...s.rocks,...s.weapons,...(s.boss?s.boss.rival.body:[])].map(key));/* V2164 C: AI 스킬 중엔 라이벌 몸도 피함 */
+  const blocked=new Set([...s.body,...s.rocks,...s.weapons,...(s.monster?[s.monster,...(s.monster.next?[s.monster.next]:[])]:[]),...(s.boss?s.boss.rival.body:[])].map(key));/* V2164 C: AI 스킬 중엔 라이벌 몸도 피함 */
   for(const weapon of s.weapons){const v=DIR[weapon.direction],p={x:weapon.x+v.x,y:weapon.y+v.y};if(valid(p,a))blocked.add(key(p));}
   const candyCells=new Set(s.foods.filter(f=>f.kind!=='poison').map(key)),queue=[];
   function visit(p,direction,parent=-1){
@@ -213,9 +215,9 @@
   const food=s.foods.some(p=>same(p,next)),growing=s.body.length<a.total&&s.pendingGrowth+(food?1:0)>0,colliders=growing?s.body:s.body.slice(0,-1);
   // V2050 C 사용자: 점프 버튼 활용 — 바로 앞이 자기 몸뿐 아니라 돌·불덩이여도 넘음(착지 칸은 맵 안·돌·불덩이·남는 몸 아님)
   const rival=s.boss?s.boss.rival.body:[];/* V2164 C 사용자: 보스 대결 = 라이벌 몸(머리 빼고)도 뛰어넘음, 착지 칸은 라이벌 몸 아님 */
-  if(!colliders.some(p=>same(p,next))&&!s.rocks.some(r=>same(r,next))&&!s.weapons.some(w=>same(w,next))&&!rival.slice(1).some(p=>same(p,next)))return false;
+  if(!colliders.some(p=>same(p,next))&&!s.rocks.some(r=>same(r,next))&&!s.weapons.some(w=>same(w,next))&&!(s.monster&&same(s.monster,next))&&!rival.slice(1).some(p=>same(p,next)))return false;
   const kept=s.body.slice(0,Math.max(0,s.body.length-2));
-  return valid(over,a)&&!kept.some(p=>same(p,over))&&!s.rocks.some(r=>same(r,over))&&!s.weapons.some(w=>same(w,over))&&!rival.some(p=>same(p,over));
+  return valid(over,a)&&!kept.some(p=>same(p,over))&&!s.rocks.some(r=>same(r,over))&&!s.weapons.some(w=>same(w,over))&&!(s.monster&&same(s.monster,over))&&!rival.some(p=>same(p,over));
  }
  // V2048 C 사용자: 점프 성공 1점, 뒤따르는 두더지도 넘을 때마다 1점 — 뒤쪽 두더지와 같은 칸에 겹친(넘는 중인) 두더지 수
  // V2050 C 사용자: 넘은 불덩이 위를 지나는 뒤 두더지도 연속으로 넘고 마리마다 1점. 돌은 넘어도 0점(사용자: 닿아도 안 죽으니 점프만 하는 꼼수 방지)
@@ -227,7 +229,7 @@
  function baseTick(s,random=Math.random){if(s.state!=='playing'||s.finalResult)return false;
   if(s.queued)s.direction=s.queued;s.queued=null;
   const a=ARENAS[s.arenaId],next=nextPoint(s),foodIndex=s.foods.findIndex(p=>same(p,next)),food=s.foods[foodIndex],gain=food?(food.kind==='golden'?3:food.kind==='poison'?0:1):0,growing=s.body.length<a.total&&(s.pendingGrowth+gain>0),colliders=growing?s.body:s.body.slice(0,-1);
-  const blocked=s.rocks.some(rock=>same(rock,next)),hazard=s.rocks.find(rock=>rock.hazard&&same(rock,next));
+  const beast=!!s.monster&&!(s.monster.wait>0)&&same(s.monster,next),blocked=beast||s.rocks.some(rock=>same(rock,next)),hazard=s.rocks.find(rock=>rock.hazard&&same(rock,next));
   // V2030 C: 돌주먹 무적 중 벽 = 멈춰 대기. V2039 C 사용자(C안): 무적 아니어도 벽에 닿으면 죽지 않고 벽 앞에서 멈춤 +
   // 부딪힌 순간 1번만 꼬리 1마리 잃음(무적 중엔 벌칙 없음, 다시 움직이면 초기화). 기다리는 동안 공격물은 계속 진행
   if(!valid(next,a)){
@@ -271,7 +273,7 @@
    s.state='collisionAnimation';
    return false;
   }
-  if(blocked){s.facing[0]=s.direction;/* V2256 C 사용자: 보스 필살기 불길·물 벽 = 벽처럼 멈추고 부딪힌 순간 꼬리 1마리(실드 1번·무적 막음) */if(hazard&&!s.wallBumped&&!s.invincible){s.wallBumped=true;if(s.shield){s.shield=false;event(s,'shieldBlock',s.body[0]);}else{const lost=loseMine(s);event(s,'hazardBump',{x:next.x,y:next.y,kind:hazard.hazard,lost});}}stuck(s,a);return false;}
+  if(blocked){s.facing[0]=s.direction;if(beast&&!s.wallBumped){s.wallBumped=true;meetMonster(s,next);if(s.finalResult||!s.monster)return false;}/* V2256 C 사용자: 보스 필살기 불길·물 벽 = 벽처럼 멈추고 부딪힌 순간 꼬리 1마리(실드 1번·무적 막음) */if(hazard&&!s.wallBumped&&!s.invincible){s.wallBumped=true;if(s.shield){s.shield=false;event(s,'shieldBlock',s.body[0]);}else{const lost=loseMine(s);event(s,'hazardBump',{x:next.x,y:next.y,kind:hazard.hazard,lost});}}stuck(s,a);return false;}
   const prize=food&&s.arenaId===0&&!s.boss?(food.kind==='golden'?goldenPrize(random):'coin'):null;
   s.wallBumped=false;s.stuckMs=0;
   const before=s.body.map(copy);s.body.unshift(next);if(!growing)s.body.pop();
@@ -290,6 +292,79 @@
   if(s.state==='playing')spawnChallengeCandy(s,random);event(s,'tick');return true;
  }
 
+ // V2325 C 사용자: 일반 라운드에도 스릴 — 픽셀 괴물(2라운드부터, 별 40%를 먹으면 판 끝에서 등장). 선두나 꼬리 끝 5칸 중 가까운 쪽을 노리고 쫓아옴. 꼬리는 한 마리씩 먹고, 선두를 먹으면 하트 1개를 잃음(하트가 없으면 끝).
+ // 두더지보다 느려서 곧게 달리면 못 잡지만, 돌아설 때 질러와 물음. 실드 1번·무적이 막고 괴물은 3초 기절.
+ // 돌주먹(펀치·타겟팅)으로 반격하면 산산조각, 빼앗긴 꼬리를 돌려받음. 별이 3개 남으면 빨라짐
+ const MONSTER_FROM=.4,MONSTER_WAIT_MS=1500,MONSTER_CHEW_MS=2000,MONSTER_STUN_MS=3000,MONSTER_LEAVE_MS=6000,MONSTER_POINTS=50,LAST_STARS=3,MONSTER_REACH=5;
+ // 사용자: 돌주먹은 반격 가능 + "할 수 있으면 기절보다 부서지게" → 한 방에 산산조각, 먹힌 꼬리를 모두 돌려받고 50점. 잠시 뒤 더 화난(빠른) 괴물이 다시 나옴
+ const TUNE={base:.74,rage:.03,back:6000,angry:2};
+ function breakMonster(s,extra){
+  const m=s.monster,back=Math.min(m.ate,Math.max(0,ARENAS[s.arenaId].total-s.body.length-s.pendingGrowth));
+  s.monster=null;s.monsterCd=TUNE.back;s.monsterRage=(s.monsterRage||0)+1;s.score+=MONSTER_POINTS;s.pendingGrowth+=back;
+  event(s,'monsterBreak',{x:m.x,y:m.y,back,points:MONSTER_POINTS,...extra});return true;
+ }
+ function stunMonster(s,ms=MONSTER_STUN_MS){const m=s.monster;m.rest=ms;m.stunned=true;m.next=null;m.acc=m.from=0;}
+ // 막았으면 true (실드 1번·무적·세이프 찬스)
+ function guardTail(s,at){
+  if(s.invincible){event(s,'invincibleBlock',at);return true;}
+  if(s.shield){s.shield=false;event(s,'shieldBlock',s.body[0]);return true;}
+  if(s.cos.safeChance&&Math.random()<s.cos.safeChance){event(s,'invincibleBlock',at);return true;}
+  return false;
+ }
+ function meetMonster(s,at){
+  const m=s.monster;if(s.guarding&&same(m,nextPoint(s))){breakMonster(s,{direction:s.direction});return;}/* 불덩이처럼, 부딪히는 순간 치고 있으면 반격 */
+  if(m.rest>0)return;/* 기절했거나 씹는 중인 괴물은 막고만 있음 */
+  if(guardTail(s,at)){stunMonster(s);return;}
+  // 사용자: 픽셀 괴물은 선두 두더지를 먹을 수 있어 + "하트가 하나 사라져야지" → 선두가 먹히면 하트 1개를 잃고 다음 두더지가 선두가 됨(괴물은 배불러 사라졌다 6초 뒤 다시). 남은 하트가 없으면 끝
+  if(s.takeHeart?.()){
+   const eaten=copy(s.body[0]);s.monster=null;s.monsterCd=MONSTER_LEAVE_MS;s.queued=null;s.wallBumped=false;s.stuckMs=0;
+   if(s.body.length>1){s.body.shift();s.facing.shift();s.direction=s.facing[0]||s.direction;}
+   event(s,'monsterEat',{x:eaten.x,y:eaten.y,heart:true});return;
+  }
+  m.next=null;m.from=m.acc=0;m.rest=MONSTER_CHEW_MS;m.x=s.body[0].x;m.y=s.body[0].y;event(s,'monsterEat',{x:m.x,y:m.y});finish(s,'gameOver');
+ }
+ // 처음엔 선두·꼬리 중 가까운 쪽. 꼬리를 2마리 먹었거나 한 번 부서졌다 다시 온 괴물은 선두를 노리고 가는 길 앞을 막아섬(모의 시험에서 이래야 정면 승부가 생김)
+ function monsterRoute(s,m){
+  const a=ARENAS[s.arenaId],key=p=>p.y*a.width+p.x,from=s.body.length>1?Math.max(1,s.body.length-MONSTER_REACH):0,angry=m.ate>=TUNE.angry||s.monsterRage>0,goals=new Set((angry?[s.body[0]]:[s.body[0],...s.body.slice(from)]).map(key));
+  if(angry){const v=DIR[s.direction];for(let n=1;n<=2;n++){const q={x:s.body[0].x+v.x*n,y:s.body[0].y+v.y*n};if(!valid(q,a)||s.rocks.some(r=>same(r,q))||s.body.some(b=>same(b,q)))break;if(!same(q,m))goals.add(key(q));}}
+  const seen=new Set([...s.rocks,...s.body.slice(1,angry?s.body.length:from)].map(key)),queue=[{x:m.x,y:m.y,first:null,far:0}];seen.add(key(m));
+  for(let i=0;i<queue.length;i++){
+   const p=queue[i];
+   for(const v of Object.values(DIR)){
+    const q={x:p.x+v.x,y:p.y+v.y},id=key(q);if(!valid(q,a)||seen.has(id))continue;
+    seen.add(id);const step={...q,first:p.first||q,far:p.far+1};if(goals.has(id))return step;queue.push(step);
+   }
+  }
+  return null;
+ }
+ function monsterStep(s,random){
+  const a=ARENAS[s.arenaId],dt=a.stepMs,left=a.candyGoal-s.collected;
+  if(!s.lastRush&&left>0&&left<=LAST_STARS){s.lastRush=true;event(s,'lastRush');}
+  let m=s.monster;
+  if(!m){
+   if((s.monsterCd=(s.monsterCd||0)-dt)>0||s.collected<a.candyGoal*MONSTER_FROM)return;
+   const tail=s.body[s.body.length-1],head=s.body[0],edge=emptyCells(s).filter(p=>(p.x===0||p.y===0||p.x===a.width-1||p.y===a.height-1)&&!s.rocks.some(r=>same(r,p))&&dist2(p,tail)>=6&&dist2(p,head)>=5);
+   if(!edge.length)return;
+   edge.sort((p,q)=>dist2(p,tail)-dist2(q,tail));const at=edge[Math.floor(roll(random)*Math.min(8,edge.length))];
+   s.monster={monster:true,x:at.x,y:at.y,next:null,from:0,acc:0,wait:MONSTER_WAIT_MS,rest:0,stunned:false,ate:0,far:9};event(s,'monsterWarn',copy(at));return;
+  }
+  const was=m.acc;m.from=was;
+  if(m.aimed)return;/* 돌주먹이 날아오는 중 */
+  if(m.wait>0){m.wait-=dt;return;}
+  if(m.rest>0){if((m.rest-=dt)<=0)m.stunned=false;return;}
+  const bitten=p=>{const i=s.body.findIndex((c,k)=>k>=Math.max(1,s.body.length-MONSTER_REACH)&&same(c,p));return i>0;};
+  if(!m.next){const r=monsterRoute(s,m);m.far=r?r.far:9;if(!r)return;m.next=copy(r.first);}
+  m.acc+=Math.min(.97,TUNE.base+s.arenaId*.025+(s.monsterRage||0)*TUNE.rage+(s.lastRush?.1:0));
+  if(m.acc<1)return;
+  const to=m.next,bite=bitten(to),over=m.acc-1,step=()=>{m.old={x:m.x,y:m.y};m.x=to.x;m.y=to.y;m.from=was-1;};m.next=null;m.from=m.acc=0;
+  if(bite){
+   if(guardTail(s,to)){stunMonster(s);return;}
+   s.body.pop();s.facing.pop();m.ate++;step();m.rest=MONSTER_CHEW_MS;event(s,'monsterBite',{x:to.x,y:to.y,ate:m.ate});return;
+  }
+  if(same(to,s.body[0])){meetMonster(s,to);return;}
+  if(s.body.some(p=>same(p,to))||s.rocks.some(r=>same(r,to)))return;
+  step();const r=monsterRoute(s,m);m.far=r?r.far:9;if(r){m.next=copy(r.first);m.acc=over;}
+ }
  // V2164 C 사용자: 보스 대결 — 목표 별을 다 먹으면(기록 도전 대신) 라이벌 두더지 줄과 대결. 판 30% 별(다시 안 생김), 끝꼬리에 닿으면 1마리 뺏음,
  // 몸 중간을 들이받으면 멈추고 1마리 잃음(벽과 같음), 머리끼리 = 둘 다 1마리씩, 별이 다 없어지거나 90초 → 꼬리가 더 긴 쪽 승리. 스테이지마다 보스 1명(8명)
  const BOSSES=Object.freeze([
@@ -518,7 +593,7 @@
   b.won=mine>theirs;event(s,'bossEnd',{won:b.won,mine,theirs});finish(s,'stageClear');
  }
  function tick(s,random=Math.random){
-  if(!s.boss||s.state!=='playing'||s.finalResult)return baseTick(s,random);
+  if(!s.boss||s.state!=='playing'||s.finalResult){const went=baseTick(s,random);if(s.arenaId>0&&s.targetsEnabled&&!s.boss&&!s.perfectChallenge&&s.state==='playing'&&!s.finalResult)monsterStep(s,random);return went;}
   const b=s.boss,r=b.rival,a=ARENAS[s.arenaId];
   b.ms+=a.stepMs;if(b.punchCd>0)b.punchCd-=a.stepMs;
   let moved=false;
@@ -542,7 +617,7 @@
   if(s.state==='playing'&&!s.finalResult)bossEnd(s);
   return moved;
  }
- function choose(s,perfect,random=Math.random,record=false){if(s.state!=='clearChoice'||s.finalResult)return false;if(!perfect)return finish(s,'stageClear');s.perfectChallenge=true;s.rocks.length=0;s.weapons.length=0;if(!record)startBoss(s,random);/* V2167 C 사용자: 보스를 이긴 스테이지는 기록 도전(보스 없이) */s.state='countdown';s.queued=null;return true;}
+ function choose(s,perfect,random=Math.random,record=false){if(s.state!=='clearChoice'||s.finalResult)return false;if(!perfect)return finish(s,'stageClear');s.perfectChallenge=true;s.rocks.length=0;s.weapons.length=0;s.monster=null;if(!record)startBoss(s,random);/* V2167 C 사용자: 보스를 이긴 스테이지는 기록 도전(보스 없이) */s.state='countdown';s.queued=null;return true;}
  function pause(s){if(!['playing','countdown','clearChoice','clearConfirm'].includes(s.state)||s.finalResult)return false;s.resumeState=s.state==='clearChoice'?'clearChoice':'playing';if(!s.initialCountdown)s.queued=null;s.state='paused';return true;}
  function resume(s){if(s.state!=='paused')return false;s.state=s.resumeState==='clearChoice'?'clearChoice':'countdown';return true;}
  function canClear(s){return s.choiceShown&&s.perfectChallenge&&!s.finalResult;}
@@ -551,6 +626,6 @@
  function rewardCoins(score,result,loot){return (loot?loot.coin:Math.floor(score/10))*({gameOver:1,stageClear:2,perfectClear:5,forfeit:0}[result]);}
  function coins(s,result=s.finalResult){return result?rewardCoins(s.score,result,s.arenaId===0?s.loot:null):0;}
  function finalScore(s){return s.score+(s.boss?.groundTailBonus??0)+Math.max(0,s.body.length-1)*10;}
- const api={BOSSES,ARENAS,DIR,opposite,createState,placeTargets,punch,targetForShot,aimFist,launchFist,autoDirection,reserve,startSafe,emptyCells,go,tick,canJump,STUCK_LIMIT,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
+ const api={TUNE,BOSSES,ARENAS,DIR,opposite,createState,placeTargets,punch,targetForShot,aimFist,launchFist,autoDirection,reserve,startSafe,emptyCells,go,tick,canJump,STUCK_LIMIT,choose,pause,resume,canClear,confirmClear,clearDecision,finish,coins,finalScore,rewardCoins};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;root.MoleGame=root.MoleGame||{};root.MoleGame.NeonSnakeCore=api;
 })(typeof window!=='undefined'?window:globalThis);

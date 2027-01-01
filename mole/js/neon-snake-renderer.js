@@ -141,7 +141,7 @@
  // V2261 C 사용자: 선두 모자 = 놀이공원 캡틴 모자(review/boss-hats.py hero-captain)
  // V2260 C 사용자: 두더지 노이즈 심함 → 원본에서 다시 구운 v3(모든 동작이 같은 점·콧수염 굵게·옷 테두리 굵게·작은 장식 뺌, review/build-snake-moles-v3.cjs) + 윤곽선 판 계단 방지
  async function geometry(signal,fistsReady){
-  const [followers,lead,looks,fists]=await Promise.all([readGeometry('neon-snake-mole-followers-v4',signal),readGeometry('neon-snake-mole-lead-captain-v3',signal),fetch('assets/neon-snake-looks-v4.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake outfits '+r.status);return r.json();}),fistsReady]);
+  const [ghost,followers,lead,looks,fists]=await Promise.all([readGeometry('neon-snake-ghost-v1',signal),readGeometry('neon-snake-mole-followers-v4',signal),readGeometry('neon-snake-mole-lead-captain-v3',signal),fetch('assets/neon-snake-looks-v4.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>{if(!r.ok)throw Error('Snake outfits '+r.status);return r.json();}),fistsReady]);
   const poses=fists?.poses;
   // V2022 C: 선두 밀짚모자 꼭짓점 + 모자 밑 모히칸(없어도 게임은 그대로)
   const hats=await fetch('assets/neon-snake-lead-hat-captain-v3.json',{signal,headers:{'X-Mole-Asset-Preparation':'1'}}).then(r=>r.ok?r.json():null).catch(error=>{if(signal?.aborted)throw error;console.warn('Snake lead hat',error);return null;});
@@ -149,7 +149,8 @@
   const dyed=key=>{const m=lead.readMesh(key),r=leadLooks?.[key];if(r){m.colorRole=new Uint8Array(m.positions.length/3);for(let i=0;i<r.length;i+=3)m.colorRole.fill(r[i+2],r[i],r[i+1]);}return m;};
   const leadActor=lead.readActor(lead.manifest.cast[0],leadLooks,poses),leadId=lead.manifest.cast[0].id;
   if(hats){leadActor.walk.forEach((m,i)=>withHat(m,hats[leadId+'-walk-'+i]));withHat(leadActor.idle,hats[leadId+'-idle']);withHat(leadActor.happy,hats[leadId+'-happy']);}
-  return {cast:[leadActor,...followers.manifest.cast.slice(1).map(actor=>followers.readActor(actor,looks))],eat:withHat(fitFists(dyed('leader-eat'),poses?.['leader-eat']),hats?.['leader-eat']),hurt:withHat(fitFists(dyed('leader-hurt'),poses?.['leader-hurt']),hats?.['leader-hurt'])};
+  const monster={};for(const key of Object.keys(ghost.manifest.meshes)){const m=monster[key]=ghost.readMesh(key),c=m.colors;for(let i=0;i<c.length;i+=3)if(c[i]>.95&&c[i+1]>.6&&c[i+2]<.1){c[i]*=1.9;c[i+1]*=1.9;}}/* 노란 눈은 빛나게 */
+  return {monster,cast:[leadActor,...followers.manifest.cast.slice(1).map(actor=>followers.readActor(actor,looks))],eat:withHat(fitFists(dyed('leader-eat'),poses?.['leader-eat']),hats?.['leader-eat']),hurt:withHat(fitFists(dyed('leader-hurt'),poses?.['leader-hurt']),hats?.['leader-hurt'])};
  }
  function withHat(mesh,entry){
   if(!entry)return mesh;
@@ -157,6 +158,29 @@
   for(let i=0;i<entry.hat.length;i+=2){const start=entry.hat[i],end=start+entry.hat[i+1];weight.fill(1,start,end);for(let v=start;v<end;v++){for(let k=0;k<3;k++)center[k]+=mesh.positions[v*3+k];count++;}}
   mesh.hatWeight=weight;mesh.hatCenter=center.map(x=>x/Math.max(1,count));
   return mesh;
+ }
+ // V2325 C 사용자 "너무 조잡해" → 다리 없는 유령 괴물(시안 C)을 블렌더로 빚음(review/pixel-monster/ghost/build.py → assets/neon-snake-ghost-v1). 아래 네모는 부서질 때 튀는 조각
+ const lin=hex=>[1,3,5].map(k=>Math.pow(parseInt(hex.slice(k,k+2),16)/255,2.2));
+ const PIXEL={pink:lin('#ff1a9c'),purple:lin('#6a1cc8'),eye:[1.9,1.45,.05]};
+ const PIXEL_SIZE=.145;
+ function voxels(cells){
+  const positions=[],normals=[],colors=[],U=PIXEL_SIZE,B=.16,key=(x,y,z)=>x+','+y+','+z,solid=new Set(cells.filter(c=>!c.loose).map(c=>key(c.x,c.y,c.z)));
+  const faces=[[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,0,1],[0,1,0]],[[0,1,0],[0,0,1],[1,0,0]],[[0,-1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0],[1,0,0]]];
+  const push=(ps,n,color)=>{for(const k of [0,1,2,0,2,3]){positions.push(...ps[k]);normals.push(...n);colors.push(...color);}};
+  for(const c of cells){const half=.5*(c.size||1);
+   for(const [n,u,v] of faces){
+    if(!c.loose&&solid.has(key(c.x+n[0],c.y+n[1],c.z+n[2])))continue;
+    const at=(a,b,h)=>[0,1,2].map(k=>([c.x,c.y,c.z][k]+n[k]*h+u[k]*a+v[k]*b)*U),h=half,i=half-B*half*2,e=half-B*half;
+    push([at(-i,-i,h),at(i,-i,h),at(i,i,h),at(-i,i,h)],n,c.color);
+    for(const [a0,b0,a1,b1,d] of [[-1,-1,1,-1,[0,-1]],[1,-1,1,1,[1,0]],[1,1,-1,1,[0,1]],[-1,1,-1,-1,[-1,0]]]){
+     const w=[0,1,2].map(k=>u[k]*d[0]+v[k]*d[1]);
+     if(!c.loose&&solid.has(key(c.x+n[0]+w[0],c.y+n[1]+w[1],c.z+n[2]+w[2]))){push([at(a0*i,b0*i,h),at(a0*half,b0*half,h),at(a1*half,b1*half,h),at(a1*i,b1*i,h)],n,c.color);continue;}/* 안쪽 모서리는 깎지 않음(틈 방지) */
+     const m=[0,1,2].map(k=>(n[k]+u[k]*d[0]+v[k]*d[1])*Math.SQRT1_2);
+     push([at(a0*i,b0*i,h),at(a0*half,b0*half,e),at(a1*half,b1*half,e),at(a1*i,b1*i,h)],m,c.color);
+    }
+   }
+  }
+  return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
  }
  function starCandy(gold,shade){
   const positions=[],normals=[],colors=[];
@@ -437,6 +461,8 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
    const still=reduceMotion?.matches,t=still?1:Math.min(1,age/.35),k=still?.5:age<.35?0:.5-.5*Math.cos(Math.PI*2*(age-.35)/1.6);
    return SHIELD_GLOW.map(([w,a])=>[t*w*(1+.25*k),t*a*(.75+.4*k)]);
   }
+  const monsterPose={};for(const jaw of [0,1,3])for(const step of [-1,1])monsterPose[jaw+'/'+step]=mesh(data.monster[jaw+'/'+step]);
+  const monsterBits=['pink','purple','eye'].map(k=>mesh(voxels([{x:0,y:0,z:0,color:PIXEL[k]}])));let monsterBreak=null,monsterTurn=null,monsterAt=0;
   const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
   const floor=mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(18)});data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
   const looksByRun=new WeakMap(),styleByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera');
@@ -549,6 +575,19 @@ gl.useProgram(program);
      shadows.push([x-centerX,z-centerZ,0,i===0?.85:.74,.002]);
     }
    }
+   // V2325 C 사용자: 픽셀 괴물(3D) — 가는 방향으로 몸을 돌리고 둥둥 떠서(다리 없음) 팔을 번갈아 뻗음, 다가올수록 입을 크게, 먹으면 씹고, 먹거나 화날수록 커짐
+   let beast=null;const still=reduceMotion?.matches;
+   if(s.monster){
+    const m=s.monster,t=(m.from||0)+((m.acc||0)-(m.from||0))*progress,to=t<0&&m.old?{x:m.x*2-m.old.x,y:m.y*2-m.old.y}:m.next||m,x=m.x+(to.x-m.x)*t,z=m.y+(to.y-m.y)*t;
+    const aim=m.next&&t>=0?{x:m.next.x-m.x,y:m.next.y-m.y}:m.old?{x:m.x-m.old.x,y:m.y-m.old.y}:{x:s.body[0].x-m.x,y:s.body[0].y-m.y},want=Math.atan2(aim.x,aim.y),dt=Math.min(.1,Math.max(0,time-monsterAt));monsterAt=time;
+    if(monsterTurn===null||m.wait>0)monsterTurn=want;monsterTurn+=Math.atan2(Math.sin(want-monsterTurn),Math.cos(want-monsterTurn))*Math.min(1,dt*14);
+    if(x>=left-1&&x<=right+1&&z>=top-1&&z<=bottom+1){
+     const chew=m.rest>0&&!m.stunned,walk=!(m.wait>0)&&!(m.rest>0)&&!m.aimed,stepAt=time*(s.lastRush?10:7),hop=still?.5:.5+.5*Math.sin(time*(walk?6:3)),grow=m.wait>0?(still?1:Math.max(.25,1-m.wait/1500*.75)*(1+.06*Math.sin(time*26))):1;
+     const jaw=chew?(Math.sin(time*20)>0?1:0):m.stunned?0:m.far<=4?(Math.sin(time*13)>-.35?3:1):1,size=(.92+.06*Math.min(5,m.ate+(s.monsterRage||0)))*grow;
+     beast={m,pose:monsterPose[jaw+'/'+(walk&&Math.sin(stepAt)<0?-1:1)],instance:[x-centerX,z-centerZ,monsterTurn+(m.stunned&&!still?.45*Math.sin(time*12):0),size,.05+.1*hop+(chew&&!still?.03*Math.abs(Math.sin(time*20)):0)],inView:x>=column-.02&&x<=column+view.width-1+.02&&z>=row-.02};
+     shadows.push([x-centerX,z-centerZ,0,.95*size*(1-.18*hop),.002]);
+    }
+   }else monsterTurn=null;
    gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(shadowUniform,true);
    draw(floor,shadows);
    gl.uniform1i(shadowUniform,false);gl.depthMask(true);gl.disable(gl.BLEND);
@@ -563,6 +602,20 @@ gl.useProgram(program);
    gl.uniform1i(headingClipU,1);/* 따라오는 두더지만: 위아래를 보고(움직이고) 있으면 위 테두리 뒤 */
    gl.uniform1i(inkMole,!!inkTarget);
    for(const [pose,[clipped,free]] of groups){draw(pose,clipped);draw(pose,free);}
+   if(beast){
+    draw(beast.pose,[beast.instance]);const angry=s.monsterRage>0||beast.m.ate>=2,pulse=.5+.5*Math.sin(time*(beast.m.far<=3?11:5));
+    gl.uniform3f(hullColorU,...(beast.m.stunned?[.62,.62,.68]:angry?[1,.12,.2]:[1,.25,.85]));gl.uniform1i(hullUniform,true);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.enable(gl.CULL_FACE);gl.cullFace(HULL_CULL);
+    for(const [w,a] of [[.11,.16+.14*pulse],[.06,.35+.25*pulse]]){gl.uniform1f(hullWidthUniform,w);gl.uniform1f(hullAlphaUniform,a);draw(beast.pose,[beast.instance]);}
+    gl.disable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1i(hullUniform,false);gl.uniform3f(hullColorU,.45,.92,1.);
+   }
+   if(monsterBreak){/* 산산조각: 네모 조각 42개가 튀어 올랐다 바닥에 한 번 튕기고 작아짐(1초) */
+    const age=time-monsterBreak.start,bits=[[],[],[]];
+    if(age<0||age>1)monsterBreak=null;else{
+     for(let n=0;n<42;n++){const rnd=k=>Math.abs(Math.sin(n*12.99+k*78.23)*43758.55)%1,a=rnd(1)*Math.PI*2,speed=.3+2.3*rnd(2),vy=1.6+3.2*rnd(3),ox=(rnd(4)-.5)*.7,oz=(rnd(5)-.5)*.7;let y=.1+rnd(6)*.6+vy*age-7.5*age*age;if(y<.06)y=.06+Math.abs(Math.sin(age*9+n))*.16*(1-age);
+      bits[n%7===0?2:n%2].push([monsterBreak.x-centerX+ox+Math.cos(a)*speed*age,monsterBreak.y-centerZ+oz+Math.sin(a)*speed*age,a+age*9,(1.55-.8*rnd(7))*Math.min(1,(1-age)*3),y]);}
+     bits.forEach((list,k)=>draw(monsterBits[k],list));
+    }
+   }
    if(rivalItems.length){
     const boss=MG.NeonSnakeCore.BOSSES[s.boss.id],hex=[1,3,5].map(k=>parseInt(boss.color.slice(k,k+2),16)/255),stunned=s.boss.rival.stun>0;
     gl.uniform3f(bossTintU,...hex.map(v=>Math.pow(v,2.2)));gl.uniform1f(bossMixU,stunned?.45:0);
@@ -674,7 +727,7 @@ gl.useProgram(program);
    if(inkTarget){inkBounds[2]=canvasWidth;inkBounds[3]=canvasHeight;outline.present(null,inkBounds,1,1,1.45*dpr);gl.disable(gl.BLEND);}
   }
   function dispose(){if(disposed)return;disposed=true;outline?.dispose();skillFx?.dispose();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(rockProgram)gl.deleteProgram(rockProgram);rockTextures?.forEach(x=>gl.deleteTexture(x));gl.deleteProgram(program);canvas.removeEventListener('webglcontextlost',lost);gl.getExtension('WEBGL_lose_context')?.loseContext();}
-  function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,hitRock:(x,y,time)=>rockShakes.set(x+','+y,time),breakRock:(x,y,time)=>{rockShakes.delete(x+','+y);rockDebris.push({x,y,start:time});},dropFollower:(s,index)=>{looksByRun.get(s)?.splice(index,1);styleByRun.get(s)?.splice(index,1);},stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
+  function lost(e){e.preventDefault();onLost?.();}canvas.addEventListener('webglcontextlost',lost);return{render,dispose,hitRock:(x,y,time)=>rockShakes.set(x+','+y,time),breakRock:(x,y,time)=>{rockShakes.delete(x+','+y);rockDebris.push({x,y,start:time});},breakMonster:(x,y,time)=>{monsterBreak={x,y,start:time};},dropFollower:(s,index)=>{looksByRun.get(s)?.splice(index,1);styleByRun.get(s)?.splice(index,1);},stats:()=>({drawCalls,trianglesAtLastFrame:triangles,sharedHeadVariants:1+followers.length,gpuBuffers:buffers.length})};
   }catch(e){outline?.dispose();fists?.bitmap.close();vaos.forEach(x=>gl.deleteVertexArray(x));buffers.forEach(x=>gl.deleteBuffer(x));shaders.forEach(x=>gl.deleteShader(x));if(stoneTexture)gl.deleteTexture(stoneTexture);if(program)gl.deleteProgram(program);throw e;}
  }
  MG.NeonSnakeRenderer={create,projectCell,viewport,cameraFor,followCamera,rewardIcons};

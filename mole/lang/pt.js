@@ -1039,5 +1039,15 @@ FGH.I18N.translate("pt",{
 "One capsule in ten is gold: it holds one more flag or 300 coins.": "Uma em cada dez cápsulas é dourada: traz mais uma bandeira ou 300 moedas.",
 "One more flag!": "Mais uma bandeira!",
 "A gold capsule! Tap to open!": "Uma cápsula dourada! Toque para abrir!",
-"+300 coins": "+300 moedas"
+"+300 coins": "+300 moedas",
+"Points are doubled in the last 10 seconds. Golden moles give 5 times the points, coins and, very rarely, an item.": "Os últimos 10 segundos valem o dobro. As douradas dão 5 vezes os pontos, moedas e, raramente, um item.",
+"A pixel monster! Run!": "Um monstro pixel! Fuja!",
+"CHOMP!": "NHAC!",
+"The monster ate you!": "O monstro comeu você!",
+"3 stars left! The monster got faster": "Faltam 3 estrelas! O monstro ficou mais rápido",
+"From round 2, a pixel monster hunts you. It eats your tail one mole at a time, and if it eats the leader you lose a heart (no hearts left ends the game). Block it with Shield, JUMP over it, or smash it with Stone Fist to get the moles back. A faster one soon returns. It speeds up when 3 stars are left.": "A partir da rodada 2, um monstro pixel persegue você. Ele come a cauda, uma toupeira por vez, e se comer a líder, você perde um coração (sem corações, acaba). Bloqueie com Escudo, pule com JUMP ou destrua-o com o Punho de Pedra para recuperar toupeiras. Logo volta um mais rápido. Ele acelera quando faltam 3 estrelas.",
+"Eaten! You lost a heart": "Foi comido! Perdeu um coração",
+"You smashed the pixel monster!": "Você destruiu o monstro pixel!",
+"Monster smashed! Tail moles rescued!": "Monstro destruído! Toupeiras resgatadas!",
+"The angry monster is back!": "O monstro furioso voltou!"
 });

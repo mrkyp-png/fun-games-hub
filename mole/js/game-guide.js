@@ -125,6 +125,7 @@
     t('자기 몸에 부딪히면 게임이 끝나요. 벽·돌 앞에 막혀 10초 동안 못 움직여도 끝나요.','Running into your own body ends the game, as does being stuck for 10 seconds.'),
     t('앞이 내 몸·돌·불덩이이고 너머에 내려앉을 수 있으면 JUMP 버튼이 켜져요. 눌러서 한 칸 뛰어넘어요.','JUMP lights up when your body, a rock or a fireball is ahead and you can land beyond it.'),
     t('2라운드부터 바위와 굴러오는 불덩이가 나와요. 불덩이에 선두가 맞으면 끝, 뒤 두더지가 맞으면 그 두더지만 사라져요.','From round 2, rocks and rolling fireballs appear. A fireball on the leader ends the game; on a tail mole, that mole is lost.'),
+    t('2라운드부터 별을 어느 정도 먹으면 픽셀 괴물이 쫓아와요. 꼬리를 한 마리씩 먹고, 선두 두더지가 먹히면 하트 1개를 잃어요. 하트가 없으면 끝이에요. 실드로 막거나 JUMP로 넘을 수 있고, 돌주먹으로 반격하면 산산조각 나고 빼앗긴 꼬리를 되찾아요. 하지만 잠시 뒤 더 빠른 괴물이 돌아와요. 별이 3개 남으면 더 빨라져요.','From round 2, a pixel monster hunts you. It eats your tail one mole at a time, and if it eats the leader you lose a heart (no hearts left ends the game). Block it with Shield, JUMP over it, or smash it with Stone Fist to get the moles back. A faster one soon returns. It speeds up when 3 stars are left.'),
     t('돌주먹을 착용하면 PUNCH로 바위·불덩이를 부숴 점수를 얻고, 별을 먹을 때 확률로 10초 무적이 돼요.','With Stone Fist equipped, PUNCH breaks rocks and fireballs for points, and candies can grant 10s of invincibility.'),
     t('스킬: 실드(공격 1번 막기) · 타겟팅(로켓 펀치) · AI(자동 조종).','Skills: Shield (blocks one hit) · Targeting (rocket punch) · AI (autopilot).'),
     t('AI 스킬은 실패할 확률이 약 10% 있어요. 몸에 갇힌 뒤에 켜면 실패가 약 50%로 늘어요. 갇히기 전에 쓰세요!','The AI skill fails about 10% of the time, and about 50% if you are already trapped. Use it early!'),

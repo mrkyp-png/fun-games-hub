@@ -1039,5 +1039,15 @@ FGH.I18N.translate("ja",{
 "One capsule in ten is gold: it holds one more flag or 300 coins.": "カプセル10個に1個は金色です。国旗がもう1枚、または300コインが入っています。",
 "One more flag!": "国旗がもう1枚!",
 "A gold capsule! Tap to open!": "金色のカプセル! タップして開けよう!",
-"+300 coins": "+300コイン"
+"+300 coins": "+300コイン",
+"Points are doubled in the last 10 seconds. Golden moles give 5 times the points, coins and, very rarely, an item.": "最後の10秒は得点2倍。金のモグラは得点5倍とコイン、ごくまれにアイテムも。",
+"A pixel monster! Run!": "ピクセルモンスターだ! 逃げろ!",
+"CHOMP!": "ガブッ!",
+"The monster ate you!": "モンスターに食べられた!",
+"3 stars left! The monster got faster": "星はあと3個! モンスターが速くなった",
+"From round 2, a pixel monster hunts you. It eats your tail one mole at a time, and if it eats the leader you lose a heart (no hearts left ends the game). Block it with Shield, JUMP over it, or smash it with Stone Fist to get the moles back. A faster one soon returns. It speeds up when 3 stars are left.": "2ラウンドからピクセルモンスターが追ってきます。しっぽを1匹ずつ食べ、先頭が食べられるとハートを1個失います(ハートがなければ終わり)。シールドで防ぐかJUMPで飛び越え、ストーンフィストで反撃すると粉々になり、しっぽを取り返せます。しばらくするともっと速いモンスターが戻ってきます。星が残り3個になると速くなります。",
+"Eaten! You lost a heart": "食べられた! ハートを1個失いました",
+"You smashed the pixel monster!": "ピクセルモンスターを壊した!",
+"Monster smashed! Tail moles rescued!": "モンスター粉砕! しっぽを取り返した!",
+"The angry monster is back!": "怒ったモンスターが戻ってきた!"
 });

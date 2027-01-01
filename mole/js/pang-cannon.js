@@ -328,9 +328,9 @@
   // V1763 C: situational march music — intro (countdown, once), battle (loop), tense (1 heart or last 25% of the round, loop), victory/defeat (once). Crossfaded; missing files stay silent (V1767 C: old game BGM removed by user).
   const TRACKS={intro:['audio/pang-cannon/intro.mp3',false],battle:['audio/pang-cannon/battle.mp3',true],tense:['audio/pang-cannon/tense.mp3',true],boss:['audio/pang-cannon/boss.mp3',true],victory:['audio/pang-cannon/victory.mp3',false],allClear:['audio/pang-cannon/all-clear-victory-march.mp3',true],defeat:['audio/pang-cannon/defeat.mp3',false]},MUSIC_VOL=.42,tracks={};let musicMode=null;
   function track(k){if(tracks[k])return tracks[k];const a=new Audio(TRACKS[k][0]);a.loop=TRACKS[k][1];a.volume=0;a.preload='auto';a.addEventListener('error',()=>{a.dataset.missing='1';});return tracks[k]=a;}
-  function musicWant(){if(!game||blocked||document.hidden||!Settings.get('music'))return null;const s=game.state;if(s.phase==='COUNTDOWN')return'intro';if(COMBAT.has(s.phase))return s.bossPhase?'boss':s.hearts===1?'tense':'battle';if(s.phase==='ROUND_CLEAR')return'victory';if(s.phase==='ALL_CLEAR')return'allClear';if(s.phase==='GAME_OVER'||s.phase==='AD_CONTINUE')return'defeat';if(s.phase==='RESULT')return s.finalResult==='ALL_CLEAR'?'allClear':'defeat';return null;}
+  function musicWant(){if(!game||blocked||document.hidden||!Settings.get('music'))return null;const s=game.state;if(s.phase==='COUNTDOWN')return'intro';if(COMBAT.has(s.phase))return s.bossPhase?'boss':s.hearts===1?'tense':'battle';if(s.phase==='ROUND_CLEAR')return musicMode==='allClear'||musicMode==='victory'&&tracks.victory.ended?'allClear':'victory';/* V2325 C 사용자: 승리 음악(7초)이 끝나면 조용해지던 것 → 행진곡으로 이어짐 */if(s.phase==='ALL_CLEAR')return'allClear';if(s.phase==='GAME_OVER'||s.phase==='AD_CONTINUE')return'defeat';if(s.phase==='RESULT')return s.finalResult==='ALL_CLEAR'?'allClear':'defeat';return null;}
   function musicTick(dt){syncSea();let m=musicWant();if(m==='tense'&&track('tense').dataset.missing)m='battle';
-   const a=m?track(m):null;
+   const a=m?track(m):null;if(m==='victory')track('allClear');
    if(m!==musicMode){
     musicMode=m;
     if(a){
