@@ -3,7 +3,7 @@
    화면과 무관한 판정. 보스전(order-game.js)과 같은 모양이라 game.js 의 순서 게임 화면을 그대로 쓴다. */
 (function (root) {
   'use strict';
-  const TYPES = { 2: [3, 6, 9], 4: [2, 4, 8], 6: 'red' /* 무궁화 = bonus-red.js */ }, LAST = 30, SHOW = 10, COIN = 10, SINK = 0.35;
+  const TYPES = { 2: [3, 6, 9], 4: [2, 4, 8], 6: 'red' /* 무궁화 = bonus-red.js */ }, LAST = 30, COIN = 10, SINK = 0.35;
   const BEHAVIORS = ['phone', 'thief', 'drink'];
   function create(opts) {
     const digits = opts.digits, rnd = opts.random || Math.random, points = opts.spawnPoints, last = opts.last || LAST, quick = opts.quick || 1;
@@ -15,7 +15,7 @@
     const sink = (p) => { p.dying = true; p.goneAt = time + SINK / quick; };
     function next() {
       n += 1; need = claps(n); did = 0; phase = 'play';
-      limit = left = (1.9 - .7 * (n - 1) / (last - 1)) * (need > 1 ? 1.35 : 1) / quick + (n === 1 ? 1.5 : 0); // 첫 수는 여유 있게
+      limit = left = (2.85 - 1.05 * (n - 1) / (last - 1)) * (need > 1 ? 1.35 : 1) / quick + (n === 1 ? 1.5 : 0); // 첫 수는 여유 있게
       const free = points.filter((p) => p.regionId !== spot && !pops.some((q) => q.regionId === p.regionId)), p = pick(free); spot = p.regionId;
       pops.push({ id: id++, type: 'mole', x: p.x, y: p.y, regionId: p.regionId, poseIndex: 0, remaining: 99, quick, hitsRequired: 1, hitsTaken: 0, dying: false, killed: false,
         good: false, behavior: pick(BEHAVIORS), bombKind: null, tint: null, hat: Math.floor(rnd() * 8), hitAt: -1, goneAt: -1 });
@@ -48,7 +48,7 @@
       },
       impact(popId) { const p = pops.find((q) => q.id === popId); if (p && !p.dying) sink(p); },
       correctTargets: () => [], getActivePops: () => pops, mission: () => ({ clues: [], progress: 0 }), inputOpen: () => phase === 'play', phase: () => phase, lives: () => opts.hearts,
-      view: () => ({ n, need, did, left, limit, phase, result, spot, answer: phase !== 'play', ask: phase === 'play' && n > SHOW })
+      view: () => ({ n, need, did, left, limit, phase, result, spot, answer: phase !== 'play' })
     };
   }
   const api = { TYPES, LAST, COIN, create };

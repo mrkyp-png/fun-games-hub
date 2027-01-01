@@ -81,5 +81,5 @@
   // 그림판에 쓰는 글(간판·게시판): 너비 재기와 그리기를 같은 글로
   var P = root.CanvasRenderingContext2D && root.CanvasRenderingContext2D.prototype;
   if (P) ['fillText', 'strokeText', 'measureText'].forEach(function (name) { var old = P[name]; P[name] = function (text) { if (typeof text === 'string') arguments[0] = tr(text); return old.apply(this, arguments); }; });
-  doc.write('<script src="lang/' + locale + '.js?v=2325-C"><\/script>');
+  doc.write('<script src="lang/' + locale + '.js?v=2327-C"><\/script>');
 })(window);

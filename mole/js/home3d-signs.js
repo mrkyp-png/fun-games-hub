@@ -11,7 +11,7 @@
   }
 
   function labelFor(site, lang, t) {
-    if(site.action==='pangCannon') return lang==='ko'?'팡! 팡! 팡!':'PANG! PANG! PANG!';
+    if(site.action==='pangCannon') return lang==='ko'?'팡팡팡':'Pang Pang Pang';
     if(site.action==='starObservatory') return lang==='ko'?'올라가기':'Climb up';
     const text=t(site.labelKey).replace(/\n/g, ' ');
     if(lang==='ko'&&(site.action==='lightMode'||site.action==='rhythm'))return text.replace(/([가-힣])(?=[가-힣])/g,'$1 ');

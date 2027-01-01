@@ -10,16 +10,16 @@
   const HELP = [
     { icon: '🎡', h: ['광장', 'Plaza'], open: true, p: [
       ['두더지를 움직여 놀이공원을 돌아다녀요. 게임기나 건물 앞에서 큰 버튼을 누르면 들어가요.', 'Walk your mole around the park. At a game or building, press the big button to enter.'],
-      ['두더지팡, 리듬팡, 팡팡캐논, 네온 스네이크 네 가지 게임이 있어요.', 'There are four games: Mole Pang, Rhythm Pang, Pang Pang Cannon and Neon Snake.'],
+      ['두더지팡, 리듬팡, 팡팡팡, 네온 스네이크 네 가지 게임이 있어요.', 'There are four games: Mole Pang, Rhythm Pang, Pang Pang Pang and Neon Snake.'],
       ['발바닥 버튼을 공중에서 계속 누르면 날 수 있어요. 바다에 빠지면 하트 1개를 잃고 처음 자리로 돌아와요.', 'Keep pressing the paw button in the air to fly. Falling into the sea costs 1 heart and takes you back to the start.'],
       ['날다가 구름 위에 내려앉으면 바닷속 동물이 내려다보여요. 버튼을 누르면 다시 날아올라요.', 'Land on a cloud to look down at the sea animals. Press the button to take off again.'],
-      ['남쪽 섬에는 네온 스네이크, 북쪽 섬에는 팡팡캐논, 동쪽 섬에는 첨성대가 있어요.', 'Neon Snake is on the south island, Pang Pang Cannon on the north and the observatory on the east.'],
+      ['남쪽 섬에는 네온 스네이크, 북쪽 섬에는 팡팡팡, 동쪽 섬에는 첨성대가 있어요.', 'Neon Snake is on the south island, Pang Pang Pang on the north and the observatory on the east.'],
       ['디스코팡팡에서 오래 버티면 가끔 하트를 얻어요.', 'Hold on long enough on the disco ride and you may win a heart.']] },
     { icon: '🌱', h: ['두더지 키우기', 'Growing your mole'], p: [
       ['매일 처음 접속하면 100, 게임 한 판마다 30, 그날 처음 하는 게임은 50 경험치를 더 받아요. 레벨 100까지 자라요.', 'Get 100 experience for your first visit each day, 30 per game and 50 more for each game you play first that day. Moles grow up to level 100.'],
       ['레벨 50에 팡팡 캐논, 75에 골드 묠니르, 100에 돌주먹을 메일함으로 드려요.', 'Reach level 50 for the Pang Pang Cannon, 75 for Gold Mjolnir and 100 for Stone Fist, sent to your mailbox.']] },
     { icon: '🐋', h: ['국기 모으기', 'Collecting flags'], p: [
-      ['게임을 깨면 캡슐에서 세계 여러 나라의 국기가 나와요. 두더지팡과 보스전, 팡팡캐논, 네온 스네이크, 리듬팡에서 모두 받을 수 있어요.', 'Clear a game and a capsule gives you a flag from around the world. You can get them in Mole Pang and its boss stages, Pang Pang Cannon, Neon Snake and Rhythm Pang.'],
+      ['게임을 깨면 캡슐에서 세계 여러 나라의 국기가 나와요. 두더지팡과 보스전, 팡팡팡, 네온 스네이크, 리듬팡에서 모두 받을 수 있어요.', 'Clear a game and a capsule gives you a flag from around the world. You can get them in Mole Pang and its boss stages, Pang Pang Pang, Neon Snake and Rhythm Pang.'],
       ['라운드나 곡을 처음 깨면 캡슐이 꼭 나오고, 다시 깨면 30% 확률로 나와요. 세 번 연속 안 나오면 그다음에는 꼭 나와요. 난이도가 다르면 따로 쳐요.', 'The first clear of a round or song always gives a capsule. After that the chance is 30%, and after three misses in a row the next one is certain. Each difficulty counts separately.'],
       ['캡슐 열 개 중 하나는 금색이에요. 국기가 하나 더 들어 있거나 300코인을 드려요.', 'One capsule in ten is gold: it holds one more flag or 300 coins.'],
       ['같은 국기는 다시 나오지 않아요. 모두 195개예요.', 'You never get the same flag twice. There are 195 in all.'],
@@ -34,7 +34,7 @@
       ['아마추어·노말·프로 세 단계예요. 노말·프로의 뿅망치와 프로의 팡팡 캐논은 테두리 알림이 없어요.', 'There are three levels: Amateur, Normal and Pro. The Mallet (Normal, Pro) and the Cannon (Pro) show no outlines.'],
       ['연속으로 잡으면 콤보가 쌓여 점수가 커져요. 100콤보마다 하트를 얻고(프로는 2개) 20초 피버타임이 열려요.', 'Catch moles in a row to build a combo and score more. Every 100 combo gives a heart (2 in Pro) and starts a 20-second Fever Time.'],
       ['마지막 10초에는 점수가 2배예요. 황금 두더지는 점수가 5배이고 코인도 주며, 아주 드물게 아이템이 나와요.', 'Points are doubled in the last 10 seconds. Golden moles give 5 times the points, coins and, very rarely, an item.'],
-      ['2라운드를 깨면 369팡, 4라운드를 깨면 248팡 보너스 게임이 열려요. 1부터 30까지 세면서 두더지를 치고, 이름에 있는 숫자가 들어간 수에는 "PANG!"을 눌러요. 11처럼 두 번 들어가면 두 번 눌러요.', 'Clear round 2 or 4 to open a bonus game: 369 Pang, then 248 Pang. Count from 1 to 30: hit the mole, but press PANG! on numbers that contain a digit from its name. If a number has two of them, press twice.'],
+      ['2라운드를 깨면 369팡, 4라운드를 깨면 248팡 보너스 게임이 열려요. 1부터 30까지 세면서 두더지를 치고, 이름에 있는 숫자가 들어간 수에는 "PANG!"을 눌러요. 248팡의 22처럼 두 번 들어가면 두 번 눌러요.', 'Clear round 2 or 4 to open a bonus game: 369 Pang, then 248 Pang. Count from 1 to 30: hit the mole, but press PANG! on numbers that contain a digit from its name. If a number has two of them, press twice.'],
       ['6라운드를 깨면 무궁화 게임이 열려요. 위에 있는 술래 두더지가 뒤돌아 있을 때만 두더지를 치고, 돌아보면 손을 멈춰요. 60초 안에 30마리를 잡으면 성공이고, 더 잡을수록 코인이 늘어요. 들키면 거기서 끝나요.', 'Clear round 6 to open the Red Light Game. Hit moles only while the mole at the top looks away, and freeze when it turns around. Catch 30 in 60 seconds to win, and more moles mean more coins. If you are caught, it ends.'],
       ['보너스 게임은 틀려도 하트가 줄지 않아요. 맞힌 만큼 코인을 받고, 30까지 다 채우면 국기 캡슐이 나와요.', 'Bonus games never cost hearts. You earn coins for every hit, and reaching 30 gives a flag capsule.']] },
     { icon: '👑', h: ['보스전', 'Boss stage'], p: [
@@ -44,7 +44,7 @@
     { icon: '🎵', h: ['리듬팡', 'Rhythm Pang'], more: [['비치', 'Beach', 'beach'], ['네온', 'Neon', 'neon']], p: [
       ['A 등급 이상을 받으면 다음 곡이 열려요.', 'Get rank A or higher to unlock the next song.'],
       ['하루 첫 판은 무료이고, 그다음부터 티켓 1장을 써요.', 'The first play each day is free. After that, each play uses one ticket.']] },
-    { icon: '💣', h: ['팡팡캐논', 'Pang Pang Cannon'], more: [['', '', 'cannon']], p: [
+    { icon: '💣', h: ['팡팡팡', 'Pang Pang Pang'], more: [['', '', 'cannon']], p: [
       ['바닥 구멍에 빠지면 대포가 잠시 갇히니 피하세요.', 'Avoid the holes in the floor. The cannon gets stuck in them for a moment.'],
       ['라운드 끝에는 보스가 나와요.', 'A boss appears at the end of each round.']] },
     { icon: '🐍', h: ['네온 스네이크', 'Neon Snake'], more: [['', '', 'snake']], p: [] },
@@ -121,7 +121,7 @@
       ['달빛축제(Moonlight Festival) — Music by NAVIG Sound Team', 'Moonlight Festival — Music by NAVIG Sound Team'],
       ['두더지팡(Pixabay): Catch My Cartoon (Old Version) — AberrantRealities, Cartoon - Cartoon Music — Tatamusic, Cartoon Funland — CocosMusic', 'Mole Pang (Pixabay): Catch My Cartoon (Old Version) — AberrantRealities, Cartoon - Cartoon Music — Tatamusic, Cartoon Funland — CocosMusic'],
       ['광장(Pixabay): Summer — sub_clair, Puzzle & Casual Game Music — sounovamusic, Bouncy Plant Parade — ncone', 'Plaza (Pixabay): Summer — sub_clair, Puzzle & Casual Game Music — sounovamusic, Bouncy Plant Parade — ncone'],
-      ['팡팡캐논(Pixabay): Battle Drums — atlasaudio, Intense · Epic Music — nastelbom, The Glorious Stride — jean-paul-v, Victory — sonican, Victory March — CSCProd', 'Pang Pang Cannon (Pixabay): Battle Drums — atlasaudio, Intense · Epic Music — nastelbom, The Glorious Stride — jean-paul-v, Victory — sonican, Victory March — CSCProd'],
+      ['팡팡팡(Pixabay): Battle Drums — atlasaudio, Intense · Epic Music — nastelbom, The Glorious Stride — jean-paul-v, Victory — sonican, Victory March — CSCProd', 'Pang Pang Pang (Pixabay): Battle Drums — atlasaudio, Intense · Epic Music — nastelbom, The Glorious Stride — jean-paul-v, Victory — sonican, Victory March — CSCProd'],
       ['리듬팡 곡, 피버타임, 네온 스네이크 일부 곡은 Suno로 직접 만들었어요.', 'Rhythm Pang songs, Fever Time and some Neon Snake music were made by us with Suno.']] },
     { icon: '🔊', h: ['효과음과 목소리', 'Sounds and voices'], p: [
       ['Round One to Ten Deep Voice by dersuperanton — freesound.org', 'Round One to Ten Deep Voice by dersuperanton — freesound.org'],
@@ -133,7 +133,7 @@
       ['Melodic race countdown — Mixkit (Mixkit License)', 'Melodic race countdown — Mixkit (Mixkit License)'],
       ['Sci-fi Sounds — Kenney (CC0)', 'Sci-fi Sounds — Kenney (CC0)'],
       ['미사일 소리: 미 육군 공개 영상(퍼블릭 도메인)', 'Missile sound: U.S. Army footage (public domain)'],
-      ['팡팡캐논 구호: Kokoro-82M 음성 합성(Apache License 2.0)', 'Pang Pang Cannon calls: Kokoro-82M speech synthesis (Apache License 2.0)'],
+      ['팡팡팡 구호: Kokoro-82M 음성 합성(Apache License 2.0)', 'Pang Pang Pang calls: Kokoro-82M speech synthesis (Apache License 2.0)'],
       ['기타 효과음: 무료로 공개된 소리를 사용했어요.', 'Other sounds: we used freely shared sound effects.']] },
     { icon: '🔤', h: ['글꼴', 'Fonts'], p: [
       ['Jua, Dongle, Lilita One, Mochiy Pop One — SIL Open Font License 1.1', 'Jua, Dongle, Lilita One, Mochiy Pop One — SIL Open Font License 1.1'],

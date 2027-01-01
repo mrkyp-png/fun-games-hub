@@ -3757,13 +3757,13 @@
     const board = document.getElementById('mole-board').getBoundingClientRect();
     at(num, [board.left, board.top + board.height * .69, board.width, board.height * .29]); // 수 = 게임판 셋째 줄
     num.className = !v.answer ? '' : v.result && v.result !== 'clear' ? 'is-bad' : 'is-ok';
-    const why = { clap: ko ? 'PANG!이었어요' : 'It was PANG!', mole: ko ? 'PANG!이 아니에요' : 'Not PANG!', late: ko ? '시간 끝!' : 'Too late' }[v.result] || (v.did && !v.answer ? (ko ? '한 번 더!' : 'Again!') : v.ask ? (v.n - 1) + (ko ? ' 다음은?' : ' → ?') : '');
+    const why = { clap: ko ? 'PANG!이었어요' : 'It was PANG!', mole: ko ? 'PANG!이 아니에요' : 'Not PANG!', late: ko ? '시간 끝!' : 'Too late' }[v.result] || (v.did && !v.answer ? (ko ? '한 번 더!' : 'Again!') : '');
     // 폭탄 심지 = 남은 시간. 다 타면 터짐
     const fuse = num.querySelector('path'), spark = num.querySelector('.bn-spark'), k = v.answer ? 0 : Math.max(0, Math.min(1, v.left / v.limit)), full = fuse.getTotalLength(), tip = fuse.getPointAtLength(full * k);
     fuse.style.strokeDasharray = full * k + ' ' + full; spark.hidden = !k; spark.style.left = tip.x / 60 * 100 + '%'; spark.style.top = tip.y / 40 * 100 + '%';
     if (v.result === 'late' && !num.dataset.boom) { num.dataset.boom = '1'; num.querySelector('.bn-bomb').hidden = true; MG.HitFx.bombBlast(document.getElementById('mole-board'), .13, .84); }
     if (v.answer && num.className === 'is-ok' && num.dataset.ok !== String(v.n)) { num.dataset.ok = v.n; if (v.n % 10 === 0) bonusConfetti(num); }
-    const [big, small] = num.children, text = v.ask ? '?' : String(v.n);
+    const [big, small] = num.children, text = String(v.n); // V2327 C 사용자: 30까지 숫자를 계속 보여 줌
     if (big.textContent !== text) big.textContent = text;
     if (small.textContent !== why) small.textContent = why;
   }

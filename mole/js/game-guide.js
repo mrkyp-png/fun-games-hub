@@ -57,7 +57,7 @@
  }
  /* 사용자(V2236 C): 설정 > 게임설명서의 '코스튬 효과'·'무기 효과' 창 — 그림 + 게임별 효과(값은 강화 반영 현재값). 보스·리듬팡엔 무기 효과 없음 */
  const pct=v=>Math.round(v*100)+'%',sec=v=>'+'+(Math.round(v*100)/100)+t('초','s');
- const GAME_NAME={mole:['두더지팡','Mole Pang'],boss:['보스','Boss'],rhythm:['리듬팡','Rhythm Pang'],cannon:['팡팡캐논','Pang Cannon'],snake:['네온 스네이크','Neon Snake']};
+ const GAME_NAME={mole:['두더지팡','Mole Pang'],boss:['보스','Boss'],rhythm:['리듬팡','Rhythm Pang'],cannon:['팡팡팡','Pang Pang Pang'],snake:['네온 스네이크','Neon Snake']};
  const COSTUME_TEXT={
   HOLD_TIME:v=>({mole:t('두더지 체류 시간 '+sec(v),'Moles stay '+sec(v)+' longer'),boss:t('제한시간 +'+pct(v),'Time limit +'+pct(v)),rhythm:t('판정 범위 +'+Math.round(v*100)+'ms','PERFECT/GREAT window +'+Math.round(v*100)+'ms'),cannon:t('적 투사체 속도 -'+pct(v),'Enemy weapons '+pct(v)+' slower'),snake:t('게임 속도 -'+pct(v),'Game '+pct(v)+' slower')}),
   SAFE_CHANCE:v=>({mole:t('폭탄 피격 시 하트 보호 '+pct(v),'Bomb hit: '+pct(v)+' chance to keep hearts'),boss:t('실수 무효 '+pct(v),'Mistakes forgiven '+pct(v)),rhythm:t('MISS 시 콤보 보호 '+pct(v),'MISS keeps combo '+pct(v)),cannon:t('피격 시 하트 보호 '+pct(v),'Hit: '+pct(v)+' chance to keep hearts'),snake:t('충돌 시 꼬리 보호 '+pct(v),'Wall/fireball: '+pct(v)+' chance to keep tail')}),

@@ -160,7 +160,7 @@
       moleTab.querySelector('span').textContent = T('mole.pad.gameMole');
       albums.querySelectorAll('.sr-album-btn').forEach(function (b) { b.textContent = T(b.dataset.type === 'B' ? 'mole.score.neon' : 'mole.score.beach'); });
       var r = view.game === 'rhythm', list = r && view.song < 0;
-      if (cannonTab) cannonTab.querySelector('span').textContent = root.FGH.I18N.lang === 'ko' ? '팡! 팡! 팡!' : 'PANG! PANG! PANG!';
+      if (cannonTab) cannonTab.querySelector('span').textContent = root.FGH.I18N.lang === 'ko' ? '팡팡팡' : 'Pang Pang Pang';
       snakeTab.querySelector('span').textContent = root.FGH.I18N.lang === 'ko' ? '네온 스네이크' : 'Neon Snake';
       [[moleTab, 'mole'], [rhythmTab, 'rhythm'], [cannonTab, 'cannon'], [snakeTab, 'snake']].forEach(function (p) { if (!p[0]) return; var on = view.game === p[1]; p[0].classList.toggle('sr-tab--on', on); p[0].classList.toggle('sr-tab--off', !on); });
       el.classList.toggle('is-albums', list);
@@ -231,7 +231,7 @@
       var all = RankingSource.top('pang_cannon').slice();
       if (best) all.push(Object.assign({}, best, {playerName:myName(), avatar:myAvatar(), isMe:true}));
       var norm = function (e) { return { playerName:e.playerName, avatar:e.avatar, pill:'R'+e.clearedRound, cls:'mid', score:e.clearedScore, isMe:e.isMe }; };
-      return {sorted:store ? store.rankClears(all).map(norm) : [], mine:best ? norm(best) : null, mineName:'팡! 팡! 팡!'};
+      return {sorted:store ? store.rankClears(all).map(norm) : [], mine:best ? norm(best) : null, mineName:'팡팡팡'};
     }
     function snakeBoard() {
       var best = snakeBest(), all = RankingSource.top('neon_snake').slice();

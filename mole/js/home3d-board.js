@@ -43,7 +43,7 @@
       try{best=store?.bestClear();}catch(e){best=null;}
       const list=S?.RankingSource?.top('pang_cannon').slice()||[];
       if(best)list.push({...best,playerName:me,isMe:true});
-      return [{title:ko?'팡! 팡! 팡!':'PANG! PANG! PANG!',list,sort:l=>store?store.rankClears(l):[],scoreOf:e=>e.clearedScore}];
+      return [{title:ko?'팡팡팡':'Pang Pang Pang',list,sort:l=>store?store.rankClears(l):[],scoreOf:e=>e.clearedScore}];
     },
     (MG, S, ko, me) => { const mine = S && S.snakeBest && S.snakeBest(), list = S && S.RankingSource ? S.RankingSource.top('neon_snake').slice() : [];
       if (mine) list.push({ ...mine, playerName: me, isMe: true });

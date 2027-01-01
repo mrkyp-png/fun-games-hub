@@ -15,14 +15,14 @@
     { id: 'score', icon: 'ic-trophy', ko: ['30,000점 달성', '한 번의 플레이에서 30,000점을 달성하세요.'], en: ['Score 30,000', 'Score 30,000 in a single play.'], goal: 30000, stat: 'bestScore', reward: ['coin', 700] },
     { id: 'combo', icon: 'ic-fire', ko: ['100 COMBO 달성', '한 번의 플레이에서 100 COMBO를 달성하세요.'], en: ['Reach 100 COMBO', 'Reach 100 COMBO in a single play.'], goal: 100, stat: 'bestCombo', reward: ['heart', 2] },
     // V2318 C 사용자: 팡팡캐논·네온 스네이크도(img = 게임 그림, go = 바로가기로 열 게임)
-    { id: 'cannon', img: 'assets/weapon-stills-v1509/cannon-front.png', go: 'pangCannon', ko: ['팡! 팡! 팡! 플레이', '팡! 팡! 팡!을 1회 플레이하세요.'], en: ['Play PANG! PANG! PANG!', 'Play PANG! PANG! PANG! once.'], goal: 1, stat: 'cannon', reward: ['coin', 500] },
+    { id: 'cannon', img: 'assets/weapon-stills-v1509/cannon-front.png', go: 'pangCannon', ko: ['팡팡팡 플레이', '팡팡팡을 1회 플레이하세요.'], en: ['Play Pang Pang Pang', 'Play Pang Pang Pang once.'], goal: 1, stat: 'cannon', reward: ['coin', 500] },
     { id: 'snake', img: 'assets/neon-snake-plaza-mole.png', go: 'neonSnake', ko: ['네온 스네이크 플레이', '네온 스네이크를 1회 플레이하세요.'], en: ['Play Neon Snake', 'Play Neon Snake once.'], goal: 1, stat: 'snake', reward: ['coin', 500] }
   ];
   var WEEKLY = [
     { id: 'play', icon: 'ic-pad', ko: ['두더지팡 플레이', '두더지팡을 15회 플레이하세요.'], en: ['Play MolePang', 'Play MolePang 15 times.'], goal: 15, stat: 'plays', reward: ['coin', 1500] },
     { id: 'score', icon: 'ic-trophy', ko: ['30,000점 달성', '30,000점 이상을 달성한 플레이를 5회 하세요.'], en: ['Score 30,000', 'Score 30,000+ in 5 plays.'], goal: 5, stat: 'score30k', reward: ['ticket', 5] },
     { id: 'combo', icon: 'ic-fire', ko: ['100 COMBO 달성', '100 COMBO 이상을 달성한 플레이를 5회 하세요.'], en: ['Reach 100 COMBO', 'Reach 100+ COMBO in 5 plays.'], goal: 5, stat: 'combo100', reward: ['coin', 2000] },
-    { id: 'cannon', img: 'assets/weapon-stills-v1509/cannon-front.png', go: 'pangCannon', ko: ['팡! 팡! 팡! 클리어', '팡! 팡! 팡! 라운드를 5회 클리어하세요.'], en: ['Clear PANG! PANG! PANG!', 'Clear 5 PANG! PANG! PANG! rounds.'], goal: 5, stat: 'cannonClear', reward: ['coin', 1500] },
+    { id: 'cannon', img: 'assets/weapon-stills-v1509/cannon-front.png', go: 'pangCannon', ko: ['팡팡팡 클리어', '팡팡팡 라운드를 5회 클리어하세요.'], en: ['Clear Pang Pang Pang', 'Clear 5 Pang Pang Pang rounds.'], goal: 5, stat: 'cannonClear', reward: ['coin', 1500] },
     { id: 'snake', img: 'assets/neon-snake-plaza-mole.png', go: 'neonSnake', ko: ['네온 스네이크 클리어', '네온 스네이크 라운드를 3회 클리어하세요.'], en: ['Clear Neon Snake', 'Clear 3 Neon Snake rounds.'], goal: 3, stat: 'snakeClear', reward: ['coin', 1500] }
   ];
   var ALL_REWARD = { daily: ['coin', 1000], weekly: ['ticket', 10] };
@@ -217,7 +217,7 @@
           '<div class="qs-all-rw"><div class="qs-rwline"><img src="' + rwIcon(rw) + '" alt=""><b>× ' + fmt(rw[1]) + '</b></div>' +
           statusHtml(allSt === 'done' ? '<img class="qs-check" src="' + A + 'ic-check.png" alt="">' : allSt === 'claim' ? '<button type="button" class="qs-btn qs-btn--claim" data-qs-all>' + (en ? 'Claim' : '받기') + '</button>' : '<span class="qs-btn qs-btn--lock">' + (en ? 'Locked' : '미완료') + '</span>') + '</div></div>';
       } else {
-        tabs.innerHTML = ['round', 'score', 'combo', 'mole', 'rhythm', 'cannon', 'snake'].map(function (t) { return '<button type="button" data-qs-ach-tab="' + t + '" class="' + (achTab === t ? 'is-on' : '') + '">' + (en ? t.toUpperCase() : { round: '라운드', score: '점수', combo: '콤보', mole: '두더지', rhythm: '리듬팡', cannon: '캐논', snake: '스네이크' }[t]) + '</button>'; }).join(''); // v900: 한글 모드 한글
+        tabs.innerHTML = ['round', 'score', 'combo', 'mole', 'rhythm', 'cannon', 'snake'].map(function (t) { return '<button type="button" data-qs-ach-tab="' + t + '" class="' + (achTab === t ? 'is-on' : '') + '">' + (en ? t.toUpperCase() : { round: '라운드', score: '점수', combo: '콤보', mole: '두더지', rhythm: '리듬팡', cannon: '팡팡팡', snake: '스네이크' }[t]) + '</button>'; }).join(''); // v900: 한글 모드 한글
         if (achTab === 'round') html += '<div class="qs-lv">' + LV.map(function (lv) {
           var nm = { easy: en ? 'Amateur' : '아마추어', mid: en ? 'Normal' : '노말', legend: en ? 'Pro' : '프로' }[lv];
           var locked = !MG.Progress.isLightUnlocked(lv);
@@ -230,7 +230,7 @@
             var RA = RHYTHM_ACH[i], rv = RA.v(s.r);
             name = (en ? RA.en : RA.ko)[0]; desc = (en ? RA.en : RA.ko)[1]; cnt = fmt(Math.min(rv, RA.goal)) + ' / ' + fmt(RA.goal); pct = rv / RA.goal * 100;
           } else if (achTab === 'cannon' || achTab === 'snake') {
-            var gm = achTab === 'cannon' ? (en ? 'PANG! PANG! PANG!' : '팡! 팡! 팡!') : (en ? 'Neon Snake' : '네온 스네이크');
+            var gm = achTab === 'cannon' ? (en ? 'Pang Pang Pang' : '팡팡팡') : (en ? 'Neon Snake' : '네온 스네이크');
             name = en ? 'Clear ROUND ' + goal : 'ROUND ' + goal + ' 클리어'; desc = gm + (en ? ' ROUND ' + goal : ' ' + goal + '라운드를 클리어하세요.');
             cnt = (ok ? 1 : 0) + ' / 1'; pct = ok ? 100 : 0;
           } else if (achTab === 'round') {
