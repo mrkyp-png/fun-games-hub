@@ -4190,7 +4190,7 @@
     document.addEventListener('click', (e) => {
       const btn = e.target.closest('button');
       if (!btn || btn.closest('#lane-button-bar')) return;
-      if (btn.classList.contains('rb-hit')) return; // V1364 C 사용자: 네온 게임 아래 9버튼은 물방울 버튼음 없이 — 맞히면 클랩만
+      if (btn.matches('.rb-hit, .rp-btn')) return; // V1364 C 사용자: 네온 게임 아래 9버튼은 물방울 버튼음 없이 — 맞히면 클랩만
       MG.HitFx.uiTap(1);
     });
     // 첫 화면 = 두더지 오빠 대화. (예외가 나도 위 배선은 이미 끝났음. 최초 진입은 플래시 없음.)

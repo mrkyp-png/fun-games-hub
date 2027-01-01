@@ -709,7 +709,7 @@
       var t = now() - (lag || 0), m = st.moles[lane];
       // v843(사용자: 연속 무기 두 번째가 안 뜀) — 올라가는 중엔 무시, 최고점 지나 내려오는 중이면 바로 다시 점프
       if (t - m.jumpAt < (CONFIG.apexFrame + 1) * CONFIG.jumpFrameMs / 1000) return;
-      m.jumpAt = t; m.beachStunt=null; sfx('jump');
+      m.jumpAt = t; m.beachStunt=null; // V2337 C 사용자(산만·물방울 소리): 누를 때 나던 점프 소리와 공통 버튼음(game.js)을 뺌 — 노래와 타격음만
       var apexT = t + (CONFIG.apexFrame + 0.5) * CONFIG.jumpFrameMs / 1000;
       // 이 레인에서 판정 대상 노트(아직 처리 안 된 가장 가까운 것)
       var best = null;
