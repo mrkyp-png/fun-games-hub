@@ -6,7 +6,7 @@ void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-
  const FS=`#version 300 es
 precision highp float;
 uniform vec2 uSize;uniform float uTime;out vec4 frag;
-uniform float uSunset;
+uniform float uSunset,uNight;
 // V2299 C 사용자: 팡팡캐논 바다(pang-cannon-beach.js swell·deepSea) 그대로 — 큰 너울·물마루 빛·가는 잔물결·물가 거품. 포탄 불빛 비침만 뺌
 float seaHash(vec2 i){i=mod(i,256.);vec3 q=fract(vec3(i.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float seaNoise(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(seaHash(i),seaHash(i+vec2(1,0)),f.x),mix(seaHash(i+vec2(0,1)),seaHash(i+vec2(1,1)),f.x),f.y);}
@@ -31,10 +31,11 @@ void main(){
  float shore=uSize.y*.955+size.y*(.0035*sin(p.x/size.x*13.+uTime*.7)+.002*sin(p.x/size.x*31.-uTime*1.1)); // 모래에 닿는 물가가 물결처럼 드나듦
  vec3 c=deepSea(p,size,0.,shore);
  c=mix(c,c*vec3(1.18,.82,.72)+vec3(.10,.03,0.),uSunset*.75);/* V1857 C 사용자: 콤보 높을수록 노을빛 바다 */
+ if(uNight>.5){/* V2338 C 사용자: 노멀 = 밤바다 — 초승달 달빛 길(희미하게, 사용자 "바다에 비치는 모습이 좋더라")·별빛·물가 야광 */float y=clamp(p.y/shore,0.,1.),x=p.x/size.x,l=dot(c,vec3(.3,.5,.2));c=c*vec3(.16,.24,.44)+vec3(.006,.014,.045);c+=vec3(.42,.56,.92)*smoothstep(.40,.80,l)*(.20+.10*sin(x*23.+uTime*.9)*sin(y*17.-uTime*.6));float path=exp(-pow((x-.81+.05*sin(y*9.+uTime*.7))/mix(.045,.17,y),2.));c+=vec3(.74,.83,1.)*path*smoothstep(.34,.74,l)*mix(.62,.30,y)+vec3(.09,.18,.34)*path*.18;float glow=smoothstep(.72,1.,y)*smoothstep(.42,.85,l);c+=vec3(.02,.62,.78)*glow*(.55+.25*sin(uTime*1.3+x*9.));}
  frag=vec4(c,1.-smoothstep(shore-size.y*.002,shore+size.y*.0015,p.y));
 }`;
  function create(holder){
-  let sunset=0,canvas=null,gl=null,program=null,vao=null,U=null,ready=false,lost=false,failed=false,lastTime=0,lastDraw=-Infinity,width=1,height=1;
+  let sunset=0,night=0,canvas=null,gl=null,program=null,vao=null,U=null,ready=false,lost=false,failed=false,lastTime=0,lastDraw=-Infinity,width=1,height=1;
   function init(){
    try{
     if(!canvas){canvas=root.document.createElement('canvas');canvas.className='rp-beach-ocean';canvas.setAttribute('aria-hidden','true');holder.appendChild(canvas);
@@ -45,7 +46,7 @@ void main(){
     try{for(const [type,source] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const s=gl.createShader(type);shaders.push(s);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));}
      program=gl.createProgram();for(const s of shaders)gl.attachShader(program,s);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     }finally{for(const s of shaders)gl.deleteShader(s);}
-    vao=gl.createVertexArray();U=Object.fromEntries(['Size','Time','Sunset'].map(n=>[n,gl.getUniformLocation(program,'u'+n)]));ready=true;failed=false;canvas.hidden=false;
+    vao=gl.createVertexArray();U=Object.fromEntries(['Size','Time','Sunset','Night'].map(n=>[n,gl.getUniformLocation(program,'u'+n)]));ready=true;failed=false;canvas.hidden=false;
    }catch(e){failed=true;ready=false;if(canvas)canvas.hidden=true;console.warn('Beach ocean: static water fallback',e);}
   }
   function resize(w,h){width=Math.max(1,w);height=Math.max(1,h);if(!ready)return;
@@ -56,11 +57,11 @@ void main(){
    lastTime=Math.max(0,time);if(!ready&&!failed&&!lost){init();resize(width,height);}if(!ready||lost||root.document.hidden)return;
    if(!force&&lastTime>=lastDraw&&lastTime-lastDraw<1/30)return;lastDraw=lastTime;
    gl.viewport(0,0,canvas.width,canvas.height);gl.disable(gl.BLEND);gl.useProgram(program);gl.bindVertexArray(vao);
-   gl.uniform2f(U.Size,canvas.width,canvas.height);gl.uniform1f(U.Time,lastTime);gl.uniform1f(U.Sunset,sunset);
+   gl.uniform2f(U.Size,canvas.width,canvas.height);gl.uniform1f(U.Time,lastTime);gl.uniform1f(U.Sunset,sunset);gl.uniform1f(U.Night,night);
    gl.drawArrays(gl.TRIANGLES,0,3);
   }
   function stop(){lastDraw=-Infinity;}
-  return {resize,render,stop,setSunset(s){sunset=s;},dbg:()=>({ready,lost,failed,time:lastTime,width,height})};
+  return {resize,render,stop,setSunset(s){sunset=s;},setNight(on){night=on?1:0;lastDraw=-Infinity;},dbg:()=>({ready,lost,failed,time:lastTime,width,height})};
  }
  root.MoleGame=root.MoleGame||{};root.MoleGame.RhythmBeachOcean={create,fragment:FS};
  if(typeof module!=='undefined'&&module.exports)module.exports=root.MoleGame.RhythmBeachOcean;

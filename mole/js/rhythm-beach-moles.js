@@ -118,6 +118,23 @@ precision highp float;in vec3 vNormal,vRest;in vec4 vColor;in float vHand;unifor
   return out;}
  // V1855 C 사용자: 파마 점프 — 오를 때 곱슬이 늦게 따라와 아래로 눌림, 꼭대기에서 붕 부풀고, 떨어질 땐 위로 날렸다가 착지 순간 털썩 내려앉아 두어 번 출렁임. [위아래 이동, 바깥 부풂]
  function permBounce(dt,D){if(!(dt>=0))return [0,0];const q=dt/D;if(q<.35)return [-.10*Math.sin(Math.PI*q/.35),0];if(q<.6){const k=Math.sin(Math.PI*(q-.35)/.25);return [.05*k,.05*k];}if(q<1)return [.10*Math.sin(Math.PI*(q-.6)/.4),.02];const u=dt-D;if(u>.5)return [0,0];return [-.09*Math.exp(-6*u)*Math.cos(17*u),0];}
+ // V2338 C 사용자: 두더지 그림자 — 노멀(밤바다)은 앞쪽, 이지·하드(낮)는 뒤쪽. 방금 그린 두더지 모습을 모래에 눕혀 어둡게
+ // 휴대폰 점 수에 맞춰 그리고(작게 그리면 가장자리가 계단처럼 깨짐) 네 번 살짝 어긋나게 겹쳐 가장자리만 부드럽게
+ let castCanvas=null,castCtx=null,castNight=null;
+ function castShadow(layout){
+  const night=!!canvas.closest('.is-night'),host=canvas.parentNode;
+  if(!castCanvas){castCanvas=document.createElement('canvas');castCanvas.className='rp-mole-cast';castCanvas.setAttribute('aria-hidden','true');castCtx=castCanvas.getContext('2d');}
+  if(castCanvas.parentNode!==host||castNight!==night){if(night)host.append(castCanvas);else host.prepend(castCanvas);castCanvas.classList.toggle('is-back',!night);castCanvas.width=0;castNight=night;}
+  castCanvas.hidden=false;
+  const k=Math.min(root.devicePixelRatio||1,2),w=Math.round(layout.W*k),h=Math.round(layout.H*k),full=h+Math.round(layout.W*.22*k)/* 무대는 구멍 바로 밑에서 끝나므로 아래로 더 길게 */,c=castCtx,r=layout.holeRects[0],y0=(r.y+r.h*(night?.66:.56))*k;
+  const flat=night?-.40:.27,lean=night?.16:.42/* 빛이 오른쪽 → 그림자는 왼쪽으로 */,reach=layout.W*(night?.20:.095)*k/* 낮은 짧게: 바다까지 가지 않고 모래에서 끝남(사용자) */,top=night?y0:y0-reach;
+  if(castCanvas.width!==w||castCanvas.height!==full){castCanvas.width=w;castCanvas.height=full;castCanvas.style.height=full/k+'px';}
+  c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-over';c.clearRect(0,top-2,w,reach+4);
+  c.save();c.beginPath();c.rect(0,top,w,reach);c.clip();c.globalCompositeOperation='lighter';c.globalAlpha=.25;
+  for(const [ox,oy] of [[-1,-.5],[1,-.5],[-1,.7],[1,.7]]){c.setTransform(1,0,lean,flat,-lean*y0+ox*k,y0*(1-flat)+oy*k);c.drawImage(canvas,0,0,canvas.width,canvas.height*y0/h,0,0,w,y0);}
+  c.globalAlpha=1;c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-in';
+  const tone=night?'20,14,52':'96,52,14',g=c.createLinearGradient(0,y0,0,night?y0+reach:y0-reach);g.addColorStop(0,'rgba('+tone+(night?',.36)':',.46)'));g.addColorStop(night?.55:.7,'rgba('+tone+(night?',.24)':',.40)'));g.addColorStop(1,'rgba('+tone+',0)');c.fillStyle=g;c.fillRect(0,top,w,reach);c.restore();
+ }
  function render(time,layout,heads,moles,jumpDuration=.42){
   if(!ready||lost||document.hidden)return;
   lastHandError=0;
@@ -185,10 +202,11 @@ precision highp float;in vec3 vNormal,vRest;in vec4 vColor;in float vHand;unifor
   }
   gl.disable(gl.SCISSOR_TEST);
   if(inkTarget){inkBounds[2]=pw;inkBounds[3]=ph;ink.present(null,inkBounds,1,1,1.55*dpr);}
+  castShadow(layout);
  }
- function stop(){if(canvas)canvas.hidden=true;stage.classList.remove('rp-3d-ready')}
+ function stop(){if(canvas)canvas.hidden=true;if(castCanvas)castCanvas.hidden=true;stage.classList.remove('rp-3d-ready')}
  /* V1894 C 사용자: 모든 게임 = 팡팡캐논처럼(들어갈 때 로딩, 나갈 때 전부 정리) — 리듬팡 나가면 비치 두더지 3D 화면·부품 버림, 다음 판 로딩 때 prepare() 가 새로 만듦 */
- function dispose(){stop();const c=canvas,g=gl;canvas=null;gl=null;parts=[];ready=false;loading=null;lost=false;try{ink?.dispose();}catch(e){/* 이미 잃은 화면 */}ink=null;holeTextures=[];try{g&&g.getExtension('WEBGL_lose_context')?.loseContext();}catch(e){/* 이미 잃은 화면 */}if(c)c.remove();}
+ function dispose(){stop();const c=canvas,g=gl;canvas=null;gl=null;parts=[];ready=false;loading=null;lost=false;try{ink?.dispose();}catch(e){/* 이미 잃은 화면 */}ink=null;holeTextures=[];try{g&&g.getExtension('WEBGL_lose_context')?.loseContext();}catch(e){/* 이미 잃은 화면 */}if(c)c.remove();castCanvas?.remove();castCanvas=castCtx=null;}
  return {prepare,render,stop,dispose,setBeat,nextHats,setWind(k,at){windBoost=Math.max(0,k);if(Number.isFinite(at))windStartAt=at;},holeGeometry:()=>geometry,dbg:()=>({ready,lost,styles:AP.styles.slice(),contexts:canvas?1:0,maxRestingHandError:lastHandError})};
 }
 MG.RhythmBeachMoles={create};

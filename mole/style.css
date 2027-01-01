@@ -10496,3 +10496,21 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 #quest-screen[data-mode="ach"] .qs-tabs button { font-size:calc(var(--w) * .031); white-space:nowrap; min-width:0; }
 /* V2318 C: 번역 글이 길어도 상점 카드가 넓어지지 않게 */
 #shop-screen .shop-card { min-width:0; }
+
+/* V2338 C 사용자: 리듬팡 비치 노멀 = 밤바다(별·야광 무기). rhythm-beach.js setNight → #rhythm-screen.is-night */
+#rhythm-screen.is-night:not(.is-type-b) { background-color:#788cfa; background-blend-mode:multiply; } /* 밤 모래(연보라). 구멍 둘레 모래도 같은 색이어야 따로 놀지 않음 — 사용자 "모래가 어색" */
+.is-night:not(.is-type-b) .rp-hole,.is-night:not(.is-type-b) .rp-hole-front { filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix values='0.346 0.277 0.069 0 -0.117 0.331 0.265 0.066 0 -0.112 0.401 0.321 0.080 0 -0.135 0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E#n"); } /* 구멍 그림의 명암(모래 결)은 살리고 색만 바닥 밤 모래(119,114,138)로 */
+/* 사용자: 두더지 그림자 조금, 노멀 = 앞쪽 / 이지·하드 = 뒤쪽 — 두더지 실제 모습을 앞 모래에 눕힌 것(rhythm-beach-moles.js castShadow) */ .rp-mole-cast { position:absolute; left:0; top:0; width:100%; z-index:2; pointer-events:none; } .rp-mole-cast.is-back { z-index:0; }
+.is-night .rp-a-sky { background:linear-gradient(#040824,#0d1a4d 48%,#25408c 86%,#3f5fae); overflow:hidden; }
+.is-night .rp-a-sky::before { content:''; position:absolute; left:76%; top:22%; width:clamp(26px,8.4vw,44px); height:clamp(26px,8.4vw,44px); border-radius:50%; box-shadow:inset -6px 4px 0 0 #f4f1da; transform:rotate(14deg); opacity:.72; filter:drop-shadow(0 0 7px rgba(190,210,255,.75)); } /* 사용자: 보름달 대신 희미한 초승달 */
+.is-night .rp-a-sky::after { background:linear-gradient(#3a1a86,#8a3fc4 60%,#ff8fd0); }
+.is-night .rp-a-sea { background:linear-gradient(#25408c,#081a48 30%,#0c4a78 80%,rgba(255,247,217,0)); }
+.rp-night-stars { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; /* 별빛 가로세로 길이 같게(눌리지 않게) */ display:none; opacity:.95; animation:rp-night-twinkle 3.4s ease-in-out infinite alternate; }
+.rp-night-stars.is-b { animation-duration:2.3s; animation-delay:-1.1s; }
+.is-night .rp-night-stars { display:block; } .rp-beach-paused .rp-night-stars { animation-play-state:paused; }
+@keyframes rp-night-twinkle { from { opacity:1; } to { opacity:.35; } }
+.is-night .rp-gull,.is-night .rp-gull-shadow { visibility:hidden; }
+.is-night .rp-weapon:not(.rp-trail) { /* 그림 자체 밝기를 올리면 무늬가 날아가 흐려 보임 → 둘레 빛만 */ filter:drop-shadow(0 0 9px var(--glow)); --glow:#6ff4ff; }
+.is-night .rp-weapon.rp-boomerang:not(.rp-trail) { filter:hue-rotate(48deg) brightness(1.12) saturate(1.35) drop-shadow(0 0 9px var(--glow)); --glow:#b9ff2e; }
+.is-night .rp-weapon.rp-disc:not(.rp-trail) { --glow:#ff3fd0; } .is-night .rp-weapon.rp-heart:not(.rp-trail) { --glow:#ff7a2e; }
+@media (prefers-reduced-motion:reduce) { .rp-night-stars { animation:none; } }

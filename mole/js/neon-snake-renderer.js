@@ -182,34 +182,33 @@
   }
   return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
  }
- function starCandy(gold,shade){
-  const positions=[],normals=[],colors=[];
-  const points=Array.from({length:10},(_,i)=>{
-   const angle=i*Math.PI/5-Math.PI/2,radius=i%2?.169:.32;
-   return [Math.cos(angle)*radius,Math.sin(angle)*radius];
-  });
-  // Soften the tips and valleys before adding the candy's beveled edge.
-  const outline=points.flatMap(([x,z],i)=>[points[(i+9)%10],points[(i+1)%10]].map(([nx,nz])=>[x+(nx-x)*.12,z+(nz-z)*.12]));
-  const rings=[[.84,0],[1,.055],[.84,.155]].map(([size,height])=>outline.map(([x,z])=>[x*size,height,z*size]));
-  function triangle(a,b,c,color){
-   const u=b.map((x,i)=>x-a[i]),v=c.map((x,i)=>x-a[i]);
-   const normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-   const length=Math.hypot(...normal);
-   positions.push(...a,...b,...c);
-   for(let i=0;i<3;i++){normals.push(...normal.map(x=>x/length));colors.push(...color);}
-  }
-  for(let i=0;i<outline.length;i++){
-   const next=(i+1)%outline.length;
-   for(let band=0;band<2;band++){
-    const lower=rings[band],upper=rings[band+1];
-    triangle(lower[i],upper[i],upper[next],shade[band]);
-    triangle(lower[i],upper[next],lower[next],shade[band]);
-   }
-   triangle(rings[2][next],rings[2][i],[0,.188,0],shade[2]);
-   triangle(rings[0][i],rings[0][next],[0,0,0],shade[0]);
-  }
+ function candyGlow(shade){ // 바닥에 번지는 같은 색 빛(테두리 없음)
+  const positions=[],normals=[],colors=[],B=[.012,.075,.085];
+  const ring=(r0,r1,k0,k1)=>{for(let k=0;k<28;k++){const a=k/28*Math.PI*2,b=(k+1)/28*Math.PI*2,q=(r,t,m)=>[[Math.sin(t)*r,.008,Math.cos(t)*r*.9],shade[1].map((x,n)=>B[n]+(x*.95-B[n])*m)];for(const [p,c] of [q(r0,a,k0),q(r1,a,k1),q(r1,b,k1),q(r0,a,k0),q(r1,b,k1),q(r0,b,k0)]){positions.push(...p);normals.push(0,1,0);colors.push(...c);}}};
+  ring(0,.20,.75,.60);ring(.20,.33,.60,.28);ring(.33,.43,.28,0);
   return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
  }
+ // V2338 C 사용자("별사탕이 좀 허전해 보인다"): 누워 있던 납작한 별 → 통통한 별이 비스듬히 서서 웃음(눈·볼·입), 바닥에 같은 색 빛 고리
+ function starCandy(gold,shade){
+  const positions=[],normals=[],colors=[],TILT=.72,ct=Math.cos(TILT),st=Math.sin(TILT),LIFT=.36;
+  const put=(p,n,c)=>{positions.push(p[0],LIFT+p[1]*ct+p[2]*st,p[2]*ct-p[1]*st);normals.push(n[0],n[1]*ct+n[2]*st,n[2]*ct-n[1]*st);colors.push(...c);};
+  const mix=(a,b,t)=>a.map((x,k)=>x+(b[k]-x)*t),R=a=>.315+.085*Math.cos(5*a)+.012*Math.cos(10*a);
+  // 통통한 몸: 가장자리에서 가운데로 부푼 면을 앞뒤로
+  const N=45,K=5,at=(u,a,side)=>{const r=R(a)*u;return [Math.sin(a)*r,Math.cos(a)*r,side*.155*Math.pow(1-u*u,.55)];};
+  function surface(fn,nu,nv,color){const P=[];for(let a=0;a<=nu;a++){P.push([]);for(let b=0;b<=nv;b++)P[a].push(fn(a/nu,b/nv));}
+   const normal=(a,b)=>{const A=P[Math.min(nu,a+1)][b],B=P[Math.max(0,a-1)][b],C=P[a][(b+1)%nv||(b+1===nv?nv:1)],D=P[a][(b-1+nv)%nv],u=A.map((x,k)=>x-B[k]),v=C.map((x,k)=>x-D[k]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1;return n.map(x=>x/l);};
+   for(let a=0;a<nu;a++)for(let b=0;b<nv;b++)for(const [x,y] of [[a,b],[a+1,b],[a+1,b+1],[a,b],[a+1,b+1],[a,b+1]]){let n=normal(x,y%nv);const q=P[x][y];if(n[0]*q[0]+n[1]*q[1]+n[2]*(q[2]-(color.z||0))<0)n=n.map(k=>-k);put(q,n,color(x/nu,y/nv,q));}}
+  const body=(u,v,q)=>{const c=mix(shade[1],shade[2],Math.pow(1-u,.8)*.9),edge=Math.max(0,(u-.8)/.2);return mix(c,shade[0],edge*.55);};
+  for(const side of [1,-1])surface((u,v)=>at(.02+.98*u,v*Math.PI*2,side),K,N,body);
+  // 얼굴과 반짝임: 몸 위에 살짝 얹은 둥근 점
+  const dot=(x,y,rx,ry,color,h=.02)=>{const z=.155*Math.pow(Math.max(.05,1-(Math.hypot(x,y)/R(Math.atan2(x,y)))**2),.55)-.004,f=()=>color;f.z=z;surface((u,v)=>{const a=v*Math.PI*2;return [x+Math.cos(a)*rx*u,y+Math.sin(a)*ry*u,z+h*Math.sqrt(Math.max(0,1-u*u))];},3,12,f);};
+  const ink=[.035,.012,.05],cheek=mix(shade[1],[1,.16,.30],gold?.55:.62);
+  for(const k of [-1,1]){dot(k*.082,.018,.027,.040,ink,.026);dot(k*.082-.008,.034,.010,.012,[1.5,1.5,1.5],.040);dot(k*.142,-.040,.030,.018,cheek,.012);}
+  for(let k=-3;k<=3;k++)dot(k*.0125,-.056+.0022*k*k,.0095,.0095,ink,.020);
+  dot(-.115,.145,.040,.020,[1.35,1.35,1.35],.014);dot(-.045,.190,.014,.012,[1.35,1.35,1.35],.014);
+  return {positions:new Float32Array(positions),normals:new Float32Array(normals),colors:new Float32Array(colors)};
+ }
+
  // V2260 C 사용자: 게임판 색 라운드별 — [바닥, 격자선, 맵 가장자리 칸, 가장자리 선] (두더지 검은 테두리가 보이게 바닥을 밝힘, 그 라운드 보스·필살기 색과 겹치지 않게)
  const BOARD=[['#22376f','#5cc8ff','#5a2a78','#ff7ad0'],['#0f5a60','#4ff0d0','#8a4a1c','#ffb45c'],['#4a2f86','#b58cff','#1d5b7e','#5fe0ff'],['#7a3a1f','#ffb45c','#6d2146','#ff7fae'],['#6d2350','#ff8ccf','#2f3a86','#9fb0ff'],['#1f6240','#7df08a','#7a5a18','#ffdc6a'],['#2a6a94','#9fe4ff','#1f5c4c','#74f0c0'],['#3a4156','#ffd35c','#6b1f2e','#ff7f7f']].map(row=>row.map(h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)/255)));
  // V2261 C 사용자: 선두 캡틴 옷 색은 라운드마다 다르게(조끼 = 견장 속판 = 모자 창·띠). 1 하양 2 파랑 3 빨강은 사용자 지정, 4 청록 5 초록 6 보라 7 주황 8 하늘은 판 색·보스 옷과 안 겹치게. 0,0,0 = 흰 바탕 그대로
@@ -463,7 +462,7 @@ vec3 cr=mix(crystal*v,vec3(1.),clamp(t.r*1.1,0.,.85))*glow+vec3(max(0.,glow-1.))
   }
   const monsterPose={};for(const jaw of [0,1,3])for(const step of [-1,1])monsterPose[jaw+'/'+step]=mesh(data.monster[jaw+'/'+step]);
   const monsterBits=['pink','purple','eye'].map(k=>mesh(voxels([{x:0,y:0,z:0,color:PIXEL[k]}])));let monsterBreak=null,monsterTurn=null,monsterAt=0;
-  const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade)));
+  const eatPose=mesh(data.eat),hurtPose=mesh(data.hurt),candies=candyPalettes.map((shade,index)=>mesh(starCandy(index===goldCandy,shade))),candyGlows=candyPalettes.map(shade=>mesh(candyGlow(shade)));
   const floor=mesh({positions:new Float32Array([-.5,0,-.5,.5,0,-.5,.5,0,.5,-.5,0,-.5,.5,0,.5,-.5,0,.5]),normals:new Float32Array(Array(6).fill([0,1,0]).flat()),colors:new Float32Array(18)});data=null;const foodStarts=new WeakMap();let drawCalls=0,triangles=0;
   const looksByRun=new WeakMap(),styleByRun=new WeakMap(),cameraUniform=gl.getUniformLocation(program,'camera');
   const clipWorldU=gl.getUniformLocation(program,'clipWorld'),worldClipU=gl.getUniformLocation(program,'worldClip'),screenTopU=gl.getUniformLocation(program,'screenTop'),headingClipU=gl.getUniformLocation(program,'headingClip');
@@ -711,11 +710,11 @@ gl.useProgram(program);
     if(!foodStarts.has(food))foodStarts.set(food,time);
     const age=time-foodStarts.get(food),pulse=Math.cos(age*Math.PI*2/1.25+(food.x+food.y*2)*.45);
     const color=food.kind==='golden'?goldCandy:food.color??0;
-    onBoard[color].push([food.x-centerX,food.y-centerZ,Math.sin(age*2)*.28,1.04+.20*pulse,.015]);
+    onBoard[color].push([food.x-centerX,food.y-centerZ,Math.sin(age*2)*.30,(color===goldCandy?1.12:1)+.09*pulse,.015]);
    }
    // V2058 C 사용자: 별사탕도 두더지와 같은 테두리 규칙(맨 윗줄 = 앞, 그 아래 좌우 = 테두리 뒤)
    if(hasHeadroom)gl.disable(gl.SCISSOR_TEST);gl.uniform1i(clipWorldU,1);
-   gl.uniform1i(inkMole,0);onBoard.forEach((items,i)=>draw(candies[i],items));
+   gl.uniform1i(inkMole,0);onBoard.forEach((items,i)=>draw(candyGlows[i],items));gl.uniform1i(inkMole,!!inkTarget);onBoard.forEach((items,i)=>draw(candies[i],items));gl.uniform1i(inkMole,0);
    gl.uniform1i(clipWorldU,0);
    // V2257 C 사용자: 두더지·별 앞에 오는 것 — 불·물 벽·회오리 앞면(거리 비교로 중첩), 번개·발동 빛기둥(맨 앞). 내 선두 자리는 비쳐 보임
    if(skillView){const l=frontHead?.instance;skillView.lead=l?[l[0],l[1]-.3]:null;drawCalls+=skillFx.draw(s,fx.skills,time,skillView,true);gl.useProgram(program);}

@@ -27,6 +27,16 @@
    animation.onfinish=()=>{if(!running)return;animation.cancel();flyGull(gull,index,false);};
   }
   function startGulls(){stopGulls();gulls.forEach((gull,index)=>flyGull(gull,index,true));}
+  // V2338 C 사용자: 노멀 = 밤바다. 별은 켤 때 한 번만 그리고, 반짝임은 두 장의 투명도만 바꿈(가벼움)
+  let stars=null;
+  function setNight(on){
+   screen.classList.toggle('is-night',!!on);ocean.setNight(on);if(!on||stars)return;
+   stars=[0,1].map(k=>{const c=root.document.createElement('canvas'),g=c.getContext('2d');const q=Math.max(1,Math.min(2.2,(screen.clientWidth||390)*Math.min(root.devicePixelRatio||1,3)/780));/* 휴대폰 화면 점 수만큼 그려 별이 흐려지지 않게 */c.width=780*q;c.height=640*q;g.scale(q,q);c.className='rp-night-stars'+(k?' is-b':'');
+    for(let i=0;i<(k?70:95);i++){const x=Math.random()*780,y=Math.pow(Math.random(),1.25)*630,big=Math.random()<.14,r=big?2.1+Math.random()*1.3:.7+Math.random()*1,tone=['255,255,255','190,215,255','255,236,190'][Math.floor(Math.random()*3)];
+     if(big){const h=g.createRadialGradient(x,y,0,x,y,r*5);h.addColorStop(0,'rgba('+tone+',.55)');h.addColorStop(1,'rgba('+tone+',0)');g.fillStyle=h;g.fillRect(x-r*5,y-r*5,r*10,r*10);g.fillStyle='rgba('+tone+',.9)';g.fillRect(x-r*3.2,y-.5,r*6.4,1);g.fillRect(x-.5,y-r*3.2,1,r*6.4);}
+     g.fillStyle='rgba('+tone+','+(.55+Math.random()*.45)+')';g.beginPath();g.arc(x,y,r,0,6.29);g.fill();}
+    sky.prepend(c);return c;});
+  }
   function stop(){running=false;paused=false;stopGulls();ocean.stop();lastTime=0;screen.classList.remove('rp-beach-running','rp-beach-paused');sea.hidden=true;}
   function start(){stop();running=true;screen.classList.add('rp-beach-running');sea.hidden=false;layout();startGulls();update(0);}
   function pause(on){paused=on;screen.classList.toggle('rp-beach-paused',on);gullMotions.forEach(animation=>on?animation.pause():animation.play());}
@@ -40,7 +50,7 @@
    ocean.setSunset(sunset);if(Math.abs(sunset-(sky._sun??-1))>.01){sky._sun=sunset;sky.style.setProperty('--rp-sunset',sunset.toFixed(2));} /* V1877 C: 값이 바뀔 때만(매 프레임 스타일 다시 계산 → fps 저하) */
    ocean.render(reduced.matches?0:lastTime);
   }
-  stop();layout();return {start,stop,pause,hurt,combo,update,layout,setSunset(v){sunset=Math.max(0,Math.min(1,v));},dbg(){return {running,paused,seaHidden:sea.hidden,ocean:ocean.dbg()};}};
+  stop();layout();return {start,stop,pause,hurt,combo,update,layout,setNight,setSunset(v){sunset=Math.max(0,Math.min(1,v));},dbg(){return {running,paused,seaHidden:sea.hidden,ocean:ocean.dbg()};}};
  }
  root.MoleGame=root.MoleGame||{};root.MoleGame.RhythmBeach={create};
 })(window);

@@ -256,7 +256,7 @@
       statusFx.stop(); clearButtonWaves();
       setEntryBgm(true);
       cancelEntry();
-      beachVisual.stop(); beachMoles.stop(); if (beachExtras) beachExtras.stop();
+      beachVisual.setNight(false); beachVisual.stop(); beachMoles.stop(); if (beachExtras) beachExtras.stop();
       updateModeSign();
       updateACombo(0,true);
       lyricTicker.clear();
@@ -600,13 +600,13 @@
         return loadSfx().then(function () { return data[1]; });
       }).then(function (data) {
         if (token !== resultSerial || activeB || el.hidden) return;
-        song = data.song; lyricTicker.set(song && song.lyrics,song); buffer = data.back; melBuf = data.melody; melGain = null;
+        beachVisual.setNight(diff === 'NORMAL'); song = data.song; lyricTicker.set(song && song.lyrics,song); buffer = data.back; melBuf = data.melody; melGain = null;
         if (ctx.state === 'suspended') ctx.resume();
         buildStage(); layout(); placeStatic(); cacheHitGeometry(); // 버튼을 먼저 만들어야 무대 높이가 정확(v812)
         var notes = buildChart();
         // v813: 무기 그림을 시작 전에 전부 만들어 둠(숨김) — 플레이 중 생성/삭제로 인한 깜빡임 제거
         wlayer.innerHTML = '';
-        notes.forEach(function (n) { n.renderPos={};n.trailPos=[{},{}];n.windPos={};n.el = document.createElement('img'); n.el.className = 'rp-weapon' + (n.weaponType === 'boomerang' ? ' rp-boomerang' : ''); n.el.src = A + 'w-' + n.weaponType + '.png';
+        notes.forEach(function (n) { n.renderPos={};n.trailPos=[{},{}];n.windPos={};n.el = document.createElement('img'); n.el.className = 'rp-weapon' + (n.weaponType === 'boomerang' ? ' rp-boomerang' : n.weaponType === 'heart' ? ' rp-heart' : ''); n.el.src = A + 'w-' + n.weaponType + '.png';
           // 원반 = 테두리 그림은 그대로, 가운데 발바닥 면만 회전(사용자 지정 v817)
           if (n.weaponType === 'disc') {
             var img = n.el; img.className = ''; n.el = document.createElement('span'); n.el.className = 'rp-weapon rp-disc'; n.el.appendChild(img);
@@ -1068,7 +1068,7 @@
       paintTickets();
       if (!openingEntry) setEntryBgm(true); /* V2131 C: 진입 로딩 중엔 켜지 않음 */
       cancelEntry();
-      beachVisual.stop(); beachMoles.stop(); if (beachExtras) beachExtras.stop();
+      beachVisual.setNight(false); beachVisual.stop(); beachMoles.stop(); if (beachExtras) beachExtras.stop();
       updateACombo(0,true);
       lyricTicker.clear();
       resultSerial++;
