@@ -141,6 +141,8 @@ function sinkDepth(m){
 // The tile artwork shakes in its own DOM layer; the world canvas must follow
 // the same translation, including its hole-occlusion coordinates.
 function boardShakeOffset(board){
+ /* V2349 C 사용자(피버 10fps): 안 흔들릴 때도 매 장면 화면 꾸밈을 통째로 다시 계산하게 하던 것 → 흔들리는 동안만 읽음 */
+ if(!boardShakes.has(board)&&!board.classList.contains('mole-board--shake'))return [0,0];
  board=boardShakes.get(board)?.target??board;
  const transform=root.getComputedStyle?root.getComputedStyle(board).transform:'none';
  const match=/^matrix(3d)?\(([^)]+)\)$/.exec(transform||'');if(!match)return [0,0];

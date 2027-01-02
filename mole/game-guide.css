@@ -84,5 +84,5 @@
 #help-screen:not([hidden]),#privacy-screen:not([hidden]) {height:calc(100dvh - 128px) !important;max-height:none !important;} #help-screen .info-body,#privacy-screen .info-body {max-height:none;flex:1 1 auto;min-height:0;}
 #help-screen:not([hidden]),#privacy-screen:not([hidden]) {background:#fff5d9 !important;border:var(--popup-gold-border,7px solid #d6ad63) !important;border-radius:var(--popup-gold-radius,22px) !important;box-shadow:none !important;overflow:hidden;box-sizing:border-box;} :is(#help-screen,#privacy-screen)::before,:is(#help-screen,#privacy-screen)::after {display:none !important;}
 :is(#help-screen,#privacy-screen) .board-screen-bar {justify-content:center;min-height:50px;box-sizing:border-box;border-bottom:1px solid #e2c48c !important;background:none !important;} :is(#help-screen,#privacy-screen) .bs-title {font:400 20px 'Jua','Malgun Gothic',sans-serif;color:#752908;}
-#game-screen:has(:is(#help-screen,#privacy-screen,#contact-screen):not([hidden])) #more-menu { visibility:hidden; } /* V2307 C 사용자: 설명서 뒤에 더보기 창이 겹쳐 보여 창 속의 창 같던 것(문의하기도 같음) */
+#more-menu:has(~ :is(#help-screen,#privacy-screen,#contact-screen):not([hidden])) { visibility:hidden; } /* V2307 C 사용자: 설명서 뒤에 더보기 창이 겹쳐 보여 창 속의 창 같던 것(문의하기도 같음) */
 #open-tutorial {font-family:'Jua','Malgun Gothic',sans-serif !important;}

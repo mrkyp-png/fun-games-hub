@@ -1,6 +1,13 @@
 ## 최신 버전 작업 기준 — Codex / Claude Code
 - 작업을 시작하기 전에 원격 기본 브랜치의 최신 버전과 공개 사이트의 배포 버전을 확인하고, 원래 로컬 작업 폴더를 그 최신 작업 기준과 대조한다. 로컬의 미배포 수정과 사용자 파일은 보존하며, 오래된 커밋이나 별도 프로젝트 복사본을 작업 기준으로 삼지 않는다. 로컬 Git 이력과 실제 제품 파일의 기준이 다르면 변경 전에 확인 결과를 기록한다.
 
+## 2027-01-02 / V2349 C 배포 — 피버 10fps 고침
+
+- 사용자 "피버타임 10fps 나오는 거 보면 수정하면서 더 안 좋게 해놓은 듯" → 사실이었음. 범인 = V2307 game-guide.css 의 `#game-screen:has(… :not([hidden])) #more-menu`. 게임 화면 안에서 무엇이든 생기거나 사라질 때마다 화면 전체 꾸밈을 다시 계산. `#more-menu:has(~ …)` 로 바꿈. 노트북 피버 9.5 → 19, 평소 21 → 38.
+- ★ 규칙: 게임판을 감싸는 큰 상자(#game-screen·body·:root)에 `:has()` 를 걸지 말 것(형제나 작은 상자에만).
+- 더: 흔들릴 때만 흔들림 값을 읽음(clay-round1-local.js boardShakeOffset), 뼈 동작 계산 임시 묶음 줄임(sample·slerp, index.html·clay-rig-runtime.js 같은 코드, 20만 번 비교 결과 같음) → 피버 22.
+- 버전별 피버 속도 재기 = V=커밋 node review/flags/feverfps.cjs (파일 하나만 옛것 = MV=커밋 MIX=파일), 다른 게임 = G=snake|cannon|rhythm|neon node review/flags/gamefps.cjs.
+
 ## 2027-01-02 / V2348 C 배포 — 제작소 돌주먹 크게
 
 - 사용자 "돌주먹만 크기가 작고 외소하네": 나란히 누운 그림(506×273) 대신 3D 를 세워 겹친 kingpunch-stand-pair-v2348.webp(만들기 = review/volcano-rhythm/fist.cjs → fist-pair.py), 제작소만.

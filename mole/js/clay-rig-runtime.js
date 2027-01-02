@@ -13,26 +13,28 @@ function inverse(m){
  return new Float32Array(Array.from({length:16},(_,i)=>rows[i%4][4+Math.floor(i/4)]));
 }
 function slerp(a,b,t){
- let dot=a.reduce((n,x,i)=>n+x*b[i],0),v=b;
- if(dot<0){dot=-dot;v=b.map(x=>-x)}
- let q;
- if(dot>.9995)q=a.map((x,i)=>x+(v[i]-x)*t);
- else{const theta=Math.acos(Math.min(1,dot)),d=Math.sin(theta);q=a.map((x,i)=>(x*Math.sin((1-t)*theta)+v[i]*Math.sin(t*theta))/d)}
- const n=Math.hypot(...q)||1;return q.map(x=>x/n);
+ let dot=0+a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3],v0=b[0],v1=b[1],v2=b[2],v3=b[3];
+ if(dot<0){dot=-dot;v0=-v0;v1=-v1;v2=-v2;v3=-v3}
+ let q0,q1,q2,q3;
+ if(dot>.9995){q0=a[0]+(v0-a[0])*t;q1=a[1]+(v1-a[1])*t;q2=a[2]+(v2-a[2])*t;q3=a[3]+(v3-a[3])*t}
+ else{const theta=Math.acos(Math.min(1,dot)),d=Math.sin(theta),e=Math.sin((1-t)*theta),f=Math.sin(t*theta);q0=(a[0]*e+v0*f)/d;q1=(a[1]*e+v1*f)/d;q2=(a[2]*e+v2*f)/d;q3=(a[3]*e+v3*f)/d}
+ const n=Math.hypot(q0,q1,q2,q3)||1;return [q0/n,q1/n,q2/n,q3/n];
 }
 function sample(track,time){
  const ts=track.times,v=track.values,w=track.width,n=ts.length;
  let a=0,b=n-1;while(a+1<b){const mid=(a+b)>>1;if(ts[mid]<=time)a=mid;else b=mid}
  if(time<=ts[0])a=b=0;else if(time>=ts[n-1])a=b=n-1;
  const dt=ts[b]-ts[a],t=dt>0?Math.max(0,Math.min(1,(time-ts[a])/dt)):0;
- if(track.interpolation==='CUBICSPLINE'){
+ if(track.interpolation!=='CUBICSPLINE'){ /* V2349 C: 결과 숫자는 그대로, 임시 묶음만 덜 만듦(두더지 많을 때 fps) */
+  const i=a*w,p=w===4?[v[i],v[i+1],v[i+2],v[i+3]]:[v[i],v[i+1],v[i+2]];if(a===b||track.interpolation==='STEP')return p;
+  const j=b*w;if(track.path==='rotation')return slerp(p,[v[j],v[j+1],v[j+2],v[j+3]],t);
+  p[0]+=(v[j]-p[0])*t;p[1]+=(v[j+1]-p[1])*t;p[2]+=(v[j+2]-p[2])*t;return p;
+ }
+ {
   const p=Array.from({length:w},(_,i)=>v[(a*3+1)*w+i]);if(a===b)return p;
   const q=Array.from({length:w},(_,i)=>(2*t**3-3*t*t+1)*p[i]+(t**3-2*t*t+t)*dt*v[(a*3+2)*w+i]+(-2*t**3+3*t*t)*v[(b*3+1)*w+i]+(t**3-t*t)*dt*v[(b*3)*w+i]);
   if(track.path==='rotation'){const n=Math.hypot(...q)||1;return q.map(x=>x/n)}return q;
- }
- const p=Array.from(v.subarray(a*w,(a+1)*w));if(a===b||track.interpolation==='STEP')return p;
- const q=Array.from(v.subarray(b*w,(b+1)*w));return track.path==='rotation'?slerp(p,q,t):p.map((x,i)=>x+(q[i]-x)*t);
-}
+ }}
 function prepare(model){
  const g=model.json,parents=new Int32Array(g.nodes.length).fill(-1);
  g.nodes.forEach((n,i)=>(n.children||[]).forEach(c=>{if(c<0||c>=g.nodes.length||parents[c]!==-1)throw Error('Invalid node parent');parents[c]=i}));
