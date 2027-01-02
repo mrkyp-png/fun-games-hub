@@ -277,21 +277,18 @@
   }
   function muteMelody(on){if(state&&state.practice)on=true;if(melodyGain&&context)melodyGain.gain.setTargetAtTime(on?1:0,context.currentTime,on?.01:.03);}
   function vibrate(ms){try{if(root.FGH&&root.FGH.Settings&&root.FGH.Settings.vibrate)root.FGH.Settings.vibrate(ms);else if(root.navigator&&root.navigator.vibrate)root.navigator.vibrate(ms);}catch(e){}}
-  function prepareHitBuffers(){
-   if(!context.createBuffer)return;
-   if(hitBufferContext===context&&hitBuffers)return;hitBufferContext=context;hitBuffers={};
-   // V1359 C 사용자: 물방울 소리(짧은 낮은 사인) → 클랩(손뼉) — 고른 후보 1번과 같은 합성: 노이즈 3번(0·9·18ms) + 꼬리, 900~5000Hz 대역.
-   {const sr=context.sampleRate||48000,length=Math.round(sr*.18),buffer=context.createBuffer(1,length,sr),data=buffer.getChannelData(0);let seed=17,hp=0,prevIn=0,lp=0,peak=0;
-    const aHP=Math.exp(-2*Math.PI*900/sr),aLP=1-Math.exp(-2*Math.PI*5000/sr);
-    for(let i=0;i<length;i++){const t=i/sr;seed=(seed*1664525+1013904223)>>>0;const noise=seed/2147483648-1;hp=aHP*(hp+noise-prevIn);prevIn=noise;lp+=aLP*(hp-lp);
-     let env=0;for(const o of [0,.009,.018])if(t>=o)env+=Math.exp(-(t-o)/.006);if(t>=.02)env+=.5*Math.exp(-(t-.02)/.05);data[i]=lp*env;peak=Math.max(peak,Math.abs(data[i]));}
-    for(let i=0;i<length;i++)data[i]/=peak||1;
-    for(const kind of ['kick','snare','hat'])hitBuffers[kind]=buffer;}
+  // V2341 C 사용자 "네온에도 쿵짝": 합성 클랩 → 비치와 같은 실제 효과음(쿵·딱). 악보의 강박 = 쿵, 약박 = 짝, 이지는 강박만 있어 번갈아. 만들기 = review/beach-drum/kungdak.py
+  const DRUMS={kung:['audio/rp-beach/kung-v2340.wav',.279],jjak:['audio/rp-beach/dak-v2340.wav',.208]};
+  async function loadHitBuffers(ctx){
+   if(hitBufferContext===ctx&&hitBuffers)return;const buffers={};
+   await Promise.all(Object.keys(DRUMS).map(async kind=>{try{const r=await fetch(DRUMS[kind][0]);if(r.ok)buffers[kind]=await ctx.decodeAudioData(await r.arrayBuffer());}catch(e){/* 소리 없이 진행 */}}));
+   if(buffers.kung&&buffers.jjak){hitBufferContext=ctx;hitBuffers=buffers;}
   }
-  function hitSound(note,grade){
-   if(!state.hitFeedback||!hitBuffers||!context.createGain)return;
+  function hitSound(note){
+   if(!state.hitFeedback||!hitBuffers||state.drumAt===note.targetTime)return; // 동시 노트는 한 번만
    if(root.FGH&&root.FGH.Settings&&root.FGH.Settings.sfxEnabled&&!root.FGH.Settings.sfxEnabled())return;
-   const source=context.createBufferSource(),gain=context.createGain();source.buffer=hitBuffers[note.sound]||hitBuffers.kick;gain.gain.value=.05*({2:.7,3:.55,4:.45}[note.chordSize]||1)*(grade==='GOOD'?.75:1);source.connect(gain);gain.connect(context.destination);hitSources.add(source);source.onended=()=>{hitSources.delete(source);source.disconnect();gain.disconnect();};source.start();
+   state.drumAt=note.targetTime;const source=context.createBufferSource(),gain=context.createGain();source.buffer=hitBuffers[note.drum];gain.gain.value=DRUMS[note.drum][1];source.connect(gain);gain.connect(context.destination);hitSources.add(source);source.onended=()=>{hitSources.delete(source);source.disconnect();gain.disconnect();};
+   source.start(Math.max(context.currentTime,state.t0+note.targetTime)); // 조금 빨리 눌러도 소리는 박자에
   }
   function stopAudio(){hitSources.forEach(s=>{try{s.stop();}catch(e){}});hitSources.clear();sources.forEach(s=>{try{s.stop();}catch(e){}});sources=[];melodyGain=null;}
   function clearRings(){visibleNotes.length=0;for(const pool of notePools)for(const slot of pool){if(slot.owner)releaseNoteVisual(slot.owner);else{slot.el.hidden=true;slot.el.remove();}}}
@@ -324,7 +321,7 @@
    // Empty input never changes score, combo, or MISS.
    // Like A: an existing future note outside the input window remains pending until its deadline.
    const grade=rules.grade(delta*1000,state.diff,t>best.targetTime);if(!grade)return false;
-   best.state='hit';hitSound(best,grade);successEffect(best,t,grade);if(best.hold>0){best.holdUntil=best.targetTime+best.hold;best.holdGrade=grade;state.holds.push(best);const dz=dancersOn();if(dz&&dz.hold)dz.hold(best,best.holdUntil);} /* V1885 C 사용자: 롱노트 — 누른 채로 끝까지(끝 판정은 holdEnd) */darkenLane(best.lane);state.cnt[grade]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);
+   best.state='hit';hitSound(best);successEffect(best,t,grade);if(best.hold>0){best.holdUntil=best.targetTime+best.hold;best.holdGrade=grade;state.holds.push(best);const dz=dancersOn();if(dz&&dz.hold)dz.hold(best,best.holdUntil);} /* V1885 C 사용자: 롱노트 — 누른 채로 끝까지(끝 판정은 holdEnd) */darkenLane(best.lane);state.cnt[grade]++;state.combo++;state.maxCombo=Math.max(state.maxCombo,state.combo);
    state.score+=rules.points(grade,state.combo,state.diff)*scoreMul(grade,t);if(DANCE_MODE){const m=scoreMul(grade,t);if(m>1)showMult(lane,m);} /* V2091 C 사용자: 배수 있으면 두더지 위 표기(피버 GREAT·GOOD ×2 포함) */if(grade==='PERFECT')feverPerfect(lane,t);muteMelody(true);label(grade,grade);if(state.cos.doubleHitChance&&Math.random()<state.cos.doubleHitChance){state.score+=rules.points(grade,state.combo,state.diff)*scoreMul(grade,t);label('DOUBLE!',grade);} /* 사용자: 연타 도장 사범 코스튬 = 확률로 점수 2배 */updateHud();
    showTiming(grade,(t-best.targetTime)*1000);
    showPowerWord('perfect-'+lane,'PANG!',timingColors[grade]); /* V2070 C 사용자: 아래 버튼 글자 = PANG!(모든 등급), 색 = 판정판(JUDGEMENT) 등급 색 */
@@ -385,7 +382,7 @@
     const dz0=dancersOn();/* V2112 C 사용자: 6번 곡 첫 두더지 때 느려짐 — 두더지 3D 가 다 준비되기 전에 곡이 시작돼, 첫 두더지가 나오는 순간 준비·그림 만들기가 몰렸음 → 준비될 때까지 LOADING 에서 기다림 */
     const [data]=await Promise.all([opts.loadSong(),opts.prepareAssets?opts.prepareAssets():Promise.resolve(),dz0&&dz0.loading?dz0.loading:Promise.resolve()]);if(token!==generation)return false;
     context=data.ctx;state.lat=rules.latency?rules.latency(context):0;
-    const readyBuffers=await loadReadyAudio(context);if(token!==generation)return false;
+    const [readyBuffers]=await Promise.all([loadReadyAudio(context),loadHitBuffers(context)]);if(token!==generation)return false;
     if(opts.onSong)opts.onSong(data.song);
     let times=data.song&&data.song.charts&&data.song.charts[diff];
     const authored=data.song&&data.song.patterns&&data.song.patterns[diff];
@@ -411,7 +408,7 @@
     for(const n of state.notes)ensureNoteVisual(n);
     // Drop unneeded spare slots when switching to a smaller/different chart.
     for(const pool of notePools){let kept=0;for(const slot of pool)if(slot.owner)pool[kept++]=slot;pool.length=kept;}
-    state.hitFeedback=!!(data.song&&data.song.hitFeedback);if(state.hitFeedback)prepareHitBuffers();
+    state.hitFeedback=!!(data.song&&data.song.hitFeedback);state.drumAt=null;{let turn=-1,prev=null;for(const n of state.notes){if(n.targetTime!==prev){turn++;prev=n.targetTime;}n.drum=(diff==='EASY'?turn%2:n.sound!=='kick')?'jjak':'kung';}}
     state.beats=data.song&&Array.isArray(data.song.beats)?data.song.beats:null;state.beatCursor=0;
     state.bpm=Number(data.song&&data.song.bpm)||rules.config.song.bpm;state.firstBeat=Number.isFinite(data.song&&data.song.firstBeat)?data.song.firstBeat:rules.config.song.firstBeat;
     state.duration=Math.max(data.back.duration,(times[times.length-1]||0)+rules.diffs[diff].judge.lateMs/1000);

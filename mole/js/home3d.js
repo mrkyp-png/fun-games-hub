@@ -21,7 +21,7 @@
     return { ...view, pitch: Math.max(.09, view.pitch - .34 * night) };
   }
 
-  const PLAZA_GLB = 'assets/home3d/plaza-v2314.glb'; // review/build-home-plaza.py (V1807 C: 뿅망치 빨간 머리 면 수 0.15→0.6, 만든 뒤 아래 후처리 다시 적용) (V1790 C: review/flatten-shop-lintel-v1790.cjs 로 상점 문 위 턱 평평하게)
+  const PLAZA_GLB = 'assets/home3d/plaza-v2341.glb'; // V2341 C 리듬팡·상점 자리 옮김 = review/volcano-rhythm/build.py / review/build-home-plaza.py (V1807 C: 뿅망치 빨간 머리 면 수 0.15→0.6, 만든 뒤 아래 후처리 다시 적용) (V1790 C: review/flatten-shop-lintel-v1790.cjs 로 상점 문 위 턱 평평하게)
   const MOLE_GLB = 'assets/characters-v2218/mole-clay-v48-grow.glb'; /* V2218 C 사용자: 다마고치 성장 — v47 에 팔(ArmLow)·다리(Thigh·Calf)·허리(Waist) 뼈를 심은 것(55뼈, review/add-leg-bones.py) */ /* V1671 C: + Flap 동작·겨털 위치 */ /* V1670 C 사용자 확정: v44 손 다듬기(손가락 가늘게·손등 90%·손 133%·손가락 바깥으로·가운데 120%·앞 손가락 107%, review/slim-mole-thumb.py) */ // /* V1656 C 사용자: 기존 두더지로 되돌림(신규 Tripo 두더지는 노이즈·배 없음) — 기존 두더지를 다듬기로 */
   const PLAZA_COSTUME_GLB = 'assets/home3d/mole-arcade-repair.glb';
   const SPEED = 2.8;
@@ -382,6 +382,8 @@
       return true;
     }
     function move(dt) {
+      if (air || !L.summitAt(view.x, view.z)) L.setRoof(false);
+      if (L.inCave(view.x, view.z) && !air && !slip) { const cave = L.SITES.find((s) => s.id === 'neonSnake'), turn = cave.faceYaw - view.yaw; view.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 3); } /* V2341 C 사용자: 동굴 안쪽까지 걸어 들어감 — 카메라가 바위 속에 안 들어가게 늘 입구 쪽에서 비춤 */
       let v = { x: 0, z: 0 };
       const j = ui.input.joy;
       if (j.x || j.y) { route = null; v = { x: Math.cos(view.yaw) * j.x + Math.sin(view.yaw) * j.y, z: -Math.sin(view.yaw) * j.x + Math.cos(view.yaw) * j.y }; }
@@ -414,7 +416,7 @@
           view.heading = Math.atan2(gx, gz);
         }
         const nextHeight = surface(view.x, view.z);
-        if (L.allowed(view.x, view.z)) {
+        if (L.allowed(view.x, view.z) && !L.inCave(view.x, view.z)) {
           slip = null;
         } else if (nextHeight <= .05) {
           // Movement may cross the last supported point in a single frame.
@@ -468,7 +470,7 @@
           const dk = overDeck(view.x, view.z), deckY = dk ? deckWorld(dk.u, dk.w)[1] : -9;
           if (dk && air.y <= deckY && air.y > deckY - 0.6) { air = null; onBoat = { u: 0, w: 0 }; boardAt = time; return; } /* 갑판에 착지 → 가운데에 섬(V1661 C) */
           { const top = Math.max(L.islandTop(view.x, view.z), L.islandAt(view.x, view.z) ? L.groundHeight(view.x, view.z) : -9); /* V1706 C 사용자: 섬은 통과 안 됨 — 위 표면에 닿으면 착지, 걸을 수 없는 곳이면 미끄러짐 */
-            if (top > 0.05 && air.y <= top) { air = null; if (!L.allowed(view.x, view.z)) slip = { y: top, v: 1.5 }; return; } }
+            if (top > 0.05 && air.y <= top) { if (air.y > 6 && L.summitAt(view.x, view.z)) { air = null; L.setRoof(true); return; } const roof = L.inCave(view.x, view.z) && air.y > L.groundHeight(view.x, view.z) + 2.5; air = null; if (roof || !L.allowed(view.x, view.z)) slip = { y: top, v: 1.5 }; return; } }
           const rr = Math.hypot(view.x, view.z), land = L.allowed(view.x, view.z) || rr <= L.FENCE_OUT;
           if (land && air.y <= L.groundHeight(view.x,view.z)) { air = null; if (!L.allowed(view.x, view.z)) { if (rr > L.WALK_R) { const k = (L.WALK_R - 0.1) / rr; view.x *= k; view.z *= k; } if (!L.allowed(view.x, view.z)) { const p = L.slide({ x: 0, z: 0 }, view.x, view.z); view.x = p.x; view.z = p.z; } } return; } /* 땅에 착지(울타리 위면 섬 안쪽으로) */
           if (!land && air.y <= -.62+MG.Home3DRenderer.seaHeight(view.x,view.z,nowS())) {
@@ -898,7 +900,7 @@
       });
       document.addEventListener('visibilitychange', wake);
       landscape.addEventListener('change', wake);
-      fetch('assets/home3d/islands/islands-walk.json?v=1784').then((r) => r.json()).then((j) => L.setIslands(j.islands)).catch(() => {}); /* V1705 C: 동서남북 섬 걷기 자료 */
+      fetch('assets/home3d/islands/islands-walk-v2341.json').then((r) => r.json()).then((j) => L.setIslands(j.islands)).catch(() => {}); /* V1705 C: 동서남북 섬 걷기 자료 */
       const props = [ /* V1633 C: 디스코 팡팡(배치만) */
         { url: 'assets/home3d/cheomseongdae-v2155.glb', observatoryStone: true, world: root.StudioRig.transform({
           translation: [observatory.x, observatory.groundY, observatory.z],
@@ -918,7 +920,7 @@
         { url: 'assets/home3d/board-v2309.glb', world: boardWorld() },
         /* V2309 C 사용자: 건물 색 또렷하게(빨간 지붕 상점·보라 리듬팡·빨강 게임기) — 색은 파일에 입힘(review/plaza-up/bake-colors.cjs) */
         /* V2302 C 사용자 '건물 디자인 업그레이드': 기존 건물 위에 얹는 새 부품(review/plaza-up/build-decor.py) */
-        ...['mole', 'rhythm', 'shop'].map((id) => { const s = L.SITES.find((x) => x.id === id); return { url: 'assets/home3d/decor-' + id + ({ rhythm: '-v2335.glb' /* 문 앞 발판 삭제: 떨리고, 건물이 숨으면 혼자 남음(사용자) · V2335 C 문 테두리 아래 가로대가 바닥에 묻혀 보임(사용자) → 바닥 밑으로 */, shop: '-v2314.glb' }[id] || '-v2309.glb'), decor: id, world: root.StudioRig.transform({ translation: [s.x, 0, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) }; }),
+        ...['mole', 'rhythm', 'shop'].map((id) => { const s = L.SITES.find((x) => x.id === id); return { url: 'assets/home3d/decor-' + id + ({ rhythm: '-v2335.glb' /* 문 앞 발판 삭제: 떨리고, 건물이 숨으면 혼자 남음(사용자) · V2335 C 문 테두리 아래 가로대가 바닥에 묻혀 보임(사용자) → 바닥 밑으로 */, shop: '-v2314.glb' }[id] || '-v2309.glb'), decor: id, world: root.StudioRig.transform({ translation: [s.x, s.groundY || 0, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) }; }),
         { url: 'assets/home3d/decor-disco-base-v2302.glb', dyn: 'discoBase', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, 0, L.DISCO.z], scale: [L.DISCO.baseS, L.DISCO.baseS, L.DISCO.baseS] }) },
         { url: 'assets/home3d/decor-disco-top-v2302.glb', dyn: 'discoTop', decor: 'disco', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
         { url: 'assets/home3d/decor-board-v2302.glb', decor: 'board', world: boardWorld() }];

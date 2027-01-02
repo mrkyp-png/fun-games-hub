@@ -9,15 +9,15 @@
   const OBSERVATORY_SCALE = 6;
   const SITES = [
     { id: 'mole', action: 'lightMode', labelKey: 'mole.pad.gameMole', x: 0, z: -9, ...B, body: 3.2 },
-    { id: 'rhythm', action: 'rhythm', labelKey: 'mole.pad.gameRhythm', x: -8, z: 2.5, ...B, body:2.32, scale:1.6, depthScale:.8, doorDepth:.72, halfWidth:2.08,halfDepth:.88 },
-    { id: 'shop', action: 'shop', labelKey: 'mole.more.shop', x: -7, z: -5, ...B, body:2.4, scale:1.6, depthScale:.8, doorDepth:.88, halfWidth:2.08,halfDepth:.88 },
+    { id: 'rhythm', action: 'rhythm', labelKey: 'mole.pad.gameRhythm', x: 0, z: 49, groundY: 1.48, island: 'south' /* V2341 C 사용자: 광장 왼쪽 → 남쪽 섬 */, ...B, body:2.32, scale:1.6, depthScale:.8, doorDepth:.72, halfWidth:2.08,halfDepth:.88 },
+    { id: 'shop', action: 'shop', labelKey: 'mole.more.shop', x: -8, z: 2.5 /* V2341 C 사용자: 옛 리듬팡 자리 */, ...B, body:2.4, scale:1.6, depthScale:.8, doorDepth:.88, halfWidth:2.08,halfDepth:.88 },
     /* V1650 C 사용자: 스코어 탑·선물상자·퀘스트 판 → 게시판 하나(스코어 탑 자리). 칸을 누르면 그 화면, 닿아서 발바닥 = 스코어 */
     { id: 'board', action: 'score', labelKey: 'mole.pad.lblScore', x: 7, z: -5, ...B, body: 2.0, noSign: true },
     { ...B, id: 'cheomseongdae', action: 'starObservatory', x: 48, z: 0, groundY: 1.06, island: 'east',
       scale: OBSERVATORY_SCALE, body: 0.332 * OBSERVATORY_SCALE * Math.SQRT2, enter: 1, faceYaw: Math.PI / 2,
       scopeYaw: Math.PI / 8, scopePitch: 32 * Math.PI / 180 },
-    // User-assigned south island, on its existing central pad.
-    { id: 'neonSnake', action: 'neonSnake', labelKey: 'mole.pad.gameNeonSnake', x: 0, z: 48, groundY: 1.48, island: 'south', ...B, body: .95 },
+    // V2341 C 사용자: 네온 스네이크 = 서쪽 화산 동굴 안쪽(벽에 안 묻히는 가장 깊은 곳)
+    { id: 'neonSnake', action: 'neonSnake', labelKey: 'mole.pad.gameNeonSnake', x: -48.1, z: 0, groundY: 1.98, island: 'west', ...B, body: .95 },
     { id: 'pangCannon', action: 'pangCannon', labelKey: '', x: 0, z: -48, groundY: 1, island: 'north', ...B, body: 2.2 },
   ].map((s) => Object.assign(s, { faceYaw: s.faceYaw ?? Math.atan2(-s.x, -s.z) })); // 섬 중심을 바라봄
 
@@ -32,9 +32,9 @@
   const BEACH = { cz: 4.3, r: 17.5, zmin: -9, surfaceY: -.3 }; /* V2062 C 사용자: 울타리 옆 모래(초승달 양 끝, z -3~14)도 서 있게 — 예전 z > 14 만 */
   const FENCE_OUT = 16.2; /* V1636 C 사용자: 울타리(15.65) 걸어서 못 지나감 — 해변은 울타리 바깥만, 해변↔섬은 날아서 */
   function onBeach(x, z) { return z > BEACH.zmin && Math.hypot(x, z) > FENCE_OUT && Math.hypot(x, z - BEACH.cz) < BEACH.r; }
-  function groundHeight(x,z) { const isl = islandAt(x, z); if (isl) { const pd = islandPad(isl, x, z); if (pd && pd[3] && isl.top) return islandHeight(isl, x, z, isl.top); const h = islandHeight(isl, x, z); if (h > ISLAND_LAND) return h; } return onBeach(x,z) ? BEACH.surfaceY : 0; }
+  function groundHeight(x,z) { const isl = islandAt(x, z); if (isl) { const pd = islandPad(isl, x, z); if (pd && pd[3] === 2) return CAVE_FLOOR; if (pd && pd[3] && isl.top) return islandHeight(isl, x, z, isl.top); const h = islandHeight(isl, x, z); if (h > ISLAND_LAND) return h; } return onBeach(x,z) ? BEACH.surfaceY : 0; }
   // V1705 C: 동서남북 섬 걷기 — islands-walk.json(블렌더에서 뽑은 지형 높이 격자 + 막힘 원). lx = x-cx, lz = z-cz
-  let ISLANDS = []; const ISLAND_LAND = 0.05;
+  let ISLANDS = []; const ISLAND_LAND = 0.05, CAVE_FLOOR = 1.98; // 화산 동굴 바닥(V2341 C)
   function setIslands(list) { ISLANDS = Array.isArray(list) ? list : []; }
   function islandAt(x, z) { for (const i of ISLANDS) if (Math.abs(x - i.cx) < i.half && Math.abs(z - i.cz) < i.half) return i; return null; }
   function islandTop(x, z) { const i = islandAt(x, z); return i && i.top ? islandHeight(i, x, z, i.top) : -9; } /* V1706 C: 소품 포함 위 표면(화산·나무 꼭대기) */
@@ -44,7 +44,10 @@
     const a = fx - x0, b = fz - z0, H = (xx, zz) => g[zz * i.n + xx];
     return (H(x0, z0) * (1 - a) + H(x0 + 1, z0) * a) * (1 - b) + (H(x0, z0 + 1) * (1 - a) + H(x0 + 1, z0 + 1) * a) * b;
   }
-  function islandPad(i, x, z) { return (i.pads || []).find(([px, pz, r]) => Math.hypot(x - i.cx - px, z - i.cz - pz) < r) || null; } /* V1707 C: 동굴 입구 앞·화산 꼭대기 = 설 수 있음 */
+  function islandPad(i, x, z) { return (i.pads || []).find(([px, pz, r, kind]) => Math.hypot(x - i.cx - px, z - i.cz - pz) < r && (i.id !== 'west' || (px ? kind !== 2 || !onRoof : onRoof))) || null; }
+  let onRoof = false; function setRoof(on) { onRoof = on; } /* V2341 C: 화산은 꼭대기와 그 아래 동굴 두 층 — 꼭대기에 섰을 때만 꼭대기 바닥, 아니면 동굴 바닥 */
+  function summitAt(x, z) { const i = islandAt(x, z); return !!i && i.id === 'west' && Math.hypot(x - i.cx, z - i.cz) < 1.3; } /* V1707 C: 동굴 입구 앞·화산 꼭대기 = 설 수 있음 */
+  function inCave(x, z) { const i = islandAt(x, z), pd = i && islandPad(i, x, z); return !!pd && pd[3] === 2; } /* V2341 C: 지붕 아래 — 하늘에서 내려앉으면 지붕(화산 겉면)에서 미끄러짐 */
   function islandWalkable(i, x, z) { if (islandPad(i, x, z)) return true; return islandHeight(i, x, z) > ISLAND_LAND && !i.blocks.some(([bx, bz, r]) => Math.hypot(x - i.cx - bx, z - i.cz - bz) < r + 0.35); }
 
   // 건물 앞(섬 중심 쪽) 진입 지점
@@ -104,12 +107,12 @@
     return Math.abs(p.side)<h[0] && Math.abs(p.along)<h[1] && !doorCorridor(s,x,z);
   }
   function allowed(x, z) {
-    { const isl = islandAt(x, z); if (isl) return islandWalkable(isl, x, z) && !SITES.some(s=>s.island&&Math.hypot(x-s.x,z-s.z)<s.body+MOLE_R); }
+    { const isl = islandAt(x, z); if (isl) return islandWalkable(isl, x, z) && !SITES.some(s=>s.island&&!(onRoof&&s.island==='west')&&siteBlocks(s,x,z)); }
     if ((Math.hypot(x, z) > WALK_R && !onBeach(x, z)) || Math.hypot(x, z) < HOLE_R) return false;
     return !SITES.some(s => siteBlocks(s,x,z)) && !RIDES.some((s) => Math.hypot(x - s.x, z - s.z) < s.body + MOLE_R) && Math.hypot(x - DISCO.x, z - DISCO.z) >= DISCO.body + MOLE_R;
   }
   /* V1875 C 사용자: 날아서 내려올 때 건물·기구를 통과함 → 하늘에서도 건물은 꼭대기 높이까지 꽉 찬 덩어리. 높이 = plaza.glb 등 모델에서 잰 값(+여유) */
-  const SOLID_TOP = { mole: 5.5, rhythm: 5.4, shop: 4.95, board: 4.05, neonSnake: 4.05, pangCannon: 3.6, cheomseongdae: 1.06 + OBSERVATORY_SCALE };
+  const SOLID_TOP = { mole: 5.5, rhythm: 6.88, shop: 4.95, board: 4.05, neonSnake: 4.6, pangCannon: 3.6, cheomseongdae: 1.06 + OBSERVATORY_SCALE };
   function solidAt(x, z) {
     let best = null;
     for (const s of SITES) {
@@ -128,6 +131,7 @@
   function nearest(x, z) {
     let best = null, bd = Infinity;
     for (const s of SITES) {
+      if (onRoof && s.island === 'west') continue; // 화산 꼭대기에서는 아래 동굴 게임기에 안 닿음
       const d = Math.hypot(x - s.x, z - s.z) - s.body; // 몸체 가장자리까지 거리 — 어느 쪽이든 닿으면
       if (d <= s.enter && d < bd) { best = s; bd = d; }
     }
@@ -163,7 +167,7 @@
     return [{ x: px * R, z: pz * R }];
   }
 
-  const api = { setIslands, islandAt, islandHeight, islandTop, ISLAND_R, WALK_R, FENCE_OUT, HOLE_R, SPAWN, SITES, RIDES, BOAT, BOARD, DISCO, BEACH, onBeach, groundHeight, ARCADE_K, ARCADE_HOLES, ARCADE_BUTTONS, ROUND_COLORS, pickHole, rideExit, nearestRide, entryPoint, doorPoint, doorApproach, doorCoordinates, crossedDoor, allowed, solidAt, slide, nearest, pathVia };
+  const api = { setIslands, islandAt, islandHeight, islandTop, inCave, setRoof, summitAt, ISLAND_R, WALK_R, FENCE_OUT, HOLE_R, SPAWN, SITES, RIDES, BOAT, BOARD, DISCO, BEACH, onBeach, groundHeight, ARCADE_K, ARCADE_HOLES, ARCADE_BUTTONS, ROUND_COLORS, pickHole, rideExit, nearestRide, entryPoint, doorPoint, doorApproach, doorCoordinates, crossedDoor, allowed, solidAt, slide, nearest, pathVia };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { root.MoleGame = root.MoleGame || {}; root.MoleGame.Home3DLayout = api; }
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -29,7 +29,7 @@
     // Include the full shell, rooftop details and the feet at/below the checker floor.
     const bounds = { rhythm: [3.05, 1.85, 5.37, -.16], shop: [2.58, 1.8, 5.3, -.16], mole: [2.44, 3.3, 5.55, -.16] };
     return layout.SITES.filter(site => Object.hasOwn(bounds, site.id)).map(site => ({
-      id: site.id, x: site.x, z: site.z, bounds: bounds[site.id],
+      id: site.id, x: site.x, z: site.z, bounds: bounds[site.id].map((v, k) => k > 1 ? v + (site.groundY || 0) : v),
       forward: [Math.sin(site.faceYaw), Math.cos(site.faceYaw)]
     })).concat({
       id: 'disco', x: layout.DISCO.x, z: layout.DISCO.z, bounds: [2.48, 2.48, 4.2, -.16], forward: [0, 1]
@@ -455,7 +455,7 @@ vWorld=p.xyz;vNormal=normalize(uNormal*mat3(skin)*aNormal);if(uSea){float e=.2;p
   const FS = `#version 300 es
 precision highp float;
 uniform float uRhythmWaveOpacityLoss;
-uniform bool uCandySign,uGlintOnly;uniform vec2 uCandyBand;uniform bool uEnergy,uRhythmSign,uTunnel,uGlass,uExtraNote;uniform vec3 uExtraNoteColor;uniform float uGateAge,uGlassOpen;
+uniform bool uCandySign,uGlintOnly;uniform vec2 uCandyBand;uniform bool uEnergy,uRhythmSign,uTunnel,uGlass,uExtraNote;uniform vec3 uExtraNoteColor;uniform float uGateAge,uGlassOpen,uGateBase;
 vec3 doorTint(float layer,float time){
  float phase=mod(layer+time/3.,3.);
  vec3 red=vec3(.98,.34,.30),orange=vec3(1.,.61,.23),yellow=vec3(1.,.88,.36);
@@ -526,7 +526,7 @@ vec3 eastTerraceColor(vec3 ground) {
  return mix(top,outside,smoothstep(3.5-edge,3.5+edge,radius));
 }
 void plazaColor(){if(uShrink&&(uLift<.06||vRestY<2.42))discard;/* V1874 C 사용자: 뒤통수는 짧게 보이되(대머리 X) 모자 챙 아래로 내려가는 맨 아래 부분(높이 2.42 아래)만 뺌 — 모자 쓴 높이에서 밖으로 나오는 점 5개 이하 *//* V1873 C 사용자: 모자가 높이 떴다 내려올 때 뒤통수로 삐져나옴 → 머리 아래쪽(뒤통수) 모히칸은 모자가 거의 다 떴을 때만 *//* V1867 C 사용자: 그래도 뒤에 조금 나옴 → 모자가 충분히 뜨기 전엔 모히칸을 아예 안 그림 *//* V1867 C: 모자가 덜 떴을 때 모자 아랫선(+뜬 높이) 아래 머리카락은 안 그림 *//* V1866 C 사용자: 걸을 때 모자가 살짝 들썩이면 뒤통수 모히칸이 챙 밖으로 나오던 것 — 모자가 충분히 떠야(70%) 아래쪽을 보임 *//* V1862 C 사용자: 모자 아래 뒤통수로 삐져나오던 모히칸 덩어리만 지움(이마 쪽은 남김) */if(uGlass){
- if(vWorld.y<.144)discard;
+ if(vWorld.y<.144+uGateBase)discard;
  vec3 normal=normalize(vNormal),eye=normalize(uEye-vWorld);
  float fresnel=pow(1.-abs(dot(normal,eye)),4.);
  float trim=step(1.5,vColor.a),edge=min(vColor.a,1.);
@@ -736,7 +736,7 @@ void main(){
     const cameraObstacles = plazaCameraObstacles(root.MoleGame.Home3DLayout);
     let rhythmWaveEmitters = [];
     const rhythmRingColors = [[.34, .76, 1], [1, .44, .78]];
-    let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
+    let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], contactShades = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     let bossRipple = null;
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0, wornInflate = 0, vestPuff = 0, portraitAdj = 0, gogglesOff = false,hatShadeK = 1, clothState = null, environment = [], actor = [], growMole = null, arcadeRig = null, portraitFB = null, portraitAt = -1, rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, staticZone = -1, staticRush = 5, staticLoaded = 0, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
@@ -835,7 +835,7 @@ void main(){
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
-      U = {}; for (const k of ['HatShade', 'HairWind', 'Inflate', 'HideTop','Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'ShadowVPN', 'ShadowN', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island', 'CameraObstacle', 'CameraObstacleBounds', 'CameraObstacleForward']) U[k] = gl.getUniformLocation(program, 'u' + k);
+      U = {}; for (const k of ['HatShade', 'HairWind', 'Inflate', 'HideTop','Cloth', 'Hem', 'Shrink', 'Lift', 'CandySign', 'CandyBand', 'GlintOnly', 'VP', 'Model', 'Bones', 'Normal', 'Skin', 'Color', 'Floor', 'Sign', 'Tex', 'Eye', 'Player', 'Sea', 'Time', 'Sun', 'ShadowVP', 'ShadowS', 'ShadowM', 'ShadowPass', 'SkyPass', 'SkyRay', 'Cloud', 'Actor', 'ShadowVPM', 'ShadowVPN', 'ShadowN', 'Clouds', 'FogK', 'Glow', 'RhythmWaveOpacityLoss', 'TexBase', 'Energy', 'RhythmBars', 'BarBase', 'RhythmSign', 'Tunnel', 'Glass', 'GlassOpen', 'GateBase', 'GateAge', 'Notes', 'NoteGate', 'ExtraNote', 'ExtraNoteColor', 'Island', 'CameraObstacle', 'CameraObstacleBounds', 'CameraObstacleForward']) U[k] = gl.getUniformLocation(program, 'u' + k);
       A = {}; for (const k of ['Position', 'Normal', 'Color', 'Joints', 'Weights', 'UV']) A[k] = gl.getAttribLocation(program, 'a' + k);
       U.ObservatoryMaterial = gl.getUniformLocation(program, 'uObservatoryMaterial');
       U.ObservatoryAxis = gl.getUniformLocation(program, 'uObservatoryAxis');
@@ -1310,7 +1310,7 @@ void main(){
               return glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; });
             }));
           }).catch(() => {});
-          if (waitForNeonIsland && pr.action === 'neonSnake') neonAssets.push(loaded);
+          if (waitForNeonIsland && (pr.action === 'neonSnake' || /volcano/.test(pr.url))) neonAssets.push(loaded);
         }
         root.MoleGame.StarObservatory?.createPlazaStars(gl).then((layer) => {
           if (active()) plazaStars = layer;
@@ -1335,7 +1335,7 @@ void main(){
             const radius = .72 * Math.min(halfWidth, halfHeight);
             if (radius > 0) rhythmWaveEmitters.push({ center, face, radius });
           }
-          return Object.assign(mesh(plaza, i.primitive), { world, gateGlow: i.name.startsWith('GateGlow') || i.name === 'RhythmBars batch', rhythmBars: i.name === 'RhythmBars batch', speaker: i.name.startsWith('RhythmSpeaker'), energy: i.name === 'Energy_rhythm', shopDoor: i.name === 'Door_shop', sign: i.name.startsWith('Sign_') ? i.name.slice(5) : null, screen: i.name.startsWith('Screen_'), tex: null, texPrim: i.name.startsWith('Tex_') ? i.primitive : null });
+          return Object.assign(mesh(plaza, i.primitive), { world, zone: /rhythm/i.test(i.name) ? rhythmSite.island : null /* V2341 C: 리듬팡 = 남쪽 섬(안개·그림자도 그 섬과 같이) */, gateGlow: i.name.startsWith('GateGlow') || i.name === 'RhythmBars batch', rhythmBars: i.name === 'RhythmBars batch', speaker: i.name.startsWith('RhythmSpeaker'), energy: i.name === 'Energy_rhythm', shopDoor: i.name === 'Door_shop', sign: i.name.startsWith('Sign_') ? i.name.slice(5) : null, screen: i.name.startsWith('Screen_'), tex: null, texPrim: i.name.startsWith('Tex_') ? i.primitive : null });
         });
         {const tunnel=root.MoleGame.RhythmTunnel.geometry();rhythmTunnel=rawMesh(tunnel.positions,tunnel.normals,tunnel.indices,{},tunnel.colors,tunnel.uvs);rhythmField=rawMesh(tunnel.field.positions,tunnel.field.normals,tunnel.field.indices,{},tunnel.field.colors,tunnel.field.uvs);const ng=root.MoleGame.RhythmTunnel.noteGeometry();extraNotes=rawMesh(ng.positions,ng.normals,ng.indices,{});gateEntryAt=-Infinity;gateNear=false;glassOpen=0;glassAt=null;const site=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),d=Math.hypot(site.x,site.z);for(const m of environment)if(m.rhythmBars)m.world=R.multiply(R.transform({translation:[-site.x/d*.30,0,-site.z/d*.30]}),m.world);}
         // Tex_* = GLB 안 그림을 입힌 부품(뿅망치 야구공). 그림이 준비되면 입힘(그 전엔 정점색)
@@ -1367,6 +1367,14 @@ void main(){
           for (let k = 0; k <= N; k++) { const a = 2 * Math.PI * k / N; for (const rr of [innerRadius, 1]) { P.push(Math.cos(a) * rr, Math.sin(a) * rr, 0); Nn.push(0, 0, 1); C.push(0.8, 1, 0.93, alpha); } if (k < N) { const b = k * 2; I.push(b, b + 2, b + 1, b + 1, b + 2, b + 3, b, b + 1, b + 2, b + 1, b + 3, b + 2); } }
           return rawMesh(new Float32Array(P), new Float32Array(Nn), new Uint32Array(I), {}, new Float32Array(C));
         }
+        /* V2341 C 사용자: 그림자 디테일 — 옮긴 건물과 바닥이 맞닿는 곳에 은은한 그늘(둥근 네모, 바깥으로 갈수록 옅음) */
+        contactShades = [['rhythm', 2.85, 1.2, .9, .035], ['shop', 2.35, 1.0, .8, .02], ['neonSnake', .86, .56, .6, .02]].map(([id, hw, hd, soft, lift]) => {
+          const s = root.MoleGame.Home3DLayout.SITES.find((x) => x.id === id), P = [], Nn = [], C = [], I = [], N = 48, steps = [[0, .46], [.25, .30], [.55, .11], [1, 0]];
+          P.push(0, 0, 0); Nn.push(0, 1, 0); C.push(.04, .03, .07, .46);
+          for (const [f, a] of steps) for (let k = 0; k < N; k++) { const t = 2 * Math.PI * k / N, c = Math.cos(t), q = Math.sin(t), r = .12 + soft * f; P.push(Math.sign(c) * (hw - .12) + c * r, 0, Math.sign(q) * (hd - .12) + q * r); Nn.push(0, 1, 0); C.push(.04, .03, .07, a); }
+          for (let k = 0; k < N; k++) { const n = (k + 1) % N; I.push(0, 1 + n, 1 + k); for (let j = 0; j < steps.length - 1; j++) { const a = 1 + j * N + k, b = 1 + j * N + n; I.push(a, b, a + N, b, b + N, a + N); } }
+          return { mesh: rawMesh(new Float32Array(P), new Float32Array(Nn), new Uint32Array(I), {}, new Float32Array(C)), world: R.transform({ translation: [s.x, (s.groundY || 0) + lift, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) };
+        });
         waveRings = Array.from({ length: 8 }, (_, lv) => makeWaveRing(.9, .35 * (1 - lv / 8)));
         bossRipple = makeWaveRing(.79, .86);
         environment = environment.filter((m) => !m.sea); // GLB 의 평평한 바다 판 대신 움직이는 격자
@@ -1378,11 +1386,11 @@ void main(){
           seaMesh = { vao, count: sg.indices.length, indexed: true, color: [1, 1, 1, 1], floor: false, sign: null, sea: true }; }
         // V1704 C: 동서남북 섬(배경). 홈 준비를 막지 않게 뒤에서 불러와 붙임. 실패해도 홈은 그대로.
         for (const k of ['east', 'west', 'south', 'north']) {
-          const loaded = load('assets/home3d/islands/island_' + k + '.glb?v=1784').then((mdl) => {
+          const loaded = load('assets/home3d/islands/island_' + k + (k === 'south' || k === 'west' ? '-v2341.glb' /* 리듬팡 앞 나무 뺌 · 동굴 바닥 평평하게 */ : '.glb?v=1784')).then((mdl) => {
             if (!active()) return;
             for (const i of R.instances(mdl)) environment.push(Object.assign(mesh(mdl, i.primitive), { world: i.world, tex: null, texPrim: null, island: k }));
           }).catch(() => {});
-          if (waitForNeonIsland && k === 'south') neonAssets.push(loaded);
+          if (waitForNeonIsland && k === 'west') neonAssets.push(loaded);
         }
           /* V1706 C 사용자: 화산 연기 움직임 — 연기 한 덩이를 6번 그림(분화구에서 올라가며 커졌다 사라짐) */
         load('assets/home3d/islands/smoke_puff.glb').then((model) => {
@@ -1534,7 +1542,7 @@ void main(){
           const zoneVP = R.multiply(ortho(-21, 21, -21, 21, 1, 80), R.lookAt([sc[0] + shadowSun[0] * 40, shadowSun[1] * 40, sc[2] + shadowSun[2] * 40], sc));
           if (!staticVP) { staticVP = new Float32Array(80); for (let i = 0; i < 5; i++) staticVP.set(zoneVP, i * 16); }
           staticVP.set(zoneVP, staticZone * 16);
-          shadowPass(shadowS, zoneVP, () => { for (const m of environment) if (!m.sign && !m.texPrim && !m.screen && !m.gateGlow && !m.energy && !m.shopDoor && (m.island ? m.island === zone.island : !staticZone)) draw(m, m.world, null); if (!staticZone) for (const rd of rides) draw(rd.base, rd.world, null); for (const pm of props) if ((pm.texBase || pm.plain) && pm.dyn !== 'discoTop') draw(pm, pm.world, null); }, sceneFramebuffer, staticZone); /* V1665 C 사용자: 소품 그림자(움직이는 디스코 상판은 아래 두더지 그림자에서) */
+          shadowPass(shadowS, zoneVP, () => { for (const m of environment) if (!m.sign && !m.texPrim && !m.screen && !m.gateGlow && !m.energy && !m.shopDoor && (m.island || m.zone ? (m.island || m.zone) === zone.island : !staticZone)) draw(m, m.world, null); if (!staticZone) for (const rd of rides) draw(rd.base, rd.world, null); for (const pm of props) if ((pm.texBase || pm.plain) && pm.dyn !== 'discoTop') draw(pm, pm.world, null); }, sceneFramebuffer, staticZone); /* V1665 C 사용자: 소품 그림자(움직이는 디스코 상판은 아래 두더지 그림자에서) */
         }
         const mc = [view.x, (pose.y || 0) + 0.8, view.z];
         const moleVP = R.multiply(ortho(-3.4, 3.4, -3.4, 3.4, 1, 60), R.lookAt([mc[0] + shadowSun[0] * 30, mc[1] + shadowSun[1] * 30, mc[2] + shadowSun[2] * 30], mc));
@@ -1557,7 +1565,7 @@ void main(){
           for (const m of environment) {
             if(m.energy || (nearby && (m.island || m.floor))) continue;
             gl.uniform1i(U.EastTerrace, m.island === 'east');
-            gl.uniform1i(U.Island, m.island ? 1 : 0); /* V1704 C: 먼 섬은 안개를 멀리·약하게 */
+            gl.uniform1i(U.Island, m.island || m.zone ? 1 : 0); /* V1704 C: 먼 섬은 안개를 멀리·약하게 */
             let world = m.shopDoor ? shopDoorMatrix(m.world,doorOpen) : m.world;
             if (m.gateGlow) {gl.uniform1i(U.Glow, 1);gl.uniform1i(U.Notes,!m.rhythmBars);
               const site=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),d=Math.hypot(site.x,site.z);gl.uniform4f(U.NoteGate,site.x,site.z,site.z/d,-site.x/d);}
@@ -1621,6 +1629,11 @@ void main(){
         gl.uniform1i(U.ObservatoryMaterial, 0);
         for (const bp of boardPanels) if (boardTex[bp.kind]) { bp.mesh.tex = boardTex[bp.kind]; draw(bp.mesh, bp.world, null); } /* 게시판 칸(V1650 C) */
         if (boat.length) { const bm = boatMatrix(now); for (const b of boat) if (b.texBase) draw(b, R.multiply(bm, b.world), null); } /* 바다 배 */
+        if (contactShades.length) {
+          gl.uniform1i(U.Glow, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+          for (const c of contactShades) draw(c.mesh, c.world, null);
+          gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1i(U.Glow, 0);
+        }
         if (waveRings.length && rhythmWaveEmitters.length) {
           const fx = rhythmFrontX, fz = rhythmFrontZ;
           const dx = cam.eye[0] - rhythmSite.x, dz = cam.eye[2] - rhythmSite.z;
@@ -1764,7 +1777,7 @@ void main(){
         const glassTarget=root.MoleGame.RhythmTunnel.approach(view,pose.y||0)>.22?1:0,glassDt=glassAt===null?0:Math.max(0,Math.min(.1,now-glassAt));glassAt=now;
         glassOpen+=(glassTarget-glassOpen)*(1-Math.exp(-glassDt*5));
         const gs=root.MoleGame.Home3DLayout.SITES.find(s=>s.id==='rhythm'),gd=Math.hypot(gs.x,gs.z);
-        gl.uniform4f(U.NoteGate,gs.x,gs.z,gs.z/gd,-gs.x/gd);gl.uniform1f(U.GlassOpen,glassOpen);gl.uniform1i(U.Glass,1);
+        gl.uniform4f(U.NoteGate,gs.x,gs.z,gs.z/gd,-gs.x/gd);gl.uniform1f(U.GlassOpen,glassOpen);gl.uniform1f(U.GateBase,gs.groundY||0);gl.uniform1i(U.Glass,1);
         if(rhythmField)draw(rhythmField,R.identity(),null);
         gl.uniform1i(U.Glass,0);gl.depthMask(true);gl.disable(gl.BLEND);
         for (const rd of rides) {

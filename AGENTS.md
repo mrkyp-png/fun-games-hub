@@ -1,6 +1,12 @@
 ## 최신 버전 작업 기준 — Codex / Claude Code
 - 작업을 시작하기 전에 원격 기본 브랜치의 최신 버전과 공개 사이트의 배포 버전을 확인하고, 원래 로컬 작업 폴더를 그 최신 작업 기준과 대조한다. 로컬의 미배포 수정과 사용자 파일은 보존하며, 오래된 커밋이나 별도 프로젝트 복사본을 작업 기준으로 삼지 않는다. 로컬 Git 이력과 실제 제품 파일의 기준이 다르면 변경 전에 확인 결과를 기록한다.
 
+## 2027-01-02 / V2341 C 배포 — 네온 타격음 "쿵짝", 건물 이동
+
+- 사용자 "리듬팡 네온에도 쿵짝으로 변경": rhythm-b-play.js 의 합성 클랩을 빼고 비치와 같은 kung/dak-v2340.wav 사용. 악보 sound 가 kick 이면 쿵, 그 밖(snare·hat)은 짝, EASY 는 강박뿐이라 차례로 번갈아. 동시 노트는 한 번만, 소리는 노트 자리에 예약.
+- 건물 이동(사용자 지시): 리듬팡 = 남쪽 섬(0,49), 상점 = 옛 리듬팡 자리(-8,2.5), 네온 스네이크 = 서쪽 화산 동굴 안쪽(-48.1,0). 만들기 = review/volcano-rhythm/build.py → plaza-v2341.glb(리듬팡 몸체를 Building_rhythm 으로 분리), island_south-v2341.glb(앞 나무 두 그루 뺌), island_west-v2341.glb(동굴 속으로 솟은 언덕을 낮춰 용암 바닥이 보이고 게임기가 반듯함), islands-walk-v2341.json(pads 네 번째 값 2 = 동굴 바닥).
+- 화산은 두 층: home3d-layout.js onRoof(꼭대기에 섰을 때만) / inCave. 동굴 안에서는 카메라가 입구 쪽에서 비춤(home3d.js move). 건물 바닥 그늘 = renderer contactShades. 확인 = review/volcano-rhythm/real.cjs·real2.cjs·det.cjs.
+
 ## 2027-01-01 / V2340 C 배포 — 비치 타격음 "쿵·딱", 밤 무기 밝게
 
 - 비치 타격음 = 사용자가 견본 5개 중 2번 선택: 왼쪽 두 칸 "쿵"(kung-v2340.wav), 오른쪽 두 칸 "딱"(dak-v2340.wav). 원본 = opengameart.org 52_cc0_drums_and_synths(CC0) perc3·side-stick, 만들기 = review/beach-drum/kungdak.py. 합성한 소리(북·박수·목소리·신스·톡)는 모두 거절됨 — 실제 효과음으로 견본을 주고 귀로 고르게 할 것. "거슬린다" = 바꿔 달라는 뜻이지 없애라는 뜻이 아님.
