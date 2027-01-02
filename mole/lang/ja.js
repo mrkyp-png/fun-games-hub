@@ -1052,10 +1052,13 @@ FGH.I18N.translate("ja",{
 "You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "海の動物の背中にも降りられます。泳ぐのに合わせて運んでくれて、背中の上を歩けますが、外に出ると海に落ちます。",
 "Not {x}": "{x}以外",
 "Neon Snake is in the volcano cave on the west island, Rhythm Pang on the south, Pang Pang Pang on the north and the observatory on the east.": "西の島の火山の洞窟にNeon Snake、南の島にRhythm Pang、北の島にPang Pang Pang、東の島に天文台があります。",
-"King Mole": "キングモグラ",
-"Hit the moles below to beat the King!": "下のモグラをたたいてキングを倒そう!",
+"Fever Boss": "フィーバーボス",
+"Hit the moles below to beat the boss!": "下のモグラをたたいてボスを倒そう!",
 "Crown off!": "王冠が脱げた!",
-"King down!": "キング撃破!",
-"You beat the King!": "キングを倒した!",
-"So close! The King got away": "おしい! キングに逃げられた"
+"Boss down!": "ボス撃破!",
+"You beat the boss!": "ボスを倒した!",
+"So close! The boss got away": "おしい! ボスに逃げられた",
+"Oof!": "うっ!",
+"Ouch!": "いてっ!",
+"Aaargh!": "うわあっ!"
 });

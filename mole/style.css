@@ -10551,3 +10551,5 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 @keyframes fk-tip { 0%,80% { opacity:1; } 100% { opacity:0; } }
 #fever-king-hole { position:absolute; aspect-ratio:270 / 116; translate:-50% -50%; border-radius:50%; background:radial-gradient(closest-side,#000 82%,rgba(0,0,0,.75) 91%,rgba(0,0,0,0)); box-shadow:0 0 0 2px rgba(120,150,255,.20), 0 0 22px 6px rgba(70,100,220,.28); pointer-events:none; animation:fk-hole .35s cubic-bezier(.2,1.4,.4,1) both; }
 @keyframes fk-hole { from { transform:scale(.1); opacity:0; } to { transform:none; opacity:1; } }
+.hit-fx-fun.hit-fx-king { font-size:2.5rem; color:#fff; -webkit-text-stroke:5px #7a1420; rotate:-8deg; z-index:61; }
+.hit-fx-fun.hit-fx-king.is-big { font-size:3.5rem; color:#ffe14a; }

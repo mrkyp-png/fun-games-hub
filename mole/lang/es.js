@@ -1052,10 +1052,13 @@ FGH.I18N.translate("es",{
 "You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "También puedes aterrizar en el lomo de un animal marino. Te lleva mientras nada y puedes caminar encima, pero si te sales caes al mar.",
 "Not {x}": "No {x}",
 "Neon Snake is in the volcano cave on the west island, Rhythm Pang on the south, Pang Pang Pang on the north and the observatory on the east.": "Neon Snake está en la cueva del volcán de la isla oeste, Rhythm Pang en la sur, Pang Pang Pang en la norte y el observatorio en la este.",
-"King Mole": "Topo Rey",
-"Hit the moles below to beat the King!": "¡Golpea a los topos de abajo para vencer al Rey!",
+"Fever Boss": "Jefe Fiebre",
+"Hit the moles below to beat the boss!": "¡Golpea a los topos de abajo para vencer al jefe!",
 "Crown off!": "¡Sin corona!",
-"King down!": "¡Rey derrotado!",
-"You beat the King!": "¡Venciste al Rey!",
-"So close! The King got away": "¡Casi! El Rey escapó"
+"Boss down!": "¡Jefe derrotado!",
+"You beat the boss!": "¡Venciste al jefe!",
+"So close! The boss got away": "¡Casi! El jefe escapó",
+"Oof!": "¡Uf!",
+"Ouch!": "¡Ay!",
+"Aaargh!": "¡Aaay!"
 });
