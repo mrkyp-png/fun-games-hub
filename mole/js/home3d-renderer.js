@@ -717,8 +717,11 @@ vec3 crystalLight(vec3 q){
  return vec3(.34,.42,1.)*exp(-a*1.25)*(.8+.2*sin(uTime*1.3))+vec3(.55,.26,1.)*exp(-b*1.25)*(.8+.2*sin(uTime*1.3+2.));
 }
 vec3 lavaFlow(vec3 shaded){
- vec3 q=vWorld-vec3(-48.,1.98,0.),clean=texture(uTex,vUV).rgb,n=normalize(vNormal),rocky=basalt(shaded,clean,n);
- if(q.x<-4.||q.x>6.6||abs(q.z)>4.2||q.y>5.2)return rocky;
+ vec3 q=vWorld-vec3(-48.,1.98,0.),clean=texture(uTex,vUV).rgb,n=normalize(vNormal);
+ /* V2343 C 사용자 '밖은 왜 해, 기존으로 복귀': 화산 겉면은 원래 그림 그대로 — 안쪽 벽(x > -2.9)과 뒤쪽 겉면(x < -3.26) 사이에서 자름 */
+ if(q.x<-3.05||q.x>5.4||abs(q.z)>3.2||q.y>5.9||(q.x<1.6&&abs(q.z)>2.7))return shaded;
+ float in3=(1.-smoothstep(2.5,3.6,q.x))*(1.-smoothstep(2.3,2.7,abs(q.z)))*(1.-smoothstep(4.9,5.9,q.y));
+ vec3 rocky=mix(shaded,basalt(shaded,clean,n),in3);
  float t=mod(uTime,900.),floorK=step(q.y,.20)*step(.5,n.y),inner=floorK*(1.-smoothstep(3.0,3.7,q.x));
  /* 용암으로 덮이는 곳은 바위를 계산하지 않음(속도) */
  float bed=floorK>.5&&q.x<3.4?lavaBed(q.xz):-9.;
@@ -735,7 +738,7 @@ vec3 lavaFlow(vec3 shaded){
  }
  /* 폭포: 게임기 뒤로 넓게 한 줄기 — 식은 껍질이 갈라지며 묵직하게 내려옴 */
  float fall=-9.;vec3 melt=vec3(0.);
- if(floorK<.5&&q.x<1.35){
+ if(floorK<.5&&q.x<1.35&&abs(q.z)<2.2){
   float ang=atan(q.z,1.4-q.x),w=1.-clamp(q.y/5.,0.,1.),wob=(lavaNoise(vec2(q.y*.9,q.z>0.?3.:13.))-.5)*.22;
  fall=min(mix(.50,.80,w)+wob-abs(ang),min((1.3-q.x)*.6,(4.9-q.y)*.5));
  if(fall>0.){
@@ -748,11 +751,11 @@ vec3 lavaFlow(vec3 shaded){
  /* 그림에 찍혀 있던 용암 얼룩을 지우고 판석으로 */
  vec2 tile=q.xz*vec2(1.15,1.35)+2.3;float joint=lavaCrack(tile);
  vec3 slab=vec3(.235,.185,.175)*(.66+.50*lavaNoise(q.xz*7.)+.22*lavaNoise(q.xz*21.))*mix(.42,1.,smoothstep(.015,.07,joint));
- float red=smoothstep(.08,.20,clean.r-clean.b)*(1.-floorK)*step(q.x,2.6);
+ float red=smoothstep(.08,.20,clean.r-clean.b)*(1.-floorK)*in3;
  vec3 rock=mix(mix(shaded,slab,inner),vec3(.085,.055,.055)*(.6+.9*rockNoise(vWorld*4.)),red);
- vec3 lit=rock+(rock*1.1+.035)*vec3(1.75,.46,.10)*lavaLight(q)+(rock*1.5+.03)*crystalLight(q)*1.25;
+ vec3 lit=rock+(rock*1.1+.035)*vec3(1.75,.46,.10)*lavaLight(q)*max(in3,inner)+(rock*1.5+.03)*crystalLight(q)*1.1*step(1.6,q.x);
  if(bed>-9.||floorK>.5)lit+=step(bed,-.02)*snakeRune(q.xz)+vec3(.95,.24,.03)*exp(bed*9.)*.55;
- else if(q.x<1.6&&fall<=0.)lit+=vec3(.95,.22,.03)*exp(max(fall,-3.)*20.)*.40;
+ else if(q.x<1.6&&fall<=0.)lit+=in3*vec3(.95,.22,.03)*exp(max(fall,-3.)*20.)*.40;
  return fall>0.?mix(lit,melt,smoothstep(0.,.035,fall)):lit;
 }
 //}LAVA
