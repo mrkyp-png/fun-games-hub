@@ -64,7 +64,7 @@ void main(){vec3 c=tint.rgb;float a=0.;
    for(const b of bursts){boom(b,true);const t=now-b.t,k=t/LIFE,[x,y0]=b.m._fxAt,fade=Math.min(1,(1-k)/.3);for(const [vx,vy,r,a,spin,seed,col] of b.bits){const q=r*W*fade;put(x+vx*t*W,y0+.3*W+(vy*t-5.5*t*t)*W,q,q,1,a+spin*t,seed,0,col,1);}}
    flush(w,h,false);
   }
-  return {burst,draw};
+  return {burst,draw,clear(){bursts.length=0;}};
  }
  MG.ClayFx={create};
 })(window);

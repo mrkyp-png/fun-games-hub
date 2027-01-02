@@ -385,7 +385,7 @@
    const elapsed=Math.max(0,C.countdown.duration-state.countdown);
    const step=Math.min(3,Math.floor((elapsed+1e-8)/C.countdown.step));
    const label=['3','2','1','GO'][step];
-   if(count.textContent!==label)count.textContent=label;
+   if(count.textContent!==label){count.textContent=label;count.classList.toggle('is-go',step===3);}
   }
   function syncAudio(){
    countdownVoice.muted=!Settings.get('sound');

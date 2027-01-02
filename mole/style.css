@@ -10399,7 +10399,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 #rhythm-screen.is-type-b .rp-beach-balls { display:none; }
 /* V2162 C 사용자: 보스 시작 알림(순서대로 잡아라 = 모드 8라운드 뒤 보스) */
 #game-screen .boss-banner {
-  position:absolute; left:50%; top:30%; z-index:80; translate:-50% -50%;
+  position:absolute; left:50%; top:20%; /* V2347 C: 3·2·1 숫자를 가리지 않게 위로 */ z-index:80; translate:-50% -50%;
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
   padding:10px 24px; border:3px solid color-mix(in srgb,var(--boss-color) 48%,white); border-radius:18px;
   background:linear-gradient(180deg,color-mix(in srgb,var(--boss-color) 70%,black),color-mix(in srgb,var(--boss-color) 48%,black));
@@ -10533,3 +10533,9 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 #workshop-screen [data-ws-mat]:not(.is-unsel) { --disc-x:44.118%; }
 #workshop-screen .ws-material-effect { right:auto; left:calc(83.088% - 518 / 1632 * 50%); }
 #workshop-screen .ws-case-heading { left:calc(16.850% - 556 / 1632 * 50%); }
+/* V2347 C 사용자("3 2 1 숫자 색깔도 변경하자, 여기뿐만 아니고" → 시안 1번 노랑): 두더지팡·보스전·네온 스네이크(.round-intro-count) + 팡팡팡·리듬팡 비치(.rp-count). GO! 는 흰색 그대로 */
+.round-intro-count:is(.c3,.c2,.c1), .rp-count:not(.is-go) {
+  color: transparent; -webkit-text-stroke: 0;
+  background: linear-gradient(#fff3a0 12%, #ffcf24 55%, #ff9d00 92%); -webkit-background-clip: text; background-clip: text; text-shadow: none;
+  filter: drop-shadow(0 2px 0 rgba(20, 24, 60, .55)) drop-shadow(0 0 3px rgba(20, 24, 60, .45)) drop-shadow(0 0 12px #ffb400);
+}

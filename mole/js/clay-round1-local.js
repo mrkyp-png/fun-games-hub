@@ -868,7 +868,8 @@ function renderPop(m){
 }
 
 function clock(now){if(lastClock)clockTime+=Math.min(.05,Math.max(0,(now-lastClock)/1000));lastClock=now}
-function clear(){stopBoardShake();entries.clear();lastClock=0;if(paint)paint()}
+/* V2347 C 사용자: 앞 판 마지막 타격 효과가 다음 판 시작에 두더지 없이 터지던 것 — 판이 바뀌면 남은 효과를 지움 */
+function clear(){stopBoardShake();entries.clear();lastClock=0;hits.length=0;clayFx?.clear();if(paint)paint()}
 function flash(m){if(active&&canRender(m)){m._clayFlashUntil=clockTime+.09;m._claySquashAt=clockTime;const x=parseFloat(m.el.style.left)/100,y=parseFloat(m.el.style.top)/100,lower=feverField&&m.regionId>=gridSize*gridSize;hits.push([x,y+(lower?1:0),clockTime]);if(hits.length>6)hits.shift();if(m._fxAt)clayFx?.burst(m,clockTime,MG.ArcadeLights?.combo()||0,!!m.golden);MG.ArcadeLights?.hit(document.getElementById(lower?'fever-hole-board':'mole-board'),x,y,gridSize);}}
 /* V2290 C 사용자: 맞힌 자리의 금빛이 둘레 두더지 몸에도 비침(0.38초) — 가장 센 빛 하나만 계산 */
 const hits=[],NO_LIGHT=[0,0,0];let clayFx=null;

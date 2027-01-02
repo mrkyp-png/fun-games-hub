@@ -807,7 +807,7 @@
       lyricTicker.update(t);
       // 카운트다운 중에는 입력·노트·음악 시계가 멈춰 있고, 음성이 끝난 뒤 게임이 시작된다.
       var ci = countEl, countdownElapsed = ctx.currentTime - st.countdownAt;
-      if (ctx.currentTime < st.playAt) { ci.textContent = countdownElapsed < 0.85 ? '3' : countdownElapsed < 1.70 ? '2' : countdownElapsed < 2.55 ? '1' : 'JUMP'; ci.hidden = false; }
+      if (ctx.currentTime < st.playAt) { ci.textContent = countdownElapsed < 0.85 ? '3' : countdownElapsed < 1.70 ? '2' : countdownElapsed < 2.55 ? '1' : 'JUMP'; ci.classList.toggle('is-go', countdownElapsed >= 2.55); ci.hidden = false; }
       else ci.hidden = true;
       if (ctx.currentTime < st.playAt) { for(var lane=0;lane<4;lane++)headAt(lane,0,frameHeads[lane].h);beachMoles.render(t,L,frameHeads,st.moles,7*CONFIG.jumpFrameMs/1000);return; }
       // 두더지 프레임 + 머리 원
