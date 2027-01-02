@@ -1060,5 +1060,6 @@ FGH.I18N.translate("pt",{
 "So close! The boss got away": "Quase! O chefe escapou",
 "Oof!": "Uf!",
 "Ouch!": "Ai!",
-"Aaargh!": "Aaai!"
+"Aaargh!": "Aaai!",
+"In Fever Time, hit the moles below to attack the Fever Boss. Beat it to double your fever score; if it gets away you keep what you earned. The faster you are, the stronger the next boss.": "Na Hora da Febre, acerte as toupeiras de baixo para atacar o Chefe Febre. Se vencer, dobra os pontos da febre; se ele escapar, você fica com o que ganhou. Quanto mais rápido você for, mais forte será o próximo chefe."
 });

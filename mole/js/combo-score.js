@@ -32,6 +32,8 @@
       score += Math.round((bonus || 0) * mult);
     }
 
+    function addBonus(points) { score += Math.round(points); } // V2353 C 피버 보스 처치 = 피버 점수 두 배(콤보는 그대로)
+
     function onObstacleHit() {
       combo = 0;
     }
@@ -47,6 +49,7 @@
     return {
       onMoleHit,
       onJuggle,
+      addBonus,
       onObstacleHit,
       restoreCombo,
       isMaxCombo,

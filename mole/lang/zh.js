@@ -1060,5 +1060,6 @@ FGH.I18N.translate("zh",{
 "So close! The boss got away": "好可惜!頭目逃走了",
 "Oof!": "呃!",
 "Ouch!": "好痛!",
-"Aaargh!": "哇啊!"
+"Aaargh!": "哇啊!",
+"In Fever Time, hit the moles below to attack the Fever Boss. Beat it to double your fever score; if it gets away you keep what you earned. The faster you are, the stronger the next boss.": "狂熱時間裡,打下面的地鼠來攻擊上面的狂熱頭目。擊倒牠,狂熱得分加倍;讓牠逃走也能保留已得分數。打得越快,下一個頭目越強。"
 });

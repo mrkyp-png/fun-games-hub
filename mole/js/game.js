@@ -3142,9 +3142,10 @@
   function mountFeverField() {
     sharedPopElements.clear();
     const gridSize = roundGridSize();
-    // V2350 C 대왕 체력(사용자: 5단위): 아마추어 20·25·30, 노말 25·30·35, 프로 30·35·40(네 번째부터 그대로). 사람 손 속도 계산 = review/wave/king-win.cjs
-    run.feverKings = (run.feverKings || 0) + 1;
-    const kingHp = ({ easy: 20, mid: 25, legend: 30 }[currentLight()] || 25) + 5 * Math.min(2, run.feverKings - 1);
+    // V2353 C 사용자("너무 쉬움", "20초 가까이 잡아야 클리어"): 보스 체력 = 바로 전 피버에서 1초에 잡은 수 × 18초(5단위, 20~90).
+    // 첫 만남만 아마추어 30·노말 40·프로 45. 사람마다 필요한 체력이 두 배 넘게 달라 숫자 하나로는 안 됨(계산 = review/wave/king-two.cjs)
+    const kingPace = +localStorage.getItem('mole.feverPace.' + currentLight()) || 0;
+    const kingHp = kingPace ? Math.max(20, Math.min(90, Math.round(kingPace * 18 / 5) * 5)) : ({ easy: 30, mid: 40, legend: 45 }[currentLight()] || 40);
     const field = MG.FeverField.create({ config: state.config, rng: state.rng, gridSize, weapon: state.weapon, kingHp });
     const lowerPoints = field.lower.map(point => ({ ...point, regionId: point.regionId - field.count }));
     state.feverSaved={scheduler:state.scheduler,spawnPoints:state.spawnPoints,config:state.config};
@@ -3196,6 +3197,10 @@
     hud.querySelector('i').style.transform = hud.querySelector('em').style.transform = 'scaleX(' + k.toFixed(3) + ')';
     hud.classList.toggle('is-mid', k <= .6 && k > .3); hud.classList.toggle('is-low', k <= .3);
   }
+  function saveFeverPace(king) { // 이번 피버에서 1초에 잡은 수(남은 시간으로 걸린 시간을 구함)
+    const sec = 20 - Math.max(0, state.feverEventUntil - performance.now()) / 1000, hits = king.max - Math.max(0, king.hp);
+    if (sec > 3) try { localStorage.setItem('mole.feverPace.' + currentLight(), (hits / sec).toFixed(2)); } catch (e) { /* 무시 */ }
+  }
   function hitFeverKing(field) {
     const king = field.king, board = document.getElementById('mole-board'), token = sessionGen;
     if (!king || king.hp <= 0) return;
@@ -3212,15 +3217,14 @@
       if (crown) { MG.feverKingHat = -1; MG.HitFx.skillWord(board, I18N.lang === 'ko' ? '왕관이 벗겨졌다!' : 'Crown off!'); }
       if (king.hp > 0) return;
       // 쓰러뜨림: 펑 → 1.7초 뒤 결과. 코인은 한 판에 첫 번째만(캡슐 없음)
-      state.feverKingWon = true; state.feverEventUntil = performance.now(); MG.ClayRoundOne.kingBlow();
+      saveFeverPace(king); state.feverKingWon = true; state.feverEventUntil = performance.now(); MG.ClayRoundOne.kingBlow();
       // 비틀비틀 터지다가 0.6초 뒤 네모 조각으로 산산조각(사용자: 네온 스네이크 픽셀 괴물처럼 사방팔방)
       setTimeout(() => { if (token !== sessionGen || !state || state.ended) return; const shot = MG.ClayRoundOne.captureKing(board); king.pop.dying = true; king.gone = 9; MG.HitFx.kingShatter(document.getElementById('game-screen'), shot);
         board.querySelectorAll('.arc-hit-glow').forEach((g) => { g.getAnimations().forEach((a) => a.cancel()); g.style.opacity = 0; }); board.querySelectorAll('[class*="hit-fx-"]').forEach((g) => g.remove()); // 대왕이 사라진 구멍에 타격 불꽃이 남지 않게
         MG.ClayRoundOne.shakeBoard(board); }, 600);
       for (const [x, y, t] of [[.5, .6, 0], [.3, .45, 190], [.7, .5, 380]]) setTimeout(() => { if (token === sessionGen && state && !state.ended) { MG.HitFx.moleBlast(board, x, y); sharedPopElements.flash('king'); MG.ClayRoundOne.shakeBoard(board); } }, t);
       MG.HitFx.skillWord(board, I18N.lang === 'ko' ? '보스 격파!' : 'Boss down!');
-      if (!run.feverKingPaid) { run.feverKingPaid = true; state.feverKingCoin = 100; MG.Economy.addCoins(100); }
-      else { state.feverKingCoin = 0; run.combo.onJuggle(5000); }
+      if (!run.feverKingPaid) { run.feverKingPaid = true; state.feverKingCoin = 100; MG.Economy.addCoins(100); } else state.feverKingCoin = 0;
       document.getElementById('fever-king-hud')?.classList.add('is-gone');
       feverLater(showFeverResult, 2300, token);
     };
@@ -3270,7 +3274,7 @@
           run.combo.restoreCombo(0);
           state.feverTransitioning=false;state.feverEventUntil=performance.now()+20000;
           MG.HitFx.feverEmbers(true); // 사용자: 피버 20초 동안 아래에서 위로 불티
-          feverLater(showFeverResult,20000,token);
+          const field=state.feverField;feverLater(()=>{if(state.feverField===field&&!state.feverKingWon)showFeverResult()},20000,token); // 보스를 일찍 쓰러뜨렸을 때 남은 시계가 다음 피버를 끝내지 않게
         },{durationMs:600,isCurrent:()=>token===sessionGen&&!!state&&!state.ended,onMidpoint:()=>{
           if(token===sessionGen&&state&&!state.ended)mountFeverField();
         }});
@@ -3284,6 +3288,9 @@
     MG.HitFx.feverEmbers(false);
     if (!state || state.ended || !run || !run.combo || state.feverResultShown) return;
     { const ko = I18N.lang === 'ko', won = state.feverKingWon, coin = document.getElementById('fever-result-coin');
+      if (won) run.combo.addBonus(run.combo.score - (state.feverScoreStart ?? run.combo.score)); // 사용자: 보스를 쓰러뜨리면 점수 두 배, 못 쓰러뜨리면 얻은 점수만
+      else if (state.feverField && state.feverField.king) saveFeverPace(state.feverField.king);
+      document.getElementById('fever-result-x2').hidden = !won;
       document.getElementById('fever-result-title').textContent = won ? (ko ? '보스를 쓰러뜨렸어요!' : 'You beat the boss!') : (ko ? '아깝다! 보스가 달아났어요' : 'So close! The boss got away');
       coin.hidden = !state.feverKingCoin; coin.querySelector('b').textContent = '+' + (state.feverKingCoin || 0); state.feverKingWon = false; state.feverKingCoin = 0; }
     state.feverResultShown = true;

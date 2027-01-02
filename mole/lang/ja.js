@@ -1060,5 +1060,6 @@ FGH.I18N.translate("ja",{
 "So close! The boss got away": "おしい! ボスに逃げられた",
 "Oof!": "うっ!",
 "Ouch!": "いてっ!",
-"Aaargh!": "うわあっ!"
+"Aaargh!": "うわあっ!",
+"In Fever Time, hit the moles below to attack the Fever Boss. Beat it to double your fever score; if it gets away you keep what you earned. The faster you are, the stronger the next boss.": "フィーバータイムでは下のモグラをたたいて上のフィーバーボスを攻撃します。倒すとフィーバー得点が2倍、逃げられても取った得点はもらえます。速くたたくほど次のボスが強くなります。"
 });
