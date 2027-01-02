@@ -10055,7 +10055,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 @keyframes ws-sky-rise { 0% { opacity:0; transform:translate(-50%,0) scale(.25); } 12%,82% { opacity:.9; } 100% { opacity:0; transform:translate(-50%,calc(-70dvh - 100%)) scale(1.8); } }
 #workshop-screen[hidden] .ws-sky-clouds img { animation-play-state:paused; }
 @media(prefers-reduced-motion:reduce) { #workshop-screen .ws-sky-clouds img { animation:none; opacity:0; } }
-#workshop-screen .ws-stage-img { border-image-source:url('assets/workshop/tone-v1684/unified-stage.webp'); }
+#workshop-screen .ws-stage-img { border-image-source:url('assets/workshop/tone-v1684/unified-stage-v2345.webp'); }
 #workshop-screen .ws-panel::before { border-image-source:url('assets/workshop/tone-v1684/unified-panel.webp'); }
 #workshop-screen .ws-pcard { background-image:url('assets/workshop/tone-v1684/unified-card.webp'); }
 #workshop-screen :is(.ws-sign b,.ws-sign small,.ws-pick-sign b,.ws-lbl,.ws-name,.ws-matn,.ws-row,.ws-row b,.ws-pick-name,.ws-pick-n) { color:#6b4426; -webkit-text-stroke:0; text-shadow:none; }
@@ -10517,7 +10517,7 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 
 /* V2344 C 사용자(제작소 "재료 위치가 발판과 안 맞네", "아이템들이 박스 크기에 안 맞다"): 강화 대상·재료 = 모두 발판 한가운데에 서고 박스에 차게. 크기 기준 = 칸 한 변(박스 폭의 24%) */
 #workshop-screen .ws-item > img:is([src*="cannon-front"],[src*="goldhammer-15"],[src*="kingpunch-ingame"]) { position:absolute; left:var(--disc-x); top:calc(var(--disc-y) + 3%); translate:-50% -100%; max-width:none; max-height:none; height:94%; width:auto; }
-#workshop-screen .ws-item > img[src*="kingpunch-ingame"] { width:112%; height:auto; }
+#workshop-screen .ws-item > img[src*="kingpunch-ingame"] { width:100%; height:auto; }
 #workshop-screen .ws-target-3d { height:119%; top:calc(var(--disc-y) + 2%); }
 #workshop-screen .ws-item > img[src*="assets/costume-preview/"][src$="-worn.png"] { height:103.5%; max-height:none; max-width:none; top:calc(var(--disc-y) + 2%); translate:-50% -93%; }
 #workshop-screen .ws-pcard .ws-pick-img img { position:absolute; left:50%; top:97%; translate:-50% -100%; width:auto; height:84%; max-width:none; }
@@ -10527,3 +10527,9 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 #workshop-screen .ws-coins b.is-short { color:#c0392b; }
 #workshop-screen .ws-arc text { fill:#6b4426; stroke:#fff8e6; stroke-width:5px; }
 #workshop-screen .ws-material-effect > span { white-space:nowrap; letter-spacing:-.03em; }
+#workshop-screen .ws-stage :is(.ws-name,.ws-material-effect) { text-shadow:0 0 3px #fffaf0, 0 0 3px #fffaf0, 0 1px 0 #fffaf0; } /* V2345 C: 유리 진열장 위 글씨 */
+/* V2345 C 사용자 "좌우 센터 맞춰라(캐논·돌주먹·두더지들도)": 그림에서 잰 발판 중심(275·1356 / 1632)에 아이템·글씨를 맞춤 */
+#workshop-screen [data-ws-target] { --disc-x:51.460%; }
+#workshop-screen [data-ws-mat]:not(.is-unsel) { --disc-x:44.118%; }
+#workshop-screen .ws-material-effect { right:auto; left:calc(83.088% - 518 / 1632 * 50%); }
+#workshop-screen .ws-case-heading { left:calc(16.850% - 556 / 1632 * 50%); }
