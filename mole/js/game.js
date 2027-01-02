@@ -2296,6 +2296,9 @@
   // V2303 C 사용자: 1~8라운드 = 라운드 숫자만큼 연속 출현. 라운드가 올라도 머무는 시간은 그대로, 다음 두더지까지의 간격만 좁아짐(라운드 뒤로 갈수록 더).
   // V2305 C 사용자: 노말·프로가 처음부터 빨랐음 → 머무는 시간(=몸짓 속도)은 느긋하게 시작해 라운드 안에서도, 높은 라운드일수록 짧아짐. 아마추어는 확정값 1.25초 그대로.
   const WAVE_STAY = { mid: [1.9, 1.2], legend: [1.7, 1.05] }; // [1라운드 시작, 8라운드 끝] 초
+  // V2346 C 사용자("게임이 어려워 조정하자" → "조금만" → "아주 조금만 쉽게"): 높은 라운드는 마지막 두더지에 손이 닿기 전에 들어감 → 손 속도에 맞춘 넉넉한 값 쪽으로 EASE(20%)만 옮김.
+  // 더 쉽게/어렵게 = EASE 만 바꿀 것. 계산 = review/wave/human.cjs. gap = [1라운드, 8라운드] 초, base = 첫 두더지 머무는 초, hand = 다음 두더지까지 손이 가는 초
+  const WAVE_TUNE = { easy: { gap: [0.34, 0.28], base: 1.8, hand: 0.55 }, mid: { gap: [0.24, 0.19], base: 1.6, hand: 0.34 }, legend: { gap: [0.23, 0.16], base: 1.45, hand: 0.285 } }, EASE = 0.2;
   // 아마추어 = 2·3타 없음. 노말·프로의 방해 두더지는 한 번에 1마리만.
   function tuneWave(cfg, k) {
     const round = currentChapter(), amateur = currentLight() === 'easy';
@@ -2304,8 +2307,10 @@
     if (cfg.reverseTarget) { cfg.maxConcurrentAnimals = 12; cfg.maxConcurrentMoles = Math.min(cfg.maxConcurrentMoles, 1); }
     else { cfg.maxConcurrentMoles = 12; cfg.maxConcurrentAnimals = cfg.dualTarget && !amateur ? 12 : Math.min(cfg.maxConcurrentAnimals, 1); }
     cfg.maxConcurrentBombs = Math.min(cfg.maxConcurrentBombs, 1);
-    const range = WAVE_STAY[currentLight()], late = 0.6 * (round - 1) / 7 + 0.4 * Math.max(0, Math.min(1, k));
-    cfg.wave = { count: round, gap: (0.24 - 0.12 * (round - 1) / 7) * (1 - 0.25 * Math.max(0, Math.min(1, k))), stay: range ? range[0] + (range[1] - range[0]) * late : 1.25, rest: 0.03,
+    const range = WAVE_STAY[currentLight()], t = Math.max(0, Math.min(1, k)), late = 0.6 * (round - 1) / 7 + 0.4 * t;
+    const gap0 = (0.24 - 0.12 * (round - 1) / 7) * (1 - 0.25 * t), stay0 = range ? range[0] + (range[1] - range[0]) * late : 1.25;
+    const tune = WAVE_TUNE[currentLight()] || WAVE_TUNE.easy, gap1 = (tune.gap[0] + (tune.gap[1] - tune.gap[0]) * (round - 1) / 7) * (1 - 0.10 * t), stay1 = Math.max(stay0, (tune.base + (round - 1) * (tune.hand - gap1)) * (1 - 0.08 * t));
+    cfg.wave = { count: round, gap: gap0 + (gap1 - gap0) * EASE, stay: stay0 + (stay1 - stay0) * EASE, rest: 0.03,
       pace: 1 + 0.6 * (0.35 * (round - 1) / 7 + 0.65 * Math.max(0, Math.min(1, k))) }; // 몸짓 빠르기: 1라운드 시작 1배 → 8라운드 시작 1.2배 → 8라운드 끝 1.6배
   }
 

@@ -74,7 +74,7 @@
 #home3d .h3-mailrow.is-done{opacity:.55}
 #home3d .h3-mailtxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 #home3d .h3-mailtxt b{font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#home3d .h3-mailtxt span{font-size:12px;font-weight:600;opacity:.75;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:keep-all}
+#home3d .h3-mailtxt span{font-size:12px;font-weight:600;opacity:.75;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;word-break:keep-all} /* V2346 C: 자정 하트 선물 글이 "3일 안에…"로 잘리던 것 → 끝까지 */
 #home3d .h3-mailrw{display:flex;align-items:center;gap:2px;font-weight:900;font-size:13px}
 #home3d .h3-mailrw img{width:22px;height:22px;object-fit:contain}
 #home3d .h3-mailrw img[src*="ticket-single"]{scale:1.8} /* V2114 C 사용자: 메일함 티켓 크기 = 하트 크기(티켓 그림은 둘레 빈칸이 커서 작아 보였음) */
