@@ -87,7 +87,9 @@
     let idleT = 0; // 대기 애니메이션용 — phase==='home' 인 채로 흐른 시간(타격하면 리셋)
     let spinDir = 1, lastSpinCycleIdx = -1; // 골드해머 회전 방향 — 매 회전 시작마다 랜덤(사용자 지정)
 
+    let big = 1, bigTo = 1; // V2350 C 피버 대왕을 칠 때만 망치를 키움(frameKey 'king')
     function strike(targetXFrac, targetYFrac, onImpact, frameKey) {
+      bigTo = frameKey === 'king' ? 1.45 : 1;
       // 대기 애니메이션 중이었으면 깨끗한 대기 포즈로 스냅 후 스윙 시작(어중간한 각도/높이에서
       // 시작하지 않게). rise·return 도중 끼어든 연타는 원래대로 현재 위치에서 부드럽게 redirect.
       if (phase === 'home') { deg = hDeg; gx = homeX; gy = homeY; scaleXVal = 1; scaleYVal = 1; }
@@ -100,6 +102,7 @@
       fromX = gx; fromY = gy; fromDeg = deg;
       aimX = Math.max(CLAMP, Math.min(1 - CLAMP, tx + goX + AIM_DX + ((frameKey && AIM_DX_BY_FRAME[frameKey]) || 0)));
       aimY = Math.max(CLAMP, Math.min(1 - CLAMP, ty + goY + aimDy));
+      if (bigTo > 1) { aimX = tx + goX * bigTo; aimY = ty + goY * bigTo; }
       impactCb = onImpact || null;
       fired = false;
       phase = 'fly';
@@ -108,6 +111,7 @@
 
     function update(dt) {
       if (phase !== 'home') t += dt;
+      big += ((phase === 'home' || phase === 'return' ? 1 : bigTo) - big) * Math.min(1, dt * 22);
 
       if (phase === 'fly') {
         const k = ease(clamp01(t / flySec));
@@ -173,7 +177,7 @@
       // translate 기준점과 transform-origin(회전·확대 축)을 항상 같은 점으로 맞춘다 — 서로
       // 다르면(그립점 translate + 중앙 회전축 등) 확대·축소 시 그 어긋난 만큼 위치가 밀려 보인다.
       el.style.transformOrigin = anchorX + '% ' + anchorY + '%';
-      el.style.transform = 'translate(-' + anchorX + '%, -' + anchorY + '%) rotate(' + (deg + dOff).toFixed(1) + 'deg) scale(' + scaleXVal.toFixed(3) + ', ' + scaleYVal.toFixed(3) + ')';
+      el.style.transform = 'translate(-' + anchorX + '%, -' + anchorY + '%) rotate(' + (deg + dOff).toFixed(1) + 'deg) scale(' + (scaleXVal * big).toFixed(3) + ', ' + (scaleYVal * big).toFixed(3) + ')';
       el.style.marginTop = phase === 'home' ? homeMT : '0'; // 대기 위치 세로 보정 (기본 0.2cm 아래)
       el.style.marginLeft = phase === 'home' ? '-0.2cm' : '0'; // V1408 C 사용자: 대기 위치만 폰 화면 기준 왼쪽 0.2cm(타격점 그대로)
       model3D?.update({phase,age:t});

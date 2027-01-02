@@ -108,7 +108,7 @@ function syncBoardShake(){
 let gridSize=3,feverField=false;
 function setGridSize(n){gridSize=n===4?4:3;document.getElementById('game-screen').style.setProperty('--checker-grid',gridSize)}
 function setFeverField(value){
- feverField=!!value;
+ feverField=!!value;if(feverField)askHat?.(7); /* V2350 C 피버 대왕 왕관 */
  if(!feverField)loading?.setObservedFeverBoard?.(null);
  if(!canvas)return;
  canvas.classList.toggle('clay-mole-canvas--field',feverField);
@@ -631,10 +631,12 @@ void main(){
    const boardWidth=Math.max(1,cw(lower?lowerBoard:board)||cw(board));
    const pixelScale=size/boardWidth;
    const offsetX=(x-.5)*2+sx/boardWidth*2;
-   const offsetY=(.5-y-Math.cos(angle)*.2/span)*2-sy/boardWidth*2;
+   const big=m.big||1; /* V2350 C 피버 대왕: 같은 3D 모형을 키워 그림(그림이 아니라서 안 흐려짐) */
+   if(m.big){m._hat=MG.feverKingHat<0?null:m.hat; /* 왕관이 벗겨지면 가시머리(대머리 아님, 사용자) */const k=new Float32Array(viewProjection);for(const i of [0,1,4,5,8,9,12,13])k[i]*=big;gl.uniformMatrix4fv(loc.uVP,false,k);gl.uniform1f(loc.uRimWidth,rimWidth*big);gl.uniform1f(loc.uRimHeight,rimHeight*big);}
+   const offsetY=(.5-y-Math.cos(angle)*.2*big/span)*2-sy/boardWidth*2;
     const holeX=ox+x*size+sx*pixelScale,holeY=oy+footroom+(1-y)*size-sy*pixelScale;
-    const holeRadiusX=135/418*rimWidth,holeRadiusY=58/418*rimWidth*boardAspect;
-    const slot=outlineTarget&&Number.isInteger(m.regionId)&&m.regionId>=0&&m.regionId<OUTLINE_HOLE_COUNT?m.regionId:-1;
+    const holeRadiusX=135/418*rimWidth*big,holeRadiusY=58/418*rimWidth*boardAspect*big;
+    const slot=!m.big&&outlineTarget&&Number.isInteger(m.regionId)&&m.regionId>=0&&m.regionId<OUTLINE_HOLE_COUNT?m.regionId:-1;
     if(slot>=0){
      const i=slot*2;
      outlineHoles[i]=holeX;outlineHoles[i+1]=holeY;
@@ -664,7 +666,7 @@ void main(){
      gl.uniform2f(loc.uOffset,offsetX,offsetY);gl.uniform4f(loc.uHole,holeX,holeY,holeRadiusX,holeRadiusY);
      if(outlineTarget){gl.uniform1i(loc.uOutlineSlot,slot);if(!lower&&slot>=0&&slot<31){if((MG.moleLit>>slot)&1)litSlots|=1<<slot;if((MG.moleBad>>slot)&1)badSlots|=1<<slot;}}
     const glow=hitLight(x,y-(lower?-1:0),span);gl.uniform3f(loc.uHitLight,glow[0],glow[1],glow[2]);
-    gl.uniform1f(loc.uFlash,Math.max(0,Math.min(1,((m._clayFlashUntil||0)-clockTime)/.09))*.8);
+    gl.uniform1f(loc.uFlash,Math.max(0,Math.min(1,((m._clayFlashUntil||0)-clockTime)/.09))*(m.big?.22:.8)); /* 대왕은 크고 자주 맞아 번쩍임을 약하게 */
    }
    function drawMesh(d,outline=false,matrix=null,holeOnly=false,colorOverride=null){
     const carriedObject=d.materialName.startsWith('Carry bomb ');
@@ -750,6 +752,7 @@ void main(){
      gl.uniform1i(loc.uEntering,false);
     }
    }
+   if(m.big){gl.uniformMatrix4fv(loc.uVP,false,viewProjection);gl.uniform1f(loc.uRimWidth,rimWidth);gl.uniform1f(loc.uRimHeight,rimHeight);}
    if(props.length)foregroundBombs.push(()=>{
     bindActor();gl.uniform1i(loc.uForegroundProp,!m.dying&&!motion.appearing);gl.enable(gl.STENCIL_TEST);gl.stencilMask(0xff);gl.clearStencil(0);gl.clear(gl.STENCIL_BUFFER_BIT);
     // Draw the full bomb in front of all bodies. Its union silhouette masks the
@@ -859,7 +862,7 @@ function renderPop(m){
  if(!entries.has(m.el)){
   m._appearance=m.kind==='mole'?(m.appearance||AP.random()):null; /* V1722 C: m.appearance = 머리 모양 지정(없으면 무작위) */
   // V1703 C: 두더지는 게임 규칙이 정한 종류 그대로(일반=good 은 소품 없음, 나쁜=behavior). 색깔 두더지는 모양만 무작위.
-  m._behavior=isBombCarrier(m)?null:m.kind==='mole'?(m.good||m.golden?null:(m.behavior||pickBehavior())):m.kind==='animal'?(m.behavior||pickBehavior()):null;m._behRate=null;m._hat=!wearsHat(m)?null:roundHat==='mixed'?m.hat??Math.floor(Math.random()*8):roundHat;
+  m._behavior=m.big||isBombCarrier(m)?null:m.kind==='mole'?(m.good||m.golden?null:(m.behavior||pickBehavior())):m.kind==='animal'?(m.behavior||pickBehavior()):null;m._behRate=null;m._hat=m.big?m.hat:!wearsHat(m)?null:roundHat==='mixed'?m.hat??Math.floor(Math.random()*8):roundHat;
   m._clayBorn=clockTime;m._clayHits=0;m._clayHit=-10;
   m._clayAppearDuration=Math.max(.18,Math.min(.45,(m.remaining??2)*.28))/(m.quick||1);entries.set(m.el,m);
  }

@@ -800,6 +800,44 @@
 
   // 대포 처치 — 두더지가 안 내려가고 그 자리에서 그을려 흔들리다 흩뿌리며 사라진다
   // (두더지 스프라이트 연출은 pop-elements.js, 여기선 명중 순간 번쩍 + 회재/불티 파편).
+  // V2350 C 피버 대왕 처치: 대왕 모양 자리에서 네모 조각 110개가 사방으로 날아가 바닥에 튕김(1.6초)
+  function kingShatter(host, boardEl) {
+    const H = host.getBoundingClientRect(), B = boardEl.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1);
+    const W = host.clientWidth, T = host.clientHeight, cv = document.createElement('canvas'), g = cv.getContext('2d');
+    cv.id = 'fever-king-bits'; cv.width = W * k; cv.height = T * k;
+    cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:70;pointer-events:none';
+    host.appendChild(cv);
+    const cx = B.left - H.left + B.width / 2, cy = B.top - H.top + B.height * .62, u = B.width;
+    // [윗면, 왼면, 오른면] — 몸·왕관 금색·빨강·가시머리·코
+    const C = [['#f6dcb4', '#d9b98c', '#b9966a'], ['#ffe27a', '#f5b51f', '#c98508'], ['#ff6a5c', '#d8202c', '#98101c'], ['#7c8ba0', '#4a586c', '#2f3a4a'], ['#ffd0c0', '#f2a590', '#cf7d6a']];
+    const bits = Array.from({ length: 110 }, (_, i) => {
+      const a = i * 2.39996, s = .45 + Math.random() * .95, r = Math.sqrt(Math.random());
+      return { x: cx + Math.cos(a) * r * u * .2, y: cy + Math.sin(a) * r * u * .26, vx: Math.cos(a) * s * u * 1.35, vy: Math.sin(a) * s * u * 1.25 - u * .55,
+        z: u * (.022 + Math.random() * .03), grow: i % 9 === 0 ? 1.5 : 0, rot: Math.random() * 6, vr: (Math.random() - .5) * 16, c: C[i % 11 === 0 ? 4 : i % 4 === 0 ? 2 : i % 5 === 0 ? 3 : i % 2] };
+    });
+    const face = (c, p) => { g.fillStyle = c; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(p[2], p[3]); g.lineTo(p[4], p[5]); g.lineTo(p[6], p[7]); g.fill(); };
+    const t0 = performance.now(); let last = t0;
+    (function tick(now) {
+      const age = Math.max(0, now - t0) / 1000, dt = Math.min(.05, Math.max(0, now - last) / 1000); last = now;
+      if (age > 1.6 || !cv.isConnected) { cv.remove(); return; }
+      g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, T);
+      if (age < .22) { const q = age / .22, r = u * (.15 + .75 * q); g.strokeStyle = 'rgba(255,236,170,' + (1 - q).toFixed(2) + ')'; g.lineWidth = u * .05 * (1 - q) + 1; g.beginPath(); g.arc(cx, cy, r, 0, 6.3); g.stroke(); }
+      const fade = Math.min(1, (1.6 - age) * 2.6);
+      for (const b of bits) {
+        b.vy += u * 2.6 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt;
+        if (b.y > T - b.z && b.vy > 0) { b.y = T - b.z; b.vy *= -.45; b.vx *= .7; b.vr *= .5; }
+        const z = b.z * (1 + b.grow * age) * fade;
+        g.setTransform(k, 0, 0, k, b.x * k, b.y * k); g.rotate(b.rot);
+        face(b.c[0], [0, -z, z * .87, -z * .5, 0, 0, -z * .87, -z * .5]);
+        face(b.c[1], [-z * .87, -z * .5, 0, 0, 0, z, -z * .87, z * .5]);
+        face(b.c[2], [z * .87, -z * .5, 0, 0, 0, z, z * .87, z * .5]);
+      }
+      requestAnimationFrame(tick);
+    })(t0);
+    vibrate([0, 40, 40, 80]);
+    punch();
+  }
+
   function moleBlast(boardEl, xFrac, yFrac) {
     shake(boardEl, xFrac, yFrac);
     spawnAt(boardEl, 'hit-fx-blast-flash', xFrac, yFrac);
@@ -1114,7 +1152,7 @@
     } catch (e) { /* 오디오 불가 환경 무시 */ }
   }
 
-  const api = { audioContext: getCtx, effectBus: effectDestination, spawnAt, spawnTop, moleHit, moleBlast, bombBlast, juggle, moleTap, obstacleHit, crowFly, feverFlash, feverEmbers, whiff, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
+  const api = { audioContext: getCtx, effectBus: effectDestination, spawnAt, spawnTop, moleHit, moleBlast, kingShatter, bombBlast, juggle, moleTap, obstacleHit, crowFly, feverFlash, feverEmbers, whiff, emergeSound, warmup, uiTap, roundEntryCue, typeTick, scorePop, burstWord, skillWord, starBurst, shake, quakeClone, targetLock, cannonClone, punchStar, powerUpWord, dopamineUpWord, punch, cannonSound, hammerPop, cannonRotateClick, cannonWheelRoll, goldHammerSpin, roundAnnounce, fight, moleVoice };
   if (root) { root.MoleGame = root.MoleGame || {}; root.MoleGame.HitFx = { ...api, beginMoleAudio, endMoleAudio, playCountdownVoice, clearRoundEffects }; }
 })(typeof window !== 'undefined' ? window : null);
 

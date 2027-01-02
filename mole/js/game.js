@@ -2616,7 +2616,7 @@
     if (state && state.feverField) {
       if (state.ended || state.paused || state.feverTransitioning || state.feverResultShown || performance.now() >= state.feverEventUntil) return false;
       const point=state.spawnPoints.find(p=>p.regionId===regionId);
-      if (!point) return false;
+      if (!point || (state.feverField.king && regionId < state.feverField.count)) return false; // 대왕을 직접 눌러도 콤보가 끊기지 않게
       const results=state.scheduler.resolveRegion(regionId);
       const field = state.feverField, lower = regionId >= field.count, token = sessionGen;
       const weapon=lower?state.feverWeapon:state.laneHammer;
@@ -2625,6 +2625,7 @@
         if(token!==sessionGen||!state||state.ended||state.feverField!==field||state.feverResultShown)return;
         onHammerImpact(point.x,point.y,results,{regionId,source:'player',noHitstop:true,
           board:document.getElementById(lower?'fever-hole-board':'mole-board')});
+        if(field.king&&results.some(r=>r&&r.type==='mole'&&r.done&&!r.juggle))hitFeverKing(field);
       }, frameKey, regionId % field.count);
       return false;
     }
@@ -3141,7 +3142,10 @@
   function mountFeverField() {
     sharedPopElements.clear();
     const gridSize = roundGridSize();
-    const field = MG.FeverField.create({ config: state.config, rng: state.rng, gridSize, weapon: state.weapon });
+    // V2350 C 대왕 체력(사용자: 5단위): 아마추어 20·25·30, 노말 25·30·35, 프로 30·35·40(네 번째부터 그대로). 사람 손 속도 계산 = review/wave/king-win.cjs
+    run.feverKings = (run.feverKings || 0) + 1;
+    const kingHp = ({ easy: 20, mid: 25, legend: 30 }[currentLight()] || 25) + 5 * Math.min(2, run.feverKings - 1);
+    const field = MG.FeverField.create({ config: state.config, rng: state.rng, gridSize, weapon: state.weapon, kingHp });
     const lowerPoints = field.lower.map(point => ({ ...point, regionId: point.regionId - field.count }));
     state.feverSaved={scheduler:state.scheduler,spawnPoints:state.spawnPoints,config:state.config};
     state.feverField=field;
@@ -3171,8 +3175,53 @@
     document.getElementById('game-screen').classList.add('fever-field-active');
     MG.ClayRoundOne.setGridSize(gridSize);
     MG.ClayRoundOne.setFeverField(true);
+    mountFeverKing(field.king);
+  }
+  // ---- V2350 C 피버 대왕 ----
+  function mountFeverKing(king) {
+    MG.feverKingHat = 7;
+    document.getElementById('fever-king-hud')?.remove();
+    const ko = I18N.lang === 'ko', hud = document.createElement('div'); hud.id = 'fever-king-hud';
+    hud.innerHTML = '<b></b><div class="fk-bar"><i></i><em></em></div><span></span>';
+    hud.querySelector('b').textContent = ko ? '대왕 두더지' : 'King Mole';
+    hud.querySelector('span').textContent = ko ? '아래 두더지를 잡아 대왕을 쓰러뜨려요!' : 'Hit the moles below to beat the King!';
+    const hole = document.createElement('div'); hole.id = 'fever-king-hole'; // 사용자: 대왕은 흙 턱 없이 검은 구멍만
+    const grid = roundGridSize(); hole.style.cssText = 'left:' + king.pop.x * 100 + '%;top:' + king.pop.y * 100 + '%;width:' + 100 / grid * king.pop.big * .66 + '%';
+    document.getElementById('mole-hole-layer').appendChild(hole);
+    document.getElementById('mole-board').appendChild(hud); paintFeverKing(king);
+  }
+  function paintFeverKing(king) {
+    const hud = document.getElementById('fever-king-hud'); if (!hud) return;
+    const k = Math.max(0, king.hp / king.max);
+    hud.querySelector('i').style.transform = hud.querySelector('em').style.transform = 'scaleX(' + k.toFixed(3) + ')';
+    hud.classList.toggle('is-mid', k <= .6 && k > .3); hud.classList.toggle('is-low', k <= .3);
+  }
+  function hitFeverKing(field) {
+    const king = field.king, board = document.getElementById('mole-board'), token = sessionGen;
+    if (!king || king.hp <= 0) return;
+    const land = () => {
+      if (token !== sessionGen || !state || state.ended || state.feverField !== field || state.feverResultShown || king.hp <= 0) return;
+      king.hp -= 1; paintFeverKing(king);
+      sharedPopElements.flash('king'); MG.ClayRoundOne.shakeBoard(board);
+      if (king.hp === Math.floor(king.max / 3)) { MG.feverKingHat = -1; MG.HitFx.skillWord(board, I18N.lang === 'ko' ? '왕관이 벗겨졌다!' : 'Crown off!'); }
+      if (king.hp > 0) return;
+      // 쓰러뜨림: 펑 → 1.7초 뒤 결과. 코인은 한 판에 첫 번째만(캡슐 없음)
+      state.feverKingWon = true; state.feverEventUntil = performance.now();
+      // 비틀비틀 터지다가 0.6초 뒤 네모 조각으로 산산조각(사용자: 네온 스네이크 픽셀 괴물처럼 사방팔방)
+      setTimeout(() => { if (token !== sessionGen || !state || state.ended) return; king.pop.dying = true; king.gone = 9; MG.HitFx.kingShatter(document.getElementById('game-screen'), board); MG.ClayRoundOne.shakeBoard(board); }, 600);
+      for (const [x, y, t] of [[.5, .6, 0], [.3, .4, 190], [.7, .45, 380], [.5, .5, 590]]) setTimeout(() => { if (token === sessionGen && state && !state.ended) { MG.HitFx.moleBlast(board, x, y); sharedPopElements.flash('king'); MG.ClayRoundOne.shakeBoard(board); } }, t);
+      MG.HitFx.skillWord(board, I18N.lang === 'ko' ? '대왕 격파!' : 'King down!');
+      if (!run.feverKingPaid) { run.feverKingPaid = true; state.feverKingCoin = 100; MG.Economy.addCoins(100); }
+      else { state.feverKingCoin = 0; run.combo.onJuggle(5000); }
+      document.getElementById('fever-king-hud')?.classList.add('is-gone');
+      feverLater(showFeverResult, 2300, token);
+    };
+    // 무기마다 맞는 자리: 망치류 = 정수리, 돌주먹·캐논 = 얼굴
+    const top = MG.feverKingHat < 0 ? .41 : .33;
+    state.laneHammer.strike(.5, state.weapon === 'hammer' || state.weapon === 'goldhammer' ? top : .64, land, 'king', 5);
   }
   function unmountFeverField() {
+    document.getElementById('fever-king-hud')?.remove(); document.getElementById('fever-king-hole')?.remove();
     if(!state||!state.feverSaved)return;
     sharedPopElements.clear();
     if(state.feverWeapon){state.feverWeapon.clear();state.feverWeapon=null}
@@ -3225,7 +3274,10 @@
   // 연출(endFeverEvent)이 시작된다. 그동안도 계속 pausedByFever=true 라 타이머는 안 흐른다.
   function showFeverResult() {
     MG.HitFx.feverEmbers(false);
-    if (!state || state.ended || !run || !run.combo) return;
+    if (!state || state.ended || !run || !run.combo || state.feverResultShown) return;
+    { const ko = I18N.lang === 'ko', won = state.feverKingWon, coin = document.getElementById('fever-result-coin');
+      document.getElementById('fever-result-title').textContent = won ? (ko ? '대왕을 쓰러뜨렸어요!' : 'You beat the King!') : (ko ? '아깝다! 대왕이 달아났어요' : 'So close! The King got away');
+      coin.hidden = !state.feverKingCoin; coin.querySelector('b').textContent = '+' + (state.feverKingCoin || 0); state.feverKingWon = false; state.feverKingCoin = 0; }
     state.feverResultShown = true;
     if(state.laneHammer)state.laneHammer.home();
     if(state.feverWeapon)state.feverWeapon.home();

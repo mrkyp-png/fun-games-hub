@@ -112,6 +112,7 @@
     let fromX = home.x, fromY = home.y, toX = home.x, toY = home.y;
     let style = 'jab';
     let impactCb = null, fired = false;
+    let big = 1; // V2350 C 피버 대왕을 칠 때만 주먹을 키움
     let arcSign = 0; // 훅 진행 방향(좌우 곡선) — 0 이면 직선
 
     function paint() {
@@ -121,8 +122,8 @@
       el.style.transform = 'translate(-50%, -50%) scale(' + scale.toFixed(3) + ')';
     }
 
-    function strike(targetX, targetY, st, onImpact, regionId) {
-      style = st;
+    function strike(targetX, targetY, st, onImpact, regionId, size) {
+      big = size || 1; style = st;
       setPose(st, regionId);
       arcSign = (st === 'hookL') ? -1 : (st === 'hookR') ? 1 : 0;
       fromX = home.x; fromY = home.y;
@@ -141,7 +142,7 @@
         const k = ease(clamp01(t / REACH_SEC));
         gx = lerp(fromX, toX, k) + (arcSign ? arcSign * Math.sin(k * Math.PI) * 0.3 : 0); // 훅 곡선 최대로(사용자 지시)
         gy = lerp(fromY, toY, k);
-        scale = lerp(1, 1.08, k);
+        scale = lerp(1, 1.08 * big, k);
         opacity = 1;
         if (t >= REACH_SEC) {
           if (!fired) { fired = true; if (impactCb) { const cb = impactCb; impactCb = null; cb(); } }
@@ -152,7 +153,7 @@
         const k = clamp01(t / RETURN_SEC);
         gx = lerp(fromX, home.x, k);
         gy = lerp(fromY, home.y, k);
-        scale = lerp(1.08, 1, k);
+        scale = lerp(1.08 * big, 1, k);
         if (t >= RETURN_SEC) { phase = 'idle'; t = 0; gx = home.x; gy = home.y; scale = 1; setPose('idle'); }
       } else if (phase === 'goneFade') {
         const k = clamp01(t / GONE_FADE_SEC);
@@ -191,7 +192,12 @@
 
     // strike(targetXFrac, targetYFrac, onImpact, frameKey, regionId) — regionId 로 구역 판정.
     // (lane-hammer.js 와 인터페이스 맞추려고 frameKey 자리를 유지, 여기선 안 씀.)
+    let kingSide = 1;
     function strike(targetX, targetY, onImpact, frameKey, regionId) {
+      if (frameKey === 'king') { // 대왕: 왼손·오른손 번갈아 얼굴에 훅
+        kingSide = -kingSide; const l = kingSide < 0;
+        (l ? left : right).strike(targetX + (l ? -.07 : .07), targetY, l ? 'hookL' : 'hookR', onImpact, null, 1.5); return;
+      }
       const style = ZONES[regionId];
       const side = GLOVE_OF[regionId];
       if (!style || !side) { if (onImpact) onImpact(); return; } // 구역 밖(방어적) — 그냥 판정만

@@ -1051,5 +1051,11 @@ FGH.I18N.translate("zh",{
 "The angry monster is back!": "憤怒的怪物回來了！",
 "You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "也可以降落在海洋動物的背上。牠會載著你游動,你可以在背上走動,但走出去就會掉進海裡。",
 "Not {x}": "非{x}",
-"Neon Snake is in the volcano cave on the west island, Rhythm Pang on the south, Pang Pang Pang on the north and the observatory on the east.": "西島的火山洞穴裡是 Neon Snake,南島是 Rhythm Pang,北島是 Pang Pang Pang,東島是天文台。"
+"Neon Snake is in the volcano cave on the west island, Rhythm Pang on the south, Pang Pang Pang on the north and the observatory on the east.": "西島的火山洞穴裡是 Neon Snake,南島是 Rhythm Pang,北島是 Pang Pang Pang,東島是天文台。",
+"King Mole": "地鼠大王",
+"Hit the moles below to beat the King!": "打下面的地鼠,擊倒大王!",
+"Crown off!": "王冠掉了!",
+"King down!": "擊倒大王!",
+"You beat the King!": "你擊倒了大王!",
+"So close! The King got away": "好可惜!大王逃走了"
 });

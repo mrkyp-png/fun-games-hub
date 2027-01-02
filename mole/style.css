@@ -10537,3 +10537,17 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
   background: linear-gradient(#fff3a0 12%, #ffcf24 55%, #ff9d00 92%); -webkit-background-clip: text; background-clip: text; text-shadow: none;
   filter: drop-shadow(0 2px 0 rgba(20, 24, 60, .55)) drop-shadow(0 0 3px rgba(20, 24, 60, .45)) drop-shadow(0 0 12px #ffb400);
 }
+/* V2350 C 피버 대왕 두더지: 이름·체력 막대 */
+#fever-king-hud { position:absolute; left:7%; right:7%; top:2.5%; z-index:60; display:grid; gap:5px; justify-items:center; pointer-events:none; transition:opacity .3s; }
+#fever-king-hud.is-gone { opacity:0; }
+#fever-king-hud b { color:#ffe27a; font:400 clamp(16px,5vw,22px)/1 'Jua','Malgun Gothic',sans-serif; text-shadow:0 2px 0 #1a1030; }
+#fever-king-hud .fk-bar { position:relative; width:100%; height:clamp(13px,3.8vw,18px); border:2px solid #ffe9a8; border-radius:99px; background:#2a1540; overflow:hidden; box-sizing:border-box; }
+#fever-king-hud .fk-bar :is(i,em) { position:absolute; inset:0; border-radius:99px; transform-origin:0 50%; }
+#fever-king-hud .fk-bar em { background:#fff; opacity:.75; z-index:0; transition:transform .5s .12s ease-out; }
+#fever-king-hud .fk-bar i { background:linear-gradient(#7dffb0,#1fc96b); z-index:1; transition:transform .1s; }
+#fever-king-hud.is-mid .fk-bar i { background:linear-gradient(#ffe98a,#ffb21f); }
+#fever-king-hud.is-low .fk-bar i { background:linear-gradient(#ff9c8f,#f0392c); }
+#fever-king-hud span { color:#fff; font:400 clamp(12px,3.6vw,15px)/1.2 'Jua','Malgun Gothic',sans-serif; text-shadow:0 1px 3px #000; animation:fk-tip 3.4s ease-in both; }
+@keyframes fk-tip { 0%,80% { opacity:1; } 100% { opacity:0; } }
+#fever-king-hole { position:absolute; aspect-ratio:270 / 116; translate:-50% -50%; border-radius:50%; background:radial-gradient(closest-side,#000 82%,rgba(0,0,0,.75) 91%,rgba(0,0,0,0)); box-shadow:0 0 0 2px rgba(120,150,255,.20), 0 0 22px 6px rgba(70,100,220,.28); pointer-events:none; animation:fk-hole .35s cubic-bezier(.2,1.4,.4,1) both; }
+@keyframes fk-hole { from { transform:scale(.1); opacity:0; } to { transform:none; opacity:1; } }
