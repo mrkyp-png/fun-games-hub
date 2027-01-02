@@ -820,14 +820,15 @@
   function kingShatter(host, shot) {
     if (!shot) return;
     const H = host.getBoundingClientRect(), W = host.clientWidth, T = host.clientHeight, k = Math.min(2, window.devicePixelRatio || 1);
-    const cell = shot.w / 30, nx = 30, ny = Math.ceil(shot.h / cell), tiny = document.createElement('canvas'); tiny.width = nx; tiny.height = ny;
+    // V2352 C 사용자(모자이크가 뿌옇다): 조각 앞면 = 한 가지 색이 아니라 선명한 보스 그림의 그 자리 조각. 평균색은 조각 옆면에만
+    const cell = shot.w / 24, nx = 24, sp = shot.canvas.width / shot.w * cell, ny = Math.ceil(shot.h / cell), tiny = document.createElement('canvas'); tiny.width = nx; tiny.height = ny;
     const tg = tiny.getContext('2d', { willReadFrequently: true }); tg.imageSmoothingQuality = 'high'; tg.drawImage(shot.canvas, 0, 0, nx, ny);
     const px = tg.getImageData(0, 0, nx, ny).data, bits = [], ox = shot.x - H.left, oy = shot.y - H.top;
     let sx = 0, sy = 0;
     for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
-      const i = (y * nx + x) * 4; if (px[i + 3] < 110) continue;
+      const i = (y * nx + x) * 4; if (px[i + 3] < 24) continue;
       const q = (m) => 'rgb(' + [0, 1, 2].map((c) => Math.min(255, Math.round(px[i + c] * m + (m > 1 ? 14 : 0)))).join(',') + ')';
-      bits.push({ x: ox + (x + .5) * cell, y: oy + (y + .5) * cell, c: [q(1), q(1.18), q(.66)] }); sx += x + .5; sy += y + .5;
+      bits.push({ x: ox + (x + .5) * cell, y: oy + (y + .5) * cell, sx: x * sp, sy: y * sp, solid: px[i + 3] > 215, c: [q(1), q(1.18), q(.66)] }); sx += x + .5; sy += y + .5;
     }
     if (!bits.length) return;
     const cx = ox + sx / bits.length * cell, cy = oy + sy / bits.length * cell, u = shot.w;
@@ -840,7 +841,7 @@
     cv.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;z-index:70;pointer-events:none';
     host.appendChild(cv);
     const quad = (c, a) => { g.fillStyle = c; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(a[2], a[3]); g.lineTo(a[4], a[5]); g.lineTo(a[6], a[7]); g.fill(); };
-    const HOLD = .1, END = 1.7; let t0 = 0, last = 0;
+    const HOLD = .05, END = 1.7; let t0 = 0, last = 0;
     function draw(now) {
       if (!t0) t0 = last = now;
       const age = (now - t0) / 1000, dt = Math.min(.05, (now - last) / 1000); last = now;
@@ -853,16 +854,17 @@
         g.fillStyle = f; g.fillRect(cx - r, cy - r, r * 2, r * 2);
         g.strokeStyle = 'rgba(255,240,190,' + (1 - q).toFixed(2) + ')'; g.lineWidth = u * .05 * (1 - q) + 1; g.beginPath(); g.arc(cx, cy, u * (.2 + .8 * q), 0, 6.3); g.stroke();
       }
-      for (const b of bits) {
-        if (e > 0) {
+      if (e <= 0) g.drawImage(shot.canvas, ox, oy, shot.w, shot.h); // 터지기 직전까지 선명한 보스 그대로
+      else for (const b of bits) {
+        {
           b.vy += u * 2.6 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += b.vr * dt;
           if (b.y > T - b.z * .5 && b.vy > 0) { b.y = T - b.z * .5; b.vy *= -.45; b.vx *= .7; b.vr *= .5; }
           if (b.x < -u * .2 || b.x > W + u * .2) continue;
         }
-        const h = b.z * .52 * (1 + b.grow * Math.max(0, e)) * fade, d = h * .55 * Math.min(1, Math.max(0, e) * 9);
+        const h = b.z * .5 * (1 + b.grow * Math.max(0, e)) * fade, d = h * .55 * Math.min(1, Math.max(0, e) * 9);
         g.setTransform(k, 0, 0, k, b.x * k, b.y * k); if (b.rot) g.rotate(b.rot);
-        if (d > .3) { quad(b.c[1], [-h, -h, h, -h, h + d, -h - d, -h + d, -h - d]); quad(b.c[2], [h, -h, h + d, -h - d, h + d, h - d, h, h]); }
-        g.fillStyle = b.c[0]; g.fillRect(-h, -h, h * 2, h * 2);
+        if (d > .3 && b.solid) { quad(b.c[1], [-h, -h, h, -h, h + d, -h - d, -h + d, -h - d]); quad(b.c[2], [h, -h, h + d, -h - d, h + d, h - d, h, h]); }
+        g.drawImage(shot.canvas, b.sx, b.sy, sp, sp, -h, -h, h * 2, h * 2);
       }
       requestAnimationFrame(draw);
     }
