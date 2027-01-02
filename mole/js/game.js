@@ -3505,10 +3505,15 @@
       localStorage.setItem('mole.difficulty', next.light);
       setChapter(next.chapter);
     }
+    const goBoss = () => { bossLight = light; bossRun = { score: 0, coins: 0 }; setHammerLayerVisible(true); setNavLock(true); startOrderRound(bossStages(light)[0]); };
+    // V2354 C 사용자: 이미 깬 보스도 8라운드 뒤에 다시 도전(결과 창에 '보스 도전'과 '다음 라운드' 함께). 위에서 다음 모드로 옮겨 둔 것을 되돌리고 시작
+    const bossAgain = win && !boss && chapter === MG.Progress.MAX_CHAPTER && bossStages(light).length ? () => {
+      localStorage.setItem('mole.difficulty', light); setChapter(chapter); currentDiff = light; applyDiffClass(light); goBoss();
+    } : null;
     const destination = win ? next : { chapter, light };
     const keepCombo = win ? run.combo.combo : 0; // 사용자: 클리어하고 다음 라운드로 가면 콤보 이어감
     const bonus = next ? MG.BonusClap.TYPES[chapter] : null; // V2318 C 사용자: 2·4·6라운드를 깨면 다음 라운드 전에 보너스 게임
-    const showResult = () => showMoleResult(win, total, coins, { round: chapter, light }, boss ? () => { bossLight = light; bossRun = { score: 0, coins: 0 }; setHammerLayerVisible(true); setNavLock(true); startOrderRound(bossStages(light)[0]); } : destination && (() => {
+    const showResult = () => showMoleResult(win, total, coins, { round: chapter, light }, boss ? goBoss : destination && (() => {
       if (MG.Economy.getHearts() <= 0) { showNoHeartModal(); return; }
       localStorage.setItem('mole.difficulty', destination.light);
       setChapter(destination.chapter);
@@ -3518,14 +3523,14 @@
       setNavLock(true);
       const go = () => startRound({ fresh: true, direct: true, keepCombo });
       if (bonus) startOrderRound(1, { bonus, afterBonus: go }); else go();
-    }), { bonus: bonus ? bonusName(bonus) : '', perfectBonus, targetCounts: reason === 'done' ? targetCounts : null, bossChallenge: !!boss });
+    }), { bonus: bonus ? bonusName(bonus) : '', perfectBonus, targetCounts: reason === 'done' ? targetCounts : null, bossAgain, bossChallenge: !!boss });
     if (win) MG.FlagCapsule.reward('mole-' + light + '-' + chapter, showResult); // V2314 C 사용자: 처음 깨면 국기 캡슐, 다시 깨면 30% 확률
     else showResult();
   }
 
   function preloadBonusArt() { for (const f of ['bomb', 'spark']) new Image().src = 'assets/bonus/' + f + '-v2318.webp'; }
   function hideMoleResult() { MG.PangCannon.clearMoleResult(document.getElementById('gameover-overlay')); }
-  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null, bossResult = null, bossChallenge = false, bonus = '' } = {}) {
+  function showMoleResult(win, score, coins, position, action, { perfectBonus = 0, targetCounts = null, bossResult = null, bossChallenge = false, bossAgain = null, bonus = '' } = {}) {
     document.body.querySelectorAll('.hit-fx-smoke--fart').forEach((effect) => effect.remove());
     if (!win) playScreenBgm('defeat');
     const overlay = document.getElementById('gameover-overlay');
@@ -3548,6 +3553,7 @@
     };
     const buttons = [];
     if (bonus) preloadBonusArt();
+    if (bossAgain) buttons.push([t('보스 도전', 'Challenge boss'), bossAgain]);
     if (action) {
       const label = bossChallenge ? t('보스 도전', 'Challenge boss') : bonus ? bonus : win ? t('다음 라운드', 'Next round') : t('다시하기', 'Retry');
       buttons.push([label, action]);

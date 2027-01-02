@@ -10555,3 +10555,5 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 .hit-fx-fun.hit-fx-king.is-big { font-size:3.5rem; color:#ffe14a; }
 #fever-result-x2 { margin-right:8px; padding:1px 9px 2px; border-radius:99px; background:#f4604f; color:#fff; font-style:normal; }
 #fever-result-x2[hidden] { display:none; }
+/* V2354 C 결과 창 버튼이 세 개일 때(보스 도전·다음 라운드·광장 복귀) 마지막 버튼은 아래 줄 전체 */
+#gameover-overlay .ppc-actions > .ppc-action:nth-child(3):last-child { grid-column:1 / -1; }
