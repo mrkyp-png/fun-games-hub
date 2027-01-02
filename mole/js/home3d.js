@@ -913,8 +913,8 @@
         }) },
         /* V1776 C 사용자: 팡팡캐논 간판 삭제, 캐논 = 북쪽 바다를 보며 천천히 좌우 살핌(renderer cannonLook) */
         (()=>{const s=L.SITES.find(x=>x.id==='pangCannon');return {url:'assets/shop-models-v1509/cannon-v1-batched-v1509.glb',dyn:'cannonLook',look:{x:s.x,y:s.groundY,z:s.z,yaw:Math.PI},world:root.StudioRig.transform({translation:[s.x,s.groundY,s.z],rotation:[0,1,0,0]})};})(),
-        (()=>{const s=L.SITES.find(x=>x.id==='neonSnake');return {url:'assets/home3d/neon-snake-cabinet.glb',action:s.action,signNode:'Sign_neonSnake',world:root.StudioRig.transform({translation:[s.x,s.groundY,s.z],rotation:[0,Math.sin(s.faceYaw/2),0,Math.cos(s.faceYaw/2)]})};})(),
-        { url: 'assets/home3d/islands/island_west_volcano.glb', world: root.StudioRig.transform({}) }, /* V1709 C 사용자: 서쪽 섬 화산 = GPT 시안 → 3D(동굴 입구, 그림 텍스처) */
+        (()=>{const s=L.SITES.find(x=>x.id==='neonSnake');return {url:'assets/home3d/neon-snake-cabinet.glb',lava:4,action:s.action,signNode:'Sign_neonSnake',world:root.StudioRig.transform({translation:[s.x,s.groundY,s.z],rotation:[0,Math.sin(s.faceYaw/2),0,Math.cos(s.faceYaw/2)]})};})(),
+        { url: 'assets/home3d/islands/island_west_volcano.glb', lava: 3, world: root.StudioRig.transform({}) }, /* V1709 C 사용자: 서쪽 섬 화산 = GPT 시안 → 3D(동굴 입구, 그림 텍스처) */
         { url: 'assets/home3d/disco-base-v2309.glb', dyn: 'discoBase', /* 내용 바뀐 모델 = 버전 붙여 폰이 새로 받게 */ world: root.StudioRig.transform({ translation: [L.DISCO.x, 0, L.DISCO.z], scale: [L.DISCO.baseS, L.DISCO.baseS, L.DISCO.baseS] }) },
         { url: 'assets/home3d/disco-top-v2309.glb', dyn: 'discoTop', world: root.StudioRig.transform({ translation: [L.DISCO.x, L.DISCO.topY, L.DISCO.z], scale: [L.DISCO.topS, L.DISCO.topS, L.DISCO.topS] }) },
         { url: 'assets/home3d/board-v2309.glb', world: boardWorld() },

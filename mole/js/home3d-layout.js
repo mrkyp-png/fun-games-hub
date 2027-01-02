@@ -44,7 +44,7 @@
     const a = fx - x0, b = fz - z0, H = (xx, zz) => g[zz * i.n + xx];
     return (H(x0, z0) * (1 - a) + H(x0 + 1, z0) * a) * (1 - b) + (H(x0, z0 + 1) * (1 - a) + H(x0 + 1, z0 + 1) * a) * b;
   }
-  function islandPad(i, x, z) { return (i.pads || []).find(([px, pz, r, kind]) => Math.hypot(x - i.cx - px, z - i.cz - pz) < r && (i.id !== 'west' || (px ? kind !== 2 || !onRoof : onRoof))) || null; }
+  function islandPad(i, x, z) { return (i.pads || []).find(([px, pz, r, kind]) => Math.hypot(x - i.cx - px, z - i.cz - pz) < r && (i.id !== 'west' || (px ? kind !== 2 || (!onRoof && Math.abs(z - i.cz) < (x - i.cx > 3.3 ? 1 : .42)) /* V2342 C: 양옆 용암 사이 돌길만 */ : onRoof))) || null; }
   let onRoof = false; function setRoof(on) { onRoof = on; } /* V2341 C: 화산은 꼭대기와 그 아래 동굴 두 층 — 꼭대기에 섰을 때만 꼭대기 바닥, 아니면 동굴 바닥 */
   function summitAt(x, z) { const i = islandAt(x, z); return !!i && i.id === 'west' && Math.hypot(x - i.cx, z - i.cz) < 1.3; } /* V1707 C: 동굴 입구 앞·화산 꼭대기 = 설 수 있음 */
   function inCave(x, z) { const i = islandAt(x, z), pd = i && islandPad(i, x, z); return !!pd && pd[3] === 2; } /* V2341 C: 지붕 아래 — 하늘에서 내려앉으면 지붕(화산 겉면)에서 미끄러짐 */

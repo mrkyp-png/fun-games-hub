@@ -665,6 +665,97 @@ vec3 plazaSky(vec3 ray){
  return mix(plazaFarSea(ray),sky,smoothstep(-.001,.001,ray.y));
 }
 uniform int uObservatoryMaterial;
+float lavaLight(vec3 q){
+ float side=min(length(vec2(abs(q.z)-1.15,max(0.,abs(q.x-.2)-2.1))),length(q.xz-vec2(-1.9,0.)));
+ return exp(-side*1.15)*exp(-max(0.,q.y)*.42)*(.90+.10*sin(uTime*2.3+q.x)*sin(uTime*3.7));
+}
+//LAVA{
+/* V2342 C 사용자 '안쪽에 용암 흐르는 효과', '허접하게 만드네' → 게임기 뒤 넓은 폭포 + 양옆에 파인 용암 강 + 가운데 돌길 + 둘레에 비치는 빛 */
+uniform highp sampler2D uNoise; /* 미리 만든 잡음 그림 256×256(R = 한 층, G = 다음 층) — 휴대폰 속도를 위해 계산 대신 읽음 */
+vec2 lavaHash2(vec2 p){return texelFetch(uNoise,ivec2(p)&255,0).rg;}
+float lavaNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return textureLod(uNoise,(i+f+.5)/256.,0.).r;}
+float lavaCrack(vec2 p){vec2 g=floor(p),f=fract(p);float a=8.,b=8.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 c=vec2(x,y),h=lavaHash2(g+c);float d=length(c+.15+.7*h-f);if(d<a){b=a;a=d;}else if(d<b)b=d;}return b-a;}
+vec3 lavaHeat(float h){vec3 c=mix(vec3(.10,.018,.012),vec3(.62,.05,.01),smoothstep(0.,.30,h));c=mix(c,vec3(1.,.33,.03),smoothstep(.25,.58,h));c=mix(c,vec3(1.,.70,.16),smoothstep(.55,.82,h));return mix(c,vec3(1.,.95,.66),smoothstep(.85,1.1,h));}
+/* 바닥에서 용암 안쪽까지 거리(+ = 용암) */
+float lavaBed(vec2 p){
+ float z=abs(p.y),k=clamp((p.x+2.6)/5.2,0.,1.);
+ float lane=mix(.72,.46,k)-length(vec2(p.x-mix(-2.6,2.6,k),z-mix(1.30,1.16,k)));
+ lane=max(lane,min(p.x+3.2,-.95-p.x));
+ vec2 d=abs(p-vec2(-.1,0.))-vec2(.84,1.0);float plinth=length(max(d,0.))+min(max(d.x,d.y),0.);
+ float path=p.x>-.1?z-.60:9.;
+ return min(lane,min(plinth,path))+(lavaNoise(p*2.7+5.)-.5)*.17;
+}
+float rockNoise(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);vec2 v=textureLod(uNoise,(i.xy+vec2(37.,239.)*i.z+f.xy+.5)/256.,0.).rg;return mix(v.x,v.y,f.z);}
+/* 사용자 '선명도도 올리고': 뭉개진 바위 그림 위에 결·패임을 그 자리에서 계산해 그림(가까이서도 선명), 얼룩진 색은 현무암 색으로 */
+vec3 basalt(vec3 shaded,vec3 raw,vec3 n){
+ vec3 w=vWorld;float away=length(uEye-w),near=1.-smoothstep(14.,34.,away),fine=1.-smoothstep(6.,15.,away);
+ float big=rockNoise(w*1.7),mid=rockNoise(w*4.6+7.),h=big*.55+mid*.30;
+ if(fine>.01)h+=rockNoise(w*13.+3.)*.15*fine;
+ float ridge=1.-abs(rockNoise(w*vec3(1.5,1.1,1.5)+big*.9+31.)*2.-1.),cut=smoothstep(.955,.992,ridge)*smoothstep(.46,.62,rockNoise(w*.9+11.))*near;h-=cut*.14;
+ vec3 dx=dFdx(w),dy=dFdy(w),c1=cross(dy,n),c2=cross(n,dx);float det=dot(dx,c1);
+ vec3 grad=sign(det)*(dFdx(h)*c1+dFdy(h)*c2),bump=normalize(abs(det)*n-grad*.11*near);
+ float lum=dot(shaded,vec3(.32,.50,.18));vec3 c=mix(shaded,lum*vec3(1.12,.97,.95),.72);
+ c*=mix(1.,.80+.40*h,near)*(1.-.30*cut);
+ c*=1.+clamp((dot(bump,uSun)-dot(n,uSun))*1.25,-.5,.7);
+ c+=lum*.35*pow(max(0.,dot(bump,normalize(normalize(uEye-w)+uSun))),22.)*near;
+ float vein=smoothstep(.20,.30,raw.r-raw.b)*step(.28,raw.r);if(w.x<-46.2&&abs(w.z)<2.6&&w.y<8.)vein=0.;
+ if(vein>0.){float flow=rockNoise(vec3(w.xz*2.4,w.y*2.4+mod(uTime,900.)*.35));c=mix(c,lavaHeat(.30+.62*smoothstep(.25,.75,raw.r-raw.b)+.34*(flow-.4)),vein);}
+ return c;
+}
+/* 사용자 '신비감을 줘야지': 돌길에 새긴 뱀 빛줄기(입구 → 게임기로 흐름)와 수정 빛 */
+vec3 snakeRune(vec2 p){
+ if(p.x<.75||p.x>5.3||abs(p.y)>.5)return vec3(0.);
+ float amp=.22*smoothstep(5.3,4.6,p.x)*smoothstep(.7,1.2,p.x),y=p.y-amp*sin(p.x*3.1),slope=amp*3.1*cos(p.x*3.1),d=abs(y)/sqrt(1.+slope*slope);
+ float head=length((p-vec2(5.12,amp*sin(5.12*3.1)))*vec2(.75,1.25))-.10;d=min(d+step(5.1,p.x),max(0.,head));
+ float pulse=pow(.5+.5*sin(p.x*1.9+uTime*2.1),5.),scale=.72+.28*step(.35,fract(p.x*5.2));
+ vec3 hue=mix(vec3(.30,.95,1.),vec3(.62,.38,1.),.5+.5*sin(p.x*1.3-uTime*.5));
+ float core=1.-smoothstep(.016,.030,d),halo=exp(-d*15.);
+ return hue*(core*scale*(.55+1.1*pulse)+halo*(.16+.42*pulse))+vec3(.8)*core*pulse*scale;
+}
+vec3 crystalLight(vec3 q){
+ float a=length(q-vec3(3.5,.5,1.85)),b=length(q-vec3(3.5,.5,-1.85));
+ return vec3(.34,.42,1.)*exp(-a*1.25)*(.8+.2*sin(uTime*1.3))+vec3(.55,.26,1.)*exp(-b*1.25)*(.8+.2*sin(uTime*1.3+2.));
+}
+vec3 lavaFlow(vec3 shaded){
+ vec3 q=vWorld-vec3(-48.,1.98,0.),clean=texture(uTex,vUV).rgb,n=normalize(vNormal),rocky=basalt(shaded,clean,n);
+ if(q.x<-4.||q.x>6.6||abs(q.z)>4.2||q.y>5.2)return rocky;
+ float t=mod(uTime,900.),floorK=step(q.y,.20)*step(.5,n.y),inner=floorK*(1.-smoothstep(3.0,3.7,q.x));
+ /* 용암으로 덮이는 곳은 바위를 계산하지 않음(속도) */
+ float bed=floorK>.5&&q.x<3.4?lavaBed(q.xz):-9.;
+ if(bed>0.){
+  vec3 view=normalize(vWorld-uEye);vec2 p=q.xz;
+  /* 바닥보다 0.16 낮은 곳을 흐름 → 가장자리에 파인 벽이 보임 */
+  vec2 deep=p+view.xz/max(.25,-view.y)*.16;float in2=lavaBed(deep);
+  vec3 bank=vec3(.16,.075,.05)+vec3(.85,.20,.02)*smoothstep(-.20,0.,in2);
+  float speed=mix(.50,.26,smoothstep(-2.,2.6,deep.x));
+  vec2 f=vec2(deep.x-t*speed*.8,deep.y)*vec2(1.9,2.5);f+=(vec2(lavaNoise(deep*2.2+t*.10),lavaNoise(deep*2.2+vec2(8.,-t*.12)))-.5)*.9;
+  float crack=lavaCrack(f),cool=lavaNoise(f*.55+3.),warm=smoothstep(2.9,-2.2,deep.x);
+  float heat=(1.-smoothstep(.02,.34,crack))*.62+(1.-cool)*.34+warm*.22+(1.-smoothstep(.0,.16,in2))*.25;
+  return mix(bank,lavaHeat(heat),smoothstep(-.015,.02,in2));
+ }
+ /* 폭포: 게임기 뒤로 넓게 한 줄기 — 식은 껍질이 갈라지며 묵직하게 내려옴 */
+ float fall=-9.;vec3 melt=vec3(0.);
+ if(floorK<.5&&q.x<1.35){
+  float ang=atan(q.z,1.4-q.x),w=1.-clamp(q.y/5.,0.,1.),wob=(lavaNoise(vec2(q.y*.9,q.z>0.?3.:13.))-.5)*.22;
+ fall=min(mix(.50,.80,w)+wob-abs(ang),min((1.3-q.x)*.6,(4.9-q.y)*.5));
+ if(fall>0.){
+ vec2 g=vec2(ang*5.2,q.y*.95+t*.52);g+=(vec2(lavaNoise(g*1.3+t*.06),lavaNoise(g*1.3+9.))-.5)*.8;
+ float crack=lavaCrack(g),streak=lavaNoise(vec2(ang*26.,q.y*.9+t*.8));
+ float heat=(1.-smoothstep(.02,.42,crack))*.60+streak*.24+(1.-lavaNoise(g*.5+4.))*.26+(1.-smoothstep(0.,1.1,q.y))*.24+(1.-smoothstep(0.,.07,fall))*.20;
+  melt=lavaHeat(heat);if(fall>.035)return melt;
+ }}
+ shaded=rocky;
+ /* 그림에 찍혀 있던 용암 얼룩을 지우고 판석으로 */
+ vec2 tile=q.xz*vec2(1.15,1.35)+2.3;float joint=lavaCrack(tile);
+ vec3 slab=vec3(.235,.185,.175)*(.66+.50*lavaNoise(q.xz*7.)+.22*lavaNoise(q.xz*21.))*mix(.42,1.,smoothstep(.015,.07,joint));
+ float red=smoothstep(.08,.20,clean.r-clean.b)*(1.-floorK)*step(q.x,2.6);
+ vec3 rock=mix(mix(shaded,slab,inner),vec3(.085,.055,.055)*(.6+.9*rockNoise(vWorld*4.)),red);
+ vec3 lit=rock+(rock*1.1+.035)*vec3(1.75,.46,.10)*lavaLight(q)+(rock*1.5+.03)*crystalLight(q)*1.25;
+ if(bed>-9.||floorK>.5)lit+=step(bed,-.02)*snakeRune(q.xz)+vec3(.95,.24,.03)*exp(bed*9.)*.55;
+ else if(q.x<1.6&&fall<=0.)lit+=vec3(.95,.22,.03)*exp(max(fall,-3.)*20.)*.40;
+ return fall>0.?mix(lit,melt,smoothstep(0.,.035,fall)):lit;
+}
+//}LAVA
 uniform vec3 uCameraObstacle;
 uniform vec4 uCameraObstacleBounds;
 uniform vec2 uCameraObstacleForward;
@@ -712,6 +803,13 @@ void paintScene(){
   float light=observatoryLight(normalize(vNormal))*night;
   frag.rgb=clamp(frag.rgb+vec3(1.,.82,.56)*(.10+.56*color)*light,0.,1.);
  }
+ //LAVA{
+ if(uObservatoryMaterial==3) frag.rgb=lavaFlow(frag.rgb);
+ //}LAVA
+ if((uActor||uObservatoryMaterial==4)&&distance(vWorld.xz,vec2(-47.,0.))<4.&&vWorld.y<6.5){ /* 용암 빛이 두더지·게임기에 비침 */
+  vec3 q=vWorld-vec3(-48.,1.98,0.),nn=normalize(vNormal);float k=lavaLight(q)*(.45+.55*abs(nn.z)+.35*max(0.,-nn.y)+.35*max(0.,-nn.x));
+  frag.rgb+=(frag.rgb*.8+.06)*vec3(1.35,.36,.05)*k;
+ }
  if(uObservatoryMaterial==2) frag.rgb=mix(frag.rgb,vec3(1.,.84,.56),night*.94);
  if(uSea){
   vec3 ray=normalize(vWorld-uEye);
@@ -736,7 +834,7 @@ void main(){
     const cameraObstacles = plazaCameraObstacles(root.MoleGame.Home3DLayout);
     let rhythmWaveEmitters = [];
     const rhythmRingColors = [[.34, .76, 1], [1, .44, .78]];
-    let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], contactShades = [], screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
+    let boardPanels = [], boardTex = {}, props = [], boat = [], smoke = [], smokeBall = null, arcade = null, boss = null, modeBtn = [], roundNumbers = [], glowDisc = [], glowHalo = [], waveRings = [], contactShades = [], ember = null, crystals = null, noiseTex = null, lavaProgram = null, lavaKept = null, LU = null, screenTex = null, screenCanvas = null; // 두더지팡 게임기: 구멍 빛·구멍 두더지·화면 글자
     let bossRipple = null;
     const HAT_SEAT = R.transform({ translation: [0, -0.07, 0] }); // 첫 시작 화면 전용: 모자 0.07 아래
     let gl, program, U, A, hatState = {}, hairState = {}, hatLiftN = 0, wornInflate = 0, vestPuff = 0, portraitAdj = 0, gogglesOff = false,hatShadeK = 1, clothState = null, environment = [], actor = [], growMole = null, arcadeRig = null, portraitFB = null, portraitAt = -1, rig = null, smileFace = null, vp = null, signs = null, size = null, seaMesh = null, shadowS = null, shadowM = null, clouds = [], rides = [], staticAt = -9, staticVP = null, staticZone = -1, staticRush = 5, staticLoaded = 0, doorOpen = 0, doorAt = null, rhythmTunnel = null, rhythmField = null, extraNotes = null, gateEntryAt = -Infinity, gateNear = false, glassOpen = 0, glassAt = null, vestLift = null, npc = null, shadowN = null;
@@ -831,7 +929,7 @@ void main(){
       gl = canvas.getContext('webgl2', { alpha: false, antialias: true, powerPreference: 'low-power' });
       if (!gl) throw Error('WebGL2 unavailable');
       program = gl.createProgram();
-      gl.attachShader(program, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FS));
+      gl.attachShader(program, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FS.replace(/\/\/LAVA\{[\s\S]*?\/\/\}LAVA/g, ''))); // 용암 계산은 화산만 그리는 lavaProgram 에만(광장 속도)
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
@@ -846,6 +944,13 @@ void main(){
       U.Outline = gl.getUniformLocation(program, 'uOutline');
       U.PlayerMaskPart = gl.getUniformLocation(program, 'uPlayerMaskPart');
       U.FaceJoints = gl.getUniformLocation(program, 'uFaceJoints');
+      /* V2342 C: 화산 전용 프로그램 — 같은 셰이더 + 용암. 장면 값은 본 프로그램에 넣은 마지막 값을 그대로 옮겨 씀 */
+      lavaKept = new Map(); LU = null;
+      for (const k in U) if (U[k]) U[k].k = k;
+      for (const m of ['uniform1i', 'uniform1f', 'uniform2f', 'uniform3f', 'uniform4f', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniformMatrix3fv', 'uniformMatrix4fv']) { const raw = WebGL2RenderingContext.prototype[m], kept = lavaKept; gl[m] = function (l, ...a) { if (l && l.k) kept.set(l.k, [raw, a]); raw.call(gl, l, ...a); }; }
+      lavaProgram = gl.createProgram(); gl.attachShader(lavaProgram, shader(gl.VERTEX_SHADER, VS)); gl.attachShader(lavaProgram, shader(gl.FRAGMENT_SHADER, FS));
+      for (const k in A) if (A[k] >= 0) gl.bindAttribLocation(lavaProgram, A[k], 'a' + k);
+      gl.linkProgram(lavaProgram);
       gl.useProgram(program); gl.uniform1i(U.ShadowS, 1); gl.uniform1i(U.ShadowM, 2); gl.uniform1i(U.ShadowN, 3); /* V2148 C 사용자: 그림자 그림 연결 번호를 처음부터 정해 둠 — 켜진 직후 하늘 그리기에서 평면·그림자 그림이 같은 0번에 꽂혀 브라우저가 건너뛰던 오류(GL_INVALID_OPERATION) 없앰 */
       U.TerraceCenter = gl.getUniformLocation(program, 'uTerraceCenter');
       gl.uniform2f(U.TerraceCenter, observatorySite.x, observatorySite.z);
@@ -1176,6 +1281,14 @@ void main(){
       if (st) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, st); gl.uniform1i(U.Tex, 0); }
       if (m.indexed) gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); else gl.drawArrays(gl.TRIANGLES, 0, m.count);
     }
+    function drawLava(m, world) {
+      if (!LU) { if (!gl.getProgramParameter(lavaProgram, gl.LINK_STATUS)) { lavaProgram = null; console.warn('lava program'); } LU = {}; if (lavaProgram) { for (const k in U) LU[k] = gl.getUniformLocation(lavaProgram, 'u' + k); LU.Noise = gl.getUniformLocation(lavaProgram, 'uNoise'); } }
+      if (!lavaProgram) return draw(m, world, null);
+      const main = U; gl.useProgram(lavaProgram);
+      for (const [k, [set, a]] of lavaKept) if (LU[k]) set.call(gl, LU[k], ...a);
+      gl.uniform1i(LU.Noise, 6); gl.uniform1i(LU.ObservatoryMaterial, 3);
+      U = LU; draw(m, world, null); U = main; gl.useProgram(program);
+    }
     async function glbTexture(model, prim) {
       const g = model.json, mt = g.materials && g.materials[prim.material], ti = mt && mt.pbrMetallicRoughness && mt.pbrMetallicRoughness.baseColorTexture;
       const img = ti && g.images[g.textures[ti.index].source], bv = img && g.bufferViews[img.bufferView];
@@ -1305,7 +1418,7 @@ void main(){
           const loaded = load(pr.url).then((mdl) => {
             if (!active()) return;
             return Promise.all(R.instances(mdl).map((i) => {
-              const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, decor: pr.decor, look: pr.look, sign: pr.signNode === i.name ? pr.action : null, observatoryStone: pr.observatoryStone, observatoryFixture: pr.observatoryFixture, texBase: null });
+              const m = Object.assign(mesh(mdl, i.primitive), { world: R.multiply(pr.world, i.world), local: i.world, dyn: pr.dyn, decor: pr.decor, look: pr.look, sign: pr.signNode === i.name ? pr.action : null, observatoryStone: pr.observatoryStone, lava: pr.lava, observatoryFixture: pr.observatoryFixture, texBase: null });
               props.push(m);
               return glbTexture(mdl, i.primitive).then((t) => { m.texBase = t; }).catch(() => { m.plain = true; });
             }));
@@ -1375,6 +1488,24 @@ void main(){
           for (let k = 0; k < N; k++) { const n = (k + 1) % N; I.push(0, 1 + n, 1 + k); for (let j = 0; j < steps.length - 1; j++) { const a = 1 + j * N + k, b = 1 + j * N + n; I.push(a, b, a + N, b, b + N, a + N); } }
           return { mesh: rawMesh(new Float32Array(P), new Float32Array(Nn), new Uint32Array(I), {}, new Float32Array(C)), world: R.transform({ translation: [s.x, (s.groundY || 0) + lift, s.z], rotation: [0, Math.sin(s.faceYaw / 2), 0, Math.cos(s.faceYaw / 2)] }) };
         });
+        /* V2342 C 사용자 '신비감': 동굴 양옆 빛나는 수정(여섯모 기둥 + 뾰족한 끝) */
+        { const P = [], Nn = [], C = [], I = [];
+          const prism = (x, y, z, h, r, lx, lz, warm) => {
+            const len = Math.hypot(lx, 1, lz), ax = [lx / len, 1 / len, lz / len], u = [ax[1], -ax[0], 0], ul = Math.hypot(...u); u.forEach((v, k) => { u[k] = v / ul; });
+            const v = [ax[1] * u[2] - ax[2] * u[1], ax[2] * u[0] - ax[0] * u[2], ax[0] * u[1] - ax[1] * u[0]];
+            const at = (k, f, q) => { const a = Math.PI / 3 * k + x * 7; return [0, 1, 2].map((d) => [x, y, z][d] + ax[d] * h * f + (u[d] * Math.cos(a) + v[d] * Math.sin(a)) * r * q); };
+            const low = warm ? [.20, .07, .42] : [.08, .12, .46], mid = warm ? [.58, .30, .96] : [.24, .52, 1], top = warm ? [.98, .80, 1] : [.74, .98, 1];
+            for (let k = 0; k < 6; k++) { const s = [1.12, .74, .92, .60, .84, 1.0][k], face = [[at(k, 0, 1), low], [at(k + 1, 0, 1), low], [at(k + 1, .72, .86), mid], [at(k, .72, .86), mid]], tip = [[at(k, .72, .86), mid], [at(k + 1, .72, .86), mid], [at(k, 1, 0), top]];
+              for (const poly of [face, tip]) { const b = P.length / 3, g = poly === tip ? s * 1.16 : s; for (const [p, c] of poly) { P.push(...p); Nn.push(0, 1, 0); C.push(...c.map((e) => Math.min(1, e * g)), 1); } for (let n = 1; n < poly.length - 1; n++) I.push(b, b + n, b + n + 1, b, b + n + 1, b + n); } }
+          };
+          for (const side of [1, -1]) { const X = -44.55, Z = side * 1.80, Y = 1.80, w = side < 0;
+            for (const [dx, dz, h, r, lx, lz] of [[0, 0, 1.25, .17, .10, -.10], [.24, -.16, .78, .12, .34, -.34], [-.18, -.22, .92, .13, -.10, -.36], [.20, .14, .60, .10, .30, .06], [.02, -.34, .46, .085, .06, -.50]]) prism(X + dx, Y, Z + side * dz, h, r, lx, side * lz, w); }
+          crystals = rawMesh(new Float32Array(P), new Float32Array(Nn), new Uint32Array(I), {}, new Float32Array(C)); }
+        { const N = 256, V = new Float32Array(N * N), D = new Float32Array(N * N * 2); let q = 7; for (let i = 0; i < V.length; i++) { q = (q * 16807) % 2147483647; V[i] = q / 2147483647; }
+          for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { D[(y * N + x) * 2] = V[y * N + x]; D[(y * N + x) * 2 + 1] = V[((y + 239) % N) * N + (x + 37) % N]; }
+          noiseTex = gl.createTexture(); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, noiseTex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, N, N, 0, gl.RG, gl.FLOAT, D);
+          for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.activeTexture(gl.TEXTURE0); }
+        ember = rawMesh(new Float32Array([1,0,0,-1,0,0,0,1,0,0,-1,0,0,0,1,0,0,-1]), new Float32Array([1,0,0,-1,0,0,0,1,0,0,-1,0,0,0,1,0,0,-1]), new Uint32Array([0,2,4,4,2,1,1,2,5,5,2,0,4,3,0,1,3,4,5,3,1,0,3,5]), {}, new Float32Array(Array(24).fill(1)));
         waveRings = Array.from({ length: 8 }, (_, lv) => makeWaveRing(.9, .35 * (1 - lv / 8)));
         bossRipple = makeWaveRing(.79, .86);
         environment = environment.filter((m) => !m.sea); // GLB 의 평평한 바다 판 대신 움직이는 격자
@@ -1558,6 +1689,7 @@ void main(){
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, shadowS.tex); gl.uniform1i(U.ShadowS, 1);
         gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, shadowM.tex); gl.uniform1i(U.ShadowM, 2);
         gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, shadowN.tex); gl.uniform1i(U.ShadowN, 3);
+        if (noiseTex) { gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, noiseTex); gl.activeTexture(gl.TEXTURE0); }
         gl.activeTexture(gl.TEXTURE0);
         const rhythmPulse = Math.max(0, Math.sin(now * Math.PI * 1.2));
         const rhythmSpeakerScale = 1 + .05 * rhythmPulse * rhythmPulse;
@@ -1609,14 +1741,15 @@ void main(){
           for (const pm of props) { if (!(pm.texBase || pm.plain) || (nearby && (pm.decor || (pm.dyn ? 'disco' : '')) !== nearby)) continue; const W = pm.dyn === 'discoTop' ? R.multiply(discoTopMatrix(), pm.local) : pm.dyn === 'cannonLook' ? R.multiply(cannonLookMatrix(pm.look), pm.local) : pm.world;
             if (pm.observatoryStone && skyward > 0) { translucentTower.push(pm); continue; }
             const upright = observatoryAxis && (pm.observatoryStone || pm.observatoryFixture);
-            if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 1);
+            if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 1); else if (pm.lava) gl.uniform1i(U.ObservatoryMaterial, pm.lava);
             if (upright) gl.uniform4fv(U.ObservatoryAxis, observatoryAxis);
             const st = /^(stud|bulb)([0-9]+)/.exec(pm.matName || ''), g = st ? (st[1] === 'stud' ? gs : gb) : 0;
             if (g > 0.02) { const n = +st[2], c = RB[(n + Math.floor(now * 6)) % RB.length], b = pm.color0 || (pm.color0 = pm.color.slice());
               gl.vertexAttrib4f(A.Color, b[0] + (c[0] - b[0]) * g, b[1] + (c[1] - b[1]) * g, b[2] + (c[2] - b[2]) * g, 1); gl.uniform1i(U.Glow, 1); draw(pm, W, null); gl.uniform1i(U.Glow, 0); gl.vertexAttrib4f(A.Color, 1, 1, 1, 1); }
+            else if (pm.lava === 3) drawLava(pm, W);
             else draw(pm, W, null);
             if (upright) gl.uniform4f(U.ObservatoryAxis, 0, 0, 0, 0);
-            if (pm.observatoryStone) gl.uniform1i(U.ObservatoryMaterial, 0);
+            if (pm.observatoryStone || pm.lava) gl.uniform1i(U.ObservatoryMaterial, 0);
           }
         };
         drawProps();
@@ -1633,6 +1766,18 @@ void main(){
           gl.uniform1i(U.Glow, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
           for (const c of contactShades) draw(c.mesh, c.world, null);
           gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1i(U.Glow, 0);
+        }
+        if (crystals) { gl.uniform1i(U.Glow, 1); draw(crystals, R.identity(), null); gl.uniform1i(U.Glow, 0); }
+        if (ember && Math.hypot(cam.eye[0] + 47, cam.eye[2]) < 26) { /* V2342 C: 용암에서 떠오르는 불티 */
+          gl.uniform1i(U.Glow, 1); gl.uniform1i(U.ExtraNote, 1);
+          for (let i = 0; i < 16; i++) {
+            const life = 2.6 + (i * .37) % 1.7, p = (now / life + i * .618) % 1, turn = Math.floor(now / life + i * .618), r = (k) => { const v = Math.sin((i + 1) * 12.9898 + turn * 78.233 + k * 37.7) * 43758.5453; return v - Math.floor(v); };
+            const size = .034 * (.6 + r(1)) * Math.sin(Math.PI * Math.min(1, p * 1.08)), side = i % 2 ? 1 : -1;
+            if (size <= .002) continue;
+            gl.uniform3f(U.ExtraNoteColor, 1, .78 - .45 * p, .30 - .25 * p);
+            draw(ember, R.transform({ translation: [-48 - 1.6 + r(2) * 4.2, 1.95 + p * (1.6 + r(3) * 1.6), side * (.85 + r(4) * .55) + Math.sin(now * 2 + i) * .10 * p], rotation: [0, 0, 0, 1], scale: [size, size * 1.5, size] }), null);
+          }
+          gl.uniform1i(U.ExtraNote, 0); gl.uniform1i(U.Glow, 0);
         }
         if (waveRings.length && rhythmWaveEmitters.length) {
           const fx = rhythmFrontX, fz = rhythmFrontZ;
