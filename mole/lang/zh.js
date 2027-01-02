@@ -484,7 +484,6 @@ FGH.I18N.translate("zh",{
 "There are four games: Mole Pang, Rhythm Pang, Pang Pang Pang and Neon Snake.": "共有四款遊戲:Mole Pang、Rhythm Pang、Pang Pang Pang、Neon Snake。",
 "Keep pressing the paw button in the air to fly. Falling into the sea costs 1 heart and takes you back to the start.": "在空中連按腳掌按鈕即可飛行。掉進海裡會少 1 顆愛心並回到起點。",
 "Land on a cloud to look down at the sea animals. Press the button to take off again.": "降落在雲上可俯瞰海中動物,按按鈕再次起飛。",
-"Neon Snake is on the south island, Pang Pang Pang on the north and the observatory on the east.": "南島是 Neon Snake,北島是 Pang Pang Pang,東島是天文台。",
 "Hold on long enough on the disco ride and you may win a heart.": "在迪斯可轉盤上撐久一點,有時會得到愛心。",
 "Growing your mole": "培育地鼠",
 "Get 100 experience for your first visit each day, 30 per game and 50 more for each game you play first that day. Moles grow up to level 100.": "每天首次登入 100 經驗,每玩一場 30,當天第一次玩的遊戲再加 50。最高 100 級。",
@@ -1051,5 +1050,6 @@ FGH.I18N.translate("zh",{
 "Monster smashed! Tail moles rescued!": "打碎怪物！救回尾巴地鼠！",
 "The angry monster is back!": "憤怒的怪物回來了！",
 "You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "也可以降落在海洋動物的背上。牠會載著你游動,你可以在背上走動,但走出去就會掉進海裡。",
-"Not {x}": "非{x}"
+"Not {x}": "非{x}",
+"Neon Snake is in the volcano cave on the west island, Rhythm Pang on the south, Pang Pang Pang on the north and the observatory on the east.": "西島的火山洞穴裡是 Neon Snake,南島是 Rhythm Pang,北島是 Pang Pang Pang,東島是天文台。"
 });

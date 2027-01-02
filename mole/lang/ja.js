@@ -484,7 +484,6 @@ FGH.I18N.translate("ja",{
 "There are four games: Mole Pang, Rhythm Pang, Pang Pang Pang and Neon Snake.": "ゲームはMole Pang、Rhythm Pang、Pang Pang Pang、Neon Snakeの4つです。",
 "Keep pressing the paw button in the air to fly. Falling into the sea costs 1 heart and takes you back to the start.": "空中で足あとボタンを押し続けると飛べます。海に落ちるとハートが1個減り、最初の場所に戻ります。",
 "Land on a cloud to look down at the sea animals. Press the button to take off again.": "雲の上に降りると海の動物が見えます。ボタンを押すとまた飛べます。",
-"Neon Snake is on the south island, Pang Pang Pang on the north and the observatory on the east.": "南の島にNeon Snake、北の島にPang Pang Pang、東の島に天文台があります。",
 "Hold on long enough on the disco ride and you may win a heart.": "ディスコマシンで長くがんばると、ハートがもらえることがあります。",
 "Growing your mole": "モグラを育てる",
 "Get 100 experience for your first visit each day, 30 per game and 50 more for each game you play first that day. Moles grow up to level 100.": "毎日最初のログインで100、ゲーム1回ごとに30、その日初めてのゲームは50多く経験値がもらえます。レベル100まで育ちます。",
@@ -1051,5 +1050,6 @@ FGH.I18N.translate("ja",{
 "Monster smashed! Tail moles rescued!": "モンスター粉砕! しっぽを取り返した!",
 "The angry monster is back!": "怒ったモンスターが戻ってきた!",
 "You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "海の動物の背中にも降りられます。泳ぐのに合わせて運んでくれて、背中の上を歩けますが、外に出ると海に落ちます。",
-"Not {x}": "{x}以外"
+"Not {x}": "{x}以外",
+"Neon Snake is in the volcano cave on the west island, Rhythm Pang on the south, Pang Pang Pang on the north and the observatory on the east.": "西の島の火山の洞窟にNeon Snake、南の島にRhythm Pang、北の島にPang Pang Pang、東の島に天文台があります。"
 });

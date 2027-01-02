@@ -484,7 +484,6 @@ FGH.I18N.translate("pt",{
 "There are four games: Mole Pang, Rhythm Pang, Pang Pang Pang and Neon Snake.": "Há quatro jogos: Mole Pang, Rhythm Pang, Pang Pang Pang e Neon Snake.",
 "Keep pressing the paw button in the air to fly. Falling into the sea costs 1 heart and takes you back to the start.": "Aperte o botão da pata no ar para voar. Cair no mar custa 1 coração e você volta ao início.",
 "Land on a cloud to look down at the sea animals. Press the button to take off again.": "Pouse em uma nuvem para ver os animais do mar. Aperte o botão para voar de novo.",
-"Neon Snake is on the south island, Pang Pang Pang on the north and the observatory on the east.": "Neon Snake fica na ilha sul, Pang Pang Pang na norte e o observatório na leste.",
 "Hold on long enough on the disco ride and you may win a heart.": "Aguente bastante no disco giratório e talvez ganhe um coração.",
 "Growing your mole": "Faça sua toupeira crescer",
 "Get 100 experience for your first visit each day, 30 per game and 50 more for each game you play first that day. Moles grow up to level 100.": "Ganhe 100 de experiência na primeira visita do dia, 30 por partida e mais 50 em cada jogo que jogar pela primeira vez no dia. Cresce até o nível 100.",
@@ -1051,5 +1050,6 @@ FGH.I18N.translate("pt",{
 "Monster smashed! Tail moles rescued!": "Monstro destruído! Toupeiras resgatadas!",
 "The angry monster is back!": "O monstro furioso voltou!",
 "You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "Você também pode pousar nas costas de um animal marinho. Ele leva você enquanto nada e dá para andar em cima, mas se sair você cai no mar.",
-"Not {x}": "Não {x}"
+"Not {x}": "Não {x}",
+"Neon Snake is in the volcano cave on the west island, Rhythm Pang on the south, Pang Pang Pang on the north and the observatory on the east.": "Neon Snake fica na caverna do vulcão da ilha oeste, Rhythm Pang na sul, Pang Pang Pang na norte e o observatório na leste."
 });

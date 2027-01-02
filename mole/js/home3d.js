@@ -298,8 +298,8 @@
     let dockIsland = null; /* V1705 C: 배가 섬 해안에 닿아 있으면 그 섬(내리기 버튼) */
     function disembark() { /* 섬 중심 쪽으로 걸을 수 있는 첫 땅에 내림 */
       const o = dockIsland, B = L.BOAT; if (!o || !onBoat) return;
-      const d = Math.hypot(B.x - o.x, B.z - o.z) || 1, ux = (B.x - o.x) / d, uz = (B.z - o.z) / d;
-      for (let r = o.r - 0.6; r > 1; r -= 0.25) {
+      const a0 = Math.atan2(B.x - o.x, B.z - o.z);
+      for (let k = 0; k <= 72; k++) for (let r = o.r - 0.6, a = a0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 36, ux = Math.sin(a), uz = Math.cos(a); r > 1; r -= 0.25) { /* V2344 C: 바로 앞이 바위면 가장 가까운 옆 해변에 내림(화산섬 옆·뒤) */
         const x = o.x + ux * r, z = o.z + uz * r;
         if (L.allowed(x, z)) { onBoat = null; boardAt = -1; air = null; view.x = x; view.z = z; view.heading = Math.atan2(o.x - x, o.z - z); dockIsland = null; if (ui) ui.setExit(null); return; }
       }

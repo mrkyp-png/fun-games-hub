@@ -10514,3 +10514,16 @@ img[src$="/ticket-single.webp"] { object-fit: contain !important; object-positio
 .is-night .rp-weapon { filter:brightness(1.28); } .is-night .rp-weapon.rp-snow { filter:none; }
 .is-night .rp-weapon.rp-boomerang { filter:hue-rotate(48deg) brightness(1.5) saturate(1.25); }
 @media (prefers-reduced-motion:reduce) { .rp-night-stars { animation:none; } }
+
+/* V2344 C 사용자(제작소 "재료 위치가 발판과 안 맞네", "아이템들이 박스 크기에 안 맞다"): 강화 대상·재료 = 모두 발판 한가운데에 서고 박스에 차게. 크기 기준 = 칸 한 변(박스 폭의 24%) */
+#workshop-screen .ws-item > img:is([src*="cannon-front"],[src*="goldhammer-15"],[src*="kingpunch-ingame"]) { position:absolute; left:var(--disc-x); top:calc(var(--disc-y) + 3%); translate:-50% -100%; max-width:none; max-height:none; height:94%; width:auto; }
+#workshop-screen .ws-item > img[src*="kingpunch-ingame"] { width:112%; height:auto; }
+#workshop-screen .ws-target-3d { height:119%; top:calc(var(--disc-y) + 2%); }
+#workshop-screen .ws-item > img[src*="assets/costume-preview/"][src$="-worn.png"] { height:103.5%; max-height:none; max-width:none; top:calc(var(--disc-y) + 2%); translate:-50% -93%; }
+#workshop-screen .ws-pcard .ws-pick-img img { position:absolute; left:50%; top:97%; translate:-50% -100%; width:auto; height:84%; max-width:none; }
+#workshop-screen .ws-pcard .ws-pick-img img[src*="kingpunch-ingame"] { width:86%; height:auto; }
+#workshop-screen .ws-pcard .ws-pick-img img[src*="assets/costume-preview/"][src$="-worn.png"] { left:49.5%; top:97%; height:98%; translate:-50% -93%; }
+#workshop-screen .ws-coins b { color:#6b4426; }
+#workshop-screen .ws-coins b.is-short { color:#c0392b; }
+#workshop-screen .ws-arc text { fill:#6b4426; stroke:#fff8e6; stroke-width:5px; }
+#workshop-screen .ws-material-effect > span { white-space:nowrap; letter-spacing:-.03em; }

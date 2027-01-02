@@ -171,6 +171,11 @@
       var from = subject.getBoundingClientRect();
       subject.getAnimations().forEach(function (animation) { animation.cancel(); });
       var placeholder = item, to = placeholder.getBoundingClientRect(), hostRect = host.getBoundingClientRect();
+      // V2344 C 사용자(강화 실패 화면에 코스튬이 안 보임): 결과 칸 그림이 아직 안 불러와졌으면 크기가 0 → 이미 보이던 그림의 원래 크기로 자리를 계산
+      if (!(to.width > 1 && to.height > 1)) {
+        var nw = subject.naturalWidth || 1, nh = subject.naturalHeight || 1, fit = Math.min(1, host.offsetWidth / nw, host.offsetHeight / nh), fw = nw * fit, fh = nh * fit;
+        to = { width: fw, height: fh, left: hostRect.left + (host.offsetWidth - fw) / 2, top: hostRect.top + (host.offsetHeight - fh) / 2 };
+      }
       var targetLeft = to.left;
       // Keep the same image node and give it the exact result-slot box before moving it.
       // This prevents the inner image's scene-relative 82% sizing from snapping to its

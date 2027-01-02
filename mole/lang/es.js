@@ -484,7 +484,6 @@ FGH.I18N.translate("es",{
 "There are four games: Mole Pang, Rhythm Pang, Pang Pang Pang and Neon Snake.": "Hay cuatro juegos: Mole Pang, Rhythm Pang, Pang Pang Pang y Neon Snake.",
 "Keep pressing the paw button in the air to fly. Falling into the sea costs 1 heart and takes you back to the start.": "Pulsa el botón de la pata en el aire para volar. Caer al mar cuesta 1 corazón y vuelves al inicio.",
 "Land on a cloud to look down at the sea animals. Press the button to take off again.": "Aterriza en una nube para ver los animales del mar. Pulsa el botón para volver a volar.",
-"Neon Snake is on the south island, Pang Pang Pang on the north and the observatory on the east.": "Neon Snake está en la isla sur, Pang Pang Pang en la norte y el observatorio en la este.",
 "Hold on long enough on the disco ride and you may win a heart.": "Aguanta mucho en el disco giratorio y quizá ganes un corazón.",
 "Growing your mole": "Haz crecer a tu topo",
 "Get 100 experience for your first visit each day, 30 per game and 50 more for each game you play first that day. Moles grow up to level 100.": "Ganas 100 de experiencia por tu primera visita del día, 30 por partida y 50 más por cada juego que estrenes ese día. Crece hasta el nivel 100.",
@@ -1051,5 +1050,6 @@ FGH.I18N.translate("es",{
 "Monster smashed! Tail moles rescued!": "¡Monstruo destrozado! ¡Topos rescatados!",
 "The angry monster is back!": "¡Vuelve el monstruo furioso!",
 "You can also land on the back of a sea animal. It carries you as it swims, and you can walk on it, but you fall into the sea if you step off.": "También puedes aterrizar en el lomo de un animal marino. Te lleva mientras nada y puedes caminar encima, pero si te sales caes al mar.",
-"Not {x}": "No {x}"
+"Not {x}": "No {x}",
+"Neon Snake is in the volcano cave on the west island, Rhythm Pang on the south, Pang Pang Pang on the north and the observatory on the east.": "Neon Snake está en la cueva del volcán de la isla oeste, Rhythm Pang en la sur, Pang Pang Pang en la norte y el observatorio en la este."
 });

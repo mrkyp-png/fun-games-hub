@@ -17,7 +17,7 @@
       scale: OBSERVATORY_SCALE, body: 0.332 * OBSERVATORY_SCALE * Math.SQRT2, enter: 1, faceYaw: Math.PI / 2,
       scopeYaw: Math.PI / 8, scopePitch: 32 * Math.PI / 180 },
     // V2341 C 사용자: 네온 스네이크 = 서쪽 화산 동굴 안쪽(벽에 안 묻히는 가장 깊은 곳)
-    { id: 'neonSnake', action: 'neonSnake', labelKey: 'mole.pad.gameNeonSnake', x: -48.1, z: 0, groundY: 1.98, island: 'west', ...B, body: .95 },
+    { id: 'neonSnake', action: 'neonSnake', labelKey: 'mole.pad.gameNeonSnake', x: -48.1, z: 0, groundY: 1.98, island: 'west', ...B, body: .95, enter: 1.3 /* V2344 C: 돌길 안쪽에 들어서면 시작 버튼 */ },
     { id: 'pangCannon', action: 'pangCannon', labelKey: '', x: 0, z: -48, groundY: 1, island: 'north', ...B, body: 2.2 },
   ].map((s) => Object.assign(s, { faceYaw: s.faceYaw ?? Math.atan2(-s.x, -s.z) })); // 섬 중심을 바라봄
 
@@ -32,7 +32,7 @@
   const BEACH = { cz: 4.3, r: 17.5, zmin: -9, surfaceY: -.3 }; /* V2062 C 사용자: 울타리 옆 모래(초승달 양 끝, z -3~14)도 서 있게 — 예전 z > 14 만 */
   const FENCE_OUT = 16.2; /* V1636 C 사용자: 울타리(15.65) 걸어서 못 지나감 — 해변은 울타리 바깥만, 해변↔섬은 날아서 */
   function onBeach(x, z) { return z > BEACH.zmin && Math.hypot(x, z) > FENCE_OUT && Math.hypot(x, z - BEACH.cz) < BEACH.r; }
-  function groundHeight(x,z) { const isl = islandAt(x, z); if (isl) { const pd = islandPad(isl, x, z); if (pd && pd[3] === 2) return CAVE_FLOOR; if (pd && pd[3] && isl.top) return islandHeight(isl, x, z, isl.top); const h = islandHeight(isl, x, z); if (h > ISLAND_LAND) return h; } return onBeach(x,z) ? BEACH.surfaceY : 0; }
+  function groundHeight(x,z) { const isl = islandAt(x, z); if (isl) { const pd = islandPad(isl, x, z); if (pd && pd[3] === 2) return CAVE_FLOOR; if (pd && pd[3] && isl.top) { const top = islandHeight(isl, x, z, isl.top); return isl.id === 'west' ? top : Math.min(top, islandHeight(isl, x, z) + .2); } /* V2344 C: 원판 가장자리에서 옆 나무 꼭대기 높이로 솟던 것 */ const h = islandHeight(isl, x, z); if (h > ISLAND_LAND) return h; } return onBeach(x,z) ? BEACH.surfaceY : 0; }
   // V1705 C: 동서남북 섬 걷기 — islands-walk.json(블렌더에서 뽑은 지형 높이 격자 + 막힘 원). lx = x-cx, lz = z-cz
   let ISLANDS = []; const ISLAND_LAND = 0.05, CAVE_FLOOR = 1.98; // 화산 동굴 바닥(V2341 C)
   function setIslands(list) { ISLANDS = Array.isArray(list) ? list : []; }
